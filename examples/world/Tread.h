@@ -57,10 +57,12 @@ public:
         std::vector<std::vector<float3>> soles(rig.legs.size()); std::vector<std::vector<char>> firm(rig.legs.size()); std::vector<int> owner(m.nodes.size(),-1);
         for (std::size_t i=0;i<rig.legs.size();++i) { auto& l=rig.legs[i]; l.reach=span(l.a,l.b)+span(l.b,l.c); l.below.clear(); gather(m,l.ends() ? l.a : l.c,l.below); std::vector<int> own; gather(m,l.foot,own); for (int n:own) owner[std::size_t(n)]=int(i); }
         std::vector<float> floor(rig.legs.size(),1e9f); for (auto& l:rig.legs) if (l.ends()) { l.toes.clear(); for (int c:m.nodes[std::size_t(l.foot)].children) l.toes.push_back({c,{}}); }
-        skin([&](float3 at, int joint, double share) { if (share<.5) return; const int node=m.skins[0].joints[std::size_t(joint)], i=owner[std::size_t(node)]; if (i<0) return; floor[std::size_t(i)]=std::min(floor[std::size_t(i)],at.y); if (!rig.legs[std::size_t(i)].ends() || node==rig.legs[std::size_t(i)].foot) { soles[std::size_t(i)].push_back(at); firm[std::size_t(i)].push_back(share>.9); } else for (auto& t:rig.legs[std::size_t(i)].toes) if (t.node==node) { const float3 e=still[std::size_t(node)].inverse().transformPoint(at); if (aiverse::render::length(e)>aiverse::render::length(t.end)) t.end=e; } });
+        std::vector<float3> under(m.nodes.size(),{0,1e9f,0});      // the lowest skin on every bone that is in no foot
+        double mx=0, mz=0, all=0; skin([&](float3 at, int joint, double share) { mx+=at.x*share; mz+=at.z*share; all+=share; if (share<.5) return; const int node=m.skins[0].joints[std::size_t(joint)], i=owner[std::size_t(node)]; if (i<0) { if (auto& u=under[std::size_t(node)]; at.y<u.y) u=at; return; } floor[std::size_t(i)]=std::min(floor[std::size_t(i)],at.y); if (!rig.legs[std::size_t(i)].ends() || node==rig.legs[std::size_t(i)].foot) { soles[std::size_t(i)].push_back(at); firm[std::size_t(i)].push_back(share>.9); } else for (auto& t:rig.legs[std::size_t(i)].toes) if (t.node==node) { const float3 e=still[std::size_t(node)].inverse().transformPoint(at); if (aiverse::render::length(e)>aiverse::render::length(t.end)) t.end=e; } });
         std::vector<std::vector<mat4>> steps; if (walk) for (int i=0;i<32;++i) { Pose p=rest; aiverse::render::sampleClip(*walk,walk->duration*(float(i)+.5f)/32,p); steps.emplace_back(); aiverse::render::worldMatrices(m,p,steps.back()); }
         const double way=walk ? speed*walk->duration/32 : 0;
-        std::vector<char> idle(rig.legs.size(),0); for (std::size_t j=0;j<rig.legs.size();++j) { auto& l=rig.legs[j]; auto& sole=soles[j]; const mat4 in=still[std::size_t(l.foot)].inverse(); l.tip={0,0,0}; l.stands.fill(true);
+        double belly=0, rests=1e9; /* the lowest of all; that of all but the tail, which may drag behind who walks */ if (!steps.empty()) for (std::size_t k=0;k<under.size();++k) if (under[k].y<1e8f) { const float3 own=still[k].inverse().transformPoint(under[k]); double sum=0; for (const auto& w:steps) sum+=double(w[k].transformPoint(own).y); belly=std::min(belly,sum/32); if (m.nodes[k].name.rfind("tail",0)!=0) rests=std::min(rests,sum/32); }      // how low the rest of the body lies on its way
+        std::vector<char> idle(rig.legs.size(),0), hung(rig.legs.size(),0); for (std::size_t j=0;j<rig.legs.size();++j) { auto& l=rig.legs[j]; auto& sole=soles[j]; const mat4 in=still[std::size_t(l.foot)].inverse(); l.tip={0,0,0}; l.stands.fill(true);
             float low=1e9f; for (const auto& p:sole) low=std::min(low,p.y); auto whole=sole; std::vector<float3> own; /* what does not go along with the toes */ if (!l.toes.empty()) for (std::size_t i=0;i<sole.size();++i) if (firm[j][i] && sole[i].y<=low+.05*top) own.push_back(sole[i]); std::erase_if(sole,[&](const float3& p) { return p.y>low+.05*top; });      // a rolling foot leaves the ground with its toe, which may curve up
             l.low=l.base=sole.empty() ? 0 : low; l.edge.clear(); if (l.ends()) { whole=sole; l.heel=sole.empty() ? 0 : double(low-floor[j]); l.reach=std::max(1e-6,point(still[std::size_t(l.a)]).y-double(low)); }      // the flesh of such a foot goes up to the knee or the hip; its length is known when the place it stands on is
             for (int k=0;k<17 && !sole.empty();++k) { const double a=k*planet::kPi/4, w=k==16 ? 0 : k<8 ? .35 : 1.5; const float3 d{float(w*std::cos(a)),-1,float(w*std::sin(a))}; const float3 e=in.transformPoint(*std::max_element(whole.begin(),whole.end(),[&](const float3& p, const float3& q) { return aiverse::render::dot(p,d)<aiverse::render::dot(q,d); }));
@@ -74,11 +76,17 @@ public:
                 for (std::size_t i=0;i<32;++i) { const Vec d=path[(i+1)&31]-path[i]; const double off=std::hypot(d.x,d.z+way); on[i]=off<.35*way && std::fabs(path[i].y-floor)<.02*top; if (on[i]) { ++n; slip+=off+std::fabs(d.y); } }
                 const double score=n ? (slip/n/way+.02)/double(n)+.02*double(planet::length(Vec{at.x-middle.x,0,at.z-middle.z}))/l.reach/32 : 1e8; if (score<best) { best=score; l.tip=tip; l.stands=on; } }
             { double sum=0; int n=0; for (std::size_t i=0;i<steps.size();++i) if (l.stands[i] && !l.edge.empty()) { double least=1e9; for (const auto& e:l.edge) least=std::min(least,double(steps[i][std::size_t(l.foot)].transformPoint(e).y)); sum+=least; ++n; } if (n) l.base=sum/n; }
-            idle[j]=best>1e7 || std::count(l.stands.begin(),l.stands.end(),true)<4 || l.base-l.low>.03*top;
-            if (best<1e7) { const auto on=l.stands; int n=0; for (std::size_t i=0;i<32;++i) { l.stands[i]=on[i] || on[(i+31)&31] || (on[(i+30)&31] && on[(i+1)&31]); n+=!l.stands[i]; } l.air=std::max(.08,double(walk->duration)*n/32); } else l.stands.fill(true);
+            idle[j]=best>1e7 || std::count(l.stands.begin(),l.stands.end(),true)<4 || l.base-l.low>.03*top; hung[j]=!steps.empty() && l.base-belly>std::max(.5*l.reach,.03*top);
+            if (best<1e7) { const auto on=l.stands; int n=0; for (std::size_t i=0;i<32;++i) { l.stands[i]=on[i] || on[(i+31)&31] || (on[(i+30)&31] && on[(i+1)&31]); n+=!l.stands[i]; } l.air=std::max(.004,double(walk->duration)*n/32); } else l.stands.fill(true);
             l.at=still[std::size_t(l.foot)].transformPoint(l.tip); if (l.ends()) l.reach=(l.stiff() ? 0 : span(l.a,l.b))+planet::length(Vec{l.at.x,l.at.y,l.at.z}-point(still[std::size_t(l.b)])); }
         // A leg that never comes to stand in the walk is no leg to walk on: it is carried, or drags behind a body that crawls.
-        std::erase_if(rig.legs,[&](const Leg& l) { if (steps.empty() || (!l.ends() && rig.legs.size()>1)) return false; return idle[std::size_t(&l-rig.legs.data())]!=0; });
+        // Nor is one that hangs higher over the ground the trunk lies on than half its length: that body goes on its belly.
+        const bool none=!steps.empty() && std::all_of(idle.begin(),idle.end(),[](char c) { return c!=0; });
+        std::erase_if(rig.legs,[&](const Leg& l) { if (none || hung[std::size_t(&l-rig.legs.data())]) return true; if (steps.empty() || (!l.ends() && rig.legs.size()>1)) return false; return idle[std::size_t(&l-rig.legs.data())]!=0; });
+        // One foot or two do not hold up a body whose trunk or arms lie on the ground all the way, nor one whose middle is not over them, nor one they touch the ground under for less than a third of the time: the trunk carries it, and the feet trail along.
+        if (!rig.legs.empty() && rig.legs.size()<3) { double base=1e9, reach=0, wide=0; int on=0; for (const auto& l:rig.legs) { on+=int(std::count(l.stands.begin(),l.stands.end(),true)); base=std::min(base,l.base); reach=std::max(reach,l.reach); wide=std::max(wide,l.wide); }
+            const auto &a=rig.legs.front().at, &b=rig.legs.back().at; const double x=all>0 ? mx/all : 0, z=all>0 ? mz/all : 0, dx=b.x-a.x, dz=b.z-a.z, l2=dx*dx+dz*dz, t=l2>0 ? std::clamp(((x-a.x)*dx+(z-a.z)*dz)/l2,0.,1.) : 0, off=std::hypot(a.x+t*dx-x,a.z+t*dz-z);
+            if (rests-base<.01*top || off>wide+.5*reach || (!steps.empty() && on<10)) rig.legs.clear(); }
         double x=0, z=0; for (const auto& l:rig.legs) { x+=l.at.x; z+=l.at.z; } if (!rig.legs.empty()) { x/=double(rig.legs.size()); z/=double(rig.legs.size()); }
         std::sort(rig.legs.begin(),rig.legs.end(),[&](const Leg& p, const Leg& q) { return std::atan2(p.at.x-x,p.at.z-z)<std::atan2(q.at.x-x,q.at.z-z); });
     }
@@ -90,14 +98,16 @@ public:
         // A body that comes a good part of a leg farther in one picture, on a slow computer or in a film that is wound, stands there as the clip has it: its feet cannot be drawn after it.
         const bool fresh=st.legs.size()!=n || dt>.5 || dt<0 || planet::length(here-st.from)>(dt>.1 ? kLeap : kFar)*limb; dt=std::clamp(dt,0.0,.1); st.at=now;
         if (fresh) { st={}; st.at=now; st.legs.resize(n); st.rise=body.height; st.slope=body.slope; st.lean=body.lean; } st.from=here;
-        const double haste=1/std::sqrt(std::max(limb,1e-3)/1.5);      // a small body does everything quicker
+        const double haste=1/std::sqrt(std::max(limb,1e-3)/1.5), falls=std::cbrt(std::max(1.,haste));      // a small body does everything quicker: over a time that goes as the root of its legs they fall the length of a leg; falls: a trunk on two legs evens out the hills by a little less
         const double turned=fresh ? 0 : std::atan2(planet::dot(planet::cross(st.faced,body.way),body.up),planet::dot(st.faced,body.way)); st.faced=body.way; if (dt>1e-4) st.turns+=(std::clamp(turned/dt,-kWheels*haste,kWheels*haste)-st.turns)*(1-std::exp(-dt*12*haste));
         // Whether that is quick for a body of its size.
         const double wheels=std::clamp((std::fabs(st.turns)/haste-.15)/.3,0.,1.)*(1-std::clamp(going,0.,1.)); body.height=st.rise; body.slope=st.slope; body.lean=st.lean;
         const double size=body.size, top=rig.top*size; Axes ax=axes(body);
         double base=0; for (const auto& l:rig.legs) base+=(l.low-l.heel+(l.base-l.low)*going)/double(n);      // where the ground is in the pose
         // Half of the turn it makes while a foot stands, radians: by so much the foot is set down ahead of its place.
-        const auto spanOf=[&](std::size_t i) { return std::clamp(.42*std::sqrt(rig.legs[i].reach*size),.16,.9)*(1-.3*wheels); };
+        // Who wheels round steps quicker, the more so where short legs stand far out: their feet have a longer way round and reach less of it.
+        double out=0; for (const auto& l:rig.legs) out=std::max(out,double(std::hypot(l.at.x,l.at.z))/std::max(double(l.reach),1e-6)-1); out=std::clamp(out,0.,1.);
+        const auto spanOf=[&](std::size_t i) { return std::clamp(.42*std::sqrt(rig.legs[i].reach*size),.16-.1*wheels,.9)*(1-(.3+.45*out)*wheels); };
         const auto ahead=[&](std::size_t i) { if (std::fabs(st.turns)<.02) return 0.; return std::clamp(st.turns*spanOf(i)*.6,-.3,.3)*(1-std::clamp(going,0.,1.)); };      // who walks has the clip for that
         ax=stilts(ax,st,size); const auto want=[&](std::size_t i) { const Leg& l=rig.legs[i]; Vec p=sole(world,l);
             // A leg that cannot bend comes down where its length meets the ground, on the side the clip has it.
@@ -141,14 +151,18 @@ public:
         if (anew && !fresh) for (std::size_t i=0;i<n;++i) if (Step& s=st.legs[i]; s.down && ask(s)) bed(s,rig.legs[i]);
 
         // ---- the trunk: a plane through the ground under all feet, with a little pull to the level
+        // Legs that bend take up what the trunk is late by; on stilts it has to follow the ground at once.
+        const bool stilts_=std::any_of(rig.legs.begin(),rig.legs.end(),[](const Leg& l) { return l.stiff(); });
         if (n>=3) {
             double reach=0; for (const auto& l:rig.legs) reach+=l.reach*size;       // light bodies stay upright across a slope and bend the upper legs; pillars of two metres do not bend, the trunk goes over with the ground
             double uu=0, vv=0, uv=0, u1=0, v1=0, z1=0, uz=0, vz=0; const double k=1/double(n);
             for (const auto& s:st.legs) { const Vec d=s.hold-ax.root; const double u=planet::dot(d,body.way), v=planet::dot(d,body.flank), z=planet::length(s.hold)-body.radius; u1+=u*k; v1+=v*k; z1+=z*k; uu+=u*u*k; vv+=v*v*k; uv+=u*v*k; uz+=u*z*k; vz+=v*z*k; }
             uu-=u1*u1; vv-=v1*v1; uv-=u1*v1; uz-=u1*z1; vz-=v1*z1; const double pull=.05*(uu+vv)+1e-6; uu+=pull; vv+=pull; const double det=uu*vv-uv*uv;
-            const double slope=std::clamp((uz*vv-vz*uv)/det,-.6,.6), lean=std::clamp((vz*uu-uz*uv)/det,-.6,.6)*(n>4 || rig.ends() ? 1 : kUpright+(1-kUpright)*std::clamp(reach/double(n)-1,0.,.9)), height=z1-slope*u1-lean*v1, e=anew ? 1 : 1-std::exp(-dt*7);
+            const double slope=std::clamp((uz*vv-vz*uv)/det,-.6,.6), lean=std::clamp((vz*uu-uz*uv)/det,-.6,.6)*(n>4 || rig.ends() ? 1 : kUpright+(1-kUpright)*std::clamp(reach/double(n)-1,0.,.9)), height=z1-slope*u1-lean*v1, e=anew ? 1 : 1-std::exp(-dt*7*(stilts_ ? std::max(1.,haste) : 1));
             st.slope+=(slope-st.slope)*e; st.lean+=(lean-st.lean)*e; st.rise+=(height-st.rise)*e;
-        } else { double z=0; for (const auto& s:st.legs) z+=planet::length(s.hold)-body.radius; if (n) st.rise+=(z/double(n)-st.rise)*(anew ? 1 : 1-std::exp(-dt*9)); }
+        } else { double z=0; for (const auto& s:st.legs) z+=planet::length(s.hold)-body.radius; if (n) st.rise+=(z/double(n)-st.rise)*(anew ? 1 : 1-std::exp(-dt*9*falls));
+            // Two feet farther apart than half their legs are long cannot make up for a slope by bending: the trunk goes over with it.
+            if (n==2) { const Vec d=st.legs[1].hold-st.legs[0].hold; const double u=planet::dot(d,body.way), v=planet::dot(d,body.flank), l2=u*u+v*v, much=std::clamp(std::sqrt(l2)/limb-.5,0.,1.); if (much>0) { const double k=much*(planet::length(st.legs[1].hold)-planet::length(st.legs[0].hold))/l2, e=anew ? 1 : 1-std::exp(-dt*9*falls); st.slope+=(std::clamp(k*u,-.6,.6)-st.slope)*e; st.lean+=(std::clamp(k*v,-.6,.6)-st.lean)*e; } } }
         body.slope=st.slope; body.lean=st.lean; body.height=st.rise; ax=axes(body);
 
         // ---- the goals, and how far the trunk has to come down for the longest of them
@@ -163,14 +177,14 @@ public:
         double sag=0; { const Axes plane=ax; vault(rig,st,dt,fresh,world,ax,plane,size,aim,goals); }
         for (std::size_t i=0;i<n;++i) { aim(i); const Leg& l=rig.legs[i]; const Vec c=goals[i].to, hip=point(world[std::size_t(l.a)]); const double r=l.reach*rig.straight, x=c.x-hip.x, z=c.z-hip.z;
             if (st.legs[i].down && !l.stiff()) sag=std::max(sag,hip.y-c.y-std::sqrt(std::max(0.0,r*r-x*x-z*z))); }
-        sag=std::min(sag,kSag*rig.top)*size; st.sag+=fresh ? sag-st.sag : std::clamp((sag-st.sag)*(1-std::exp(-dt*(sag>st.sag ? 11 : 4))),-.4*dt*rig.top*size,kDips*dt*limb);      // up again no faster than a heavy body is lifted
+        sag=std::min(sag,kSag*rig.top)*size; st.sag+=fresh ? sag-st.sag : std::clamp((sag-st.sag)*(1-std::exp(-dt*(sag>st.sag ? 11*(n<3 ? std::sqrt(std::max(1.,haste)) : 1) : 4))),-.4*dt*rig.top*size,kDips*(n<3 ? std::sqrt(std::max(1.,haste)) : 1)*dt*limb);      // up again no faster than a heavy body is lifted
         ax.root=ax.root-ax.up*st.sag;
 
         // ---- the legs
         for (std::size_t i=0;i<n;++i) { aim(i); const Leg& l=rig.legs[i]; if (l.ends()) { st.legs[i].over=planet::length(goals[i].to-point(world[std::size_t(l.a)]))>l.reach*(l.stiff() ? 1.03 : 1.004); const Vec k=st.legs[i].lies; const float3 lies=aiverse::render::normalize(float3{float(planet::dot(k,ax.side)),float(planet::dot(k,ax.up)),float(planet::dot(k,ax.fore))}), q=aiverse::render::cross({0,1,0},lies); const quat laid=aiverse::render::qnormalize(quat{q.x,q.y,q.z,1+lies.y});
                 auto& toes=turns(l.toes.size()); for (std::size_t t=0;t<toes.size();++t) toes[t]=laid*aiverse::render::rotationOf(world[std::size_t(l.toes[t].node)]); stand(m,pose,world,l,goals[i].to,within(ax,st.legs[i].lies));
                 // A thick end rolls over the ground: its lowest edge keeps its place and the leg goes along, by as much as its girth asks for.
-                if (Step& s=st.legs[i]; l.stiff() && !l.edge.empty()) { const auto place=[&](int e) { const float3 p=world[std::size_t(l.foot)].transformPoint(l.edge[std::size_t(e)]); return ax.root+ax.side*(p.x*size)+ax.up*(p.y*size)+ax.fore*(p.z*size); }; const auto lowest=[&] { int e=0; double least=1e30; for (int q=0;q<int(l.edge.size());++q) if (const double y=planet::dot(place(q)-ax.root,s.lies); y<least) { least=y; e=q; } return e; };
+                if (Step& s=st.legs[i]; !l.edge.empty()) { const auto place=[&](int e) { const float3 p=world[std::size_t(l.foot)].transformPoint(l.edge[std::size_t(e)]); return ax.root+ax.side*(p.x*size)+ax.up*(p.y*size)+ax.fore*(p.z*size); }; const auto lowest=[&] { int e=0; double least=1e30; for (int q=0;q<int(l.edge.size());++q) if (const double y=planet::dot(place(q)-ax.root,s.lies); y<least) { least=y; e=q; } return e; };
                     if (!s.down) s.edge=-1; else { if (s.edge>=0) for (int round=0;round<3;++round) { const Vec off=flat(s.mark-place(s.edge)); if (planet::length(off)<1e-4*l.reach*size) break; if (planet::length(off)<.1*l.reach*size) { s.hold=planet::normalize(s.hold+off)*(body.radius+s.high); goals[i].to=goals[i].to+within(ax,off)*(1/size); stand(m,pose,world,l,goals[i].to,within(ax,s.lies)); } } s.edge=lowest(); s.mark=place(s.edge); } }
                 // The toes lie on the ground each for itself, as the clip spreads them.
                 Step& s=st.legs[i]; const bool look=s.down && (s.asked==now || s.lie.size()!=toes.size()); if (look) s.lie.assign(toes.size(),{}); for (std::size_t t=0;t<toes.size();++t) { const int node=l.toes[t].node; turn(m,pose,world,l.foot,node,toes[t],l.below); if (!s.down) continue;
@@ -193,7 +207,7 @@ public:
     static void stand(const aiverse::render::Model& m, Pose& pose, std::vector<mat4>& world, const Leg& l, Vec to, Vec up) {
         // What its length still lacks or has too much is taken up in the girdle: the blade slides over the ribs, the hip sinks into the flesh.
         const Vec hip=point(world[std::size_t(l.a)]); const float3 hangs=pose[std::size_t(l.a)].t; const quat girdle=aiverse::render::rotationOf(world[std::size_t(m.nodes[std::size_t(l.a)].parent)]);
-        for (int round=0;round<2;++round) { Vec goal=to; goal.y+=rolls(world,l,up);
+        double was=1e9; for (int round=0;round<6;++round) { Vec goal=to; const double by=rolls(world,l,up); if (std::fabs(by-was)<1e-3*l.reach) break; was=by; goal.y+=by;      // a thick end meets the ground with another edge as it turns
             if (l.stiff()) { const Vec way=goal-hip; const double far=planet::length(way), more=std::clamp(far-l.reach,-kGirdle*l.reach,kGirdle*l.reach); if (far>1e-9) pose[std::size_t(l.a)].t=hangs+quat{-girdle.x,-girdle.y,-girdle.z,girdle.w}.rotate(narrow(way*(more/far))); turn(m,pose,world,m.nodes[std::size_t(l.a)].parent,l.a,aiverse::render::rotationOf(world[std::size_t(l.a)]),l.below); }      // the lowest edge touches the ground, not the place it turns about
             if (!l.stiff()) { const Vec knee=point(world[std::size_t(l.b)]); const double x=planet::length(knee-hip), y=planet::length(sole(world,l)-knee); const Vec way=goal-hip; const double d=std::clamp(planet::length(way),std::fabs(x-y)*1.001+1e-9,(x+y)*.9999); const Vec u=planet::normalize(way); Vec side=(knee-hip)-u*planet::dot(knee-hip,u); if (planet::length(side)<1e-6*x) side=Vec{0,0,1}-u*u.z; side=planet::normalize(side); const double along=(x*x-y*y+d*d)/(2*d); swing(m,pose,world,l.a,knee-hip,u*along+side*std::sqrt(std::max(0.,x*x-along*along)),l.below); }
             const Vec from=point(world[std::size_t(l.b)]); swing(m,pose,world,l.b,sole(world,l)-from,goal-from,l.below); }
@@ -201,8 +215,8 @@ public:
     struct Goal { Vec to; quat shank, foot; };
     /// Where a leg of one bone meets the ground that lies at this height: farther out or in, on the side it has it.
     static Vec planted(const Leg& l, Vec p, Vec hip, double ground) { const double x=p.x-hip.x, z=p.z-hip.z, far=std::hypot(x,z), fall=hip.y-ground, out=std::sqrt(std::max(0.,l.reach*l.reach-fall*fall)); if (far>1e-9) { const double k=std::clamp(out,far*.5,far+.3*l.reach)/far; p.x=hip.x+x*k; p.z=hip.z+z*k; } return p; }
-    /// How far the place a round end turns about is over its lowest edge.
-    static double rolls(const std::vector<mat4>& world, const Leg& l, Vec up) { const mat4& foot=world[std::size_t(l.foot)]; const Vec tip=sole(world,l); double deep=0; for (const auto& e:l.edge) { const float3 p=foot.transformPoint(e); deep=std::max(deep,planet::dot(tip-Vec{p.x,p.y,p.z},up)); } return deep/std::max(up.y,.5); }
+    /// How far the place a round end turns about is over its lowest edge; below 0: that place is the middle of a hollow sole and the edge does not reach down to it.
+    static double rolls(const std::vector<mat4>& world, const Leg& l, Vec up) { const mat4& foot=world[std::size_t(l.foot)]; const Vec tip=sole(world,l); double deep=l.edge.empty() ? 0 : -1e9; for (const auto& e:l.edge) { const float3 p=foot.transformPoint(e); deep=std::max(deep,planet::dot(tip-Vec{p.x,p.y,p.z},up)); } return deep/std::max(up.y,.5); }
     static Vec within(const Axes& a, Vec v) { return {planet::dot(v,a.side),planet::dot(v,a.up),planet::dot(v,a.fore)}; }
     /// The axes of a trunk that stands off the plane of the ground on its stilts.
     static Axes stilts(const Axes& a, const State& st, double size) { if (!st.over[0] && !st.over[1] && !st.over[2]) return a; const Vec up=planet::normalize(a.up+a.fore*st.over[1]+a.side*st.over[2]), fore=planet::normalize(a.fore-up*planet::dot(a.fore,up)); return {planet::cross(up,fore),up,fore,a.root-a.up*(st.over[0]*size)}; }
@@ -214,7 +228,7 @@ public:
             for (std::size_t i=0;i<n;++i) { const Leg& l=rig.legs[i]; if (!(st.legs[i].down || st.legs[i].seeks) || !l.stiff()) continue; aim(i); const Vec c=goals[i].to, hip=point(world[std::size_t(l.a)]); const double x=c.x-hip.x, z=c.z-hip.z, over=hip.y-c.y-rolls(world,l,within(ax,st.legs[i].lies))-std::sqrt(std::max(0.,l.reach*l.reach-x*x-z*z)), row[3]{1,c.z,c.x}; for (int p=0;p<3;++p) { for (int q=0;q<3;++q) a[p][q]+=row[p]*row[q]; a[p][3]+=row[p]*over; } }
             for (int p=0;p<3;++p) for (int q=0;q<3;++q) if (q!=p) { const double f=a[q][p]/a[p][p]; for (int r=p;r<4;++r) a[q][r]-=f*a[p][r]; }
             for (int p=0;p<3;++p) k[p]+=a[p][3]/a[p][p]; k[0]=std::clamp(k[0],-kSag*rig.top,kSag*rig.top); k[1]=std::clamp(k[1],-.4,.4); k[2]=std::clamp(k[2],-.4,.4); }
-        double limb=0; for (const auto& l:rig.legs) limb+=l.reach*size/double(n); const double e=fresh ? 1 : 1-std::exp(-dt*kVault*std::max(1.,std::sqrt(1/std::max(limb,1e-3)))); const double most=fresh ? 1e9 : kDrops*dt*limb/size; st.over[0]+=std::clamp((k[0]-st.over[0])*e,-most,most); for (int p=1;p<3;++p) st.over[p]+=(k[p]-st.over[p])*e; ax=stilts(flat,st,size);      // short legs step oftener, as pendulums of their length swing
+        double limb=0; for (const auto& l:rig.legs) limb+=l.reach*size/double(n); const double e=fresh ? 1 : 1-std::exp(-dt*kVault*std::max(1.,std::sqrt(1/std::max(limb,1e-3)))); const double most=fresh ? 1e9 : kDrops*std::max(1.,std::sqrt(1.5/std::max(limb,1e-3)))*dt*limb/size; st.over[0]+=std::clamp((k[0]-st.over[0])*e,-most,most); for (int p=1;p<3;++p) st.over[p]+=(k[p]-st.over[p])*e; ax=stilts(flat,st,size);      // short legs step oftener, as pendulums of their length swing
     }
     /// Metres of the body's own axes, before its size.
     static Vec inside(const Axes& a, Vec p, double size) { const Vec d=p-a.root; return Vec{planet::dot(d,a.side),planet::dot(d,a.up),planet::dot(d,a.fore)}*(1/size); }
@@ -249,7 +263,7 @@ private:
     static constexpr double kSteep=.7;            // no slope that anybody walks on
     static constexpr double kStray=.10, kLate=.42, kAgain=.12, kSag=.22, kUpright=.5;   // shares of a leg; seconds; of the height; of the slope to the side that the trunk of a light four-legged body takes
     // GIVEN(girdle): share of its length by which a leg of one bone moves in its girdle. In walking cats and dogs the sliding blade gives a good part of the step; here it is a guess, to be taken from the body when it has girdles of its own.
-    static constexpr double kSeeks=.1, kGirdle=.08, kLevel=.1, kVault=6, kDrops=.8;      // kLevel: pull of the plane against one leg; kVault: per second; kDrops: legs a second the trunk goes up or down at most
+    static constexpr double kSeeks=.1, kGirdle=.08, kLevel=.1, kVault=6, kDrops=.8;      // kLevel: pull of the plane against one leg; kVault: per second; kDrops: legs a second the trunk of a body with legs of a metre and a half goes up or down at most
     static std::vector<quat>& turns(std::size_t n) { static thread_local std::vector<quat> v; v.resize(n); return v; }
     static double ease(double s) { return s*s*(3-2*s); }
     static float3 narrow(Vec v) { return {float(v.x),float(v.y),float(v.z)}; }

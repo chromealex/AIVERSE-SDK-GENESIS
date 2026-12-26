@@ -19,6 +19,9 @@ constexpr int kDeeds=25;
 /// The feet carry it on: the pose goes by `phase`.
 constexpr bool strides(Deed d) { return d==Deed::Walk || d==Deed::Run || d==Deed::Forage || d==Deed::Carry; }
 
+/// What there is to get dirty with where one lives (src/Grime.h): the colour of the bare ground, linear, and shares of it that are sand, under grass and wet by a water.
+struct Dirt { bool known=false; float rgb[3]{}, sand=0, grass=0, shore=0, snow=0; std::uint32_t seed=0; };
+
 struct Beast {
     std::uint32_t id=0;             // the same animal in every frame: keeps its place on the ground while it stands
     int kind=0;                     // index given by Herd::kind()
@@ -47,6 +50,7 @@ struct Beast {
     bool stalks=false;              // its eyes are on stalks: most of that they do alone
     float open=1;                   // share of sun and sky that reaches it: 0 in a closed room
     Vec lamp;                       // metres from its feet to the lamp of the room, along its own side (left), up and ahead
+    Dirt dirt;                      // of the land of its herd
     float glow[3]{0,0,0};           // what a white thing a metre from that lamp shines with, in units of the picture; 0: no lamp
 };
 

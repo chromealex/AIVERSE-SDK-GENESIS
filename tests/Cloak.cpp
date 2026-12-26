@@ -1,4 +1,5 @@
 // The cloak of thirty animals of the Earth (src/Cloak.h): bodies and places are given, the cover is not.
+#include "../src/Plumage.h"
 #include "../src/Cloak.h"
 #include <cstdio>
 #include <string>
@@ -64,6 +65,15 @@ static std::vector<Known> holes() {
 /// A beast that swims today comes from one that lived on the shore: the sea was not entered in one step.
 static Hide wears(const Known& k) { Hide h=k.from; if (k.b.warm>0 && k.p.depth>=0) { Place shore=k.p; shore.depth=-1; shore.shore=.3; h=grow(h,k.b,shore,40); } return grow(h,k.b,k.p,80); }
 
+/// Flight feathers in one wing, counted on the Earth: those of the hand and of the arm together. Sizes from handbooks, rounded; the count of an arm differs by a few from bird to bird.
+static int feathers() {
+    struct Bird { const char* name; double kg, areaM2, spanM, chordM; int has; }; static constexpr Bird birds[]{{"hummingbird",.0035,.0012,.045,.014,16},{"sparrow",.028,.0095,.115,.042,18},{"pigeon",.32,.063,.32,.12,22},{"crow",.5,.13,.43,.17,21},{"buzzard",.9,.24,.60,.24,24},{"mute swan",10,.65,1.1,.35,33},{"albatross",8.5,.62,1.65,.20,44},{"vulture",7.5,1.05,1.25,.42,35}};
+    int right=0; for (const auto& b:birds) { const auto o=plumage::wing({b.kg,b.areaM2,b.spanM,b.chordM,9.81}); const bool ok=std::abs(o.vanes-b.has)<=.15*b.has; right+=ok; std::printf("%-12s %d flight feathers, has about %d%s, %.0f mm wide, shaft %.1f mm, fingers %.2f\n",b.name,o.vanes,b.has,ok ? "" : " ??",o.vaneM*1e3,o.shaftM*1e3,o.slot); } return right; }
+/// One of a band on bright grass: the sex that is chosen shows more, an old one is paler, a face pays only among others.
+static int guises() {
+    Beast b=body(40,1,6,0,.4); b.band=20; const Place p=land(18,.4,8,.1,.6); const Hide h=grow(beast(),b,p,80); const auto pale=[](const RGB& c) { return c[0]+c[1]+c[2]; }; const auto all=paint(b,p,h); Beast q=b; q.courts=1; const auto him=paint(q,p,h); q.courts=-1; const auto her=paint(q,p,h); q=b; q.old=1; const auto old=paint(q,p,h); q=b; q.band=0; const auto lone=paint(q,p,h);
+    int wrong=0; const auto ask=[&](bool ok, const char* what) { if (!ok) { ++wrong; std::printf("wrong: %s\n",what); } }; ask(him.signShare>all.signShare && all.signShare>=her.signShare,"the chosen sex shows more"); ask(pale(old.back)>=pale(all.back),"hair greys"); ask(all.faceWorth>.01 && lone.faceWorth==0 && lone.faceShare==0,"a face is for others"); return wrong; }
+
 int main(int argc, char**) {
     int wrong=0, all=0; for (const auto& k:earth()) { const Hide h=wears(k); const auto own=std::string(name(kind(h,k.b))); const bool ok=std::string(k.cover).find(own)!=std::string::npos; ++all; wrong+=!ok; const Loss l=loss(h,k.b,k.p);
         std::printf("%-18s %-8s %s hair %6.2f mm dense %.4f branch %.2f horn %7.1f um wax %.2f slime %5.1f um | heat %.2f water %.2f breath %.2f rubs %.2f germs %.2f bites %.2f weight %.2f drag %.2f grown %.2f sun %.2f\n",k.name,own.c_str(),ok ? "  " : "??",h.hair*1e3,h.dense,h.branch,h.horn*1e6,h.wax,h.slime*1e6,l.heat,l.water,l.breath,l.rubs,l.germs,l.bites,l.weight,l.drag,l.grown,l.sun); }
@@ -71,4 +81,4 @@ int main(int argc, char**) {
     if (argc>1) for (const auto& k:earth()) { const Hide h=wears(k); const auto c=paint(k.b,k.p,h); std::printf("COL %-18s %s %s %s %s iris %s horn %s blood %s %-8s %.2f %.3f %.2f sign %.3f seen %.2f takes %.2f %s\n",k.name,hex(c.back).c_str(),hex(c.belly).c_str(),hex(c.mark).c_str(),hex(c.sign).c_str(),hex(c.iris).c_str(),hex(c.horn).c_str(),hex(c.blood).c_str(),name(c.marks),c.contrast,c.grain,c.share,c.signShare,c.seen,c.takes,name(c.aim)); }
     const auto told=[](const std::vector<Known>& list, const char* what) { int right=0; for (const auto& k:list) { const auto own=std::string(name(kind(wears(k),k.b))); const bool ok=std::string(k.cover).find(own)!=std::string::npos; right+=ok; if (!ok) std::printf("%-18s %-8s ?? %s\n",k.name,own.c_str(),k.cover); } std::printf("%d of %d right: %s\n",right,int(list.size()),what); return right; };
     told(held(),"the first fifteen, 5 when they were first asked"); const int holed=told(holes(),"who sleeps in a hole"); const int blind=told(fresh(),"asked once, after the last change");
-    std::printf("%d of %d as on the Earth\n",all-wrong,all); return argc>1 ? 0 : wrong>4 || blind<11 || holed<9; }
+    std::printf("%d of %d as on the Earth\n",all-wrong,all); const int winged=feathers(), strange=guises(); std::printf("%d of 8 wings within 15 in a hundred\n",winged); return argc>1 ? 0 : wrong>4 || blind<11 || holed<9 || winged<7 || strange>0; }

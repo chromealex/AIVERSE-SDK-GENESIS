@@ -191,7 +191,9 @@ inline Order order(const Frame& f) { Order o; for (int k=0;k<f.legs;++k) { o.pai
 inline void follow(const Frame& f, const Order& o, Gait& t, double lag, double side) { for (int k=0;k<f.legs;++k) { const double p=o.pair[std::size_t(k)]*lag+(o.right[std::size_t(k)] ? side : 0); t.phase[std::size_t(k)]=p-std::floor(p); } }
 
 struct Way { bool can=false; double speed=0, cost=0, top=0; const char* why=""; };      // speed: at which a metre costs least with life itself paid; cost: J/(kg m) over rest at that speed; top: greatest; why: what forbids or limits it
-struct Moves { Way step, swim, fly, glide, climb, crawl; bool stands=false; double reserve=0; Gait gait; };      // reserve: how many times its weight the legs hold standing
+/// A leap from standing: up, m the middle of the body rises after the feet have left the ground; off: m/s at which it leaves; far: m over level ground at half a right angle; running: m, with the greatest speed of its steps.
+struct Leap { bool can=false; double up=0, off=0, far=0, running=0; };
+struct Moves { Leap leap; Way step, swim, fly, glide, climb, crawl; bool stands=false; double reserve=0; Gait gait; };      // reserve: how many times its weight the legs hold standing
 
 namespace detail {
 struct Tries { double duty, step, hump, lag, side, back=0, lean=.5; };
@@ -247,6 +249,15 @@ inline Way climbs(const Frame& f, const World& w, double run) { Way y; const dou
     const double off=f.height/std::max(front-rear,1e-9), clasp=f.claw>=2 || sticky>=W ? 0 : 1/w.grip, load=W*std::sqrt(1+off*off+clasp*clasp); if (front-rear<.1*f.height) { y.why="nothing to hold with"; return y; } if (hold*.5<load) { y.why="strength of the legs"; return y; }      // half of them hold while the others go
     y.can=true; y.top=std::min(kg*detail::strength(f.rate)/W,run); y.speed=.5*y.top; y.cost=w.g*kPush+kSwitch*kPi/2*load/f.mass*volume*kFlesh/kPull/std::max(2*reach,1e-9); y.why="strength of the muscle"; return y; }      // a pulse of every leg for each length of its step
 
+/// All legs stretch at once from a crouch. What a muscle gives falls as it shortens faster, by Hill's curve; and once in a leap it can shorten by three tenths of its length and no more: that bounds the work a kilogram of it can do. Bent deeper a leg puts more of its fibres to the same way and has a smaller force for it; the best bend is taken at every moment.
+/// Tendons that were drawn tight give back their work at the end, when the muscle is too slow.
+// GIVEN(crouch): the hip goes down by four tenths of its height before a leap, as in people who jump; by the joints of the legs.
+inline constexpr double kShorten=.3;
+inline Leap leaps(const Frame& f, const World& w, double run=0) {
+    Leap o; if (!f.legs || !f.even) return o; const double W=f.mass*w.g; double v=0, y=0, kept=0; const double deep=.4*f.height; constexpr int n=80;
+    for (int i=0;i<n;++i,y+=deep/n) { double push=0; for (int k=0;k<f.legs;++k) { const Leg& g=f.leg[std::size_t(k)]; const double way=std::min(1.,.4*g.h/deep), fibre=std::max(g.volume,1e-12), least=std::max(1.,deep*way/(kShorten*fibre)); double most=0; for (double c=least;c<least*12;c*=1.25) most=std::max(most,g.most/c*hill(v/(c*fibre*f.rate))); most=std::min(most,g.bone/kSafe)*way; push+=most; if (i==0) kept+=.5*g.spring*most*most; } const double e=.5*f.mass*v*v+(push-W)*deep/n; if (e<=0) return o; v=std::sqrt(2*e/f.mass); }
+    v=std::sqrt(v*v+2*kept/f.mass); o.can=true; o.off=v; o.up=v*v/(2*w.g); o.far=v*v/w.g; o.running=std::max(o.far,2*v*run/w.g); return o; }
+
 /// All ways to move at once, cheaply: the gait that costs least at the speed that costs least, and the greatest speed. For selection.
 inline Moves quick(const Frame& f, const World& w) {
     Moves m; const double W=f.mass*w.g; Way& s=m.step; double hold=1e30; bool moves=true; const bool even=f.even; for (int k=0;k<f.legs;++k) { const Leg& g=f.leg[std::size_t(k)]; if (g.share>1e-3) hold=std::min(hold,std::min(g.most,g.bone/kSafe)/(g.share*W)); if (g.reach<=1e-3*g.h) moves=false; }
@@ -259,7 +270,7 @@ inline Moves quick(const Frame& f, const World& w) {
         if (s.can) { const auto least=[&](double v) { double z=1e30; for (double duty:{.3,.42}) for (double step:{.55,.75}) for (double lag:{.5,0.}) { if (lag==0 && f.legs<3) break; Gait t; detail::tried<48>(f,w,o,v,{duty,step,0,lag,.5},t); z=std::min(z,t.strain); if (z<.8) return z; } return z; };      // as fast as it can, whatever it costs: short on the ground, long or short of step
             double v=std::max(3*unit,s.top), z=least(v); if (z<=1) { while (v<20*unit) { const double y=least(v*1.35); if (y>1) { v*=std::pow(1.35,(1-z)/(y-z)); break; } v*=1.35; z=y; } s.top=v; } else { const double y=least(.7*v); if (y<1) s.top=std::max(s.top,v*(.7+.3*(1-y)/(z-y))); }
             if (best<1e29) { s.speed=g.speed; s.cost=g.cost; m.gait=g; } else s.why="not enough air for its muscles"; } }
-    m.swim=swims(f,w); { double push=0; for (int k=0;k<f.legs;++k) push+=std::min(f.leg[std::size_t(k)].most,f.leg[std::size_t(k)].bone/kSafe)*.15*f.leg[std::size_t(k)].h; const double leap=2*std::max(0.,push/f.mass-w.g*.3*f.height); m.fly=flies(f,w,std::sqrt(s.top*s.top+leap),m.glide); }      // it takes off with a run and a leap: the legs push through three tenths of their height
+    m.swim=swims(f,w); m.leap=leaps(f,w,s.can ? s.top : 0); m.fly=flies(f,w,std::sqrt(s.top*s.top+m.leap.off*m.leap.off),m.glide);      // it takes off with a run and a leap
     m.crawl=crawls(f,w); m.climb=climbs(f,w,s.can ? s.top : 0); return m; }
 inline Moves quick(const Body& b, const World& w) { return quick(frame(b),w); }
 

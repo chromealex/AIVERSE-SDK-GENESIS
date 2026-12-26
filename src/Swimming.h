@@ -45,6 +45,8 @@ inline constexpr Build build(Way w) {
         case Way::glider:  return {.020,.60,.012,1,0,0};
         case Way::comb:    return {.060,1.1,.020,.25,3,0}; }
     return {}; }
+/// GIVEN(sinks): what lives on the bed weighs so much of its weight in air, and its hop carries it so many of its lengths (hop() finds this, the same for every length and pull); a crab with a hard shell weighs a tenth [Martinez et al. 1998: J Exp Biol 201, 2609].
+inline constexpr double kSinks=.035, kHop=.55;
 struct Pace { bool can=false; double speed=0, beat=0, stride=0, cost=0, reynolds=0; };      // m/s; beats a second; lengths of the body in a beat; joules to carry a kilogram a metre
 
 /// Beats a second of a tail or of fins that go `sweep` of the body's length from side to side, at speed v. So swim the sardine and the whale: tails sweep a fifth of the length
@@ -62,7 +64,7 @@ inline Pace pace(Way way, const Life& l, const Water& w) {
     const auto even=[&](const auto& next) { for (int i=0;i<40;++i) u=std::sqrt(u*std::max(next(drag(b,rho*u*L/mu)),1e-6)); };      // drag hangs on speed, so it is found step by step
     switch (way) {
         case Way::strider: {      // it weighs a thirtieth in water; a hop is a step of a pendulum that heavy, half the leg long
-            u=.75*std::sqrt(w.gravity*.035*b.reach*L); p.stride=1.1; break; }
+            u=.75*std::sqrt(w.gravity*kSinks*b.reach*L); p.stride=kHop; break; }
         case Way::glider: even([&](double cd) { return std::sqrt(2*.004*(b.mass*L*L*L)*w.gravity*std::sin(.42)/(cd*S)); }); break;      // four thousandths heavier or lighter than water, 24 degrees down or up
         default: even([&](double cd) { return std::cbrt(2*b.push*P/(rho*cd*S)); }); }
     if (way==Way::comb) u=std::min(u,.045);                    // the tip of a plate goes no faster
@@ -89,6 +91,23 @@ inline Pace pace(Way way, const Life& l, const Water& w) {
         case Way::glider: p.can=p.can && L>.8 && l.room>90; break;                              // needs a way down
         case Way::comb: p.can=p.can && L<.35 && l.food!=Food::graze; break; }
     return p; }
+
+/// A hop over the bed on long legs that push all at once. The body falls by its small weight in water, against the water it drags along and that it has to push aside, and the legs swing forward
+/// in the meantime against the water as well. Of all hops that go as fast as pace() says the one is taken that costs least work: too short a flight whips the legs, too high a one is paid for in height.
+/// duty: share of the time on the bed; carried: share of the way gone while the feet stand; rise: how high it sails, sunk: how deep the legs give way, stride: metres; brake: how much faster it leaves the bed than it comes down.
+struct Hop { double speed=0, stride=0, seconds=0, duty=1, carried=1, rise=0, sunk=0, brake=0; };
+struct Hopper { double kg, weight, area, legs, reach, give; };      // weight: N in water; area, legs: m2 of drag, of the whole and of the legs alone; reach: metres the feet stay behind while they stand; give: how far they may bend
+// GIVEN(hopper): half as much water again goes along with the body, as with a ball; the swinging legs are two thirds of the drag. By the outline of the body.
+inline Hopper hopper(const Life& l, const Water& w) { const Build b=build(Way::strider); const double L=l.length, kg=b.mass*density(w,l.depth)*L*L*L; return {kg,kSinks*kg*w.gravity,b.drag*b.area*L*L,.67*b.drag*b.area*L*L,b.reach*L,.15*L}; }
+inline Hop hop(const Hopper& q, double speed, double rho) {
+    Hop o; if (!(speed>0) || !(q.kg>0) || !(q.weight>0)) return o; const double M=1.5*q.kg, k=.5*rho*q.area, g=q.weight/M; double least=1e300;
+    for (int j=0;j<46;++j) { const double up=speed*.03*std::pow(1.13,j), dt=2*up/g/300; double lo=.2*speed, hi=8*speed, off=0, on=0, t=0, x=0, high=0, down=0, stand=0;
+        for (int i=0;i<30;++i) { off=std::sqrt(lo*hi); on=off; double v=up, y=0; x=t=high=0; for (int n=0;n<900 && y>=0;++n) { const double s=std::hypot(on,v); on-=k*s*on/M*dt; v-=(g+k*s*v/M)*dt; x+=on*dt; y+=v*dt; t+=dt; high=std::max(high,y); } down=-v; stand=q.reach/(.5*(off+on)); ((x+q.reach)/(t+stand)>speed ? hi : lo)=off; }
+        const double give=.5*(up+down)*stand/3.14159265; if (give>q.give) continue;
+        const double push=.5*M*(off*off-on*on+up*up)+k*speed*speed*q.reach, swing=.5*rho*q.legs/4*(std::pow(off+q.reach/t,3)-std::pow(off,3))*t, cost=(push+swing)/(x+q.reach);      // a leg turns about its root: a quarter of what its tip would meet
+        if (cost<least) { least=cost; o={speed,x+q.reach,t+stand,stand/(t+stand),q.reach/(x+q.reach),high,give,off/std::max(on,1e-9)-1}; } }
+    return o; }
+inline Hop hop(const Life& l, const Water& w) { return hop(hopper(l,w),pace(Way::strider,l,w).speed,density(w,l.depth)); }
 
 /// How well a way serves that life, 0: not at all. Food says what counts: speed for a hunter, stillness among stones, little spent for the rest.
 inline double worth(Way way, const Life& l, const Water& w) {

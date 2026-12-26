@@ -127,7 +127,7 @@ struct Genome {
     double eye=.03;                 // radius
     double speed=1;                 // of the walk or of the flight, metres a second
     double gravity=9.8;
-    int arms=0; double arm=0, shag=0;      // of an upright body: pairs of arms, length of the upper ones; length of the locks of its coat
+    int arms=0; double arm=0, shag=0, plume=0;      // of an upright body: pairs of arms, length of the upper ones; length of the locks of its coat; how much of a feather of its trunk is seen, 0: by its size
     int guise=0; double brush=0;    // of the leaf-eared folk (Folk.h): 1 carries a lamp, 2 gathers, 3 the eldest, 4 a child; length of the ringed tail
     V base{.35,.25,.16}, belly{.6,.5,.38}, mark{.12,.08,.06}, accent{.8,.4,.1};     // linear colours
     double whip=0, mane=0, fangs=0, keel=0;      // metres: two long feelers from the back of the head, flat quills round its back, teeth outside the lips, a crest under the jaw
@@ -139,7 +139,7 @@ struct Genome {
     std::vector<Genome> mate;          // the other kind of two that live as one people (MindBand.h)
     Face face;                         // of guise 10 and more: trunk is its whole height, skull that of the head, wide its girth against the usual
     int shell=0; double shellHigh=.4, moss=0; int scutes=4;      // a shell round the trunk: 1 a dome, 2 flat, 3 with keels, 4 with spikes; its height against its width; 0..1: how much grows on it; plates in a row
-    V iris{0,0,0}, claw{0,0,0};           // by Cloak.h: the colour of its eyes, and of claws, beaks and horns; black: nobody has said
+    V iris{0,0,0}, claw{0,0,0}, lip{0,0,0}, facing{0,0,0}; double faceShare=0, muzzle=0; bool faceBare=false;           // by Cloak.h: the colour of its eyes, of claws, beaks and horns, of skin as thin as a lip, and of the face round eyes and mouth (muzzle: half as wide as this, m); black: nobody has said
     V dye{0,0,0}; double bleach=0, winter=0;      // of fur (CloakKin.h): the second pigment, black: nobody has said; how far the sun fades the tips; how white it turns on snow
     double wool=-1;                    // 0..1: how warm a coat of fur the climate asks for (dressed() of Bestiary.h); below 0: nobody has said
     double quills=0, quillThick=1;     // metres: stiff hairs all over the back
@@ -157,9 +157,9 @@ struct Point { V p, n; float u=0, v=0; std::uint8_t joint[4]{}; float weight[4]{
 /// A sheet of rows x columns points, column 0 and the last one lie on one another; its place in the pictures.
 /// faces: its triangles; none means all squares of the grid. A limb has points after its grid: copies of the points `rim` of the trunk. root: share of a limb over which it grows out of the trunk. side: the own x of an eye.
 struct Sheet { int rows=0, cols=0, what=0; std::vector<Point> points; double x=0, y=0, w=0, h=0; double long_=1, round=1; int limb=-1;
-    std::vector<std::array<int,3>> faces; std::vector<int> rim; float root=0; V side{1,0,0}; int unit=0, same=-1, worn=-1; };      // what: 0 skin, 1 wing or sail, 2 horn, 3 shield, 4 eye, 5 hoof, 6 lock of hair, 7 feeler or thread, 8 disc of a whirl, 9 tooth, 10 and more: Arbor.h; worn: number of the piece it belongs to (Wardrobe.h), -1: none
+    std::vector<std::array<int,3>> faces; std::vector<int> rim; float root=0; V side{1,0,0}; int unit=0, same=-1, worn=-1; int vanes=0; double slot=0, covered=.35; };      // vanes: flight feathers side by side on a wing, slot: how far those at its tip stand apart, covered: share of the chord under small ones (Plumage.h); what: 0 skin, 1 wing or sail, 2 horn, 3 shield, 4 eye, 5 hoof, 6 lock of hair, 7 feeler or thread, 8 disc of a whirl, 9 tooth, 10 and more: Arbor.h; worn: number of the piece it belongs to (Wardrobe.h), -1: none
 struct Clip { std::string name; double seconds=1; std::vector<std::vector<Q>> turns; std::vector<V> root; std::vector<double> size; double speed=0, duty=0; };        // speed: m/s at which its feet stand still, duty: share of the cycle a foot is down, both 0 where nothing walks; turns[bone][key]; size: of every bone for the whole clip, empty: 1 (a tool that is not in the hand has none)
-struct Body { std::vector<Bone> bones; std::vector<std::vector<Sheet>> copies; std::vector<Clip> clips; std::vector<V> eyes, nostrils; V mouth; V headAt; double eye=.03, speed=1, length=1, tall=1, wide=1, size=1; V sac; double sacWide=0; Genome genome; int canvas=1024; struct Unit { V at; Q turn; }; std::vector<Unit> units; std::vector<Body> parts; double unit=1; std::vector<double> balls; std::vector<std::pair<V,double>> organs; };        // balls: how large each eye is, where they differ; units: where each of the bodies stands that make up one mind (MindBand.h), parts: whose genome, head and eyes each of them has, unit: how tall one is; canvas: side of its pictures, set by paint()
+struct Body { std::vector<Bone> bones; std::vector<std::vector<Sheet>> copies; std::vector<Clip> clips; std::vector<V> eyes, nostrils; V mouth; V headAt; double eye=.03, speed=1, length=1, tall=1, wide=1, size=1; V sac; double sacWide=0; Genome genome; int canvas=1024; struct Unit { V at; Q turn; }; std::vector<Unit> units; std::vector<Body> parts; double unit=1; bool grown=false; std::vector<double> balls; std::vector<std::pair<V,double>> organs; };        // balls: how large each eye is, where they differ; units: where each of the bodies stands that make up one mind (MindBand.h), parts: whose genome, head and eyes each of them has, unit: how tall one is; grown: of no plan (Integument.h), so the scene reads from its bones which way things lie; canvas: side of its pictures, set by paint()
 
 inline constexpr int kKeys=24, kCopies=4;
 
