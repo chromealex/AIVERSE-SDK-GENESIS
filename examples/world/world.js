@@ -1511,6 +1511,8 @@ async function mount(canvas, o) {
     async homes(id, { year = 0, who = '' } = {}) { const [, p] = await planetOf(id); if (!p || !p.numbers) return false; (await homesPool()).ask({ ...manner(p, who, year), ahead: true }); return true; },
     /// What its houses are made of: {wall: {of, rock, from, drawn, mostM, years}, frame, roof, trim, paint, glaze, second}; words for it: examples/atlas/built.js. null: nobody lives there.
     townBuilt() { const s = M.UTF8ToString(M._world_settle_built()); return s ? JSON.parse(s) : null; },
+    /// Whether its people keep a living cover on the ground and why, or why not (docs/mat.md): {any, why: {ru, en}, hours: {food, drag, ...} a year for each of them, net, share of their food, wet, frontM, years, reachM}; null: nobody lives there.
+    townMat() { const s = M.UTF8ToString(M._world_settle_mat()); return s ? JSON.parse(s) : null; },
     townState() { const p = M._world_settled() >> 3, [people, outside, carriers, ready, lat, lon, radius, houses, carts, bodies, draws, bytes, outlook, tall] = M.HEAPF64.subarray(p, p + 14); return people ? { people, outside, carriers, ready, bodies, lat, lon, radius, triangles: { houses, carts }, draws, bytes, outlook, tall: !!tall } : null; },
     /// Who lives in the water of an invented planet: [{name, line, film, main: one of the few to name}]; empty where nobody does, and for real worlds.
     shoals: id => pools[id] && pools[id].kinds || [],

@@ -100,6 +100,8 @@ public:
     }
     /// Metres over the radius at which what was put at that place stands, NaN: nothing does yet.
     double foot(std::uint64_t town, double x, double y) const { for (const auto& s:sites_) if (s.town.id==town && s.planned) for (const auto& m:s.forms) if (!m.flat && m.key.starts_with("mass")) for (const auto& q:m.all) if (q.stands && std::hypot(q.x-x,q.y-y)<.05) return s.level+q.z; return NAN; }
+    /// The map of its first town as paint() made it: r how far inside a road, 128 its edge and 8 to a texel, g trodden ground. False: not yet.
+    bool laid(gfx::TextureHandle& map, double& half, int& side) const { if (sites_.empty() || !sites_.front().map.valid()) return false; const auto& s=sites_.front(); map=s.map; half=s.half; side=s.side; return true; }
     bool suns(gfx::Device& dev) override { dev.waitIdle(); drop(dev); return init(dev); }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
