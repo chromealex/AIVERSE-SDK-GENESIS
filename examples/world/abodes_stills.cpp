@@ -66,7 +66,10 @@ void main(){ vec2 s=(vUv*2.-1.)*uLens.xy; vec3 d=normalize(vec3(s,-1.)), L, T; d
 static const char* kFilm=R"(
 uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o; layout(std140) uniform U0 { vec4 uGain; };
 vec3 aces(vec3 x){ x=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081); return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*x,0.,1.); }
-void main(){ vec3 c=vec3(0.); vec2 e=.5/vec2(textureSize(tex0,0)); for(int i=0;i<4;i++) c+=aces(texture(tex0,vUv+e*(vec2(i&1,i>>1)*2.-1.)).rgb*uGain.x)*.25; c=mix(c,c*c*(3.-2.*c),.10); o=vec4(pow(c,vec3(1./2.2)),1.); }
+// The lens as Finish.h sets it for a world on a computer: a glow round what is brighter than white, darker corners. FINISH=0: as on a phone, none of it.
+void main(){ vec3 c=vec3(0.), glow=vec3(0.); vec2 size=vec2(textureSize(tex0,0)), e=.5/size; float all=0.;
+  if(uGain.y>.5) for(int i=0;i<72;i++){ float t=(float(i)+.5)/72., r=size.y*(.0008+.045*t*t*t), a=float(i)*2.3999632; vec3 q=textureLod(tex0,vUv+vec2(cos(a),sin(a))*r/size,0.).rgb*uGain.x; float w=1./(1.+180.*t*t*t), m=max(q.r,max(q.g,q.b)); glow+=min(q*max(m-1.2,0.)/max(m,1e-4),vec3(24.))*w; all+=w; } glow*=.20*2.2/max(all,1.);
+  for(int i=0;i<4;i++) c+=aces(texture(tex0,vUv+e*(vec2(i&1,i>>1)*2.-1.)).rgb*uGain.x+glow)*.25; c=mix(c,c*c*(3.-2.*c),.10); vec2 d=vUv-.5; c*=1.-uGain.y*.24*smoothstep(.25,.85,length(d)*1.2); o=vec4(pow(c,vec3(1./2.2)),1.); }
 )";
 
 int main(int argc, char** argv) {
@@ -178,7 +181,7 @@ int main(int argc, char** argv) {
     gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; dev->beginPass(p);
     { const float ty=std::tan(f.camera.fovY*.5f), tx=ty*float(W)/float(H); const auto v=f.camera.view(); const float u[16]={tx,ty,0,0,v.at(0,0),v.at(0,1),v.at(0,2),0,v.at(1,0),v.at(1,1),v.at(1,2),0,-v.at(2,0),-v.at(2,1),-v.at(2,2),0}; sky.use(*dev); sheets.bind(*dev,1); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
     dunes(drawn,clip,false); if (!none) { layer.opaque(*dev,f); layer.blend(*dev,f); } if (!beings.empty()) herd.opaque(*dev,f); dev->endPass();
-    p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float gain[4]={float(env("GAIN",2.35)),0,0,0}; dev->setUniforms(0,gain,sizeof gain); dev->draw(3); dev->endPass();
+    p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float gain[4]={float(env("GAIN",2.35)),phone ? 0.f : float(env("FINISH",1)),0,0}; dev->setUniforms(0,gain,sizeof gain); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> q) { saved=w>0 && stbi_write_jpg(argv[3],w,h,4,q.data(),93); }); dev->endFrame();
     std::printf("%s %dx%d, eye %.1f m up%s%s; %.1f MB of forms, %.2f million triangles, %zu calls\n",argv[3],w0,h0,f.altitude,dev->lastError().empty() ? "" : ", ",std::string(dev->lastError()).c_str(),layer.bytes()/1e6,layer.triangles()/1e6,layer.calls()); return saved ? 0 : 1;
 }

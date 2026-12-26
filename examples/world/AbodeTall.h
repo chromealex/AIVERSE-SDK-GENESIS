@@ -3,7 +3,7 @@
 // go. There are no streets: whoever comes, comes by air and sets down where he lives, on a round place over the corner of three houses or on a deck of a tower.
 // Nothing here decides how high, wide or thick anything is; it lays out what was grown and clothes it. Metres, z over the ground; no renderer.
 //
-//   grownPiece(c,rank,own)       520 m of it with a node at its corner towards +x +y; rank: how many flights a day that node saves, 0..2
+//   grownPiece(c,rank,own)       520 m of it with a node at its corner towards +x +y; rank: what lies round that node, grown::kRank
 //   grownCoarse(c,rank)          the four round one node from afar
 //   risen()                      every tower, grown for its own place (tools/world/tall_places.cpp); grownTower() the one mesh they all share: the shader bends it to the numbers of pack()
 //   grownHall(c,rank)            the hall of a node; grownWay(c): a way across, a hundred metres of it
@@ -18,7 +18,7 @@
 
 namespace genesis::world::abode {
 
-inline constexpr int kTurns=3, kOwns[]{3,2,2};    // different pieces of a rank at the most, and of each
+inline constexpr int kTurns=3, kOwns[grown::kRanks]{3,1,2,1,1};    // different pieces of a rank at the most, and of each
 inline constexpr double kWalk=400, kDeckR=7.6;  // metres one would rather walk than fly; of a round place for one craft
 
 /// Every piece is laid out alike and lies about its node turned by quarters, so the whole pattern turns into itself there and goes on over every edge.
@@ -26,8 +26,10 @@ inline V turned(V p, int q) { return q==1 ? V{-p.y,p.x,p.z} : q==2 ? V{-p.x,-p.y
 inline int turnOf(int a, int b) { return a&1 ? (b&1 ? 2 : 1) : (b&1 ? 3 : 0); }
 /// Waves that keep to the same pattern.
 inline double sway(double x, double y) { const double k=kPi/kPiece, u=(x-kPiece/2)*k, v=(y-kPiece/2)*k; const auto w=[&](int a, int b) { return std::cos(a*u+b*v)+std::cos(a*v-b*u); }; return (w(3,2)+.8*w(5,1)+.8*w(2,7)+.6*w(9,4))/6.4; }
-/// Hours a year a m2 of floor is worth: everybody flies, so only what one walks to makes a place dear, and what is found at a node of a higher rank and nowhere else near.
-inline double worthAt(double x, double y, int rank) { const double far=std::max(0.,std::hypot(kPiece/2-x,kPiece/2-y)-grown::kHalls[rank].radius), /* from the doors, which are all round */ t=std::clamp(1-far/(kPiece*.96),0.,1.); return grown::kBase+grown::kNear*std::max(0.,kWalk-far)+(rank ? rank>1 ? 1.9 : .6 : 0.)*t*t*(3-2*t); }
+/// The hall of a node: works and what lies in their smoke have the one every quarter has.
+inline const grown::Hall& hallOf(int rank) { return grown::kHalls[rank>2 ? 0 : rank]; }
+/// Hours a year a m2 of floor is worth: what src/Metro.h came to round such a node, where a crowd takes room too; and, closer than it looks, that one walks to what is near.
+inline double worthAt(double x, double y, int rank) { const double d=std::hypot(kPiece/2-x,kPiece/2-y), far=std::max(0.,d-hallOf(rank).radius) /* from the doors, which are all round */, near=grown::kBase+grown::kNear*std::max(0.,kWalk-far), t=std::min(d/100,6.999), f=t-int(t), dear=grown::kDear[rank][int(t)]*(1-f)+grown::kDear[rank][int(t)+1]*f; return dear>1 ? std::max(near,grown::kBase*dear) : near*dear; }
 inline grown::Mat matAt(double worth) { constexpr int n=int(std::size(grown::kMat)); const double t=std::clamp((worth-grown::kBase)/grown::kUp,0.,n-1.001); const int i=int(t); const double f=t-i; const auto &a=grown::kMat[i], &b=grown::kMat[i+1]; const auto m=[f](double p, double q) { return p+(q-p)*f; }; return {m(a.each,b.each),m(a.court,b.court),m(a.high,b.high),m(a.places,b.places),m(a.net,b.net),m(a.floors,b.floors)}; }
 inline double roofAt(double x, double y, int rank) { return matAt(worthAt(x,y,rank)).high*(1+.25*sway(x,y)); }      // between two heights a fifth apart the model hardly chooses
 
@@ -51,12 +53,12 @@ inline double likedAt(std::size_t house, int which, int rank, int own) { return 
 /// Where the towers stand (rise::stand): as many as pay, each in the shade of the others. clear: metres round it where no house is laid.
 struct Tower { V at; int which; double clear; };
 inline const std::vector<Tower>& towers(int rank, int own) {
-    static std::array<std::vector<Tower>,3*kTurns> kept; static std::array<bool,3*kTurns> known{}; const auto at=std::size_t(rank*kTurns+own); if (known[at]) return kept[at]; known[at]=true;
+    static std::array<std::vector<Tower>,grown::kRanks*kTurns> kept; static std::array<bool,grown::kRanks*kTurns> known{}; const auto at=std::size_t(rank*kTurns+own); if (known[at]) return kept[at]; known[at]=true;
     namespace m=aiverse::genesis::rise; const double e=kPiece/2; std::vector<m::Spot> spots; for (const auto& h:houses()) spots.push_back({h.at.x,h.at.y,paidAt(spots.size(),rank,own)});
      std::vector<m::Sort> sorts; for (std::size_t k=0;k<grown::rises().size();++k) { const auto& r=grown::rises()[k]; sorts.push_back({r.net,r.m2,r.reach,r.high,grown::kBase+grown::kUp*(int(k)/grown::kKinds+1),r.dims,r.good}); }
-    const double hall=grown::kHalls[rank].radius+12; const auto ground=[](double floor) { const auto a=matAt(floor); return std::array{a.net,a.floors*floor*.35}; };
+    const double hall=hallOf(rank).radius+12; const auto ground=[](double floor) { const auto a=matAt(floor); return std::array{a.net,a.floors*floor*.35}; };
     const auto stood=m::stand(vernaPlace(),spots,sorts,ground,[&](std::size_t i, std::size_t k) { return likedAt(i,int(k),rank,own); },4,[&](std::size_t i, int q) { const V p=turned(V{spots[i].x-e,spots[i].y-e,0},q); return m::Spot{p.x+e,p.y+e,spots[i].floor}; },
-        [&](std::size_t i, std::size_t k) { if (chance(i*61+std::size_t(own*7+rank)*1009+(k%grown::kKinds)*17,47)>.34) return false; const auto& s=spots[i]; const double free=sorts[k].reach+22; return e-std::fabs(s.x)>free && e-std::fabs(s.y)>free && std::hypot(e-s.x,e-s.y)>hall+sorts[k].reach; });      // craft on their way pass over the edges of the pieces. A plot is let for two of the uses, not for whichever pays most
+        [&](std::size_t i, std::size_t k) { if (chance(i*61+std::size_t(own*7+rank)*1009+(k%grown::kKinds)*17,47)>.34*(1-grown::kBlinds[rank])*grown::kFull[rank]) return false; const auto& s=spots[i]; const double free=sorts[k].reach+22; return e-std::fabs(s.x)>free && e-std::fabs(s.y)>free && std::hypot(e-s.x,e-s.y)>hall+sorts[k].reach; });      // craft on their way pass over the edges of the pieces. A plot is let for two of the uses, not for whichever pays most; what needs no windows and what is left green is not let for towers
     for (const auto& s:stood) kept[at].push_back({houses()[s.spot].at,int(s.sort),sorts[s.sort].reach+12}); return kept[at];
 }
 /// Four pieces lie round a node; where the centres are and how great comes from src/Metro.h (AbodeMetro.h). After kField nodes the pattern comes back, as it does there.
@@ -75,7 +77,7 @@ inline V edgeAt(const Risen& r, double z, double a) { const auto e=model::Rise::
 enum Use : std::uint8_t { kLived, kBlind, kSeats, kOpen }; struct Lot { Use use=kLived; double young=1, high=0; };
 inline std::vector<Lot> lots(int rank, int own) {
     std::vector<Lot> o; const double e=kPiece/2; const auto& stand=towers(rank,own); for (std::size_t i=0;i<houses().size();++i) { const V p=houses()[i].at; const auto q=[&](unsigned k) { return chance(i*257+unsigned(rank*16+own)*7,k); }; Lot l; double wide=0; for (const V c:houses()[i].corner) wide+=std::hypot(c.x-p.x,c.y-p.y)/double(houses()[i].corner.size()); l.young=1-q(1)*q(1)*.95; const double house=roofAt(p.x,p.y,rank)*(.42+.58*l.young)*(.9+.2*q(2)); l.high=grown::kStorey*std::max(2.,std::round(house/grown::kStorey));
-        if (q(3)<grown::kDull) { l.use=kBlind; l.high=grown::kStorey*std::round(grown::kSolid*(.28+.62*l.young*q(4))/grown::kStorey); } else if (q(3)<grown::kDull+grown::kGreat && wide>27) { l.use=kSeats; l.high=grown::kStorey*3; } for (const auto& t:stand) if (std::hypot(t.at.x-p.x,t.at.y-p.y)<t.clear+16) l.use=kOpen; if (std::hypot(e-p.x,e-p.y)<grown::kHalls[rank].radius+22) l.use=kOpen; o.push_back(l); } return o;
+        if (q(5)>grown::kFull[rank]) l.use=kOpen; else if (q(3)<grown::kBlinds[rank]) { l.use=kBlind; l.high=grown::kStorey*std::round(grown::kSolid*(.28+.62*l.young*q(4))/grown::kStorey); } else if (q(3)<grown::kBlinds[rank]+grown::kGreat && wide>27) { l.use=kSeats; l.high=grown::kStorey*3; } for (const auto& t:stand) if (std::hypot(t.at.x-p.x,t.at.y-p.y)<t.clear+16) l.use=kOpen; if (std::hypot(e-p.x,e-p.y)<hallOf(rank).radius+22) l.use=kOpen; o.push_back(l); } return o;
 }
 
 /// What every wall of the city tells the shader in its second and fourth light: what it is for, (1+which of grown::kUses)/16, 8/16 what needs no day, 7/16 a hall; and tenths of the metres of a storey.
@@ -89,7 +91,12 @@ inline void place(Mesh& m, V p, double r, const Tint& c, unsigned seed, bool fin
     if (q(1)<.55) rested(m,p+V{0,0,.05},q(2)*2*kPi,seed,c,fine);
 }
 
-inline void tree(Mesh& m, V p, double s, unsigned luck) { const Colour lawn{.05,.05,.052,.3}; const auto tip=m.point(p+V{0,0,s*1.75},{0,0,1},lawn,as(kDeep),p.x,p.y); for (int k=0;k<=7;++k) { const double b=2*kPi*k/7; const V d{std::cos(b),std::sin(b),0}; const auto o=m.point(p+d*(s*(.8+.3*chance(luck*7+unsigned(k%7),80)))+V{0,0,s*.85},unit(d+V{0,0,.6}),lawn,as(kDeep),p.x+d.x*s,p.y+d.y*s); m.point(p+d*(s*.35)+V{0,0,s*.1},unit(d-V{0,0,.6}),lawn,as(kDeep),p.x+d.x*s,p.y+d.y*s); if (k) { m.index.insert(m.index.end(),{tip,o-2,o}); m.face(o-1,o+1,o,o-2); } } }
+/// A crown on its stem, no two alike; the shader gives it leaves and a ragged edge. What is a tree is told by .6 in its colour.
+inline void tree(Mesh& m, V p, double s, unsigned luck) {
+    const Colour leaf{.05,.05,.052,.6}; constexpr int n=8; constexpr double up[]{.02,.50,.92,1.38,1.70}, wide[]{.09,.66,1.,.80,.42}; const double tall=.85+.4*chance(luck,81); const auto first=std::uint32_t(m.points.size());
+    for (int r=0;r<5;++r) for (int k=0;k<n;++k) { const double b=2*kPi*(k+.5*(r&1))/n, lump=r ? .78+.44*chance(luck*7+unsigned(r*n+k),80) : 1; const V at{std::cos(b)*wide[r]*lump*s,std::sin(b)*wide[r]*lump*s,(up[r]+(r ? .14*(chance(luck*11+unsigned(r*n+k),82)-.5) : 0))*tall*s}; m.point(p+at,unit(at-V{0,0,(r ? .85 : 0)*tall*s}),leaf,as(kDeep),p.x+at.x,p.y+at.y); }
+    const auto tip=m.point(p+V{0,0,s*1.86*tall},{0,0,1},leaf,as(kDeep),p.x,p.y); for (int r=0;r<4;++r) for (int k=0;k<n;++k) { const auto a=first+std::uint32_t(r*n+k), b=first+std::uint32_t(r*n+(k+1)%n), c=a+n, d=b+n; if (r&1) m.index.insert(m.index.end(),{a,b,d,a,d,c}); else m.index.insert(m.index.end(),{a,b,c,b,d,c}); } for (int k=0;k<n;++k) m.index.insert(m.index.end(),{tip,first+std::uint32_t(4*n+k),first+std::uint32_t(4*n+(k+1)%n)});
+}
 /// What a roof carries: heads of shafts, what cools the house, tanks, pipes. Low, but a city is seen from above by all who fly.
 inline void gear(Mesh& m, V p, double size, double turn, Colour k, Colour dark, double pick) {
     const V X{std::cos(turn),std::sin(turn),0}; if (pick<.30) slab(m,p,size*.5,size*.42,-.2,size*(.35+pick),k,k,.9,1,turn);
@@ -100,7 +107,7 @@ inline void gear(Mesh& m, V p, double size, double turn, Colour k, Colour dark, 
 }
 /// Houses: the wall round the garden, the roof, the garden; where the next one is lower, a wall down to it. What needs no day has no garden and no windows. detail 0 near, 1 from afar, 2 for the coarse pieces.
 inline void clothe(Mesh& m, const Tint& c, int rank, int own, int detail) {
-    const auto& stand=towers(rank,own); const auto all=lots(rank,own); const Colour lawn{.05,.05,.052,.3}; const int parts=detail>1 ? 1 : detail ? 2 : 4; const auto open=[&](V p) { for (const auto& t:stand) if (std::hypot(t.at.x-p.x,t.at.y-p.y)<t.clear-4) return true; return std::hypot(kPiece/2-p.x,kPiece/2-p.y)<grown::kHalls[rank].radius+6; };
+    const auto& stand=towers(rank,own); const auto all=lots(rank,own); const Colour lawn{.05,.05,.052,.3}; const int parts=detail>1 ? 1 : detail ? 2 : 4; const auto open=[&](V p) { for (const auto& t:stand) if (std::hypot(t.at.x-p.x,t.at.y-p.y)<t.clear-4) return true; return std::hypot(kPiece/2-p.x,kPiece/2-p.y)<hallOf(rank).radius+6; };
     for (std::size_t i=0;i<houses().size();++i) { const auto& h=houses()[i]; const auto& lot=all[i]; const std::size_t n=h.corner.size(); const auto q=[&](unsigned k) { return chance(i*131+unsigned(rank*16+own),k); }; const bool free=lot.use==kOpen; const double what=lot.use==kBlind ? 8/16. : lot.use==kSeats ? 7/16. : 2/16.; const auto here=matAt(worthAt(h.at.x,h.at.y,rank)); const double deep=(here.each-here.court)/2*(.8+.9*q(7)*q(7)), base=roofAt(h.at.x,h.at.y,rank), H=lot.high;
         const auto high=[&](V p) { return lot.use==kLived ? H*roofAt(p.x,p.y,rank)/base : H; };
         // Every time built with what it had: at first fired clay and raw concrete, then paler, at last white and glass.
@@ -132,14 +139,14 @@ inline void clothe(Mesh& m, const Tint& c, int rank, int own, int detail) {
 
 /// The hall that the model came to (tall::hall): a shell bent like a net that hangs, upside down, on a wall with as many doors as let everybody out in time.
 inline Form grownHall(const Tint& c, int rank) {
-    Form f; const auto h=grown::kHalls[rank]; for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; const bool fine=!far; const V at{}; const Colour wall=tone(c.stone,.3), roof=tone(times(c.stone,1.04),.35); const int n=fine ? 120 : 28, rings=fine ? 16 : 6; const double R=h.radius; m.lit(.8,0,0,.3);
+    Form f; const auto h=hallOf(rank); for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; const bool fine=!far; const V at{}; const Colour wall=tone(c.stone,.3), roof=tone(times(c.stone,1.04),.35); const int n=fine ? 120 : 28, rings=fine ? 16 : 6; const double R=h.radius; m.lit(.8,0,0,.3);
         rise(m,at,ellipse(R,R),n,{{1,-20},{1,h.foot}},wall,kStack,false); rise(m,at,ellipse(R,R),n,{{1,h.foot-.8},{1.03,h.foot-.7},{1.03,h.foot+.5},{1,h.foot+.6}},tone(c.dark,.5),kTop,false);
         m.lit(1,0,0,.3); std::uint32_t first=0; for (int j=0;j<=rings;++j) for (int i=0;i<=n;++i) { const double r=R*(1-double(j)/rings), a=2*kPi*i/n; const V N=unit(V{2*h.rise*r/(R*R)*std::cos(a),2*h.rise*r/(R*R)*std::sin(a),1}); const auto k=m.point(V{r*std::cos(a),r*std::sin(a),h.foot+h.rise*(1-r*r/(R*R))},N,roof,as(kTop),a*R*.5,r); if (!i && !j) first=k; if (i && j) { const auto w=std::uint32_t(n+1), b=first+std::uint32_t(j)*w+std::uint32_t(i); m.face(b-w-1,b-w,b,b-1); } }
         if (fine) for (int i=0;i<h.doors;++i) { const double a=2*kPi*(i+.5)/h.doors; const V N{std::cos(a),std::sin(a),0}, X{-N.y,N.x,0}, o=at+N*(R+.12); const double z=std::min(h.foot-1.2,3.); m.lit(1,.8,0,.3); m.quad(o-X*1.1,o+X*1.1,o+X*1.1+V{0,0,z},o-X*1.1+V{0,0,z},{1,.74,.42,1},as(kGlow)); }
 // Where the shell is thin it is let open to the day: rings of glass, wider towards the foot; outside a gallery for those who wait, and places for craft all round.
-        for (int k=0;k<(rank ? 3 : 1);++k) { const double r0=R*(.90-.26*k), r1=r0-R*(.045-.01*k); const auto z=[&](double r) { return h.foot+h.rise*(1-r*r/(R*R))+.25; }; m.lit(1,0,0,.3); for (int i=0;i<=n;++i) { const double a=2*kPi*i/n; const V d{std::cos(a),std::sin(a),0}, N=unit(V{d.x*2*h.rise*r0/(R*R),d.y*2*h.rise*r0/(R*R),1}); const auto o=m.point(d*r0+V{0,0,z(r0)},N,tone({1,.80,.52},.5),as(kBand),a*r0,0); m.point(d*r1+V{0,0,z(r1)},N,tone({1,.80,.52},.5),as(kBand),a*r0,1); if (i) m.face(o-2,o,o+1,o-1); } }
-        for (int i=0;i<(fine ? 24 : 0);++i) { const double a=2*kPi*i/24; for (int k=0;k<(rank ? 5 : 3);++k) { const double r0=R*(1-k*.17), r1=R*(1-(k+1)*.17); const auto z=[&](double r) { return h.foot+h.rise*(1-r*r/(R*R)); }; const V d{std::cos(a),std::sin(a),0}, T{-d.y,d.x,0}; const double w=R*.012; m.quad(d*r0-T*w+V{0,0,z(r0)+.9},d*r0+T*w+V{0,0,z(r0)+.9},d*r1+T*w+V{0,0,z(r1)+.9},d*r1-T*w+V{0,0,z(r1)+.9},tone(times(c.stone,.8),.3),as(kTop)); } }
-        const int berths=rank>1 ? 36 : rank ? 16 : 8; for (int i=0;i<berths;++i) { const double a=2*kPi*(i+.5)/berths; place(m,V{std::cos(a)*(R+11),std::sin(a)*(R+11),3.4+(i%2)*4.},kDeckR,c,unsigned(i+300),fine,3); } m.settle(); }
+        for (int k=0;k<(rank==1 || rank==2 ? 3 : 1);++k) { const double r0=R*(.90-.26*k), r1=r0-R*(.045-.01*k); const auto z=[&](double r) { return h.foot+h.rise*(1-r*r/(R*R))+.25; }; m.lit(1,0,0,.3); for (int i=0;i<=n;++i) { const double a=2*kPi*i/n; const V d{std::cos(a),std::sin(a),0}, N=unit(V{d.x*2*h.rise*r0/(R*R),d.y*2*h.rise*r0/(R*R),1}); const auto o=m.point(d*r0+V{0,0,z(r0)},N,tone({1,.80,.52},.5),as(kBand),a*r0,0); m.point(d*r1+V{0,0,z(r1)},N,tone({1,.80,.52},.5),as(kBand),a*r0,1); if (i) m.face(o-2,o,o+1,o-1); } }
+        for (int i=0;i<(fine ? 24 : 0);++i) { const double a=2*kPi*i/24; for (int k=0;k<(rank==1 || rank==2 ? 5 : 3);++k) { const double r0=R*(1-k*.17), r1=R*(1-(k+1)*.17); const auto z=[&](double r) { return h.foot+h.rise*(1-r*r/(R*R)); }; const V d{std::cos(a),std::sin(a),0}, T{-d.y,d.x,0}; const double w=R*.012; m.quad(d*r0-T*w+V{0,0,z(r0)+.9},d*r0+T*w+V{0,0,z(r0)+.9},d*r1+T*w+V{0,0,z(r1)+.9},d*r1-T*w+V{0,0,z(r1)+.9},tone(times(c.stone,.8),.3),as(kTop)); } }
+        const int berths=rank==2 ? 36 : rank==1 ? 16 : 8; for (int i=0;i<berths;++i) { const double a=2*kPi*(i+.5)/berths; place(m,V{std::cos(a)*(R+11),std::sin(a)*(R+11),3.4+(i%2)*4.},kDeckR,c,unsigned(i+300),fine,3); } m.settle(); }
     f.high=h.foot+h.rise; f.until=700; f.roots=false; return f;
 }
 
@@ -181,7 +188,7 @@ inline Form grownWay(const Tint& c) {
 }
 inline Form grownPiece(const Tint& c, int rank, int own) { Form f; for (int far=0;far<3;++far) { Mesh& m=far>1 ? f.remote : far ? f.far : f.near; clothe(m,c,rank,own,far); m.settle(); } f.high=80; f.until=kPlainFrom; f.rough=2.4; f.roots=false; return f; }
 inline Form grownCoarse(const Tint& c, int rank) {
-    Form f; Mesh one[2]; clothe(one[0],c,rank,0,2); clothe(one[1],c,rank,1,2); one[0].settle(); one[1].settle(); Mesh& m=f.near; for (int b=0;b<2;++b) for (int a=0;a<2;++a) { const Mesh& o=one[(a+b)&1]; const int t=turnOf(a,b); const V at{(a-.5)*kPiece,(b-.5)*kPiece,0}; const auto from=std::uint32_t(m.points.size()); for (std::size_t i=0;i<o.points.size();++i) { auto p=o.points[i]; const V q=turned({p.x,p.y,p.z},t)+at; const int x=p.n[0], y=p.n[1]; p.x=float(q.x); p.y=float(q.y); p.n[0]=std::uint8_t(t==1 ? 255-y : t==2 ? 255-x : t==3 ? y : x); p.n[1]=std::uint8_t(t==1 ? x : t==2 ? 255-y : t==3 ? 255-x : y); m.points.push_back(p); m.light.push_back(o.light[i]); } for (auto i:o.index) m.index.push_back(from+i); }
+    Form f; Mesh one[2]; clothe(one[0],c,rank,0,2); clothe(one[1],c,rank,kOwns[rank]>1,2); one[0].settle(); one[1].settle(); Mesh& m=f.near; for (int b=0;b<2;++b) for (int a=0;a<2;++a) { const Mesh& o=one[(a+b)&1]; const int t=turnOf(a,b); const V at{(a-.5)*kPiece,(b-.5)*kPiece,0}; const auto from=std::uint32_t(m.points.size()); for (std::size_t i=0;i<o.points.size();++i) { auto p=o.points[i]; const V q=turned({p.x,p.y,p.z},t)+at; const int x=p.n[0], y=p.n[1]; p.x=float(q.x); p.y=float(q.y); p.n[0]=std::uint8_t(t==1 ? 255-y : t==2 ? 255-x : t==3 ? y : x); p.n[1]=std::uint8_t(t==1 ? x : t==2 ? 255-y : t==3 ? 255-x : y); m.points.push_back(p); m.light.push_back(o.light[i]); } for (auto i:o.index) m.index.push_back(from+i); }
     m.settle(); f.high=80; f.until=1e9; f.roots=false; return f;
 }
 /// kind 0 a piece, 1 a coarse one, 2 a hall, 3 a tower (own: which of risen()), 4 a way across, 5 those who fly. What hangs on a tower is told by fixtures(): it would be a hundred thousand things.
