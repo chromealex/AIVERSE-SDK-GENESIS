@@ -167,7 +167,7 @@ namespace aiverse::genesis::creature {
 namespace detail {
 struct Node { V at; double wide=.1, deep=.1; int bone=0; };
 /// A run of nodes with a skin of its own round it.
-struct Chain { std::vector<Node> nodes; bool spine=false; int foot=-1; double join=0; bool bare=false; int of=-1; };       // join: metres over which it melts into the others; bare: only a swelling of the others' skin; of: of the skin of that limb alone
+struct Chain { std::vector<Node> nodes; bool spine=false; int foot=-1; double join=0; bool bare=false; int of=-1; bool blunt=false; };       // blunt: ends wide, as a palm does before its fingers; join: metres over which it melts into the others; bare: only a swelling of the others' skin; of: of the skin of that limb alone
 struct Leg { int a=-1, b=-1, c=-1, foot=-1; double phase=0, thick=0; V ahead{0,0,1}; int limb=0; };
 struct Wing { int side=1, bones[3]{}; V root, tip; double chord=.3, phase=0; };
 constexpr int kEar=50;      // kind of a thin sheet that is an ear; its limb is -2
@@ -623,7 +623,7 @@ struct Maker {
         V side{1,0,0}; double metres=0, round=0; V was;
         // A leg keeps its last rows for the foot: ankle, heel, ball and tip. Spread evenly they may miss it, and the leg ends in a spike beside its toes.
         const bool shod=stands(c), close=shod && rows>=kFootRows; const auto passed=[&](double t) { return way[std::size_t(std::clamp(int(std::lround(t/last*fine)),0,fine))]; }; const int ends=close ? 6 : rows<7 ? 2 : 3; const double step=close ? .5 : 1; const bool sparse=shod && (way.back()-passed(last-ends*step))*(rows-1)<ends*(way.back()-from);      // a leg that is hardly more than its foot has rows enough there
-        const auto spread=[&](int i) { if (!sparse) return mix(from,way.back(),double(i)/(rows-1)); const int left=rows-1-i; return left<=ends ? passed(last-left*step) : mix(from,passed(last-ends*step),double(i)/(rows-1-ends)); };
+        const auto spread=[&](int i) { if (h.blunt && rows>=8) { constexpr double back[]{0,.05,.40}; const int left=rows-1-i; return left<3 ? passed(last-back[left]) : mix(from,passed(last-.95),double(i)/(rows-4)); } if (!sparse) return mix(from,way.back(),double(i)/(rows-1)); const int left=rows-1-i; return left<=ends ? passed(last-left*step) : mix(from,passed(last-ends*step),double(i)/(rows-1-ends)); };
         // The nose: the last rows of the trunk go round its end as over a ball. One point in front of the last ring would be a cone with flat sides. A small head on a long neck gets rows from the body.
         const bool plain=g.cover==Cover::chitin || g.head==Head::trunk; const double dense=plain ? 0 : 1.6*std::clamp(g.neck/std::max(g.skull,1e-9)-2,0.,1.); const int cap=c ? 0 : std::clamp(rows/(plain ? 24 : 14),2,7), trunk_=rows-1-cap; double wEnd, dEnd; catmull(n,last,wEnd,dEnd); const double nose=(wEnd+dEnd)*.5*kPi*.5;
         std::vector<V> before(std::size_t(cols)+1);      // of the last ring: in the bend of a throat the next one may not fall behind it, or the skin folds inside out
