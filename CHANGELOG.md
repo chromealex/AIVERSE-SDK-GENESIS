@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- What a people can do in a year goes by the strength of its body in every choice, not only in the field (`choice::Folk::strong`): costs stay in years of our hands, what they earn, spare and gain from a watt is theirs. Nothing changes for the Earth.
 - Histories know of minds in many bodies ([docs/other-minds.md](docs/other-minds.md)): illness and war kill bodies, and `kindred::lost` says how many minds die with them, fewer in a pack, more in a pair; food and load are of all bodies, growth is of one; those who stand rooted go to no war and spread by seed (`sown`).
 - The history of a people is of those a visitor sees, and is that visitor's own (`src/Kinfolk.h`, `examples/world/NationLand.h`, `examples/site/works.js`): weight, food, life and growth of the bodies go into it, it is reckoned in the background and kept in the browser. Planets with one people for all keep the history they had. Of those who live on the sea floor the page says that no cities are reckoned yet.
 - Thinking peoples ([docs/peoples.md](docs/peoples.md)): who lives on a planet with beasts is reckoned from its numbers and from the lives of the forebears, with the reason for every trait in eight languages; some stand as we do (`src/Upright.h`), most do not (`src/Minds.h`). The planet is one for all, its people are each visitor's own and the same at every visit (`src/Own.h`, `examples/site/own.js`). Four of a people: two grown ones, an elder and a child.
