@@ -80,7 +80,7 @@ public:
     }
     void wants(std::vector<Want>& out) override { out.insert(out.end(),missing_.begin(),missing_.end()); }
     int ahead(gfx::Device& dev, const Frame& f, std::vector<Want>& out) override {
-        if (f.altitude>60 || f.altitude<-1 || models_.empty() || (f.body!=body_ && now_-last_<1)) return 0;
+        if (f.altitude>60 || f.altitude<-1 || models_.empty() || (f.body!=body_ && f.seconds-last_<1)) return 0;
         if (f.body!=body_) { clear(); body_=f.body; } now_=last_=f.seconds; if (!lists(dev,true)) return 0;
         const Vec up=normalize(f.eye); const int level=Meadow::level(f.radius); double a, b; const int face=planet::faceOf(up,a,b); const double k=std::ldexp(1.0,level), side=f.radius*planet::kPi/2/k; const int cx=int((a+1)/2*k), cy=int((b+1)/2*k), reach=int(far_/side)+1; int all=0;
         for (int j=-reach;j<=reach;++j) for (int i=-reach;i<=reach;++i) {

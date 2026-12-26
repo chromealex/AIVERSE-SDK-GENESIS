@@ -2553,7 +2553,7 @@ public:
     /// The picture from a spot of a body, and the four planes at its sides: the camera stands in the middle and looks along -z.
     Frame sight(int i, const Spot& to, double seconds, float3 (&sides)[4]) {
         const auto a=worlds.anchor(i); double lie=0; ground.height(i,normalize(to.direction),a.radius,lie); if (extra[std::size_t(i)].sea) lie=std::max(lie,0.);
-        const auto [eye_,look_]=course.over(a,to,lie); Frame f=views[std::size_t(i)].frame; f.body=i; f.radius=a.radius; f.eye=eye_; f.turn[0]=look_.x; f.turn[1]=look_.y; f.turn[2]=look_.z; f.altitude=length(eye_)-a.radius-lie;
+        const auto [eye_,look_]=course.over(a,to,lie); Frame f=views[std::size_t(i)].frame; f.body=i; f.radius=a.radius; f.pixels*=length(f.eye)/std::max(length(eye_),1.); f.eye=eye_; f.turn[0]=look_.x; f.turn[1]=look_.y; f.turn[2]=look_.z; f.altitude=length(eye_)-a.radius-lie;
         const float th=std::tan(camera.fovY*.5f), wide=th*float(f.width)/float(f.height); const float3 ahead{0,0,-1};
         sides[0]=normalize(float3{1,0,0}+ahead*wide); sides[1]=normalize(float3{-1,0,0}+ahead*wide); sides[2]=normalize(float3{0,1,0}+ahead*th); sides[3]=normalize(float3{0,-1,0}+ahead*th);
         f.camera=camera; f.camera.setPose({0,0,0},{0,0,0,1}); f.seconds=seconds; return f;
