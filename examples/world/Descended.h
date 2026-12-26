@@ -55,6 +55,7 @@ inline Lineage lineage(const B::Input& in, bool folk=false) {
     return o;
 }
 
+/// clad: they sew clothes, which are others in another year of theirs (dressed() of world.js).
 /// {"grounds":{...},"kinds":[...]} as table() of Made.h. A kind stands where its place is: in its belt of warmth, on its land, among its plants.
 inline std::string table(const std::string& id, const Lineage& l) {
     std::string grounds, kinds; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.5g",v); return std::string(t); }; const double T=double(l.in.planet.env.temperature_C);
@@ -64,15 +65,19 @@ inline std::string table(const std::string& id, const Lineage& l) {
         const double from=p.belt==0 ? T+2.5 : p.belt==1 ? T-12.5 : -200, to=p.belt==0 ? 200 : p.belt==1 ? T+2.5 : T-12.5;
         grounds+=comma+"\""+ground+"\":{\"trees\":["+(woods ? "0.25,1" : "0,0.6")+"],\"ice\":[0,"+(p.belt==2 ? "1" : "0.6")+"],\"grass\":["+(bare ? "0,0.4" : woods || shore ? "0,1" : "0.15,1")+"],\"warm\":["+num(from)+","+num(to)+"],\"high\":["+(l.in.planet.env.ocean_permille>20 ? "-500" : "-12000")+","+(shore ? "60" : "6000")+"]}";
         kinds+=comma+"{\"file\":\"gen:"+id+":"+n+"\",\"made\":true,\"name\":\""+k.name+"\",\"line\":\""+k.line+"\",\"ground\":\""+ground+"\",\"herd\":["+std::to_string(k.least)+","+std::to_string(k.most)+"],\"share\":"+num(k.hunts ? .3 : 1)+",\"speed\":"+num(k.speed)+",\"length\":"+num(k.body.length)+",\"tall\":"+num(k.body.height)+",\"massKg\":"+num(k.body.mass)+",\"rank\":"+std::to_string(k.rank);
-        if (p.land>0) { const double west=-180+120*(p.land-1); kinds+=",\"lands\":[[-90,90,"+num(west)+","+num(west+120)+"]]"; } if (k.flies) kinds+=",\"fly\":[8,60]"; if (k.hunts) kinds+=",\"hunts\":true"; if (!k.selves.empty()) kinds+=",\"selves\":\""+k.selves+"\""; kinds+="}"; }
+        if (p.land>0) { const double west=-180+120*(p.land-1); kinds+=",\"lands\":[[-90,90,"+num(west)+","+num(west+120)+"]]"; } if (!k.selves.empty()) kinds+=",\"selves\":\""+k.selves+"\""; if (k.folk) kinds+=",\"clad\":true"; if (k.flies) kinds+=",\"fly\":[8,60]"; if (k.hunts) kinds+=",\"hunts\":true"; kinds+="}"; }
     return "{\"grounds\":{"+grounds+"},\"kinds\":["+kinds+"]}";
 }
 /// What the people of the tree have on, sewn to the measures of the body it grew: where weather, coat and work ask for cloth (src/Fitting.h), else belts and bags.
 inline aiverse::genesis::attire::Outfit outfit(const Lineage& l, const Lineage::Kind& k, const aiverse::genesis::fitting::Fit& fit) {
-    const auto land=B::landOf(l.in,aiverse::genesis::upright::look(l.in.planet,1,l.in.starK,l.in.ageGyr,l.in.airKg)); return aiverse::genesis::fitting::outfit(aiverse::genesis::fitting::wearer(fit,k.body,k.hands,aiverse::genesis::own::seed(l.in.seed,l.in.who),land.gravityG),land); }
+    auto land=B::landOf(l.in,aiverse::genesis::upright::look(l.in.planet,1,l.in.starK,l.in.ageGyr,l.in.airKg)); auto who=aiverse::genesis::fitting::wearer(fit,k.body,k.hands,aiverse::genesis::own::seed(l.in.seed,l.in.who),land.gravityG);
+    if (D::wet(k.place.realm)) { land.meanC=k.place.C; land.dim=std::clamp(-.25*std::log10(std::max(k.place.light,1e-9))-.5,0.,1.); who.bed=k.place.realm==aiverse::genesis::soma::Realm::bed; }      // in the water of its own place; an eye of a beast still sees by a millionth of an Earth noon
+    return aiverse::genesis::fitting::outfit(who,land); }
+/// The grown body, and on whoever sews what it has sewn; skin: how many sheets of every copy are the body itself.
+inline G::Made clad(const Lineage& l, const Lineage::Kind& k, const G::Form& form, int size, std::vector<std::size_t>* skin=nullptr) {
+    auto m=G::make(form,size<=512 ? 1 : 1.5); if (skin) for (const auto& c:m.body.copies) skin->push_back(c.size()); if (!k.folk) return m; const auto fit=aiverse::genesis::fitting::take(form); aiverse::genesis::fitting::dress(m,form,fit,outfit(l,k,fit).clothes,double(l.in.planet.env.gravity_mg)/1000); return m; }
 inline Whole whole(const Lineage& l, int i, int size) {
     const auto& k=l.kinds.at(std::size_t(i)); if (!k.folk) return grown(k.body,l.world,size);
-    const auto form=G::form(k.body,l.world); Whole o; auto m=G::make(form,size<=512 ? 1 : 1.5); const auto fit=aiverse::genesis::fitting::take(form); aiverse::genesis::fitting::dress(m,form,fit,outfit(l,k,fit).clothes,double(l.in.planet.env.gravity_mg)/1000);
-    o.skin=G::paint(m,form,size); o.glb=C::glb(m.body); return o; }
+    const auto form=G::form(k.body,l.world); Whole o; auto m=clad(l,k,form,size); o.skin=G::paint(m,form,size); o.glb=C::glb(m.body); return o; }
 
 } // namespace genesis::world::made

@@ -223,17 +223,18 @@ public:
 
     // ---- what the page and the hand ask for
     /// Stand over a body at once, for the first frame and for links.
-    void start(const Worlds& w, int body, std::optional<Spot> at={}) { among_=-1;
+    /// exact: the spot is one of a way that somebody else leads, frame by frame: it is taken as it is told. Otherwise a place about as far off as the whole body is seen from becomes just that view, looked at straight down.
+    void start(const Worlds& w, int body, std::optional<Spot> at={}, bool exact=false) { among_=-1;
         on_=body; trip_={}; led_={}; glide_={}; stop(); free_=near_=by_=false; aside_={}; gaze_=0; gap_=margin_=1; keep_=1e30; shift_=-1; ground_=sink_=0; fresh_=true;
         const Anchor b=w.anchor(body); far_=overview(b);
-        if(at && at->distance>0) { spot_=*at; spot_.distance=std::max(at->distance,b.closest); overview_=at->whole || atOverview(); if(overview_) spot_.distance=far_; spot_.whole=false; placed_=true; }
+        if(at && at->distance>0) { spot_=*at; spot_.distance=std::max(at->distance,b.closest); overview_=at->whole || (!exact && atOverview()); if(overview_) spot_.distance=far_; spot_.whole=false; placed_=true; }
         else { spot_=meeting(w,body,b); overview_=true; }
         if(overview_) { spot_.tilt=0; spot_.heading=0; }
     }
     /// The camera of a film between two bodies: where it is when the share `k` of the way from one spot to the other is behind. The same k gives the same picture, so the film can be wound, and both spots may move
     /// meanwhile: at the ends it is just the camera that stands there. Straight across, never by way of the whole Galaxy, unless one of the spots is that far out itself.
     void between(const Worlds& w, int from, const Spot& a, int to, const Spot& b, double k) {
-        k=course::clamp(k,0,1); start(w,k<.5 ? from : to,k<.5 ? a : b); if(k<=0 || k>=1 || from==to) return;
+        k=course::clamp(k,0,1); start(w,k<.5 ? from : to,k<.5 ? a : b,true); if(k<=0 || k>=1 || from==to) return;
         led_={true,from,to,a,b,k}; trip_.on=true; trip_.from=from; trip_.to=to; trip_.path.length=1; trip_.s=k; lead(w);
     }
     /// Another camera hands over: the eye from the centre of the body and its axes, both in the axes of the body. The picture goes on from there;
