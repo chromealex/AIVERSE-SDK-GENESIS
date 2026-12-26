@@ -51,6 +51,15 @@ int main() {
     {   Tempo t; t.aim(38,3); double now=1000; run(t,now,20,60,[](double) { return 3.; },1,[](int) { return 60.; }); check(t.scale()==1,"a page that works does not cost pixels"); }
     {   Tempo t; t.aim(38,3); double now=1000; run(t,now,20,60,[](double) { return 400.; }); check(t.scale()==Tempo::kSteps[3] && t.effort()<.6,"a hopeless card: least pixels, least marches"); }
     {   Tempo t; t.aim(38,3); double now=1000; run(t,now,10,60,[](double) { return 90.; }); const double was=t.scale(); t.rest(true); check(was<1 && t.scale()==1,"a still picture is drawn in full"); check(t.share()==was,"but what depends on the card does not change with every rest"); run(t,now,1,60,[](double) { return 90.; }); t.rest(false); check(t.scale()==was,"and its slow frames change nothing"); }
+    // What loads is not a slow card: a quick one loses nothing for six seconds of it, and what a longer load takes comes back at once. A slow one gets its thirty a second all the same, and does not go to and fro with every load.
+    for (const bool safari:{false,true}) {
+        const auto work=[](int) { return 2.; };
+        {   Tempo t; double now=1000; run(t,now,5,60,[](double) { return 5.; },1,work,safari); t.loading(true); const auto s=run(t,now,6,60,[](double) { return 60.; },1,work,safari); check(!s.changes && !t.thrift(),"six seconds of loading cost a quick card nothing");
+            run(t,now,24,60,[](double) { return 120.; },1,work,safari); check(t.scale()<1,"a long one may take pixels"); t.loading(false); run(t,now,4,60,[](double) { return 5.; },1,work,safari); check(t.scale()==1 && !t.thrift(),"and gives them back in four seconds"); }
+        {   Tempo t; double now=1000; t.loading(true); run(t,now,20,60,[](double) { return 70.; },1,work,safari); check(t.scale()<1,"a slow card is helped while it loads"); int n=0; for (int i=0;i<10;++i) { t.loading(i%2); n+=run(t,now,10,60,[](double) { return 70.; },1,work,safari).changes; } check(t.scale()<1 && n<=4,"and is tried once, not after every load"); }
+    }
+    {   Tempo t; double now=1000; run(t,now,15,30,[](double) { return 120.; }); check(t.scale()<1,"slow on a screen of 30 Hz"); run(t,now,2400,30,[](double) { return 5.; }); check(t.scale()==1,"gets its pixels back there as well"); }
+    {   Tempo t; double now=1000; run(t,now,15,60,[](double) { return 90.; }); const int was=t.thrift(); for (int i=0;i<40;++i) { t.rest(true); run(t,now,2,60,[](double) { return 5.; }); t.rest(false); run(t,now,3,60,[](double) { return 5.; }); } check(was>0 && t.scale()==1,"short turns of the eye bring them back too"); }
     for (double hz:{60.,90.,120.}) for (double cost:{3.,20.,26.,36.,60.,90.}) {
         Tempo t; t.aim(38,3); double now=1000; run(t,now,30,hz,[&](double) { return cost; }); const auto s=run(t,now,60,hz,[&](double) { return cost; });
         std::printf("phone %.0f Hz, %.0f ms: scale %.3f, %.1f a second, %d of %d uneven\n",hz,cost,t.scale(),s.frames/60.,s.rough,s.frames);

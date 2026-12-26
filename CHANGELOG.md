@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: loading no longer costs a quick computer its picture (`Tempo::loading`): slow frames while programs are built and pieces come count for less, and what they took comes back when all is there, not a step every eight seconds. It also comes back on a screen of 30 Hz and to whoever only looks about in short turns.
 - World viewer: the ground keeps its single grains nearer than a metre and a half also on a computer whose card is behind (`Macro::spared`). At the last step of `Tempo::thrift()` they were all left out, and a centimetre from the ground the picture was a smear. `tools/bench/macro_near.mjs` and `world_macro_texts` watch over it.
 - The engine of the cards (`examples/stage`) builds its programs behind the page, and the portraits of who lives on a planet keep it for three minutes: on Windows without a card each planet with animals stopped the page for 12 to 36 s.
 - Doors and windows of the houses a people comes to: a lip round every gap and, by the stuff the model closes it with, a curtain in folds, a skin on ribs or scales that turn in from the rim (`examples/world/AbodeGaps.h`).
