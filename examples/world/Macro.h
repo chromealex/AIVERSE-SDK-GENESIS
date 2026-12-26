@@ -332,7 +332,7 @@ float mcHash(ivec2 c,uint k){ return float(mcRoll(c,k)>>8)*(2./16777215.)-1.; }
 float mcHash(ivec2 c,uint k){ return macroHash(k,c,0u); }
 #endif
 float mcNoise(ivec2 b,vec2 p,float size,uint k){ int m=int(8./size+.5); vec2 q=p/size,c=floor(q),f=q-c; f=f*f*(3.-2.*f); ivec2 a=b*m+ivec2(c); return mix(mix(mcHash(a,k),mcHash(a+ivec2(1,0),k),f.x),mix(mcHash(a+ivec2(0,1),k),mcHash(a+ivec2(1,1),k),f.x),f.y); }
-)glsl"+"#ifdef MC_GRAINS\n"+kLeafGlsl+kLitterGlsl+"#if MC_LEAN==0\n"+kSwardGlsl+"#endif\n#endif\n"+R"glsl(
+)glsl"+"#ifdef MC_GRAINS\n"+kLeafGlsl+kLitterGlsl+"#if MC_LEAN==0\n"+kSwardGlsl+"#else\nconst float mcSwardLit=1.; const bool mcSoil=false;      // a weak device has no single blades\n#endif\n#endif\n"+R"glsl(
 // One copy of a sheet round a corner of the lattice, turned and shifted by the corner's own number; seen from above it is what was photographed, not its
 // mirror image, so the stones of Lying.h stand on their own pictures: it casts the same dice. Loose ground only turns a little: one wind laid its ripples. fit: metres of the chart to metres of the ground.
 vec2 mcUp=vec2(0.);    // the upright of the place on the plane in hand; none on level ground
@@ -471,11 +471,12 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
   MC_P vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0);
   // The second one is worked out where the blend below can come to it at all: the heights of the two differ by one at most, and from afar they do not count.
   float reach=.1143+.3214*(1.-smoothstep(.02,.2,px)); bool two=MC_LEAN==0&&mcThrift.z>0&&j>=0&&wj*(1.+reach)>wi*(1.-reach);
+  bool sward=false; float mat_=0.;
 #if MC_LEAN
   { MC_P vec4 f,v; mcUp=planes.x>.5?vec2(dot(T3,T1),dot(T3,T2)):vec2(dot(T3,planes.y>.5?A[0]:A[1]),dot(T3,A[2])); if(planes.x>.5) mcCoat(3,i,b.xy,at.xy,fit,gx.xy,gy.xy,1.,f,v); else if(planes.y>.5) mcCoat(3,i,b.xz,at.xz,mat2(1.),gx.xz,gy.xz,1.,f,v); else mcCoat(3,i,b.yz,at.yz,mat2(1.),gx.yz,gy.yz,1.,f,v);
     F=f; L=v; N1=(planes.z>.5?A[1]:planes.y>.5?A[0]:T1)*f.x+(planes.x>.5?T2:A[2])*f.y; }
 #else
-  bool sward=false; float mat_=0.; vec2 lean_=vec2(0),sunny_=vec2(0);
+  vec2 lean_=vec2(0),sunny_=vec2(0);
 #ifdef MC_GRAINS
   // The mat of a meadow near by, blade by blade (Sward.h), where its picture would show its dots.
   sward=mcSward.x>0.&&(i==4||j==4)&&planes.x>.5&&mcThrift.x>0; if(sward){ mat_=1.-smoothstep(.0008,.0013,px); vec3 N=normalize(side),V=-normalize(d),S=mcMore.yzw; V=V/max(dot(V,N),.45)-N; S=S/max(dot(S,N),.42)-N; lean_=vec2(dot(V,A[0]),dot(V,A[1])); sunny_=vec2(dot(S,A[0]),dot(S,A[1])); }
