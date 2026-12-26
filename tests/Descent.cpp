@@ -11,7 +11,7 @@ using namespace aiverse::genesis;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
 
 namespace {
-constexpr std::uint64_t kGolden=0x928ef2dd550ff9d6ull;
+constexpr std::uint64_t kGolden=0x1f685a0a9f1cf43dull;
 std::uint64_t mark(const descent::Descent& d) { std::uint64_t h=1469598103934665603ull; for (const auto& k:d.living) { for (const auto g:k.genome.g) { h^=std::uint8_t(g); h*=1099511628211ull; } h^=std::uint64_t(k.number); h*=1099511628211ull; h^=std::uint64_t(k.place); h*=1099511628211ull; } return h; }
 
 struct Slope { double n=0, x=0, y=0, xx=0, xy=0; void add(double a, double b) { ++n; x+=a; y+=b; xx+=a*a; xy+=a*b; } double get() const { return (n*xy-x*y)/(n*xx-x*x); } };
@@ -28,7 +28,7 @@ void planets() {
     Slope field, crowd, price; double top=0; int walkers=0, planetsWithLegs=0, crawlers=0, hunters=0; std::set<int> feet;
     for (const int seed:{1,5,7,10}) {      // planets where life has left the sea by then; on others it takes longer
         const bodyplan::Environment e; const auto began=std::chrono::steady_clock::now(); descent::Descent d(descent::world(e),std::uint64_t(seed)); d.run(100000); top=std::max(top,std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count()); CHECK(d.living.size()>=12); int legs=0;
-        for (const auto& k:d.living) { const auto& t=k.trait; const double m=dmath::log(t.kg); CHECK(k.many>=0 && k.many<1e12 && t.needW>0); if (k.worth>-1) { field.add(m,dmath::log(t.needW)); crowd.add(m,dmath::log(std::max(k.many,1e-30))); } hunters+=k.diet[descent::flesh]>.5; if (d.world.places[std::size_t(k.place)].realm!=soma::Realm::ground) continue; crawlers+=!t.stands; if (t.stands) { ++legs; feet.insert(t.feet); price.add(m,dmath::log(t.cost)); } }
+        for (const auto& k:d.living) { const auto& t=k.trait; const double m=dmath::log(t.kg); CHECK(k.many>=0 && k.many<1e12 && t.needW>0 && std::isfinite(k.worth) && std::isfinite(t.best) && std::isfinite(t.run) && std::isfinite(k.hunt)); if (k.worth>-1) { field.add(m,dmath::log(t.needW)); crowd.add(m,dmath::log(std::max(k.many,1e-30))); } hunters+=k.diet[descent::flesh]>.5; if (d.world.places[std::size_t(k.place)].realm!=soma::Realm::ground) continue; crawlers+=!t.stands; if (t.stands) { ++legs; feet.insert(t.feet); price.add(m,dmath::log(t.cost)); } }
         walkers+=legs; planetsWithLegs+=legs>0;
         // One tree: a single first kind, forebears older than their children.
         const auto tree=descent::tree(d,std::uint64_t(seed)); std::map<int,const soma::Kind*> by; for (const auto& k:tree.kinds) by[k.number]=&k; int roots=0; std::size_t alive=0; for (const auto& k:tree.kinds) { alive+=k.alive; if (k.parent<0) { ++roots; continue; } CHECK(by.count(k.parent) && by[k.parent]->number<k.number && by[k.parent]->bornMy<=k.bornMy); embryo::Genome g; CHECK(embryo::read(k.genome,g)); } CHECK(roots==1 && alive==d.living.size());
@@ -46,7 +46,7 @@ void same() {
 
 void gravity() {
     // The same body weighs more on its legs where gravity is stronger.
-    bodyplan::Environment e; descent::Descent d(descent::world(e),1); d.run(100000); auto heavy=d.world; heavy.g*=2; auto small=std::make_unique<embryo::Small>(); int n=0; for (const auto& k:d.living) if (k.trait.stands && !descent::wet(d.world.places[std::size_t(k.place)].realm)) { const embryo::Whole w(k.genome); embryo::grow(k.genome,w,*small); const auto t=descent::judge(heavy,heavy.places[std::size_t(k.place)],*small,w); CHECK(std::fabs(t.load/k.trait.load-2)<1e-6); ++n; } CHECK(n>0); }
+    bodyplan::Environment e; auto small=std::make_unique<embryo::Small>(); int n=0; for (int seed=1;seed<=6 && !n;++seed) { descent::Descent d(descent::world(e),std::uint64_t(seed)); d.run(100000); auto heavy=d.world; heavy.g*=2; for (const auto& k:d.living) if (k.trait.stands && !descent::wet(d.world.places[std::size_t(k.place)].realm)) { const embryo::Whole w(k.genome); embryo::grow(k.genome,w,*small); const auto t=descent::judge(heavy,heavy.places[std::size_t(k.place)],*small,w); CHECK(std::fabs(t.load/k.trait.load-2)<1e-6); ++n; } } CHECK(n>0); }      // not every planet has somebody on legs: the first of six that has
 }
 
 void crowns() {

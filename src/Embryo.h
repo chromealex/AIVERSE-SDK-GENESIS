@@ -174,8 +174,9 @@ inline Ball ball(const Small& o, const Limb& l) { Ball b; const V p=o.bits[std::
 
 inline double denseHard(double mineral) { return 1200+1250*mineral; }       // kg/m3: cuticle and gristle 1200, bone of .67 about 2040
 inline constexpr double kMuscleKg=1060, kFatKg=920, kFleshKg=1050;
-/// Thickness of a membrane that size: a bat's wing .05 to .1 mm at some cm; it must not tear.
-inline double sheetThick(double size) { return 2e-5+1e-3*size; }
+/// Thickness of a membrane that size, m: living skin has two layers of cells and blood between them, a bat's wing .05 to .1 mm at some cm. A wing of chitin is dead and dry when it is spread: 2.4 ug on 2.9 mm2 in a fruit fly
+/// with wings of 3 mm (Sun & Tang 2002), up to 36 mg on wings of 77 mm, which is a three- to four-thousandth part of its length in both.
+inline double sheetThick(double size, bool chitin) { return chitin ? 4e-4*size : 2e-5+1e-3*size; }
 
 /// Grows a body straight in memory: no strings, no allocation.
 inline void grow(const Genome& genome, const Whole& w, Small& o) {
@@ -246,7 +247,7 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
     const double k=power(w.kg/unit,1./3); o.kg=0; o.L=k; o.low=1e18; o.high=-1e18; o.wide=0; o.area=0; o.sheets=0; o.centre={}; double ends=0;
     for (int i=0;i<o.n;++i) {
         auto& b=o.bits[std::size_t(i)]; b.a=b.a*k; b.b=b.b*k; b.L*=k; b.w*=k; b.h*=k; b.sheet*=k; const double v=kPi*b.w*b.h*b.L; b.hardKg=v*b.q*denseHard(b.mineral); b.muscleKg=v*b.muscle*kMuscleKg; b.fatKg=v*b.fat*kFatKg;
-        b.kg=b.hardKg+b.muscleKg+b.fatKg+v*(1-b.q-b.muscle-b.fat)*kFleshKg+b.sheet*b.L*sheetThick(b.L+b.sheet)*kFleshKg; o.kg+=b.kg; o.centre=o.centre+(b.a+b.b)*(.5*b.kg); o.area+=2*kPi*mean(b.w,b.h)*b.L+2*b.sheet*b.L; o.sheets+=b.sheet*b.L; if (i<S) { const double end=kPi*b.w*b.h; o.area+=i ? std::fabs(end-ends) : end; ends=end; if (i==S-1) o.area+=end; }
+        b.kg=b.hardKg+b.muscleKg+b.fatKg+v*(1-b.q-b.muscle-b.fat)*kFleshKg+b.sheet*b.L*sheetThick(b.L+b.sheet,w.chitin)*kFleshKg; o.kg+=b.kg; o.centre=o.centre+(b.a+b.b)*(.5*b.kg); o.area+=2*kPi*mean(b.w,b.h)*b.L+2*b.sheet*b.L; o.sheets+=b.sheet*b.L; if (i<S) { const double end=kPi*b.w*b.h; o.area+=i ? std::fabs(end-ends) : end; ends=end; if (i==S-1) o.area+=end; }
         const double r=std::sqrt(b.side.y*b.side.y*b.w*b.w+b.up.y*b.up.y*b.h*b.h), rx=std::sqrt(b.side.x*b.side.x*b.w*b.w+b.up.x*b.up.x*b.h*b.h); o.low=std::min(o.low,std::min(b.a.y,b.b.y)-r); o.high=std::max(o.high,std::max(b.a.y,b.b.y)+r); o.wide=std::max(o.wide,2*(std::max(std::fabs(b.a.x),std::fabs(b.b.x))+rx)); }
     o.centre=o.centre*(1/o.kg); for (int i=0;i<o.limbCount;++i) o.limbs[std::size_t(i)].length*=k;
     for (int i=0;i<o.eyeCount;++i) { auto& e=o.eyes[std::size_t(i)]; const auto& b=o.bits[std::size_t(e.row)]; e.radius=w.eye*.45*std::min(b.w,b.h); }
