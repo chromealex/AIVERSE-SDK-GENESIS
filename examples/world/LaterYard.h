@@ -9,6 +9,7 @@
 #include "DwellBody.h"
 #include "LaterWorks.h"
 #include "../../src/LaterProof.h"
+#include "../../src/LaterRide.h"
 #include "../../src/LaterTale.h"
 #include <algorithm>
 #include <type_traits>
@@ -17,7 +18,7 @@ namespace genesis::world::later_yard {
 using namespace aiverse::genesis;
 /// A town of one age, as plain numbers: whoever reckons a building needs nothing else, neither the planet nor the years. from: when it begins; each, edge: what amid() came to.
 /// grown: it began because they plant walls. body, time, light, craft: what Burden.h asks for besides.
-struct Age { double from=0, engines=0, grown=0, each=0, edge=0; shelter::Body body; shelter::Time time; double light=1; burden::Craft craft; std::uint64_t luck=0; later::Folk folk; hollows::Habit habit; }; static_assert(std::is_trivially_copyable_v<Age>);
+struct Age { double from=0, engines=0, grown=0, each=0, edge=0; shelter::Body body; shelter::Time time; double light=1; burden::Craft craft; std::uint64_t luck=0; later::Folk folk; hollows::Habit habit; ride::Place rides; }; static_assert(std::is_trivially_copyable_v<Age>);
 inline later::Site town(const Age& a) { auto s=later::site(a.folk,a.habit); s.eachM2=a.each; s.edge=a.edge; later::spread(s); s.rent=1.2*s.edge+s.wayHours; s.landHours=.03*s.edge+s.landMid; return s; }      // the last words of later::amid()
 
 class Yard {
@@ -40,7 +41,7 @@ public:
         if (n==4) { parents(); return false; }
         if (looks_) { if (!looks_->step(100)) return false; auto k=looks_->kept(); if (k.sum.net>old_.sum.net) { old_=std::move(k); lived_=looking_; } looks_.reset(); if (heads_<3) { look(heads_++); return false; } if (!old_.plan.all.empty() && old_.sum.net>0) { old_=hollows::tidy(lived_,std::move(old_)); hollows::Desk d; hollows::detail::lay(lived_,old_.plan,d); habit_=hollows::manner(lived_,old_.plan,d); } return false; }
         if (age_>=int(order_.size())) return true; const int kind=order_[std::size_t(age_)];
-        Age a; a.from=from_[std::size_t(kind)]; a.engines=kind==1; a.grown=kind==2; a.body=t_.at.body; a.light=t_.at.light; a.time=means::of(t_.home,t_.story,t_.at.body,a.from).time; a.craft=late::craft(t_,a.from,t_.who.minds>1); a.folk=later::folk(t_,a.from); a.habit=habit_; a.luck=own::seed(luck_,kind==2 ? "walls" : kind ? "engines" : "kilns",own::Of::houses); const auto s=later::amid(later::site(a.folk,habit_),a.luck,4000); a.each=s.eachM2; a.edge=s.edge; ages.push_back(a); return ++age_>=int(order_.size());
+        Age a; a.from=from_[std::size_t(kind)]; a.engines=kind==1; a.grown=kind==2; a.body=t_.at.body; a.light=t_.at.light; a.time=means::of(t_.home,t_.story,t_.at.body,a.from).time; a.craft=late::craft(t_,a.from,t_.who.minds>1); a.folk=later::folk(t_,a.from); a.habit=habit_; a.rides=later::rides(t_,a.from); a.luck=own::seed(luck_,kind==2 ? "walls" : kind ? "engines" : "kilns",own::Of::houses); const auto s=later::amid(later::site(a.folk,habit_),a.luck,4000); a.each=s.eachM2; a.edge=s.edge; ages.push_back(a); return ++age_>=int(order_.size());
     }
     const later::Tale& tale() const { return t_; }
     /// How a body is built, as Hollows.h asks for it.
@@ -65,18 +66,21 @@ private:
 /// One building of an age: its own luck, its own search, and only what the elastic body does not refute.
 class Rise {
 public:
-    Rise(const Age& a, int number, int trials) : site_(town(a)), luck_(a.luck+std::uint64_t(number)*7349), sought_(site_,luck_,trials) {}
+    Rise(const Age& a, int number, int trials) : site_(town(a)), rides_(a.rides), luck_(a.luck+std::uint64_t(number)*7349), sought_(site_,luck_,trials) {}
     bool step(int turns=100) { if (!sought_.step(turns)) return false; if (!sought_.stands || !bytes_.empty()) return true; cast(); return true; }
     bool stands() const { return sought_.stands; }
     const later::Kept& kept() const { return sought_.kept; }
     const later::Site& site() const { return site_; }
     double wide() const { return wide_; }
+    /// What sits on it, and where a craft may stay at it (src/LaterFit.h).
+    const fit::Fits& fits() const { return fits_; }
     const std::vector<std::uint8_t>& file() const { return bytes_; }
 private:
     static constexpr double kNet=1.5e6;      // points of the net a skin is caught in
-    static constexpr std::size_t kFaces=60000;      // of a skin, floors and all: as many as a crowd of houses shares
-    later::Site site_; std::uint64_t luck_; later::Sought sought_; std::vector<std::uint8_t> bytes_; double wide_=0;
-    void cast() { const auto& k=sought_.kept; auto b=std::make_shared<later::Body>(site_,k.plan,k.sum); wide_=2*b->wide; const auto h=late::of(b,site_,k); if (h.storey>0) { h.mass(std::uint32_t(luck_)).write(bytes_); return; } h.ground(std::uint32_t(luck_)).write(bytes_); auto r=h.cast(kNet); r.skin=abode::slim(r.skin,kFaces,.02); r.write(bytes_); }
+    static constexpr std::size_t kFaces=30000;      // of a skin, floors and all: as many as a crowd of houses shares
+    later::Site site_; ride::Place rides_; std::uint64_t luck_; later::Sought sought_; fit::Fits fits_; std::vector<std::uint8_t> bytes_; double wide_=0;
+    void cast() { const auto& k=sought_.kept; auto b=std::make_shared<later::Body>(site_,k.plan,k.sum); wide_=2*b->wide; fits_=fit::fits(site_,k.plan,k.sum,*b,later::craft(rides_,site_,k.plan,k.sum,luck_)); const auto h=late::of(b,site_,k); mass::Raised r;
+        if (h.storey>0) h.mass(std::uint32_t(luck_)).write(bytes_); else { h.ground(std::uint32_t(luck_)).write(bytes_); r=h.cast(kNet); r.skin=abode::slim(r.skin,kFaces,.02); } late::fitted(*b,fits_,r); if (!r.empty()) r.write(bytes_); }
 };
 
 /// What the houses of a quarter share, one kind at a time (LaterWorks.h). As much of a town as knows one another comes to one hall and eats from the same vats.
