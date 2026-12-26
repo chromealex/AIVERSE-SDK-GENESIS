@@ -23,6 +23,8 @@ let once_ = null; const whole = r => { if (!once_) { once_ = new Map(); setTimeo
 const rows = w => { const r = root(w), q = r && r.system && whole(r); if (!q) return null; for (const p of q.planets) for (const b of [p, ...p.moons || []]) if (b.id === w.id) return { star: q.star, planet: p, body: b }; return null; };
 /// The numbers of its ground; a planet of «Мои системы» has them with its globe. null: not drawn yet.
 const nums = b => b.numbers || b.globe && b.globe.info || null;
+/// Those whose towns no scene shows, by the place they live in (Abode of src/Craftwork.h).
+const AWAY = { floor: 'Их города стоят на дне моря, сверху их не видно.', springs: 'Их города стоят на дне подо льдом, сверху их не видно.', roof: 'Их города висят на нижней стороне льда, сверху их не видно.', clouds: 'Их города плывут глубоко в облаках, отсюда их не видно.' };
 const home = w => !w ? null : w.nation ? w : w.years || null;
 
 // ---- who lives here ----
@@ -147,7 +149,7 @@ const num = (x, d = 0) => T.num(x, d), over = (a, b, k) => a + (b - a) * k;
 function mark(n, y) { const i = n.steps.reduce((k, s, j) => s.year <= y ? j : k, 0), a = i ? n.steps[i - 1].mark : null, b = n.steps[i].mark, from = n.steps[i].year, to = i + 1 < n.steps.length ? n.steps[i + 1].year : n.to, k = to > from ? clamp((y - from) / (to - from), 0, 1) : 1, o = {}; if (!b) return null; for (const q in b) o[q] = over(a ? a[q] : /^(woods|soil|kinds|ice)$/.test(q) ? 1 : 0, b[q], k); return o; }
 function line(w, y) {
   const h = home(w); if (!h) return null; const n = h.nation;
-  if (h === w) { const m = mark(n, y || 0); if (!m) return null; const l = [], deep = n.under ? T('Их города стоят на дне моря, сверху их не видно.') + ' ' : ''; if (m.woods < .985) l.push(T('лесов и трав меньше на {n} %', { n: num(100 * (1 - m.woods)) })); if (Math.abs(m.warmK) >= .1) l.push(T('теплее на {n} °C', { n: num(m.warmK, 1) })); if (m.seaM >= .3) l.push(T('море выше на {n} м', { n: num(m.seaM, 1) })); if (m.kinds < .97) l.push(T('диких видов осталось {n} %', { n: num(100 * m.kinds) }));
+  if (h === w) { const m = mark(n, y || 0); if (!m) return null; const l = [], deep = AWAY[n.abode] ? T(AWAY[n.abode]) + ' ' : ''; if (m.woods < .985) l.push(T('лесов и трав меньше на {n} %', { n: num(100 * (1 - m.woods)) })); if (Math.abs(m.warmK) >= .1) l.push(T('теплее на {n} °C', { n: num(m.warmK, 1) })); if (m.seaM >= .3) l.push(T('море выше на {n} м', { n: num(m.seaM, 1) })); if (m.kinds < .97) l.push(T('диких видов осталось {n} %', { n: num(100 * m.kinds) }));
     return { title: '', text: deep + (l.length ? T('След на планете: {list}.', { list: l.join(', ') }) : T('Планета почти такая, какой была до них.')), more: T('Земля на одного жителя, износ почвы и забота о природе приняты нами, остальное посчитано. Где именно расчищена земля, показано условно, снег по временам года в другие годы не показан.') }; }
   if ((y || 0) < n.remakes) return { title: T('Сюда ещё никто не добрался'), text: T('Народ с планеты «{name}» сможет взяться за этот мир: {when}.', { name: h.title, when: T('Через {n} лет', { n: num(Math.round(n.remakes / 10) * 10) }) }) };
   const it = plan(w), p = it && it.plan; if (!p) return { title: T('Считаю, что здесь можно сделать…'), text: '' };
