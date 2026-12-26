@@ -24,13 +24,14 @@ inline void dress(const Maker& m, Body& b) {
         for (int k=0;k<4;++k) { p.joint[k]=0; p.weight[k]=0; } int n=0; for (const auto& [j,w]:own) { p.joint[n]=std::uint8_t(j); p.weight[n++]=float(double(w)/sum); }
         for (const auto& [j,w]:{std::pair{L.a,legs*one},{R2.a,legs*(1-one)}}) if (w>0) { p.joint[n]=std::uint8_t(j); p.weight[n++]=float(w/sum); }
     };
+    std::unique_ptr<tailor::Shop> shop; if (f.kin==Upright) { shop=std::make_unique<tailor::Shop>(m,b,trunk,f.own.wear,first==0); shop->sew(); }
     const V dye=g.accent, plainly=cloth ? mix(V{.95,.86,.70},dye*(1/std::max({dye.x,dye.y,dye.z,1e-3})),.38)*.80 : V{.95,.80,.62}, dark=plainly*.45;
     for (int l=0;l<int(b.copies.size());++l) {
         const int copy=l+first; arbor::Maker a(g); a.copy=copy; a.dice=Dice(g.seed^0x6a1b); const auto fine=[&](int n, int least=3) { return std::max(least,copy==0 ? n : copy==1 ? n/2 : copy==2 ? n/3 : n/5); };
         std::size_t from=0; const auto hold=[&](int bone) { for (;from<a.all.size();++from) for (auto& p:a.all[from].points) { for (int k=0;k<4;++k) { p.joint[k]=0; p.weight[k]=0; } p.joint[0]=std::uint8_t(bone); p.weight[0]=1; } }; const auto hang=[&] { for (;from<a.all.size();++from) for (auto& p:a.all[from].points) { trunk.hang(p); drape(p); } };
         const auto lined=[&](double thick, double shade=.5) { if (copy>1) return; Sheet back=a.all.back(); for (int i=0;i<back.rows;++i) std::reverse(back.points.begin()+i*back.cols,back.points.begin()+(i+1)*back.cols); for (auto& p:back.points) { p.p=p.p-p.n*thick; p.n=p.n*-1; p.tint=p.tint*shade; } a.all.push_back(std::move(back)); };
         const int stuff=cloth ? arbor::Weave : arbor::Hide; const double waist=mix(Y(pelvis),Y(m.spine[1]),.75), top=waist+.022*H, hem=f.hem*H;
-        if (f.kin==Upright) { wear(m,b,a,copy,from,trunk,round,hang,hold,lined,fine); }
+        if (f.kin==Upright) { tailor::Counter t{*shop,b,a,copy,H,std::uint32_t(g.seed),drape}; t.all(); from=a.all.size(); }
         else {
         // The wrap: folds that begin under the belt and widen downwards, one edge lying over the other.
         const auto wrap=[&](double u, double v) { const double t=1-u, y=mix(top,hem,t)+(t>.99 ? 0 : 0), q=2*kPi*v, below=smooth(waist,hem,y), rag=t*t*H*(cloth ? .004 : .012)*std::sin(q*5+1.3*std::sin(q*3)), fold=std::sin(q*9+1.7*std::sin(q*2))*.5+.5; return round(q,y+rag,H*(.0045+.0085*below*fold+.010*below)+(y>waist ? H*.003*smooth(waist,waist+.05*H,y) : 0)); };

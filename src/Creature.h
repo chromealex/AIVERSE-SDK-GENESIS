@@ -10,6 +10,7 @@
 // Metres; x to the left, y up, z forward, as glTF has it; the ground is y = 0. Names of bones and clips are those the scene knows
 // (examples/world/Herd.h): neck*, head, tail*, ear*, femur*, toe*; Walk, Idle, Fly, Glide. Same numbers, same body.
 #include <map>
+#include <memory>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -57,11 +58,20 @@ enum class Cover { fur, feathers, scales, skin, chitin, plates };
 enum class Marks { plain, stripes, spots, rings, net, saddle };
 enum class Horn { none, spikes, curved, branched, nose, fan, brow, blade, veil, flags, spiral };      // brow: two over the eyes and one on the nose; blade: one flat crest back from the head; veil: skin between two thin horns; flags: a row of leaves that stand up; spiral: rolled up at the sides of the head
 
-/// What one of a people wears (UprightBody.h): each piece by itself.
-struct Clothes {
-    int legs=0, body=0, low=0, shoulders=0, straps=0, pouches=1;         // legs: 1 breeches, 2 bands; body: 1 a shirt, 2 a coat, 3 a robe, 4 a small waistcoat, 5 a mantle; low: 1 a kilt, 2 leaves, 3 a short cloth; shoulders: 1 a yoke, 2 a shawl, 3 leaves
-    bool boots=false, waistcoat=false, sash=false, collar=false, beads=false, loops=false, cuffs=false; V cloth{.62,.55,.44}, trim{.7,.3,.1};
+/// What cloth is made of, as a body feels it. Metres, kilograms.
+struct Stuff { enum Kind { Linen, Wool, Felt, Leather, Fur, Leaf, Film, kinds }; int kind=Linen; double thick=.0012, weight=.25, stiff=.15, warm=.1, tight=.2; V colour{.62,.55,.44}; };      // stiff: 0 falls like water, 1 stands by itself; warm: clo; tight: how much rain it keeps out
+/// One garment by its measures. Heights along the body: 0 the ankle, 1 the knee, 2 where the legs part, 3 the waist, 4 the neck; along an arm 0 the shoulder, 1 the wrist. Widths beyond the body as shares of it.
+struct Piece {
+    enum Part { Trunk, Skirt, Legs, Cape, Shank, Cuff, Cowl }; int part=Trunk, layer=0; Stuff of; V trim{.5,.3,.1};
+    double top=4, hem=2, sleeve=0, ease=.12, flare=0, sleeveEase=.2, sleeveFlare=0, open=0, girt=-1, girtWide=.02, neck=.042, scoop=0, length=.12;      // open: half the gap in front, radians; girt: where a belt draws it in; neck: how wide the hole for the head is; scoop: how deep it goes in front
+    bool cuff=false; int close=0, closes=0, band=0, fringe=0, stitch=0;      // close: 1 ties, 2 toggles, 3 a pin, 4 a lace, 5 buckles; band: rows of woven ornament at the hem; fringe: at the hem
 };
+/// A strap: from one place of the body to another; and what hangs on it.
+struct Strap { int way=0; double wide=.02; bool buckle=false, plait=false; V colour{.25,.13,.06}; };      // way: 0 round the waist, 1 over the left shoulder, 2 over the right one, 3 round the chest, 4 and 5 round the thighs
+struct Bag { int kind=0; double at=0, size=1; int on=0; V colour{.35,.2,.1}; };       // kind: 0 a pouch, 1 a bag with a flap, 2 a skin for water, 3 a gourd, 4 a sheath with a blade, 5 a roll of bedding, 6 a coil of cord, 7 a row of tubes, 8 a box; at: angle round the body; on: strap
+struct Jewel { int kind=0; double at=0, size=1; int count=1; V colour{.8,.7,.4}, other{.3,.5,.5}; };     // kind: 0 a string of beads, 1 a plate on the chest, 2 rings on an arm, 3 tassels, 4 a band round the head, 5 a pin
+/// What one of a people wears (Attire.h, Tailor.h).
+struct Clothes { std::vector<Piece> pieces; std::vector<Strap> straps; std::vector<Bag> bags; std::vector<Jewel> jewels; bool boots=false; int motif=0; V cloth{.62,.55,.44}, trim{.7,.3,.1}, leather{.30,.17,.09}, metal{0,0,0}; };
 /// One that stands as we do (UprightBody.h), but need not look like us; reckoned in Upright.h. Shares of the height for the body, of the head for the head; about 1 or 0 where nothing is said.
 struct Stand {
     double dome=0, back=0, face=1, jaw=1, chin=.5, brow=.3, muzzle=0;     // how high the skull rises, how far it runs back, how wide face and jaw are, how far the mouth stands out
@@ -721,6 +731,7 @@ struct Maker {
 #include "Nests.h"
 #include "Folk.h"
 #include "Hominid.h"
+#include "Tailor.h"
 #include "UprightBody.h"
 #include "MindBody.h"
 #include "Garb.h"
