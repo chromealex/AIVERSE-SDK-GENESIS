@@ -448,6 +448,9 @@ foreach(mode IN ITEMS 0 1)
     # How many are killed in a year where nobody rules, against peoples who were counted.
     add_executable(feuds tests/Feuds.cpp)
     add_test(NAME feuds COMMAND feuds)
+    # What a town needs beyond houses, and why.
+    add_executable(civic tests/Civic.cpp)
+    add_test(NAME civic COMMAND civic)
     add_executable(planet_great_whirl tests/GreatWhirl.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_great_whirl PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_great_whirl PRIVATE Threads::Threads)

@@ -1,0 +1,20 @@
+// What a people does when one of them has killed another (src/Laws.h), against peoples of whom it is known: kin take a life, kin take a payment, or a ruler punishes.
+// Written down from memory (Hoebel 1954, Evans-Pritchard 1940, Kroeber 1925, Meggitt 1977 and the law books themselves) before there was a model of it, with what each lived on.
+// Agreed before the run: right is two of three of them, and more than by always naming the commonest answer.
+#include <cstdio>
+namespace {
+enum Does { Life, Pays, Rules };
+enum Lives { Gathers, Hunts, Herds, Fields };
+/// folk: on a square kilometre; km2: of the land one ruler rules, or of the people where there is none; settled: whether they stay in one place most of the year; stored: share of the year they live out of barns; words: whether a ruler has letters.
+struct People { const char* name; double folk, km2, hand; Lives lives; bool settled, words; double stored; Does does; };
+const People kPeoples[]={
+    {"!Kung",.1,3e4,1.2,Gathers,false,false,0,Life}, {"Inuit of the central Arctic",.01,5e5,1.4,Hunts,false,false,.3,Life}, {"Murngin",.05,4e4,1.2,Gathers,false,false,0,Life}, {"Andamanese",.8,6e3,1.2,Gathers,false,false,0,Life},
+    {"Yanomama",.2,8e4,1.3,Fields,true,false,0,Life}, {"Jivaro",.4,2.5e4,1.3,Fields,true,false,0,Life}, {"Cheyenne",.05,1.2e5,1.5,Hunts,false,false,.2,Life}, {"Comanche",.05,3e5,1.5,Hunts,false,false,.1,Pays},
+    {"Yurok",1.6,1.9e3,1.4,Gathers,true,false,.4,Pays}, {"Kato",1.8,600,1.3,Gathers,true,false,.3,Pays}, {"Nuer",4,6e4,1.4,Herds,false,false,.2,Pays}, {"Dinka",5,1e5,1.4,Herds,false,false,.2,Pays},
+    {"Somali",3,5e5,1.4,Herds,false,false,0,Pays}, {"Bedouin of the Rwala",.3,1e5,1.4,Herds,false,false,0,Pays}, {"Mongols about 1150",.7,1.5e6,1.5,Herds,false,false,0,Pays}, {"Mae Enga",100,800,1.5,Fields,true,false,0,Pays},
+    {"Ifugao",100,1e3,1.5,Fields,true,false,.7,Pays}, {"Iceland, 1100",.5,1e5,1.6,Herds,true,true,.4,Pays}, {"Kent, 600",12,4e3,1.6,Fields,true,false,.6,Pays}, {"Franks, 510",10,3e5,1.7,Fields,true,true,.6,Pays},
+    {"Albanians of the north, 1850",15,8e3,1.6,Fields,true,false,.5,Life}, {"Ashanti, 1800",10,2.5e5,1.7,Fields,true,false,.3,Rules}, {"Babylon, 1750 before",25,1.2e5,1.8,Fields,true,true,.6,Rules}, {"Egypt, 1250 before",80,3e4,1.8,Fields,true,true,.6,Rules},
+    {"Rome, 100",15,4e6,2.1,Fields,true,true,.6,Rules}, {"China under Tang",10,5e6,2,Fields,true,true,.6,Rules}, {"England, 1300",33,1.3e5,2.1,Fields,true,true,.6,Rules}, {"Inca, 1500",10,1e6,1.8,Fields,true,false,.6,Rules}, {"Aztecs, 1500",30,2e5,1.7,Fields,true,false,.5,Rules},
+};
+}
+int main() { int n=0; for (const auto& p:kPeoples) n+=p.does==Pays; std::printf("%zu peoples, %d of them pay\n",std::size(kPeoples),n); }
