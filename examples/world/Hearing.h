@@ -36,6 +36,10 @@ inline Round round(const Land& land, Vec eye, double R) {
             const double rise=(g-before)/(d-at), high=g+R-r-d*d/(2*R); if (rise>.5 && high>15 && high/d>best) { best=high/d; w.hill=at+(d-at)*.5; w.high=high; } before=g; at=d; } }
     return o;
 }
+/// A car at seven and a half metres, dB: its tyres, which grow with the third power of its speed, and its engine, which is there when it stands. By CNOSSOS-EU (2015), rounded; heavy: a lorry or a bus.
+inline double car(double speed, bool heavy) { const double tyres=(heavy ? 77 : 68)+32*std::log10(std::max(speed,.1)/13.9), engine=heavy ? 68 : 54; return 10*std::log10(std::pow(10,tyres/10)+std::pow(10,engine/10)); }
+/// All cars but the few that are heard one by one, as one sound: dB at the ear and the middle by loudness. The air takes half a decibel in a hundred metres, and rows of houses up to ten.
+struct Streets { double power=0; Vec sum{}; void add(Vec from, double dB) { const double d=std::max(planet::length(from),2.), p=std::pow(10,(dB-.005*d-10*std::min(d/300,1.))/10)*56/(d*d); power+=p; sum=sum+from*p; } double loud() const { return power>0 ? 10*std::log10(power) : -99; } Vec at() const { return power>0 ? sum*(1/power) : Vec{}; } };
 /// over: how much longer the way over the hills is than the straight one, m; 0: nothing of the land is in between. wall: metres from the ear to a house in the way, -1: none.
 struct Between { double over=0, wall=-1; };
 inline Between between(const Land& land, Vec eye, Vec at, double R) {

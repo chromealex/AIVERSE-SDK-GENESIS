@@ -61,6 +61,15 @@ int main() {
     look(3,true);
     // One tile alone, measured after all.
     { std::vector<Want> w; const pl::Tile none{0,0,0,0}; stones.again(0,&none); look(1,false); check(asked==0,"a tile without stones changes nothing",asked); stones.again(1,nullptr); look(1,false); check(asked==0,"nor another body",asked); }
+    // A press on one says what it is made of (docs/world-viewer.md, "What a thing is"), as far off as it stops a walker; beside all of them nothing answers.
+    int told=0, unlike=0; const Vec eye=f.eye; for (int y=0;y<120;++y) for (int x=0;x<160;++x) {
+        const Vec d=pl::normalize(up*-1+east*((x-80)*.004)+north*((y-60)*.004)); Told t; const double way=stones.told(0,eye,d,60,t); if ((way>0)!=(stones.solidHit(0,eye,d,60)>0) || (way>0)==t.empty()) ++unlike; if (way<=0) continue; ++told;
+        const auto j=t.json(); if (j.find("\"kind\":\"stone\"")==std::string::npos || j.find("\"volume\":")==std::string::npos || j.find("nan")!=std::string::npos || j.find("inf")!=std::string::npos) ++unlike;
+    }
+    check(told>0,"rays that find a stone",told); check(unlike==0,"and answers that do not fit",unlike); Told none; check(stones.told(0,eye,up,60,none)<0 && none.empty(),"nothing over one's head",0);
+    // An outline: a leg thinner than a cell stays whole, what lies under the floor does not count, and a place outside is not in it.
+    const std::array<double,2> corners[]{{0,0},{4,0},{0,2}, {3.999,0},{4,0},{4,8}}; const auto side=Outline::of(6,[&](std::size_t k) { return corners[k]; }); check(std::fabs(side.wide()-4)+std::fabs(side.tall()-8)<1e-9,"the box of an outline",side.wide());
+    check(side.covers(.5,.5) && side.covers(3.99,6) && !side.covers(1,6) && side.covers(1,6,3) && !side.covers(-9,-9),"what lies in it",0); const auto text=side.text(); check(text.size()==Outline::kSide*Outline::kSide/4,"digits of its picture",double(text.size())); check(Outline::of(0,[&](std::size_t k) { return corners[k]; }).empty(),"no triangles, no outline",0);
     stones.shutdown(dev);
     return failed!=0;
 }

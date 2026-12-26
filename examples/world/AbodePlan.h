@@ -11,6 +11,11 @@
 // first hut to the last tower, so a town is known by them in every age.
 #include "../../src/Raised.h"
 #include "../../src/Fabric.h"
+#include "../../src/LampWays.h"
+#include "../../src/BorneWays.h"
+#include "../../src/RampartWays.h"
+#include "../../src/HangwayWays.h"
+#include "../../src/TillageWays.h"
 #include "../planet/Tile.h"
 #include <algorithm>
 #include <array>
@@ -21,6 +26,7 @@
 
 namespace genesis::world::abode {
 
+namespace lamps=aiverse::genesis::lamps; namespace borne=aiverse::genesis::borne; namespace rampart=aiverse::genesis::rampart; namespace hangway=aiverse::genesis::hangway; namespace tillage=aiverse::genesis::tillage;
 enum class Era : std::uint8_t { Camp, Farm, Metal, Machine, Electric, Rocket, Orbit, Moon, Ships };
 enum class Material : std::uint8_t { Hide, Wood, Clay, Stone, Ice, Metal };
 enum class Kind : std::uint8_t { Hearth, Home, Store, Field, Pen, Well, Workshop, Smithy, Hall, Market, Mill, Factory, Power, Mast, Pad, Yard, Dock, Shrine, Tower, Count };
@@ -113,18 +119,17 @@ struct District { std::uint64_t id=0; std::uint32_t number=0; enum class Use : s
 struct Work { double x=0, y=0, turn=0, from=-1e9, to=1e9; int mass=0; float scale=1; };
 /// A tree of a settlement in a wood, where its people counted on it (src/Grove.h): metres across its foot, its height, the year it is felled. Its trunk grows thinner upwards as a cone.
 struct Bole { double x=0, y=0, girth=.5, high=20, gone=1e18; double across(double z) const { return girth*std::max(.03,1-z/std::max(high,.1)); } };
-/// How a house hangs that has nothing on the ground but posts: metres up of its floor and of the lowest thing that holds it, both 0 for one that stands.
-struct Hung { double floor=0, grip=0; };
+/// How a house hangs that has nothing on the ground but posts: metres up of its floor and of the lowest thing that holds it, both 0 for one that stands; half: how far its floor reaches from the middle to a side.
+struct Hung { double floor=0, grip=0, half=0; };
 inline Hung hung(const mass::Mass& m, const mass::Raised* r) {
-    if (!r || r->leaves.empty() || std::any_of(m.cells.begin(),m.cells.end(),[](const auto& c) { return c.stuff!=mass::kNothing; })) return {}; double low=1e9, grip=1e9; for (const auto& l:r->leaves) for (const auto& p:l.rim) low=std::min(low,double(p[2])); for (const auto& p:r->poles) grip=std::min({grip,double(p.a[2]),double(p.b[2])}); if (low<1.5) return {}; for (const auto& p:r->skin.p) if (p[2]<1.5) return {}; /* it stands on its own walls, and the sheets are ledges on them */ return {low,std::clamp(grip,0.,low)};
+    if (!r || r->leaves.empty() || std::any_of(m.cells.begin(),m.cells.end(),[](const auto& c) { return c.stuff!=mass::kNothing; })) return {}; double low=1e9, grip=1e9; for (const auto& l:r->leaves) for (const auto& p:l.rim) low=std::min(low,double(p[2])); for (const auto& p:r->poles) grip=std::min({grip,double(p.a[2]),double(p.b[2])}); if (low<1.5) return {}; for (const auto& p:r->skin.p) if (p[2]<1.5) return {}; /* it stands on its own walls, and the sheets are ledges on them */ double half=0; for (const auto& l:r->leaves) if (l.out[2]>.99 && std::all_of(l.rim.begin(),l.rim.end(),[&](const auto& p) { return std::fabs(p[2]-low)<.2; })) for (const auto& p:l.rim) half=std::max({half,double(std::fabs(p[0])),double(std::fabs(p[1]))}); return {low,std::clamp(grip,0.,low),half};
 }
 /// What a town lays on its walls (AbodeTaste.h, src/Taste.h): numbers of the motif and of that of the strip, metres of one repeat, how much of the wall it takes, metres it stands out, paints. cover 0: bare walls.
 struct Ornament { int motif=0, border=0, layers=1, colours=0, whole=0; float unit=.6f, cover=0, relief=0, gloss=0; std::array<std::array<float,3>,3> dye{}; };
 inline constexpr std::uint64_t kSquare=1ull<<62;      // in Plot::id: the hearth on a square of a city that stands as Town::works (CityStreets.h); it is drawn beside them
-struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0, hall=0; std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Work> works; std::vector<Bole> trunks; std::vector<Hung> hangs; std::vector<std::uint8_t> away; Ornament dress; };      // hangs: of each mass, where its cells went to a worker; away: for each mass, 0 its cells are here, 1 only its size is and the form comes from a worker (AbodeGrown.h), 2 the same and it goes into the ground      // works: with any of them nothing is built on the plots;      // whole: metres to which the one city over all the land is built round it, AbodeWhole.h
+struct Town { std::uint64_t id=0; planet::Vec up{0,1,0}; double radius=200, population=100, power=0; Material material=Material::Wood; Era era=Era::Farm; unsigned seed=1; std::uint64_t version=0; std::array<double,9> since{}; std::vector<Plot> plots; std::vector<Way> ways; std::vector<Fence> walls; std::vector<District> districts; double whole=0, hall=0, dense=0; std::vector<mass::Mass> masses; std::vector<mass::Raised> raised; std::vector<Work> works; std::vector<Bole> trunks; std::vector<Hung> hangs; std::vector<std::uint8_t> away; std::vector<lamps::Light> lights; std::vector<borne::Burden> burdens; std::vector<rampart::Rampart> ramparts; std::vector<hangway::Hang> hangways; std::vector<tillage::Till> tills; Ornament dress; };      // hangs: of each mass, where its cells went to a worker; away: for each mass, 0 its cells are here, 1 only its size is and the form comes from a worker (AbodeGrown.h), 2 the same and it goes into the ground      // works: with any of them nothing is built on the plots;      // whole: metres to which a city over all the land is drawn, dense: heads on a km2 of it; since: the years in which the ages of AbodePlan.h came; those to come lie far ahead; lights: on its ways, by year and crowd (AbodeLights.h); none: nobody reckoned any; burdens: what they carry by hand (BorneForm.h)
 /// A whole city with squares of its own, and people who live by its doors.
 inline bool lived(const Town& t) { return !t.works.empty() && std::any_of(t.plots.begin(),t.plots.end(),[](const Plot& p) { return p.id>>62==1; }); }
-         // since: the years in which the ages of AbodePlan.h came; those to come lie far ahead
 inline Hung hung(const Town& t, std::size_t mass) { return mass<t.hangs.size() ? t.hangs[mass] : mass<t.masses.size() ? hung(t.masses[mass],mass<t.raised.size() ? &t.raised[mass] : nullptr) : Hung{}; }
 /// A house that is gone leaves nothing to see where another was put on its place since.
 inline bool buried(const Town& t, std::size_t which, double year) {
