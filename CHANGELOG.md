@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Every visitor's own village up in the trees: where a people flies or climbs well, the page reckons its village by itself, on the ground of the planet and by its history, and looks for its houses kind by kind (`examples/world/Village.h`, an order `village` of `homes-pool.js`, [docs/grove.md](docs/grove.md)). `folktown()` takes the visitor, their history and bodies from the numbers of the page when nobody is named.
 - The shade of a low thing stays whole where the soft shade of something high above crosses it (`sunSoft` in `examples/world/Shade.h`); before, the crossing let the sun through in stripes.
 - A people that lays piece on piece (Verna) lives in the houses it came to by itself too, once its township has them (`Abodes.h`); before, its ice houses, tents and sheds hid them. The soil banked against a house reads the trodden ground under itself: the map was read near the middle of the town for every house, which left a ragged ring in the colour of raw land. Roofs and banks of a cold land are white only while the ground at their foot is (`whitens`), no longer all the year.
 - Every people that builds its own way has lights of its own along the ways (`wayLight` in `examples/world/AbodeKinds.h`); a village whose first house is laid of pieces is read (`Found.h`), and the soil at the foot of houses has the colour of the ground around it.

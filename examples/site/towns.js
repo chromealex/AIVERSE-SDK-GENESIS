@@ -20,7 +20,7 @@ async function raise() {
   const y = year || 0, n = w.nation; if (stands && stands.id === w.id && stands.year === y) return; const me = ++turn;      // asked again for what is on its way: nothing to do
   if (n.steps && n.steps.length && y < n.steps[0].year || n.ended != null && y >= n.ended) { stands = null; send({ world: w, place: null }); await v.folktown(null); return; }
   const was = stands; stands = { id: w.id, year: y }; if (was && was.id !== w.id) { const o = window.GENESIS_EXPLORE.worlds.find(q => q.id === was.id); if (o) send({ world: o, place: null }); }
-  let town = null; try { town = await v.folktown(w.id, { year: y }); } catch (e) { console.warn('towns: ' + e.message); }
+  let town = null; try { town = await v.folktown(w.id, { year: y, homes: m => { if (me === turn && town && m.town && m.town.people) send({ world: w, place: place(m.town) }); } }); } catch (e) { console.warn('towns: ' + e.message); }
   if (me !== turn) return; if (!town) stands = null; send({ world: w, place: town && town.people ? place(town) : null });
 }
 const soon = ms => { clearTimeout(timer); timer = setTimeout(() => raise().catch(e => console.warn('towns: ' + e.message)), ms); };
