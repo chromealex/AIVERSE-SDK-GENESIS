@@ -52,6 +52,10 @@ int main(int argc,char** argv) {
 
         const auto& earth=all.at("earth").look;
         CHECK(earth.ground==sf::Ground::soil && earth.sea==sf::Sea::water && earth.life==sf::Life::animals);
+        {   // A planet nobody measured has the crust its houses are built of (Shelter.h): one lot for both, and none for the Earth.
+            namespace li=aiverse::genesis::lithos; sf::Planet p; p.born=77; li::Body b; b.radiusEarth=0; b.flux=double(p.env.light_permille)/1000;
+            CHECK(sf::made(p).mantle==li::planet(li::starOf(77),li::born(b,77)).mantle && sf::made(p).mantle!=sf::made({}).mantle);
+        }
         CHECK(earth.breathable && earth.suit.empty() && earth.fire && !earth.overcast);
         CHECK(true);
         const auto& earthAir=all.at("earth").air;

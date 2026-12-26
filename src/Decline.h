@@ -16,6 +16,7 @@
 // The weather of a year is drawn from the seed: the same planet has the same years on every machine. Rates are those measured on the Earth, right to a factor of two or three (docs/lore.md).
 // Plagues, trade and war between the lands: Among.h, when asked for. No engine, no renderer, no files.
 #include "Among.h"
+#include "Larder.h"
 #include "Choice.h"
 #include "Daily.h"
 #include "Lore.h"
@@ -46,7 +47,7 @@ struct Row { double year=0, people=0, bounty=1, soilM=0, woods=0, warmK=0, hungr
 struct Tale { std::vector<Event> events; std::vector<Row> rows; double hunger=0; among::Met met; };      // hunger: all who died of it; met: what the lands did to one another
 
 /// To ask what would have been: in `year` only a share `left` of all is alive, whatever the cause; mute: they never make marks.
-struct Trial { double year=1e9, left=1; bool mute=false; };
+struct Trial { double year=1e9, left=1; bool mute=false, raids=false; };      // raids: some live by robbing their neighbours, others deal in food and keep watch together (Among.h); off, for places it was not set by come out wrong (tests/Raids.cpp)
 struct Land {
     double rain=900, warm=15, slope=.06, weight=0, wet=1, dry=0, trees0=0;        // as it is by nature
     double flat=.4, keeps=0, soil=1, soil0=1, good=1, salt=0, trees=0, used=0, care=0;              // flat: share of the fields on valley floors, which gain what the slopes lose; soil: metres on the slopes; keeps: what is carried off under its own cover, as much as is made; good: what cropping has left in it, 0..1
@@ -115,7 +116,7 @@ struct Life {
         adapted+=(warm-adapted)*(1-exp(-dt/100)); used=hearths;
         carbon+=dt*coalW*3.156e7*2.6e-8*.55-carbon*dt/300*std::min(sea/.7,1.);
         // What the lands do to one another. Who meets nobody shares his food with all, as if there were one road.
-        std::array<among::Got,kLands> got{}; if (among) { among::Asked a; a.year=in.year; a.dt=dt; a.watts=in.watts; a.herded=in.herded; a.watered=in.watered; a.kg=in.kg; for (int i=0;i<kLands;++i) { const auto& l=lands[std::size_t(i)]; auto& s=a.lands[std::size_t(i)]; s.people=l.people; s.eats=harvest[std::size_t(i)]; s.hand=1+(in.hand-1)*pow(.8,std::max(in.level[fine]-l.head[fine],0.)); s.idle=std::max(1-.9/std::max(s.hand,.9),.02); s.warmC=l.warm+warm; s.wet=l.wet; s.trees=l.trees; s.urban=std::min(l.urban,l.people); s.town=l.town; s.words=l.words; s.clerks=s.urban*lore::kClerks*l.reads; s.level=l.head; } got=among->step(a); for (int i=0;i<kLands;++i) harvest[std::size_t(i)]=std::max(harvest[std::size_t(i)]+got[std::size_t(i)].food,.05*harvest[std::size_t(i)]); }
+        std::array<among::Got,kLands> got{}; if (among) { among::Asked a; a.asks=in.asks; a.year=in.year; a.dt=dt; a.watts=in.watts; a.herded=in.herded; a.watered=in.watered; a.kg=in.kg; for (int i=0;i<kLands;++i) { const auto& l=lands[std::size_t(i)]; auto& s=a.lands[std::size_t(i)]; s.people=l.people; s.eats=harvest[std::size_t(i)]; s.hand=1+(in.hand-1)*pow(.8,std::max(in.level[fine]-l.head[fine],0.)); s.idle=std::max(1-.9/std::max(s.hand,.9),.02); s.warmC=l.warm+warm; s.rain=l.rain; s.wet=l.wet; s.trees=l.trees; s.urban=std::min(l.urban,l.people); s.town=l.town; s.words=l.words; s.clerks=s.urban*lore::kClerks*l.reads; s.level=l.head; } got=among->step(a); for (int i=0;i<kLands;++i) harvest[std::size_t(i)]=std::max(harvest[std::size_t(i)]+got[std::size_t(i)].food,.05*harvest[std::size_t(i)]); }
         // What can be carried from full lands to hungry ones.
         const double help=wants>0 && !among ? std::min(1.,eaten/wants)*carry : 0; double all=0, townsNow=0, writtenNow=0, dead=0; std::array<double,kLands> next{};
         for (int i=0;i<kLands;++i) { auto& l=lands[std::size_t(i)]; double food=harvest[std::size_t(i)]; if (food<l.people) food+=(l.people-food)*help; const double full=food/std::max(l.people,1e-9); part[std::size_t(i)][int(Why::Crowd)]=.35*dmath::log(std::clamp(full,.2,1.6));
@@ -140,14 +141,14 @@ struct Life {
             // Marks.
             lore::Desk desk; desk.kg=in.kg; desk.wet=l.wet; desk.warmC=l.warm; desk.fine=l.head[fine]; desk.patience=patience; const double high=*std::max_element(l.head.begin(),l.head.end()); desk.copies=urban*.05*l.reads/pow(4,std::min(high,holds)); const auto m=lore::marks(desk); const double clerks=urban*lore::kClerks, able=!trial.mute && lore::saves(l.town,m,patience)>(l.marks ? 0 : .5) ? 1 : 0;
             l.reads+=(able-l.reads)*(1-exp(-dt/gen)); if (!l.marks && l.reads>.5) { l.marks=true; say({in.year,What::Marks,i,Why::Soil,l.town,m.stuff}); } if (l.marks && l.reads<.05) { l.marks=false; }
-            // To set down speech is a craft like any other: it lives where there are enough clerks to hand it on.
-            if (!l.words && l.marks && clerks*l.reads>lore::kPly) { l.words=true; l.since=in.year; say({in.year,What::Words,i,Why::Soil,l.town,m.stuff}); } if (l.words && clerks*l.reads<lore::kRoof) { l.words=false; l.since=1e9; say({in.year,What::Unread,i,Why::Soil,l.town,m.stuff}); }
+            // To set down speech is a craft like any other: it lives where there are enough clerks to hand it on, and comes when marks for counting are an old art: the first level of reckoning.
+            if (!l.words && l.marks && l.head[reckon]>=1 && clerks*l.reads>lore::kPly) { l.words=true; l.since=in.year; say({in.year,What::Words,i,Why::Soil,l.town,m.stuff}); } if (l.words && clerks*l.reads<lore::kRoof) { l.words=false; l.since=1e9; say({in.year,What::Unread,i,Why::Soil,l.town,m.stuff}); }
             if (l.words && m.stuff!=l.sheet) { if (l.sheet>=0) say({in.year,What::Sheet,i,Why::Soil,l.town,m.stuff}); l.sheet=m.stuff; }
             if (m.pressed && l.words && !pressed) { pressed=true; say({in.year,What::Pressed,i,Why::Soil,l.town,m.stuff}); }
             const double keep=l.words ? l.reads*lore::kept(high,clerks*l.reads,m) : 0; double w=0, some=0;
             for (std::size_t s=0;s<std::size_t(kSkills);++s) { double& h=l.head[s]; const double was=h; const bool leads=was>=top[s]-1e-9;
                 if (leads && in.level[s]>top[s]) h+=in.level[s]-top[s];      // what is new is found by those who already know the most
-                if (among && (s==fine || s==std::size_t(Skill::Heat)) && h<6) h+=got[std::size_t(i)].arms*dt*.002*pace*3/(2500*pow(4,h)*1.386);      // arms are practice of the same crafts, no more and no less than other work (Choice.h)
+                if (among && (s==fine || s==std::size_t(Skill::Heat)) && h<6) h+=got[std::size_t(i)].arms*dt*.556*pace*3/(2500*pow(4,h)*1.386);      // arms are practice of the same crafts, no more and no less than other work (Choice.h)
                 h-=lore::fades(h,holds,dt,gen);
                 // Learnt again from those next to them, or out of old marks.
                 double from=0, near_=0; for (std::size_t e=0;e<near.size();++e) { if (near[e].a!=i && near[e].b!=i) continue; const int j=near[e].a==i ? near[e].b : near[e].a; const double has=old[std::size_t(j)].head[s]; if (among) { if (has>h && holds>h) near_=std::max(near_,std::min({has-h,holds-h,(.05*bool(among->open[e])+.95*among->tells(int(e),h,gen))*dt/gen})); } else from=std::max(from,has); } if (from>h && holds>h) h+=std::min({from-h,holds-h,reach*dt/gen}); h+=near_;
@@ -157,19 +158,14 @@ struct Life {
         for (std::size_t s=0;s<std::size_t(kSkills);++s) { out.level[s]=best[s]; if (best[s]>told[s]) told[s]=best[s]; else if (told[s]-best[s]>=.5) { say({in.year,What::Lost,-1,Why::Lore,all,-1,int(s),told[s]-best[s]}); told[s]=best[s]; } } top=best;
         if (among) { double freeAll=0; for (int i=0;i<kLands;++i) { const double w=lands[std::size_t(i)].people; out.spent+=got[std::size_t(i)].spent*w; freeAll+=w; } out.spent/=std::max(freeAll,1.); }
         out.inMarks=std::min(writtenNow,1.);
-        if (tale) { Row r; r.year=in.year; r.people=all; r.bounty=out.bounty; r.warmK=warm; r.hungry=hungry/std::max(all,1.); r.written=writtenNow; r.towns=townsNow; for (const auto& l:lands) { r.soilM+=l.soil*l.people/std::max(all,1.); for (std::size_t k=0;k<std::size_t(kWhys);++k) r.takes[k]+=exp(part[std::size_t(&l-lands.data())][k])*l.people/std::max(all,1.); r.woods+=(l.trees0>0 ? l.trees/l.trees0 : 0)/kLands; } tale->rows.push_back(r); tale->hunger+=dead; }
+        if (tale) { Row r; r.year=in.year; r.people=all; r.bounty=out.bounty; r.warmK=warm; r.hungry=std::min(hungry/std::max(all,1.),1.); r.written=writtenNow; r.towns=townsNow; for (const auto& l:lands) { r.soilM+=l.soil*l.people/std::max(all,1.); for (std::size_t k=0;k<std::size_t(kWhys);++k) r.takes[k]+=exp(part[std::size_t(&l-lands.data())][k])*l.people/std::max(all,1.); r.woods+=(l.trees0>0 ? l.trees/l.trees0 : 0)/kLands; } tale->rows.push_back(r); tale->hunger+=dead; }
         return out;
     }
     double adapted=0; bool pressed=false;
 };
 
-// GIVEN(pace): and once more when the lands meet: the middle one of many Earths is off its planet about 1950; single ones differ by a century or two.
-inline constexpr double kMeets=1.2;
-// GIVEN(pace): and once more on the map of a planet: people live where rain is enough, so they lose fewer harvests than on lands drawn at random, and practice has to teach less.
-inline constexpr double kMapped=.71;
 /// The home with years that take as well as give. The answer remembers one life; live() asks a copy of it, so every life begins anew. `tale` is written over by each life. meet: the lands deal, fall ill and fight (Among.h). map: the lands as they lie on the planet (Chart.h); without it they are drawn.
 inline choice::Home with(choice::Home home, std::uint64_t seed, Tale* tale=nullptr, const Trial& trial={}, bool meet=false, const chart::Map* map=nullptr) {
-    // GIVEN(pace): the same number of Choice.h over again: with years that also take, practice has to teach a little more for the Earth to be off its planet about 1950.
-    home.pace*=meet ? map ? kMapped : kMeets : 1.11; Life first(home,seed,tale,meet,map); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
+    if (meet && trial.raids && !home.lands) home=larder::with(std::move(home)); Life first(home,seed,tale,meet,map); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
 }
 } // namespace aiverse::genesis::decline

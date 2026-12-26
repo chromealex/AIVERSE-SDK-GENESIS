@@ -395,7 +395,7 @@ private:
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[4]; Closeup::Leaves leaves; int rind=0; bool sheds=false, needles=false, own=false, leafy=false; float tile=1, depth=0, glow[2]{}; float4 coat[2]{{1,0,0,0},{}}; };      // sheds: bare in winter; needles: a conifer; coat: the block U3 of Closeup::kOwnBark
     /// Trees that shed their leaves in the cold. Those of hot countries never meet it (planet/Season.h).
     static bool sheds(std::string_view n) { for (const std::string_view k:{"oak","elder","birch","shrub","linden","maple","plane","chestnut","poplar","silver-birch"}) if (n==k) return true; return false; }
-    struct Stood { const Variant* variant=nullptr; std::array<float,7> key{}; long used=0; std::vector<float3> skin, way; std::vector<Ball> twigs, faces, lumps; };      // near(): a tree in metres round its own foot
+    struct Stood { const Variant* variant=nullptr; std::array<float,7> key{}; long used=0; std::vector<float3> skin, way; std::vector<Ball> twigs, faces, lumps; mutable std::vector<Ball> leaves; };      // near(): a tree in metres round its own foot
     struct Form { const Species* species; int variant; float4 size; bool posed=false; float low() const { return species ? float(species->variants[std::size_t(variant)].low) : 0.f; } };      // posed: its cards are there; asked of plants that come one by one
     /// What of a tree's distances does not change: nearer() over its own share, and shorter() as max(far, floor * reach / floor_).
     struct Way { float near, far, floor; };
@@ -504,7 +504,7 @@ private:
         if (n<1 || n>64 || at>size) return false;
         std::size_t tail=at; for (std::uint32_t i=0;i<n;++i) tail+=std::size_t(word(4+i*head+8))*28+std::size_t(word(4+i*head+12))*2;
         if (tail+44<=size && !std::memcmp(b+tail,"OWN2",4)) {
-            float f[10]; std::memcpy(f,b+tail+4,40); tail+=44; k.out.own=true; k.spare=false; k.out.tile=std::max(f[0],.001f); k.out.depth=f[1]; k.out.glow[0]=f[2]; k.out.glow[1]=f[3]; k.out.coat[0]={k.out.tile,f[1],f[4],f[5]}; k.out.coat[1]={f[6],f[7],f[8],0}; k.out.leafy=f[9]>.5f; k.wood=wooden(b+tail,size-tail); for (auto& w:k.wood) w.tile=k.out.tile;
+            float f[10]; std::memcpy(f,b+tail+4,40); tail+=44; k.out.own=true; k.out.tile=std::max(f[0],.001f); k.out.depth=f[1]; k.out.glow[0]=f[2]; k.out.glow[1]=f[3]; k.out.coat[0]={k.out.tile,f[1],f[4],f[5]}; k.out.coat[1]={f[6],f[7],f[8],0}; k.out.leafy=f[9]>.5f; k.wood=wooden(b+tail,size-tail); for (auto& w:k.wood) w.tile=k.out.tile;
         } else if (tail<size && Closeup::load(dev,b+tail,size-tail,k.out.leaves)) k.wood=wooden(b+tail+k.out.leaves.bytes,size-tail-k.out.leaves.bytes);
         if (k.dress) world::drop(dev,k.out.leaves.data);
         k.count=n; k.at=at; return true;
@@ -668,13 +668,13 @@ private:
         w.stalks=w.faces.size(); auto& l=w.leafage;
         for (std::size_t i=0;i<l.faces.size();i+=kLump*3) { const std::size_t end=std::min(l.faces.size(),i+kLump*3); float3 m{}; for (std::size_t k=i;k<end;++k) m=m+l.at[l.faces[k]]*(1.f/float(end-i)); float r=0; for (std::size_t k=i;k<end;++k) { const auto e=l.at[l.faces[k]]-m; r=std::max(r,std::sqrt(e.x*e.x+e.y*e.y+e.z*e.z)); } l.lumps.push_back({m,r}); }
     }
-    static void undress(Variant& w) { drain(w.twigs); drain(w.skin); drain(w.faces); drain(w.lumps); w.stalks=0; w.thin=~std::size_t(0); w.dressed=false; }
+    static void undress(Variant& w) { drain(w.leafage.at); drain(w.leafage.faces); drain(w.leafage.lumps); drain(w.twigs); drain(w.skin); drain(w.faces); drain(w.lumps); w.stalks=0; w.thin=~std::size_t(0); w.dressed=false; }
     /// What came goes to the trees that stand, with their shoots if those are out already.
     void dressed(const std::string& name, Making& k) {
         wanted_.erase(name); const auto s=species_.find(name); if (s==species_.end()) return;
         for (std::size_t i=0;i<std::min(s->second.variants.size(),k.out.variants.size());++i) if (Variant& from=k.out.variants[i], &to=s->second.variants[i]; from.dressed && !to.dressed) {
             if (to.shoots.count) { std::vector<Vertex> v; std::vector<std::uint32_t> index; sprouts(from,v,index); }
-            to.twigs=std::move(from.twigs); to.skin=std::move(from.skin); to.faces=std::move(from.faces); to.lumps=std::move(from.lumps); to.stalks=from.stalks; to.thin=from.thin; to.dressed=true; to.touched=now_;
+            to.leafage=std::move(from.leafage); to.twigs=std::move(from.twigs); to.skin=std::move(from.skin); to.faces=std::move(from.faces); to.lumps=std::move(from.lumps); to.stalks=from.stalks; to.thin=from.thin; to.dressed=true; to.touched=now_;
         }
     }
     /// The bodies of trees that somebody is beside are asked for, those left half a minute ago go.
@@ -683,7 +683,7 @@ private:
         for (const auto& [name,k]:species_) if (&k==&s) { auto& w=wanted_[name]; w.variants|=1u<<(&v-s.variants.data()); if (now_-w.asked>30) { w.asked=now_; bare(name); } }
     }
     void doff() {
-        for (auto& [name,s]:species_) if (!s.own) for (auto& v:s.variants) if (v.dressed && now_-v.touched>30) { std::erase_if(stood_,[&](const auto& o) { return o->variant==&v; }); undress(v); }
+        for (auto& [name,s]:species_) for (auto& v:s.variants) if (v.dressed && now_-v.touched>30) { std::erase_if(stood_,[&](const auto& o) { return o->variant==&v; }); undress(v); }
     }
     static void lump(Variant& w, std::size_t from) {
         for (std::size_t i=from;i<w.faces.size();) {
@@ -1141,7 +1141,7 @@ private:
         for (std::size_t k=0;k<trees.size();++k) {
             const Own& t=trees[k]; const Stood& o=*known[k]; const Variant& v=*o.variant; const Vec e{-planet::dot(t.foot,t.x),-planet::dot(t.foot,t.up),-planet::dot(t.foot,t.z)}; const float3 eye=wide(e);
             const bool bent=leant(t); const auto away=[&](const Ball& b) { if (bent) return float(planet::length(world(t,{b.at.x,b.at.y,b.at.z}))-b.r); const float x=b.at.x-eye.x, y=b.at.y-eye.y, z=b.at.z-eye.z; return std::sqrt(x*x+y*y+z*z)-b.r; };
-            if (t.form->species->own) leaf_=std::min(leaf_,bent ? underfoot(v,t,world) : beside(v,t.H,t.W,t.a,e,f.seconds,local,t));
+            if (t.form->species->own) leaf_=std::min(leaf_,bent ? underfoot(v,t,world) : beside(v,o,t.H,t.W,e,local,t));
             if (t.form->species->leaves.valid() && !bald(*t.form,l)) for (std::size_t i=0;i<o.twigs.size();++i) if (const float d=away(o.twigs[i]);d<q_.leaves) twigs.push_back({d,int(k),int(i)});
             for (std::size_t n=0;n<v.lumps.size();++n) { const auto& l=v.lumps[n]; const double most=l.thin ? q_.round : q_.rind; if (!bent && away(o.lumps[n])>most) continue;
                 for (std::size_t f=l.first/3;f<(l.first+l.count)/3;++f) if (const float d=away(o.faces[f]);d<most) (l.thin ? thin : faces).push_back({d,int(k),int(f*3)}); }
@@ -1193,13 +1193,17 @@ private:
         return best>.5 ? 1e300 : std::max(best-.03*t.W-.022*std::min(1.f,t.H/2),0.);
     }
     /// Metres from the eye to the nearest leaf of a plant with pictures of its own, its wind counted in; only what lies within half a metre is looked at.
-    template<class Local, class Own> static double beside(const Variant& v, double H, double W, double a, Vec eye, double seconds, const Local& local, const Own& t) {
-        const auto& l=v.leafage; double best=1e300; const double grow=std::max(W/v.crown,H/v.height)*1.25, sway=H*.014+.03+.07*H+(std::fabs(t.sx)+std::fabs(t.sz))*std::min(W*1.7,.30*H)+W*.6*std::hypot(t.sx,t.sz); (void)a; (void)seconds;
-        const auto at=[&](std::size_t i) { const float3& p=l.at[l.faces[i]]; const float q[3]={float(p.x/v.crown),float(p.y/v.height),float(p.z/v.crown)}; return local(t,q)-eye; };
+    template<class Local, class Own> static double beside(const Variant& v, const Stood& known, double H, double W, Vec eye, const Local& local, const Own& t) {
+        const auto& l=v.leafage; double best=1e300; const double grow=std::max(W/v.crown,H/v.height)*1.25, sway=H*.014+.03+.07*H+(std::fabs(t.sx)+std::fabs(t.sz))*std::min(W*1.7,.30*H)+W*.6*std::hypot(t.sx,t.sz);
+        const auto at=[&](std::size_t i) { const float3& p=l.at[l.faces[i]]; const float q[3]={float(p.x/v.crown),float(p.y/v.height),float(p.z/v.crown)}; return local(t,q); };
         const Vec from{eye.x/W*v.crown,eye.y/H*v.height,eye.z/W*v.crown}; const double least=std::min(W/v.crown,H/v.height)*.8;
         for (std::size_t n=0;n<l.lumps.size();++n) {
             const auto& b=l.lumps[n]; if ((planet::length(Vec{b.at.x,b.at.y,b.at.z}-from)-b.r)*least>.5+sway+.2*W*(grow>0)) continue;
-            for (std::size_t i=n*kLump*3;i+2<std::min(l.faces.size(),(n+1)*kLump*3);i+=3) best=std::min(best,Closeup::away(at(i),at(i+1),at(i+2)));
+            // On this very tree the lump has a ball of its own, worked out when the eye first comes that near: what a slope and a gust may do had to be allowed for above, and a tall tree has hundreds of lumps as near as that.
+            const std::size_t first=n*kLump*3, last=std::min(l.faces.size(),(n+1)*kLump*3); if (known.leaves.empty()) known.leaves.assign(l.lumps.size(),{{},-1}); Ball& own=known.leaves[n];
+            if (own.r<0) { Vec m; std::vector<Vec> q; for (std::size_t i=first;i<last;++i) { q.push_back(at(i)); m=m+q.back(); } m=m*(1./double(std::max<std::size_t>(q.size(),1))); double r=0; for (const Vec& p:q) r=std::max(r,planet::length(p-m)); own={{float(m.x),float(m.y),float(m.z)},float(r+.001)}; }
+            if (planet::length(Vec{own.at.x,own.at.y,own.at.z}-eye)-own.r>std::min(best,.5)) continue;
+            for (std::size_t i=first;i+2<last;i+=3) best=std::min(best,Closeup::away(at(i)-eye,at(i+1)-eye,at(i+2)-eye));
         }
         return best>.5 ? 1e300 : std::max(best-H*.012*std::min(1.,eye.y/H)*std::min(1.,eye.y/H)-.022*std::min(1.,H/2),0.);
     }

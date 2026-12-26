@@ -53,6 +53,9 @@ public:
     double strikeAway() const { return strike_.away>0 ? strike_.heard : -1; }
     /// Metres to a tornado, below 0: there is none.
     double twisterAway() const { return vortex_.grown()>.02 ? twisterAway_ : -1; }
+    /// For the ear, in the axes of the body, m from the eye: the nearest piece of the last lightning, the foot of the tornado.
+    Vec strikeWay() const { return (turnE_*std::sin(strike_.heading)-turnS_*std::cos(strike_.heading))*strike_.heard; }
+    Vec twisterWay() const { return standE_*(vortex_.east()-eyeEast_)+standS_*(vortex_.south()-eyeSouth_); }
     double strikeAge() const { return strike_.away>0 ? strike_.age : -1; }
 
     /// The cloud over the eye as the page read it back: amount and height of the top as in the sheets, and how hard it rains anywhere within sixty kilometres.
@@ -117,6 +120,7 @@ public:
 
     /// The puddles round the eye, before any picture is open.
     void prepare(gfx::Device& dev, const Frame& f) override {
+        eastNow_=f.turn[0]; southNow_=f.turn[2];
         if (f.body!=body_) return; puddled_=hooks_.land && soaked.wet>.01 && !veiled_ && !place_.out && clime.kind==planet::Clime::Water && f.altitude<400;
         if (!puddled_) { if (soaked.wet<=0) { puddles_.clear(); drop(dev,pond_); } return; }
         if (!puddles_.step(f.body,f.eye,f.radius,hooks_.land,f.dt) && pond_.valid()) return; constexpr int n=Puddles::kSide;
@@ -146,7 +150,7 @@ public:
 private:
     struct Made { gfx::ShaderHandle shader; gfx::PipelineHandle pipe; bool tried=false; };
     // ---- a tornado: PHYSIS knows where it goes and what it does, here it gets its place on the body and its picture
-    Vortex vortex_; Twister twister_; Made bits_; bool twists_=false; double twisterAway_=1e9, still_=0, pause_=0, eyeEast_=0, eyeSouth_=0; Vec stand_{0,1,0}, standE_, standS_; std::uint64_t born_=0;
+    Vortex vortex_; Twister twister_; Made bits_; bool twists_=false; double twisterAway_=1e9, still_=0, pause_=0, eyeEast_=0, eyeSouth_=0; Vec stand_{0,1,0}, standE_, standS_, turnE_, turnS_, eastNow_, southNow_; std::uint64_t born_=0;
     Vec onBody(double east, double south) const { return planet::normalize(stand_*place_.radius+standE_*east+standS_*south); }
     void twist(gfx::Device& dev, const Frame& f, const Lens& lens) {
         if (base_>1e8 || !hooks_.clouds) return;
@@ -186,7 +190,7 @@ private:
     }
     void hit(const Thunder::Strike& s) {
         const double off=std::max(std::hypot(s.east,s.south),1.), away=std::max(off,450.);       // never into the eye
-        strike_={}; strike_.away=away; strike_.heard=std::max(s.heard,300.); strike_.age=0; strike_.heading=std::atan2(s.east,-s.south); strike_.flashes=s.flashes; strike_.power=(s.seen ? .7 : 1.6)*std::clamp(s.power,.7,1.6);
+        strike_={}; strike_.away=away; strike_.heard=std::max(s.heard,300.); strike_.age=0; strike_.heading=std::atan2(s.east,-s.south); turnE_=eastNow_; turnS_=southNow_; strike_.flashes=s.flashes; strike_.power=(s.seen ? .7 : 1.6)*std::clamp(s.power,.7,1.6);
         strike_.deep=s.seen ? 900 : std::max(s.up+place_.high-place_.ground-base_,900.); strike_.seen=s.seen && base_<1e8; strike_.count=strike_.seen ? s.count : 0;
         for (int i=0;i<strike_.count;++i) { const auto& p=s.points[std::size_t(i)]; strike_.points[std::size_t(i)]=pack(Vec{p.east,p.up,p.south},p.bright); }
     }

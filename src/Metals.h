@@ -44,8 +44,9 @@ inline constexpr std::array<Known,kMetals> kKnown{{
     /*Silver*/    {.056,.2,.1,.5,.7,.0005,{0,1,0,0},1230,20,false,0,10490},                /*Gold*/      {.0013,.15,1.5,1,.2,.000008,{0,1,0,0},1340,5,false,0,19300},
     /*Platinum*/  {.0015,.93,10,1,0,.000005,{1,0,0,0},2040,100,false,0,21450}}};
 
+/// rich: how much of each its crust holds against the Earth's, where the make-up of the planet is known (LithosStuff.h, rich()); 0: not told, then reckoned here from `iron`, `rust` and `flux`.
 /// iron: share of the planet's mass, 0..1 (the Earth .32); rust: 0..1, how red its ground is; heat: what comes up from the depths against the Earth; seaShare: of its face; flux: light of its star, the Earth 1; fuel: 0..1, how easy great heat is to come by, 1: woods or coal at hand, or a clear sky over a mirror.
-struct World { std::uint64_t seed=1; double gravityG=1, radiusM=6.371e6, ageGyr=4.6, iron=.32, rust=.4, heat=1, rainMm=900, warmC=15, seaShare=.6, oxygenPa=21000, flux=1, fuel=1; };
+struct World { std::uint64_t seed=1; double gravityG=1, radiusM=6.371e6, ageGyr=4.6, iron=.32, rust=.4, heat=1, rainMm=900, warmC=15, seaShare=.6, oxygenPa=21000, flux=1, fuel=1; std::array<double,kMetals> rich{}; };
 /// crust: kg in a kg of plain rock; grade: in its ore; tonnes: that can be reached; depthM: where it mostly lies; work: years by hand for a kilogram; lies: there is ore of it.
 struct Lode { bool lies=false; double crust=0, grade=0, tonnes=0, depthM=0, work=0, drawn=1; };
 
@@ -67,8 +68,8 @@ inline std::array<Lode,kMetals> lode(const World& w) {
     // A planet lighter than bare rock did not lose its iron to a core: it was made of dust that had hardly any, and what goes with iron is as rare there.
     const double poor=std::min(1.,.12+w.iron/.12);
     for (int i=0;i<kMetals;++i) {
-        const auto& k=kKnown[std::size_t(i)]; auto& q=o[std::size_t(i)]; double c=k.crust*1e-6; if (i==0) c=.052*(.45+1.4*w.rust)*poor*ramp(0,.06,w.iron); else c*=std::pow(.32/std::max(w.iron,.1)*poor,k.sinks)*(k.sinks>.75 ? late : 1);
-        c*=std::pow(10,-1.5*k.boils*birth); q.crust=std::min(c,.5);
+        const auto& k=kKnown[std::size_t(i)]; auto& q=o[std::size_t(i)]; double c=k.crust*1e-6; const double told=w.rich[std::size_t(i)]; if (told>0) c*=told*(k.sinks>.75 ? late : 1); else if (i==0) c=.052*(.45+1.4*w.rust)*poor*ramp(0,.06,w.iron); else c*=std::pow(.32/std::max(w.iron,.1)*poor,k.sinks)*(k.sinks>.75 ? late : 1);
+        if (!(told>0)) c*=std::pow(10,-1.5*k.boils*birth); q.crust=std::min(c,.5);
         const double all=k.by.melt+k.by.hot+k.by.rain+k.by.sea, gathers=std::clamp((k.by.melt*melt+k.by.hot*hot+k.by.rain*rain+k.by.sea*sea)/std::max(all,1.),0.,1.); q.drawn=std::pow(10,.8*(chance(w.seed,9200u+unsigned(i))-.5));
         // Ore is plain rock made richer, on the Earth by k.ore/crust; where little worked on it, by a small part of that.
         const double richer=std::pow(k.ore/(k.crust*1e-6),std::min(1.,.25+.75*std::sqrt(gathers))*(gathers>.03 ? 1 : 0)); q.grade=std::min(q.crust*richer*q.drawn,k.ore>.1 ? .65 : .12);

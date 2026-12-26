@@ -65,6 +65,7 @@ struct Planet {
     I dayHours=24;               // solar day
     I orbitMilliAU=1000;
     I eccentricityPermille=17;
+    I nightPermille=1000;        // light of its nights on the mean of a month, Earth 1000: its moons and the stars (Senses.h)
 };
 
 // ---- integer trigonometry (angles in tenths of a degree, values x 1e6) -------

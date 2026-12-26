@@ -106,6 +106,18 @@ inline Cell cell(const Scene& s, Gate g) {
 inline Reckoner reckoner(const Cell& c, double work, double watts) {
     Reckoner r; if (!c.there) return r; r.cells=std::min({work/std::max(c.cost,1e-30),c.hours,1e15}); if (r.cells<30) return Reckoner{}; const double many=r.cells/1000; r.steps=(many<1 ? many : pow(many,.9))/(30*c.second); const double each=3e3*c.joule; if (r.steps*each>watts) r.steps=watts/each; r.watts=r.steps*each; r.cost=r.cells*c.cost; return r;      // one that fails stops them all: no more of them than hours they last
 }
+/// Whether they could come upon it with what they have: kind and what as in Find. gate: for a clock, the quickest they have; flow: water that runs out tells them the hours.
+inline bool can(const Scene& s, int kind, int what, const Cell& gate, bool flow) {
+    const auto& c=s.c; const auto& t=s.t; const auto driven=[&](Need n) { return c.by[std::size_t(n)].from>=From::Town; }; const bool force=driven(Need::Crush) || driven(Need::Raise) || driven(Need::Water), eye=(t.knows(ph::Turn::Mirror) || t.knows(ph::Turn::Drop)) && s.has(Make::Glass);
+    switch (kind) {
+        case 0: return clock(s,Pull(what),gate).there;
+        case 1: return cell(s,Gate(what)).there;
+        // What minds one number: there has to be something it happens to.
+        case 2: switch (Sense(what)) { case Sense::Level: return c.of(Need::Water)<c.bare[std::size_t(Need::Water)]*.7 || flow; case Sense::Turning: return force && (c.has(Pair::Turn,Tie::Mass) || c.has(Pair::Turn,Tie::Roll)); case Sense::Warmth: return t.knows(ph::Turn::Curl) || ((s.has(Make::Copper) || s.has(Make::Light)) && s.has(Make::Iron)); case Sense::Pressing: return force && t.knows(ph::Turn::Push); } return false;
+        case 3: return s.fine<=5e-4 && c.has(Pair::Turn,Tie::Shape);      // what turns pushes by the way it is made
+        case 4: return eye && s.fine<=3e-5 && s.craft>=8;
+        default: return eye && s.fine<=3e-5; }
+}
 /// Share of what is looked at that so many steps a second are enough for: works of a kind lie a hundredfold apart.
 } // namespace detail
 
@@ -114,19 +126,16 @@ inline Life unfold(const goods::Years& y, const devise::Life& devices, const Fra
     using namespace detail; Life o; std::map<int,double> tried; std::array<bool,kPulls> pulls{}; std::array<bool,kGates> gates{}; std::array<bool,kSenses> feels{}; bool release=false, pattern=false, waves=false; double last=-1e9, trueM=1, pitch=0; std::array<double,kNeeds> left; left.fill(1);
     for (const auto& c:devices.years) {
         const Then t=y.at(c.year); const double dt=last<-1e8 ? 25 : c.year-last; last=c.year; Scene s{t,c,f,c.fineM,t.state.ground.gravityG,t.craft()}; s.pitch=pitch; if (feels[int(Sense::Warmth)]) s.kept=.1; else if (t.net) s.kept=4;
-        const double trials=std::sqrt(t.state.people)*std::min(t.spare,3.)*dt/devise::detail::kTrials;
+        const double trials=std::sqrt(t.state.people)*std::min(t.spare,3.)*t.asks*dt/devise::detail::kTrials;
         // bits: as in Devise.h, what is new in it. True once enough has been tried.
         const auto finds=[&](int kind, int what, double bits) { auto& h=tried[kind*16+what]; h+=trials*pow(2.,-bits); const double luck=-dmath::log(std::max(metals::detail::chance(y.seed,std::uint64_t(kind*16+what)+91000),1e-6)); if (h<luck) return false; o.finds.push_back({c.year,kind,what}); return true; };
-        // What minds one number: there has to be something it happens to.
-        const bool force=c.by[std::size_t(Need::Crush)].from>=From::Town || c.by[std::size_t(Need::Raise)].from>=From::Town || c.by[std::size_t(Need::Water)].from>=From::Town, law=c.knows(Tie::Shape) || c.knows(Tie::Mass);
-        const std::array<bool,kSenses> may{c.of(Need::Water)<c.bare[std::size_t(Need::Water)]*.7 || pulls[int(Pull::Flow)],force && (c.has(Pair::Turn,Tie::Mass) || c.has(Pair::Turn,Tie::Roll)),t.knows(ph::Turn::Curl) || ((s.has(Make::Copper) || s.has(Make::Light)) && s.has(Make::Iron)),force && t.knows(ph::Turn::Push)};
-        int loops=0; for (bool q:feels) loops+=q; for (int i=0;i<kSenses;++i) if (!feels[std::size_t(i)] && may[std::size_t(i)] && finds(2,i,(i==int(Sense::Level) ? 9. : 11.5)-(loops ? 1 : 0)-(law ? 1 : 0))) feels[std::size_t(i)]=true;
-        // Motions set down in a shape: what turns pushes by the way it is made.
-        if (!pattern && c.fineM<=5e-4 && c.has(Pair::Turn,Tie::Shape) && finds(3,0,9.5-(release ? 2 : 0))) pattern=true;
-        if (pitch<=0 && (t.knows(ph::Turn::Mirror) || t.knows(ph::Turn::Drop)) && s.has(Make::Glass) && c.fineM<=3e-5 && t.craft()>=8 && finds(4,0,10.5)) pitch=s.pitch=5*c.fineM;
+        const bool law=c.knows(Tie::Shape) || c.knows(Tie::Mass);
+        int loops=0; for (bool q:feels) loops+=q; for (int i=0;i<kSenses;++i) if (!feels[std::size_t(i)] && can(s,2,i,{},pulls[int(Pull::Flow)]) && finds(2,i,(i==int(Sense::Level) ? 9. : 11.5)-(loops ? 1 : 0)-(law ? 1 : 0))) feels[std::size_t(i)]=true;
+        if (!pattern && can(s,3,0,{},false) && finds(3,0,9.5-(release ? 2 : 0))) pattern=true;
+        if (pitch<=0 && can(s,4,0,{},false) && finds(4,0,10.5)) pitch=s.pitch=5*c.fineM;
         // What draws small helps to make what draws smaller: twice as small in five years where billions have their hands free, as on the Earth after 1960. No smaller than a dozen atoms.
         else if (pitch>0 && (gates[int(Gate::Grain)] || gates[int(Gate::Shine)] || gates[int(Gate::Tremor)])) pitch=s.pitch=std::max(5e-9,pitch*dmath::exp(-.13*dt*std::min(1.,std::sqrt(t.state.people/4e9)*std::min(t.spare,10.)/10)));
-        if (!waves && c.fineM<=3e-5 && s.has(Make::Glass) && (t.knows(ph::Turn::Mirror) || t.knows(ph::Turn::Drop)) && finds(5,0,10.5)) waves=true;
+        if (!waves && can(s,5,0,{},false) && finds(5,0,10.5)) waves=true;
         // Gates. What leads their force is about them every day, and is thought of first.
         int had=0; for (bool q:gates) had+=q; static constexpr std::array<int,kGates> led{int(ph::Form::Motion),int(ph::Form::Pressure),int(ph::Form::Current),int(ph::Form::Current),int(ph::Form::Light),int(ph::Form::Sound),int(ph::Form::Sap)}; Year q; q.year=c.year;
         for (int i=0;i<kGates;++i) { const auto k=cell(s,Gate(i)); if (!k.there) continue; if (!gates[std::size_t(i)]) { const bool near=t.net && (int(t.led.carrier)==led[std::size_t(i)] || (Gate(i)==Gate::Jet && t.led.carrier==ph::Form::Gas)); if (!finds(1,i,(had ? 9.8 : 11.5)+(i==int(Gate::Void) || i==int(Gate::Grain) ? 1 : 0)+(near || i==0 ? 0 : 1.5)-(law ? 1 : 0)-(release && i==0 ? 1.5 : 0))) continue; gates[std::size_t(i)]=true; }

@@ -185,6 +185,7 @@ struct Input {
     double cloudCover=unknown;          // overcast share of a planet with an ocean (Earth ~0.49), posed: a drier one keeps less of it
     std::vector<Companion> companions;  // the other stars of the system (ExoplanetSystem.h)
     std::vector<Host> host;             // one entry: the body is a moon of this planet
+    double starMetals=unknown;          // iron of the star against the Sun's, [Fe/H], dex: what its planets are made of (Lithos.h)
     double volcanism=unknown;           // posed: outgassing against what the mass and the age give (1)
     // Published one-sigma errors by request key (starTemperatureK, massEarth...):
     // the `uncertainty` option samples them (ExoplanetUncertainty.h). The model
@@ -1212,6 +1213,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     double ocean=known(in.oceanPermille) ? in.oceanPermille/1000 : 1-exp(-1.238*water*(in.inventoryNow ? std::max(g,0.35)/(radius*radius) : g));
     if (envelope) ocean=0;
     const double wetMax=std::sqrt(clampd(ocean/0.71,0,1));
+    if (known(in.starMetals)) q.add("starMetallicity",in.starMetals,Source::observed,"dex");
     const double fire=known(in.volcanism) ? q.add("volcanismEarth",in.volcanism,Source::assumed,"x") : 1;
     const double outgassing=mass*pow(age/earthAgeGyr,-0.5)*fire;   // radiogenic heat fades
     const double carbonMax=90e5*g*g*volatiles*kept;           // Earth's crustal carbon as CO2, ~90 bar
