@@ -42,7 +42,7 @@ inline const std::vector<House>& houses() {
 
 /// What the model has to be told of Verna to be asked here once more: where it pays to build, and how many ways across.
 namespace model=aiverse::genesis::rise;
-inline const model::Place& vernaPlace() { using K=aiverse::genesis::fabric::Kind; namespace w=aiverse::genesis; static const w::rise::Place p=[] { w::rise::Place q; auto& s=q.site; s.gravity=grown::kGravity; s.dark=grown::kDark; s.liftMps=grown::kLift; s.roomM2=40; s.tallM=grown::kStorey/1.85; for (const K k:{K::Reinforced,K::Metal}) s.have.push_back(w::tall::stuff(k,.002)); s.cover=w::tall::stuff(K::Reinforced,.002); return q; }(); return p; }
+inline const model::Place& vernaPlace() { using K=aiverse::genesis::fabric::Kind; namespace w=aiverse::genesis; static const w::rise::Place p=[] { w::rise::Place q; auto& s=q.site; s.gravity=grown::kGravity; s.dark=grown::kDark; s.liftMps=grown::kLift; s.roomM2=40; s.tallM=grown::kStorey/1.85; for (const K k:{K::Reinforced,K::Metal}) s.have.push_back(w::tall::stuff(k,.002)); s.cover=w::tall::stuff(K::Reinforced,.002); q.craftM=grown::kBerth; q.riders=grown::kRiders; q.lands=grown::kLands; q.air=grown::kAir/100; return q; }(); return p; }
 /// What a m2 of a plot was worth to whoever built there. GIVEN(verna-years): in good years more was paid than the place is worth, in bad ones less.
 inline double paidAt(std::size_t house, int rank, int own) { const V p=houses()[house].at; return worthAt(p.x,p.y,rank)*(.76+.36*chance(house*37+std::size_t(own*5+rank),43)); }
 /// How much more, or less, those who built there made of one than others would have.

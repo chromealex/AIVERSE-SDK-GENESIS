@@ -3,6 +3,7 @@
 // Then tall_places.cpp grows every tower of the city for its own place.
 // GIVEN(verna-numbers): what is known of Verna and her people in the year 1100, below; src/Means.h and src/Rooms.h will tell it for any people.
 #include "Rise.h"
+#include "../../examples/world/AbodeRideGrown.h"
 #include <atomic>
 #include <cstdio>
 #include <fstream>
@@ -10,8 +11,8 @@
 
 using namespace aiverse::genesis;
 int main(int argc, char** argv) {
-    if (argc<2) return 2; using K=fabric::Kind; rise::Place p; auto& s=p.site; s.gravity=.905*9.81; s.tallM=1.75; s.kg=70; s.airDense=1.23; for (const K k:{K::Concrete,K::Reinforced,K::Metal}) s.have.push_back(tall::stuff(k,.002)); /* carbon bears more, but it burns, and nobody gets down from three hundred metres before it is through */ s.cover=tall::stuff(K::Reinforced,.002); s.liftMps=15; s.liftHoursJ=1e-9; s.roomM2=40; s.dark=.4;
-    // Everybody flies, so no road and no stop makes a place dear. What does is what one walks to: a school, a market, a hall. One of four ways a day is such a one; each hundred metres nearer saves this much a year on a m2.
+    if (argc<2) return 2; using K=fabric::Kind; rise::Place p; auto& s=p.site; s.gravity=.905*9.81; s.tallM=1.75; s.kg=70; s.airDense=1.23; for (const K k:{K::Concrete,K::Reinforced,K::Metal}) s.have.push_back(tall::stuff(k,.002)); /* carbon bears more, but it burns, and nobody gets down from three hundred metres before it is through */ s.cover=tall::stuff(K::Reinforced,.002); s.liftMps=15; s.liftHoursJ=1e-9; s.roomM2=40; s.dark=.4; { namespace g=genesis::world::abode::grown; p.craftM=g::kBerth; p.riders=g::kRiders; p.lands=g::kLands; p.air=g::kAir/100; }      // what they ride: src/Ride.h, the rest come from below the ground
+    // Nearly everybody comes through the tubes below the ground, a few by air. What makes a place dear is what one walks to: a school, a market, a hall. One of four ways a day is such a one; each hundred metres nearer saves this much a year on a m2.
     const double step=365*(100/1.2)/3600/s.roomM2, base=4.5; constexpr int levels=7, kinds=6; struct Use { double dark, room, trips; }; const Use uses[kinds]{{.40,1,1},{.22,1.1,.9},{.62,.55,.8},{.30,.7,1.2},{.80,.9,.6},{.17,1.2,.8}}; const double up=.36;
     // GIVEN(verna-uses): what a tower is for: all at once, homes, desks, guests, works and hospitals, large homes; what share needs no day, how much room one takes and how often they come and go, against the people as a whole. The frame of one is steel, of the next bar in stone: two trades live side by side.
     // At the edge of where it pays all uses bring the same; if one brought more it would bid until it did not. So what a m2 is worth to each of them is sought, not told.
