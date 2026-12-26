@@ -32,8 +32,8 @@ using embryo::Genome; using embryo::Small; using descent::Trait; using soma::V;
 struct People { descent::Kin kin; bool present=false, thinks=false; int from=-1, place=0; thought::No no=thought::No::nobody; Genome genome; Trait trait; soma::Kind kind; thought::Wit wit; soma::Body body; soma::Kind before; double worth=0, was=0, gained=0, kinWorth=0, brings=0; long tried=0, kept=0; std::vector<int> hands; double skull=0; };      // skull: m, 0: a mouth without a jaw (Face.h)
 
 /// GIVEN(stretch): so many children are tried on the last stretch. Descent.h tries some fifty for one kind in the twenty million years that Thought.h gives a paw to become a hand, and leaves its
-/// kinds half done; three thousand is where most stop getting better, and what holds them back then is what holds a kind together (`akin` in people()), not the count.
-inline constexpr long kStretch=3000;
+/// kinds half done; twice twelve thousand give 21 of 34 peoples less than a twentieth more, twice three thousand only 16. Counted by how much more they leave behind, not by what they came to look like.
+inline constexpr long kStretch=12000;
 
 /// GIVEN(hand): whoever holds half as well as a hand can work with things.
 inline constexpr double kHand=.5;
@@ -52,15 +52,17 @@ public:
             for (std::size_t f=0;f<std::size_t(descent::flesh);++f) if (const double gives=d.world.places[std::size_t(place)].gives[f];gives>0) base_[f]=std::min(1.,base_[f]+k.many*k.diet[f]*descent::eats(k.trait,int(f),base_[f])/gives); } }
 
     /// A body in its place with whatever it can do with things in its hands: ln of the grown children each leaves, as Descent.h counts them.
-    struct Try { int parts=0; double crowd=0; int idle=0; descent::Kin kin; soma::Kind kind; thought::Wit wit; double brings=0, prey=0, killed=0, worth=-99; };
+    struct Try { Genome grown{}; double holds=0; int parts=0; double crowd=0; int idle=0; descent::Kin kin; soma::Kind kind; thought::Wit wit; double brings=0, prey=0, killed=0, worth=-99; };
     Try weigh(Genome g) {
         Try o; auto& k=o.kin; k.place=where_; k.number=0; k.parent=-1; k.many=1; { embryo::grow(g,embryo::Whole(g),body_); k.genome=g; k.trait=judged(g); }
         meet(o); k.worth=eaten(o); if (k.worth<=-19) return o; one_.living[0]=k; o.kind=descent::tree(one_).kinds[0];
         // The brain follows what there is to think about, by Thought.h: the best share of its power is purse A / (1 + A). Where finds gather tools open the food and all help with the young.
-        const double grip=deft(o.kind); o.parts=body_.n; o.crowd=crowd(); o.idle=idle(o.kind,k.trait); double A=thought::pays(o.kind,place_,thought::hard(o.kind,place_,grip),grip), purse=thought::kPurse; o.wit=thought::wit(o.kind,place_,purse*A/(1+A),grip,how_);
+        const double grip=deft(o.kind); o.holds=deft(o.kind,false); o.parts=body_.n; o.crowd=crowd(); o.idle=idle(o.kind,k.trait); double A=thought::pays(o.kind,place_,thought::hard(o.kind,place_,grip),grip), purse=thought::kPurse; o.wit=thought::wit(o.kind,place_,purse*A/(1+A),grip,how_);
         if (o.wit.lost<thought::kGather) { A=thought::pays(o.kind,place_,std::max(.92,o.wit.hard),grip); purse*=thought::kShared; o.wit=thought::wit(o.kind,place_,purse*A/(1+A),grip,how_); o.wit.thinks=o.wit.lost<thought::kGather; }
-        g.g[embryo::gBrain]=std::int8_t(std::clamp(int(std::lround(127*o.wit.brainKg/(.06*embryo::power(k.trait.kg,.75)))),1,127)); k.genome=g; k.trait=judged(g); o.kind.life.brainKg=k.trait.brainKg; o.kind.life.fieldW=k.trait.needW; o.kind.life.restW=k.trait.restW;
-        const double least=leastW(how_,thought::quick(o.kind,place_)); o.brings=std::max(0.,A*dmath::log(std::max(o.wit.brainW,least)/least)+dmath::log(std::max(.05,1-o.wit.share/purse))); armed(k.trait,grip*(1-o.wit.lost),dmath::exp(o.brings)); meet(o); o.prey*=dmath::exp(o.brings); count(o); return o; }
+        // A brain that the beast already grew, because Descent.h found it worth its keep for other things, is not thrown away: it thinks as well, and what it burns is paid for there. Only what thinking adds to it is paid for here.
+        double paid=0; if (const double had=k.trait.brainKg;had>o.wit.brainKg && o.wit.share>0) { paid=thought::brainW(had,thought::quick(o.kind,place_))*o.wit.share/o.wit.brainW; o.wit=thought::wit(o.kind,place_,paid,grip,how_); if (o.wit.lost<thought::kGather) { A=thought::pays(o.kind,place_,std::max(.92,o.wit.hard),grip); purse=thought::kPurse*thought::kShared; const double best=purse*A/(1+A); if (best>paid) o.wit=thought::wit(o.kind,place_,best,grip,how_); o.wit.thinks=o.wit.lost<thought::kGather; } }
+        const Genome own=g; if (o.wit.brainKg>k.trait.brainKg) g.g[embryo::gBrain]=std::int8_t(std::clamp(int(std::lround(127*o.wit.brainKg/(.06*embryo::power(k.trait.kg,.75)))),1,127)); k.genome=own; o.grown=g; k.trait=judged(g); o.kind.life.brainKg=k.trait.brainKg; o.kind.life.fieldW=k.trait.needW; o.kind.life.restW=k.trait.restW;
+        const double least=leastW(how_,thought::quick(o.kind,place_)); o.brings=std::max(0.,A*dmath::log(std::max(o.wit.brainW,least)/least)+dmath::log(std::max(.05,1-std::max(0.,o.wit.share-paid)/purse))); armed(k.trait,grip*(1-o.wit.lost),dmath::exp(o.brings)); meet(o); o.prey*=dmath::exp(o.brings); count(o); return o; }
     /// Descent.h judges it, and one thing more. GIVEN(stiff): legs without a knee cannot be drawn up as they swing, so a way costs up to a quarter more, by the share of such legs; by people who walk with a knee in plaster.
     Trait judged(const Genome& g) {
         Trait t=descent::judge(world_.world,world_.world.places[std::size_t(where_)],body_,embryo::Whole(g)); int legs=0, stiff=0; for (int i=0;i<body_.limbCount;++i) if (t.steps>>i&1) { ++legs; stiff+=!folds(i); } if (t.stands && legs) t.needW+=.25*stiff/legs*t.cost*t.kg*t.go; if (t.stands) { const double p=pole(t,embryo::Whole(g).chitin); t.break_+=p; t.deaths+=p; } return t; }
@@ -83,9 +85,14 @@ public:
         double all=0; for (int i=0;i<body_.limbCount;++i) for (int j=0;j<i;++j) { const auto &a=body_.bits[std::size_t(body_.limbs[std::size_t(i)].first)], &b=body_.bits[std::size_t(body_.limbs[std::size_t(j)].first)]; const double r=descent::detail::radius(a)+descent::detail::radius(b), far=soma::len(a.a-b.a); if (far<r) all+=(r-far)/r; } return all; }
     /// Whether a limb gets to the mouth and past the body it grows from, 0..1: a stub grasps what is under it and no more.
     double far(int i) const { const auto& l=body_.limbs[std::size_t(i)]; const auto& root=body_.bits[std::size_t(l.first)]; return std::min(1.,l.length/std::max(soma::len(root.a-body_.bits[0].a),2*descent::detail::radius(body_.bits[std::size_t(l.row)]))); }
+    /// Whether its root holds a thing out at the full length of the limb, 0..1: the muscle there against the weight of the limb and of what is in the hand, as Descent.h asks it for the limb alone.
+    /// GIVEN(heft): a twentieth of its own weight, what an axe or a full bowl is to us.
+    double heft(int i, double kg) const {
+        const auto& l=body_.limbs[std::size_t(i)]; const auto& b=body_.bits[std::size_t(l.first)]; double own=0; for (int j=0;j<l.links+l.ends;++j) { const auto& q=body_.bits[std::size_t(l.first+j)]; const V d=(q.a+q.b)*.5-b.a; own+=q.kg*std::min(l.length,soma::len(d)); }
+        return std::min(1.,descent::kPull*b.muscle*embryo::kPi*b.w*b.h*.25*.7*descent::detail::radius(b)/std::max(1e-30,world_.world.g*(own+.05*kg*l.length))); }
     /// How well it works with its best limb: Thought.h's hold, of which half is left to one that cannot fold (what it holds it cannot bring near, only swing about) and half to who does not see what it does. GIVEN(deft): the halves. A limb alone does half of what two do (Thought.h, both).
-    double deft(const soma::Kind& k) const {
-        double best=0; auto one=k; for (std::size_t i=0;i<k.limbs.size() && int(i)<body_.limbCount;++i) { if (!thought::spares(k,k.limbs[i])) continue; one=k; for (std::size_t j=0;j<one.limbs.size();++j) if (j!=i) { one.limbs[j].tips=1; one.limbs[j].bends=false; } best=std::max(best,thought::hold(one)*(folds(int(i)) ? 1 : .5)*far(int(i))*(sees(int(i)) ? 1 : .5)); } return best*thought::both(k); }
+    double deft(const soma::Kind& k, bool lifts=true) const {
+        double best=0; auto one=k; for (std::size_t i=0;i<k.limbs.size() && int(i)<body_.limbCount;++i) { if (!thought::spares(k,k.limbs[i])) continue; one=k; for (std::size_t j=0;j<one.limbs.size();++j) if (j!=i) { one.limbs[j].tips=1; one.limbs[j].bends=false; } best=std::max(best,thought::hold(one)*(folds(int(i)) ? 1 : .5)*far(int(i))*(sees(int(i)) ? 1 : .5)*(lifts ? .5+.5*heft(int(i),k.mass) : 1)); } return best*thought::both(k); }
     void count(Try& o) { o.kin.worth=eaten(o); o.worth=o.kin.worth-.3*o.crowd-.01*o.idle; }
     /// Whoever does well grows in number until its food feeds each no better than it must: what it lives from goes down, the rest stays as the others left it.
     void settle(Try& o) {
@@ -231,12 +238,12 @@ inline People people(const descent::Descent& d, const soma::Tree& tree, const th
     People o; o.no=mind.no; if (mind.kind<0 || std::size_t(mind.kind)>=tree.kinds.size()) return o; o.from=tree.kinds[std::size_t(mind.kind)].number; const auto* kin=descent::kin(d,o.from); if (!kin) return o;
     auto how=thought::Pack::loose; for (int i:mind.line) { const auto r=tree.kinds[std::size_t(i)].realm; if (r==soma::Realm::air) how=thought::Pack::closest; else if (how==thought::Pack::loose && (r==soma::Realm::crowns || r==soma::Realm::bed)) how=thought::Pack::close; }
     o.no=mind.no; o.place=kin->place; auto line=std::make_unique<Line>(d,place,how,o.place,o.from); embryo::Dice dice(who^0x6265636f6d696e67ull);
-    auto best=line->weigh(kin->genome); line->settle(best); o.was=best.worth; o.before=best.kind; o.wit=best.wit; if (best.worth<=-19) return o; if (best.wit.grip<.2*kHand) { o.no=thought::No::hands; return o; }      // too far from work to begin with
+    auto best=line->weigh(kin->genome); line->settle(best); o.was=best.worth; o.before=best.kind; o.wit=best.wit; if (best.worth<=-19) return o; if (best.holds<.2*kHand) { o.no=thought::No::hands; return o; }      // too far from work to begin with
     // Whoever eats otherwise or is five times as heavy is another kind, by the measure of Descent.h, and not this people.
     const auto start=best.kin; const auto akin=[&](const descent::Kin& k) { double ab=0, a=0, b=0; for (std::size_t f=0;f<k.diet.size();++f) { ab+=k.diet[f]*start.diet[f]; a+=k.diet[f]*k.diet[f]; b+=start.diet[f]*start.diet[f]; } return ab>=.7*std::sqrt(a*b) && std::fabs(dmath::log(k.trait.kg/start.trait.kg))<=1.6; };
     if (children<=0) children=kStretch; for (long i=0;i<children;++i) { const auto g=embryo::child(best.kin.genome,dice); const double luck=.002*dice.roll(); if (g==best.kin.genome) continue; ++o.tried; auto t=line->weigh(g); if (t.worth>best.worth-(t.parts<=best.parts ? luck : -1e-6) && akin(t.kin)) { o.gained+=t.worth-best.worth; best=std::move(t); line->settle(best); ++o.kept; } }
-    o.present=best.worth>-19; o.genome=best.kin.genome; o.trait=best.kin.trait; o.kind=best.kind; o.kin=*kin; o.kin.genome=o.genome; o.kin.trait=best.kin.trait; o.kin.diet=best.kin.diet; o.wit=best.wit; o.thinks=o.wit.thinks; o.worth=best.worth; o.kinWorth=best.kin.worth; o.brings=best.brings; for (const auto& l:o.kind.limbs) if (thought::spares(o.kind,l) && (l.tips>1 || l.bends) && thought::strength(o.kind,l)>.5 && l.length>.12*std::cbrt(o.kind.mass/1000)) o.hands.push_back(l.chain);
-    if (o.hands.empty() || o.wit.grip<kHand) { o.present=o.thinks=false; o.no=thought::No::hands; return o; }
+    o.present=best.worth>-19; o.genome=best.grown; o.trait=best.kin.trait; o.kind=best.kind; o.kin=*kin; o.kin.genome=o.genome; o.kin.trait=best.kin.trait; o.kin.diet=best.kin.diet; o.wit=best.wit; o.thinks=o.wit.thinks; o.worth=best.worth; o.kinWorth=best.kin.worth; o.brings=best.brings; for (const auto& l:o.kind.limbs) if (thought::spares(o.kind,l) && (l.tips>1 || l.bends) && thought::strength(o.kind,l)>.5 && l.length>.12*std::cbrt(o.kind.mass/1000)) o.hands.push_back(l.chain);
+    if (o.hands.empty() || best.holds<kHand) { o.present=o.thinks=false; o.no=thought::No::hands; return o; }
     if (o.wit.bark<kLeastBark) { o.present=o.thinks=false; o.no=thought::No::brain; return o; }
     o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; std::copy(o.kin.diet.begin(),o.kin.diet.end(),o.body.life.diet.begin()); o.body.parent=o.from; const auto& home=d.world.places[std::size_t(o.place)]; shed(o); { skeleton::Place at; at.g=d.world.g; at.fluid=descent::wet(home.realm) ? 1025 : d.world.air; skeleton::shaped(o.body,at); skeleton::jointed(o.body,at); seated(o.body); spaced(o.body); stubbed(o); o.skull=face::skull(o.body); hipped(o.body); fanned(o.body); if (o.skull>0) face::lift(o.body); } skulled(o); rested(o); handed(o,who); footed(o,d.world.g,home.dry); return o; }
 
