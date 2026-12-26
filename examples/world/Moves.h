@@ -26,7 +26,7 @@ struct Moves {
 
     /// own: turns of the bones at rest in the model's axes. skin: as for Tread::measure.
     template<class Skin> static Moves make(aiverse::render::Model& m, const Pose& rest, const std::vector<quat>& own, const Tread::Rig& walks, int walk, double pace, const Skin& skin) {
-        Moves o; if (walk<0 || !walks.any() || walks.legs.size()<2 || pace<=0) return o;
+        Moves o; if (walk<0 || !walks.any() || walks.legs.size()<2 || walks.ends() || pace<=0) return o;      // legs of one or two bones have nothing to gather and to fold: such a body only hurries its walk
         o.runs(m,rest,own,walks,walk,pace,skin); if (o.gait!=Gait::Hurry || std::any_of(m.nodes.begin(),m.nodes.end(),[](const auto& q) { return q.name=="shell"; })) o.fold(m,rest,own,walks,skin); return o;      // who stands on pillars sleeps on its feet, but for one with a shell to lie on
     }
 
