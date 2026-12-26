@@ -18,7 +18,7 @@ Nothing was set by these.
 
 | | here | measured |
 |---|---|---|
-| ground grows as heads to the power | 0.95 | 0.71 (0.66 to 0.77), 173 towns of about 1300 ([Cesaretti and others 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC5051806)) |
+| ground grows as heads to the power | 0.98 | 0.71 (0.66 to 0.77), 173 towns of about 1300 ([Cesaretti and others 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC5051806)) |
 | squares to deal on, 6000 heads, m² over heads to ⅔ | 10 | about 10, Roman towns ([Hanson and others 2019](https://www.cambridge.org/core/product/0A1433E14B6469E08B2B027B7C54ED6B)) |
 | narrowest street | about 2 m | slightly over 2 m, the same |
 
