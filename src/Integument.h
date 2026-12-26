@@ -383,6 +383,26 @@ struct Maker {
             larger.insert(larger.end(),parts[p].begin(),parts[p].end()); }
     }
     static constexpr double kFelt=3;
+    /// A foot smaller than the leg is thick has all its skin in common with it, and none of it would stay where the foot stands. What is lowest of it goes with the foot alone, less and less upwards.
+    void soles(const Mesh& m, std::vector<float>& w, std::size_t J) const {
+        const std::size_t n=m.at.size();
+        for (std::size_t b=0;b<f.bones.size();++b) {
+            if (!f.bones[b].stands) continue;
+            std::vector<char> foot(f.bones.size(),0), turns(J,0);
+            for (std::size_t i=0;i<f.bones.size();++i) for (int k=int(i);k>=0;k=f.bones[std::size_t(k)].parent) if (k==int(b)) { foot[i]=1; turns[std::size_t(made.joint[i])]=1; break; }
+            const auto own=[&](std::size_t i) { double s=0; for (std::size_t j=0;j<J;++j) if (turns[j]) s+=double(w[i*J+j]); return s; };
+            std::vector<std::size_t> skin; double most=0;
+            for (std::size_t i=0;i<n;++i) if (foot[std::size_t(flesh.pieces[std::size_t(m.piece[i])].bone)]) { skin.push_back(i); most=std::max(most,own(i)); }
+            if (most>kOwn) continue;
+            if (skin.empty()) { const Bone& q=f.bones[b]; const int limb=limbOf[std::size_t(flesh.chainOf[b])]; for (std::size_t i=0;i<n;++i) if (limbOf[std::size_t(flesh.chainOf[std::size_t(flesh.pieces[std::size_t(m.piece[i])].bone)])]==limb && len(m.at[i]-q.b)<1.5*q.rb) skin.push_back(i); }
+            double low=1e36, high=-1e36; for (std::size_t i:skin) { low=std::min(low,m.at[i].y); high=std::max(high,m.at[i].y); }
+            for (std::size_t i:skin) {
+                const double with=1-smooth(.25,1.,(m.at[i].y-low)/std::max(high-low,1e-18));
+                for (std::size_t j=0;j<J;++j) w[i*J+j]=float(mix(double(w[i*J+j]),j==std::size_t(made.joint[b]) ? 1. : 0.,with));
+            }
+        }
+    }
+    static constexpr double kOwn=.9;
     /// sleeved: from this point on the skins of limbs that have one of their own: they begin inside what they grow from, turn there round their joint and need no share of it.
     void weigh(const Mesh& m, std::size_t sleeved, std::vector<std::array<std::pair<int,float>,4>>& out) {
         const std::size_t n=m.at.size(), J=body.bones.size(); std::vector<std::vector<int>> by(n); for (const auto& t:m.faces) for (int k=0;k<3;++k) by[std::size_t(t[std::size_t(k)])].push_back(t[std::size_t((k+1)%3)]); std::vector<float> w(n*J,0); std::vector<char> held(n,0); made.limb.assign(n,0);
@@ -393,6 +413,7 @@ struct Maker {
         const std::vector<float> first=w; for (int round=0;round<40;++round) for (std::size_t s=0;s<n;++s) { const std::size_t i=round%2 ? n-1-s : s; const auto& q=by[i]; if (q.empty() || held[i]) continue; float* o=&w[i*J]; const float* a=&first[i*J]; const float own=pull[i].back(); for (std::size_t j=0;j<J;++j) o[j]=a[j]*own; for (std::size_t e=0;e<q.size();++e) { const float* c=&w[std::size_t(q[e])*J]; const float x=pull[i][e]; for (std::size_t j=0;j<J;++j) o[j]+=c[j]*x; } }
         std::vector<float> limb=made.limb; for (int round=0;round<18;++round) { for (std::size_t i=0;i<n;++i) { const auto& q=by[i]; if (q.empty()) continue; float s=0; for (int k:q) s+=made.limb[std::size_t(k)]; limb[i]=made.limb[i]*.4f+.6f*s/float(q.size()); } made.limb.swap(limb); }
         join(m,by,thick,w,J,sleeved);
+        soles(m,w,J);
         out.resize(n); made.face.assign(n,0); for (std::size_t i=0;i<n;++i) { std::array<std::pair<int,float>,4> best{}; for (std::size_t j=0;j<J;++j) { const float v=w[i*J+j]; for (std::size_t k=0;k<4;++k) if (v>best[k].second) { for (std::size_t q=3;q>k;--q) best[q]=best[q-1]; best[k]={int(j),v}; break; } } float s=0; for (auto& b:best) s+=b.second; for (auto& b:best) b.second/=std::max(s,1e-9f); out[i]=best; if (head>=0) made.face[i]=w[i*J+std::size_t(made.joint[std::size_t(head)])]; }
         made.broad=m.normal; std::vector<V> to(n); for (int round=0;round<8;++round) { for (std::size_t i=0;i<n;++i) { V s=made.broad[i]; for (int k:by[i]) s=s+made.broad[std::size_t(k)]*.8; to[i]=unit(s); } made.broad.swap(to); }
     }
@@ -539,7 +560,7 @@ struct Maker {
         double more=0; for (const auto& w:f.sails) more+=48*std::clamp(4.*double(w.edge.size()),12.,28.)*std::min(1.,6./double(f.sails.size())); more+=1100.*double(eyes.size())+120.*double(f.horns.size()); const int most=int(std::clamp(kAll-more,.5*kNear,double(kNear))*std::min(1.,detail_/1.5)); const auto lone=alone(most); Mesh sleeves; double guess=0; std::vector<int> cubes; std::size_t limbs=0; for (std::size_t c=0;c<lone.size();++c) if (lone[c]) sleeve(c,sleeves); else { guess+=asks(c); ++limbs; } for (int i:flesh.all) if (!lone[std::size_t(flesh.pieces[std::size_t(i)].chain)]) cubes.push_back(i);
         const int left=std::max(most/3,most-int(sleeves.faces.size())); const double much=std::max(smooth(8.,20.,double(limbs)),smooth(1.,4.,guess/(left*3.2))), cell=.44*std::max(1.,std::sqrt(guess/(left*mix(3.2,.8,much))));
         // Many thin limbs side by side ask for a million faces between them: there the cubes stay larger, and what grows together is cut (sever).
-        const double crowd=mix(.45,1.1,much); Mesh m=Mesher(flesh,focus,cell,crowd,cubes).make(); if (const double have=double(m.faces.size());have>left*mix(5.,7.,much) || have<left*.6) m=Mesher(flesh,focus,cell*std::max(.12,std::sqrt(have/left/(have<left ? 1.5 : 3))),crowd,cubes).make(); sever(m,flesh); crumbs(m); if (int(m.faces.size())>left) m.faces=fewer(m.at,m.normal,std::move(m.faces),left);
+        const double crowd=mix(.45,1.1,much); Mesh m=Mesher(flesh,focus,cell,crowd,cubes).make(); if (const double have=double(m.faces.size());have>left*mix(5.,7.,much) || have<left*.6) m=Mesher(flesh,focus,cell*std::max(.12,std::sqrt(have/left/(have<left ? 1.5 : 3))),crowd,cubes).make(); sever(m,flesh); crumbs(m); if (int(m.faces.size())>left) { m.faces=fewer(m.at,m.normal,std::move(m.faces),left); crumbs(m); }
         prune(m); const std::size_t sleeved=m.at.size(); { const int n=int(m.at.size()); m.at.insert(m.at.end(),sleeves.at.begin(),sleeves.at.end()); m.normal.insert(m.normal.end(),sleeves.normal.begin(),sleeves.normal.end()); m.piece.insert(m.piece.end(),sleeves.piece.begin(),sleeves.piece.end()); for (auto t:sleeves.faces) { for (int& v:t) v+=n; m.faces.push_back(t); } }
         std::vector<std::array<std::pair<int,float>,4>> hung; weigh(m,sleeved,hung); std::vector<float> open; const double wide=S*.22; for (std::size_t i=0;i<m.at.size();++i) { const V p=m.at[i], n=m.normal[i]; open.push_back(float(std::clamp(.5+.5*std::min(flesh.at(p+n*wide)/wide,flesh.at(p+n*wide*.4)/(wide*.4)),.25,1.))); }
         // Scutes and folds large enough for the mesh; the finer ones are in the pictures.
@@ -563,8 +584,8 @@ struct Maker {
     /// What the cut between limbs that touch leaves over: closed bits shorter than their limb is thick.
     void crumbs(Mesh& m) const {
         std::vector<int> up(m.at.size()); for (std::size_t i=0;i<up.size();++i) up[i]=int(i); const auto root=[&](int i) { while (up[std::size_t(i)]!=i) i=up[std::size_t(i)]=up[std::size_t(up[std::size_t(i)])]; return std::size_t(i); }; for (const auto& t:m.faces) for (int k=1;k<3;++k) up[root(t[0])]=int(root(t[std::size_t(k)]));
-        struct Bit { V lo{1e36,1e36,1e36}, hi{-1e36,-1e36,-1e36}; double thick=1e36; }; std::map<std::size_t,Bit> all; for (const auto& t:m.faces) for (int v:t) { Bit& o=all[root(v)]; const V p=m.at[std::size_t(v)]; o.lo={std::min(o.lo.x,p.x),std::min(o.lo.y,p.y),std::min(o.lo.z,p.z)}; o.hi={std::max(o.hi.x,p.x),std::max(o.hi.y,p.y),std::max(o.hi.z,p.z)}; const Bone& b=f.bones[std::size_t(flesh.pieces[std::size_t(m.piece[std::size_t(v)])].bone)]; o.thick=std::min(o.thick,b.ra+b.rb); }
-        if (all.size()>1) std::erase_if(m.faces,[&](const auto& t) { const Bit& o=all[root(t[0])]; return len(o.hi-o.lo)<o.thick; });
+        struct Bit { V lo{1e36,1e36,1e36}, hi{-1e36,-1e36,-1e36}; double thick=1e36; int faces=0; }; std::map<std::size_t,Bit> all; for (const auto& t:m.faces) ++all[root(t[0])].faces; for (const auto& t:m.faces) for (int v:t) { Bit& o=all[root(v)]; const V p=m.at[std::size_t(v)]; o.lo={std::min(o.lo.x,p.x),std::min(o.lo.y,p.y),std::min(o.lo.z,p.z)}; o.hi={std::max(o.hi.x,p.x),std::max(o.hi.y,p.y),std::max(o.hi.z,p.z)}; const Bone& b=f.bones[std::size_t(flesh.pieces[std::size_t(m.piece[std::size_t(v)])].bone)]; o.thick=std::min(o.thick,b.ra+b.rb); }
+        if (all.size()>1) std::erase_if(m.faces,[&](const auto& t) { const Bit& o=all[root(t[0])]; return o.faces<10 || len(o.hi-o.lo)<o.thick; });      // of fewer faces nothing round can be made
     }
     static void prune(Mesh& m) { std::vector<int> to(m.at.size(),-1); Mesh o; for (auto& t:m.faces) for (int& v:t) { int& q=to[std::size_t(v)]; if (q<0) { q=int(o.at.size()); o.at.push_back(m.at[std::size_t(v)]); o.normal.push_back(m.normal[std::size_t(v)]); o.piece.push_back(m.piece[std::size_t(v)]); } v=q; } o.faces=std::move(m.faces); m=std::move(o); }
 };
