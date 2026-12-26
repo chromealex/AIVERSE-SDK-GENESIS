@@ -2591,7 +2591,9 @@ public:
         if (out) { road_.done[down]=true; k=0; if (road_.done[0] && road_.done[1]) { road_.done[0]=road_.done[1]=false; road_.next=going ? 0 : seconds+kAgain; return false; } return dirty=true; }
         float3 sides[4]; const Frame f=sight(near,to,seconds,sides); const auto [lack,left]=ground.prepare(f,pixel,sides,views[std::size_t(near)],k,inFull(near));
         if (lack) dirty=true; if (left) { k=0; road_.done[down]=false; } else { ++k; dirty=true; if (lack) road_.done[down]=false; }
-        if (!lack && way_.insert_or_assign(down ? k : 100+k,f).second) wayLacks_=true;
+        if (!lack && way_.insert_or_assign(down ? 2*k : 100+k,f).second) wayLacks_=true;
+        // Stones and blades of one size are wanted from one height on, in all of the picture: between two pictures three times apart a ring of them was missing. One from between them, as wide as the upper.
+        if (!lack && down) { Spot half=to; half.distance*=std::sqrt(3.); float3 any[4]; Frame g=sight(near,half,seconds,any); g.camera.fovY=2*std::atan(std::tan(g.camera.fovY*.5f)*1.7f); way_.insert_or_assign(2*k+1,g); }
         return !left;
     }
     void scout(int body, const Spot& at) { if (body<0 || std::size_t(body)>=space.bodies.size() || !(at.distance>0)) return; hinted_={body,at,seconds}; hinted_.at.direction=normalize(at.direction); dirty=true; }
