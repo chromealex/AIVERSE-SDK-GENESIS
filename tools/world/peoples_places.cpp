@@ -1,0 +1,10 @@
+// One people in many places, and in one place for many users: the houses of src/Hollows.h.
+//   c++ -std=c++20 -O3 -march=native -pthread tools/world/peoples_places.cpp -o peoples_places && ./peoples_places OUT-DIR BODIES-DIR [TRIALS] [FIRST STEP]       ; then peoples_sheet.py with OUT-DIR/rows.tsv
+#include "peoples_draw.h"
+#include <cstdlib>
+int main(int c, char** v) {
+    if (c<3) { std::fprintf(stderr,"peoples_places OUT-DIR BODIES-DIR [TRIALS] [FIRST STEP]\n"); return 2; } const std::string out=v[1], bodies=v[2]; const int trials=c>3 ? std::atoi(v[3]) : 9000, first=c>5 ? std::atoi(v[4]) : 0, step=c>5 ? std::atoi(v[5]) : 1;
+    struct Where { const char *id, *name; double warmC, rainMm, windF; std::uint64_t seed; }; const Where all[]{{"steppe","Степь",9,350,1.4,7},{"desert","Пустыня",30,60,1,7},{"mild","Умеренный лес",10,900,1,7},{"taiga","Тайга",0,650,1,7},{"tundra","Тундра",-9,300,1.5,7},{"jungle","Дождевой лес",26,3000,.8,7},{"coast","Ветреный берег",8,1300,2.4,7},{"u1","Пользователь 1",10,900,1,108},{"u2","Пользователь 2",10,900,1,209},{"u3","Пользователь 3",10,900,1,310},{"u4","Пользователь 4",10,900,1,411},{"u5","Пользователь 5",10,900,1,512},{"u6","Пользователь 6",10,900,1,613},{"u7","Пользователь 7",10,900,1,714}};
+    if (!first) { std::FILE* f=std::fopen((out+"/rows.tsv").c_str(),"w"); if (!f) return 1; for (const auto& w:all) std::fprintf(f,"%s\t%s\t1.7\n",w.id,w.name); std::fclose(f); }
+    for (std::size_t i=std::size_t(first);i<std::size(all);i+=std::size_t(step)) { const auto& w=all[i]; auto r=peoples::rows()[0]; r.warmC=w.warmC; r.rainMm=w.rainMm; r.windF=w.windF; const auto h=peoples::settle(r,w.seed,trials); if (h.kept.plan.all.empty()) { std::printf("%s\tnone\n",w.id); continue; } const auto& S=h.kept.sum; std::printf("%s\tnet=%.0f\theads=%d\trooms=%d\tm2=%.0f\tstand=%d\tstands=%.0f,%.0f,%.0f\n",w.id,S.net,h.site.life.heads,S.rooms,S.floorM2,int(h.site.stand),h.stands[0],h.stands[1],h.stands[2]); std::fflush(stdout); peoples::draw(h,r,3,out+"/"+w.id,bodies); }
+}
