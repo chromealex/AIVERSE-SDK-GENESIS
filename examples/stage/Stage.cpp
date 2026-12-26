@@ -44,7 +44,10 @@ EMSCRIPTEN_KEEPALIVE const char* stage_error() { return S.error.c_str(); }
 EMSCRIPTEN_KEEPALIVE int stage_open(int phone, int alpha, int shadows) {
     stage_canvas(); EmscriptenWebGLContextAttributes a; emscripten_webgl_init_context_attributes(&a); a.majorVersion=2; a.depth=true; a.antialias=true; a.alpha=alpha; a.premultipliedAlpha=true;
     S.context=emscripten_webgl_create_context("!stage",&a); if (S.context<=0) { S.error="no WebGL 2"; return 0; } emscripten_webgl_make_context_current(S.context);
-    S.phone=phone; S.alpha=alpha; S.dev=gfx::createGLDevice(gfx::Backend::GLES3); if (!S.dev || !S.r.init(*S.dev)) { S.error="the engine did not start"; return 0; }
+    S.phone=phone; S.alpha=alpha; S.dev=gfx::createGLDevice(gfx::Backend::GLES3);
+    // Programs are built behind the page: what waits for one is left out of the picture, and stage.js draws again until none is waited for. Direct3D builds that of a model for half a minute.
+    if (S.dev) S.dev->setDeferredShaderBuild(true);
+    if (!S.dev || !S.r.init(*S.dev)) { S.error="the engine did not start"; return 0; }
     S.r.setShadowQuality(shadows==2 ? render::ShadowQuality::High : shadows ? render::ShadowQuality::Low : render::ShadowQuality::Off); S.r.setMaterialQuality(phone ? render::MaterialQuality::Low : render::MaterialQuality::High);
     if (phone) { S.plain=std::make_unique<Plain>(); if (!S.plain->init(*S.dev)) { S.error=S.plain->error(); return 0; } }
     auto& l=S.r.lighting; l.srgbModels=true; l.tonemap=false; l.fogDensity=0; l.sunDir=normalize({3,6,4}); l.sunColor={1,1,1}; l.sunIntensity=.7f; l.skyColor=root(lit(0xe8f0ff)*.54f); l.groundColor=root(lit(0x6b5a45)*.54f);
