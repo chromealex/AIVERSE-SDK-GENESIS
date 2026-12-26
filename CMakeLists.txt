@@ -1640,6 +1640,9 @@ add_test(NAME nuclei COMMAND nuclei)
 # What a people can put into a machine and how far each part goes (src/Mechanism.h, docs/mechanism.md).
 add_executable(mechanism tests/Mechanism.cpp)
 add_test(NAME mechanism COMMAND mechanism)
+# Cold, strong magnets and what they hold in the air (src/Afloat.h, docs/afloat.md).
+add_executable(afloat tests/Afloat.cpp)
+add_test(NAME afloat COMMAND afloat)
 # What a harvest carries off and what it costs to have it back out of the air (src/Nourish.h, docs/nourish.md).
 add_executable(nourish tests/Nourish.cpp)
 add_test(NAME nourish COMMAND nourish)

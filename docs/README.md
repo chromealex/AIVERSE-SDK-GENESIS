@@ -107,6 +107,7 @@ Labels:
 | Technology out of what nature does: what takes the place of electricity | `src/Phenomena.h` | experimental | [phenomena.md](phenomena.md) *RU* |
 | What nuclei give, which heaps go on by themselves, and what a war costs then | `src/Nuclei.h` | experimental | [nuclei.md](nuclei.md) *RU* |
 | What a people can put into a machine: seals, liquids, steam, motors, and their limits | `src/Mechanism.h` | experimental | [mechanism.md](mechanism.md) *RU* |
+| Cold, strong magnets and what they hold in the air | `src/Afloat.h` | experimental | [afloat.md](afloat.md) *RU* |
 | What a field eats and what nitrogen out of the air costs | `src/Nourish.h` | experimental | [nourish.md](nourish.md) *RU* |
 | Metal from asteroids: whether it pays a people, and what it does it with | `src/Skymetal.h` | experimental | [skymetal.md](skymetal.md) *RU* |
 | Engines a people comes to by itself, chemical and not, and their fuels | `src/Thrust.h`, `src/Fuels.h` | experimental | [engines.md](engines.md) *RU* |
