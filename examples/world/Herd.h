@@ -104,7 +104,8 @@ public:
     std::vector<int> tend(gfx::Device& dev, double dt) {
         const auto start=std::chrono::steady_clock::now(); const auto spent=[&] { return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count(); };
         if (alive(held_)) { Kind& k=*kinds_[std::size_t(held_)]; k.unused=k.unseen=0; }
-        while (!jobs_.empty() && spent()<(alive(held_) ? std::max(kPackMs,std::min(dt,.1)*300) : kPackMs)) { Job& j=jobs_.front(); const int w=std::min(kSquare,j.w-j.x), h=std::min(kSquare,j.h-j.y); square_.resize(std::size_t(w)*h*4);
+        // Slow frames are few: a phone gives them a share, not a time, or the queue grows with every kind that comes.
+        while (!jobs_.empty() && spent()<(alive(held_) ? std::max(kPackMs,std::min(dt,.1)*300) : air_.phone ? std::max(kPackMs,std::min(dt,.5)*60) : kPackMs)) { Job& j=jobs_.front(); const int w=std::min(kSquare,j.w-j.x), h=std::min(kSquare,j.h-j.y); square_.resize(std::size_t(w)*h*4);
             for (int y=0;y<h;++y) std::memcpy(square_.data()+std::size_t(y)*w*4,j.rgba.data()+(std::size_t(j.y+y)*j.w+j.x)*4,std::size_t(w)*4);
             j.to.add(j.x,j.y,w,h,square_.data()); if ((j.x+=kSquare)>=j.w) { j.x=0; j.y+=kSquare; } if (j.y<j.h) continue;
             auto& t=kinds_[std::size_t(j.kind)]->tex[j.which]; t=j.to.texture(dev,"herd"); 
@@ -465,7 +466,7 @@ private:
         comb(m,k); lie(m,k); blades(m); k.light=m.meshes.size()>std::size_t(kFine); if (!cut(dev,m,0,kFine,k,k.vb,k.ib) || (k.light && !cut(dev,m,kFine,kCopies,k,k.farVb,k.farIb)) || !k.vb.valid()) return false;
         for (int l=1;l<kCopies;++l) if (k.levels[l].parts.empty()) k.levels[l]=k.levels[l-1];
         if (!pictures(dev,m,k,int(kinds_.size()))) return false;      // the number this model is about to get
-        m.images.clear(); m.vertices={}; m.indices={};
+        drain(m.images); drain(m.vertices); drain(m.indices);      // ={} would keep the room they took
         return true;
     }
 
