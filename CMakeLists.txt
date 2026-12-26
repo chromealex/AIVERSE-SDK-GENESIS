@@ -1438,6 +1438,10 @@ add_test(NAME hollows_cast COMMAND hollows_cast)
 add_executable(things tests/Things.cpp)
 target_include_directories(things PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME things COMMAND things)
+# What stands on the ground beside it, if it pays (src/Yard.h, src/YardCast.h, docs/yard.md).
+add_executable(yard tests/Yard.cpp)
+target_include_directories(yard PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME yard COMMAND yard)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
 target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1459,6 +1463,16 @@ add_executable(later_fit tests/LaterFit.cpp)
 target_include_directories(later_fit PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(later_fit PRIVATE Threads::Threads)
 add_test(NAME later_fit COMMAND later_fit)
+# The light on their ways at night, or none (src/Lamps.h, docs/lamps.md).
+add_executable(lamps tests/Lamps.cpp)
+target_include_directories(lamps PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_compile_options(lamps PRIVATE ${genesis_no_contract})
+add_test(NAME lamps COMMAND lamps)
+# What they bring home by hand, and in what (src/Borne.h, docs/borne.md).
+add_executable(borne tests/Borne.cpp)
+target_include_directories(borne PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+target_compile_options(borne PRIVATE ${genesis_no_contract})
+add_test(NAME borne COMMAND borne)
 
 # How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
 add_executable(spin tests/Spin.cpp)
