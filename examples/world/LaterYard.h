@@ -49,14 +49,14 @@ public:
         if (age_>=int(order_.size())) return true; const int kind=order_[std::size_t(age_)];
         Age a; a.from=from_[std::size_t(kind)]; a.engines=kind==1; a.grown=kind==2; a.body=t_.at.body; a.light=t_.at.light; a.time=means::of(t_.home,t_.story,t_.at.body,a.from).time; a.craft=late::craft(t_,a.from,t_.who.minds>1); a.folk=later::folk(t_,a.from); a.habit=habit_; a.luck=own::seed(luck_,kind==2 ? "walls" : kind ? "engines" : "kilns",own::Of::houses); const auto s=later::amid(later::site(a.folk,habit_),a.luck,4000); a.each=s.eachM2; a.edge=s.edge; a.folk.comes=later::comes(t_,s,a.from,a.luck); { double end=t_.until; for (double y:from_) if (y>a.from+1 && y<end) end=y; for (int k=0;k<2;++k) { a.year[std::size_t(k)]=a.from+(end-a.from)*(k ? .95 : .5); auto& f=a.then[std::size_t(k)]=later::folk(t_,a.year[std::size_t(k)]); f.comes=later::comes(t_,s,a.year[std::size_t(k)],a.luck); } } ages.push_back(a); return ++age_>=int(order_.size());
     }
-    /// What stands under the sky in the town of an age: numbers 0-3 the yard of a household (src/Yard.h), then what belongs to nobody alone (src/Street.h): use as in Found.h, 4 where they swap, 5 a yard, 6 among the houses, 7 where they work, 8 past the last house. share: so many for each head. Bytes as those of a house; empty: nothing pays.
+    /// What stands under the sky in the town of an age: numbers 0-3 the yard of a household (src/Yard.h), then what belongs to nobody alone (src/Street.h): use as in Found.h, 4 where they swap, 5 a yard, 6 among the houses, 7 where they work, 8 past the last house, 9 where the dead lie. share: so many for each head. Bytes as those of a house; empty: nothing pays.
     struct Kit { int use=5; double wideM=0, highM=0, share=0; std::vector<std::uint8_t> file; };
     static constexpr int kKits=12;
     // GIVEN(yard-kits): a household has seven to ten metres round it and till they have engines two hundredweights of beasts; streets are reckoned for a quarter of 3000 to whom things come from beyond of four kinds; by the price of the ground and Purpose.h.
     Kit kit(const Age& a, int number) const {
         namespace yard=aiverse::genesis::yard; namespace street=aiverse::genesis::street; Kit o; auto from=t_.at; from.place=a.folk.place; from.body=a.body; from.time=a.time; from.have=cells::stuffs(means::of(t_.home,t_.story,t_.at.body,a.from).hands,from.body.heightM/4.5,from.time.fuelHours,from.soil,from.place.rainMm); const auto who=aiverse::genesis::things::people(hollows::site(from,t_.who,hollows::lives(t_.who,from,t_.luck))); const std::uint64_t seed=a.luck^0x9e3779b97f4a7c15ull*std::uint64_t(number+1);
         mass::Raised up; double high=1, round=1; if (number<4) { yard::Home h; const double big=std::clamp(a.folk.who.highM/1.75,.6,2.); h.roundM=1; round=h.freeM=(7+number)*big; h.net=a.folk.hand>12; h.fuel=false; h.herdKg=a.folk.hand<12 ? 180 : 0; h.means=.6+.4*number; const auto y=yard::yard(who,h,seed); if (y.all.empty()) return o; for (const auto& q:y.all) if (q.placed) high=std::max(high,q.h+q.up); up=yard::raised(y,who,seed); }
-        else { street::Crowd c; c.people=3000; c.household=std::max(1.,a.folk.kin); c.landM2=std::max(a.each*2,1.); c.houseM2=c.household*a.each; c.kinds=4; c.net=a.folk.hand>12; const auto all=street::street(who,c,a.luck^0x57ull); const auto k=std::size_t(number-4); if (k>=all.size() || all[k].count<1) return o; const auto& g=all[k]; o.use=g.what==street::What::Swap ? 4 : g.where==street::Where::Work ? 7 : g.where==street::Where::Rim ? 8 : 6; o.share=g.count/c.people; round=std::max(g.roundM,.7); for (const auto& q:g.all) high=std::max(high,q.h+q.up); up=street::raised(g,who,seed); }
+        else { street::Crowd c; c.people=3000; c.household=std::max(1.,a.folk.kin); c.landM2=std::max(a.each*2,1.); c.houseM2=c.household*a.each; c.kinds=4; c.net=a.folk.hand>12; const auto all=street::street(who,c,a.luck^0x57ull); const auto k=std::size_t(number-4); if (k>=all.size() || all[k].count<1) return o; const auto& g=all[k]; o.use=g.what==street::What::Swap ? 4 : g.where==street::Where::Work ? 7 : g.where==street::Where::Rim ? 8 : g.where==street::Where::Dead ? 9 : 6; o.share=g.count/c.people; round=std::max(g.roundM,.7); for (const auto& q:g.all) high=std::max(high,q.h+q.up); up=street::raised(g,who,seed); }
         if (up.empty()) return o; mass::Mass m; m.seed=std::uint32_t(seed); const int n=std::max(2,int(std::ceil(2*round))); m.make(1,-n*.5,-n*.5,-.5,n,n,int(high)+2); m.write(o.file); up.write(o.file); o.wideM=n; o.highM=high; return o; }
     const later::Tale& tale() const { return t_; }
     /// How a body is built, as Hollows.h asks for it.
@@ -108,7 +108,7 @@ class Kin {
 public:
     Kin(const Age& a, const Root& r, int number) : luck_(a.luck^(0x9e3779b97f4a7c15ull*std::uint64_t(number+1))) {
         need_=later::need(fortune::of(std::clamp((a.folk.band-3)/42,0.,1.)),std::max(2.,a.folk.kin),town(a).unitHeads,number); auto b=a; built_=a.from; if (const int k=int(need_.when*2+.5)-1;k>=0) { b.folk=a.then[std::size_t(k)]; built_=a.year[std::size_t(k)]; }
-        const auto lies=[&] { auto s=town(b); s.turned=turned_=.25*(number&3); return need_.on(s); }; /* four quarters of a turn, so that a street finds one whose sunny side lies to the sun */ plan_=r.plan; site_=lies(); if (!known(r)) { b.folk=a.folk; built_=a.from; site_=lies(); if (!known(r)) return; } for (auto& m:site_.have) { m.press*=r.press; m.pull*=r.press; m.stiff*=r.stiff; } more_=true;
+        plan_=r.plan; site_=need_.on(town(b)); if (!known(r)) { b.folk=a.folk; built_=a.from; site_=need_.on(town(b)); if (!known(r)) return; } for (auto& m:site_.have) { m.press*=r.press; m.pull*=r.press; m.stiff*=r.stiff; } more_=true;
     }
     bool step(int turns=100) {
         if (!more_) return true; if (!asked_) { kept_=later::fitted(site_,plan_,luck_+std::uint64_t(round_),kTrials); const auto pays=[&] { return kept_.any && kept_.sum.net>0; }; if (!pays()) kept_=later::live(site_,luck_+std::uint64_t(round_),kTrials,4,true,false); /* nothing like it suits them: they begin anew */ if (!pays()) return !(more_=false); /* what costs more than it gives nobody builds */ asked_=std::make_unique<later::Question>(site_,kept_.plan,kept_.sum,later::Body(site_,kept_.plan,kept_.sum)); return false; }
@@ -120,12 +120,10 @@ public:
     const later::Site& site() const { return site_; }
     double wide() const { return wide_; }
     double built() const { return built_; }
-    /// How it was turned when its windows were chosen (later::Site::turned).
-    double turned() const { return turned_; }
     const std::vector<std::uint8_t>& file() const { return bytes_; }
 private:
     static constexpr int kTrials=3000; static constexpr double kNet=4e5; static constexpr std::size_t kFaces=14000;      // a town has dozens of them where it had four: together they weigh what those did
-    later::Need need_; later::Plan plan_; later::Site site_; later::Kept kept_; std::unique_ptr<later::Question> asked_; std::vector<std::uint8_t> bytes_; std::uint64_t luck_=0; double wide_=0, built_=0, turned_=0; int round_=0; bool more_=false, stands_=false;
+    later::Need need_; later::Plan plan_; later::Site site_; later::Kept kept_; std::unique_ptr<later::Question> asked_; std::vector<std::uint8_t> bytes_; std::uint64_t luck_=0; double wide_=0, built_=0; int round_=0; bool more_=false, stands_=false;
     /// The numbers of its stuffs in that year; false: one of them is no longer made.
     bool known(const Root& r) { int* at[]{&plan_.bear,&plan_.tie,&plan_.skin}; for (std::size_t k=0;k<3;++k) { int i=0; while (i<int(site_.have.size()) && int(site_.have[std::size_t(i)].kind)!=r.kind[k]) ++i; if (i==int(site_.have.size())) return false; *at[k]=i; } return true; }
     void cast() { auto b=std::make_shared<later::Body>(site_,kept_.plan,kept_.sum); wide_=2*b->wide; const auto h=late::of(b,site_,kept_); mass::Raised r; const auto sits=fit::fits(site_,kept_.plan,kept_.sum,*b);

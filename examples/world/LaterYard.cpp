@@ -31,7 +31,7 @@ EMSCRIPTEN_KEEPALIVE int later_root_size() { return int(sizeof root); }
 EMSCRIPTEN_KEEPALIVE int later_try(int turns) { return kin ? kin->step(turns) : works ? works->step(turns) : !rise || rise->step(turns); }
 EMSCRIPTEN_KEEPALIVE int later_take() { return kin ? kin->stands() ? int(kin->file().size()) : 0 : works ? int(works->file().size()) : rise && rise->stands() ? int(rise->file().size()) : 0; }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* later_bytes() { return kin ? kin->file().data() : works ? works->file().data() : rise->file().data(); }
-EMSCRIPTEN_KEEPALIVE double later_told(int k) { if (k<0 || k>15) return 0; if (k>11) return kin ? k==12 ? kin->need().means : k==13 ? kin->built() : k==14 ? kin->need().sky : kin->turned() : k==13 ? age.from : k==15 ? 0 : 1;
+EMSCRIPTEN_KEEPALIVE double later_told(int k) { if (k<0 || k>14) return 0; if (k>11) return kin ? k==12 ? kin->need().means : k==13 ? kin->built() : kin->need().sky : k==13 ? age.from : 1;
     if (kin) { const auto& s=kin->kept().sum; const double o[]{age.from,age.engines,s.net,s.heads,s.high,kin->wide(),s.landM2,0,1,kin->site().unitHeads,s.growsY,age.grown}; return o[k]; } if (works) { const auto& w=works->told(); const double o[]{age.from,age.engines,w.net,w.heads,w.highM,w.wideM,w.wideM*w.wideM,double(int(w.use)),double(w.count),works->heads(),w.growsY,age.grown}; return o[k]; }
     if (!rise) return 0; const auto& s=rise->kept().sum; const double o[]{age.from,age.engines,s.net,s.heads,s.high,rise->wide(),s.landM2,0,1,rise->site().unitHeads,s.growsY,age.grown}; return o[k]; }
 }

@@ -24,7 +24,7 @@ public:
     /// Fills a square of n by n places so many metres apart round the middle, rows from the south, with metres of height, NaN where water stands: all at once, for the ground is slow to ask.
     using Ground=std::function<void(double, int, float*)>;
     /// ground: nothing: all is flat. far: metres from the middle that are looked at.
-    Lots(const Ground& ground, const aiverse::genesis::later::Folk& folk, double heads, double far, double year, std::uint64_t seed, const std::function<double(double)>& area, const lay::Also& also) : way_(uphill::way(folk)), reach_(also.reachM), cell_(std::clamp(2*wide(ground,far)/kMost,6.,22.)), side_(kMost), high_(std::size_t(side_)*std::size_t(side_),0) {
+    Lots(const Ground& ground, const aiverse::genesis::later::Folk& folk, double heads, double far, double year, std::uint64_t seed, const std::function<double(double)>& area, const lay::Also& also) : way_(also.afoot ? lay::afoot(uphill::way(folk)) : uphill::way(folk)), reach_(also.reachM), cell_(std::clamp(2*wide(ground,far)/kMost,6.,22.)), side_(kMost), high_(std::size_t(side_)*std::size_t(side_),0) {
         if (ground) ground(cell_,side_,high_.data()); town_=lay::town(folk,heads,high_,side_,cell_,year,seed,area,also);
         for (const auto& w:town_.streets) if (w.line.size()>1) { Line l; l.wide=w.width; for (const auto& p:w.line) { if (!l.p.empty()) { const double d=std::hypot(p[0]-l.p.back()[0],p[1]-l.p.back()[1]); if (d<.05) continue; l.at.push_back(l.at.back()+d); } else l.at.push_back(0); l.p.push_back(p); } if (l.p.size()<2) continue; const int n=int(lines_.size()); for (double s=0;s<=l.at.back();s+=3) { const auto q=l.on(s); auto& v=roads_[key(q[0],q[1])]; if (v.empty() || v.back()!=n) v.push_back(n); } lines_.push_back(std::move(l)); }
     }
@@ -42,6 +42,8 @@ public:
     double level(double slope, double wide, double heads) const { return slope*wide*wide*wide/8*way_.digH/(way_.years*std::max(heads,1.)); }
     /// Clear of every street by so much.
     bool off(double x, double y, double r) const { const int a=index16(x), b=index16(y); for (int i=-2;i<3;++i) for (int k=-2;k<3;++k) if (const auto v=roads_.find({a+i,b+k}); v!=roads_.end()) for (int n:v->second) if (lines_[std::size_t(n)].far(x,y)<r+lines_[std::size_t(n)].wide*.5) return false; return true; }
+    /// Metres to the middle of the nearest street.
+    double lane(double x, double y) const { double b=1e9; const int a=index16(x), c=index16(y); for (int i=-2;i<3;++i) for (int k=-2;k<3;++k) if (const auto v=roads_.find({a+i,c+k}); v!=roads_.end()) for (int n:v->second) b=std::min(b,lines_[std::size_t(n)].far(x,y)); return b; }
     /// From the front that is worth most to the one worth least, until place() says it is enough (below 0). deep: metres from one row to the next; kept: ground of that use, not where houses may stand.
     void settle(double deep, double heads, const std::function<double(const Frontage&)>& place, lay::Use kept=lay::Use::home) const {
         struct Next { double hours; int line, side, row; double s; bool operator<(const Next& o) const { return hours!=o.hours ? hours>o.hours : std::tie(line,side,row,s)>std::tie(o.line,o.side,o.row,o.s); } }; std::priority_queue<Next> all;

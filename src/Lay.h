@@ -29,6 +29,8 @@ struct Place { double x=0, y=0, across=10; int need=0; double heads=0, hours=0, 
 struct Wall { std::vector<P2> line; std::vector<P2> gates; double built=0, gone=1e9; };
 /// How it reads. heads a hectare over all that is built on; share of ground under streets and squares; blind: of all ends and forks, those that end; forks a km2; round: the way through the streets against the straight line; joined: share of homes that a street leads to.
 struct Told { double hectares=0, dense=0, street=0, square=0, blind=0, forks=0, round=0, joined=0, km=0, widest=0; int homes=0; };
+/// Ways one can see: over the ground as it lies, or by a stair straight up; no lift and no road cut to and fro into a wall.
+inline uphill::Way afoot(uphill::Way w) { w.liftMps=0; w.sheer=std::min(w.sheer,w.stair); return w; }
 struct Town { int n=0; double cell=10; std::vector<Street> streets; std::vector<Place> places; std::vector<Wall> walls; std::vector<Use> use; std::vector<float> since, worth, foul, heads; uphill::Field way; Told told; };
 
 // GIVEN(lay-trips): ways there and back a year for each need, as in City.h and Metro.h; hours a year that it takes to keep a well, a market, a shrine, a hall; to come out of Purpose.h and the days of the inhabitants.
@@ -38,7 +40,7 @@ struct Guess { double water=300, trade=120, work=170, rite=33, meet=11, main=.4,
 inline constexpr Guess kGuess{};
 /// A place the town asks for because its people do not all know one another (Civic.h says how many come to one, and why): need: rite, meet, court, barn or seat; beside: 0 easy to reach for all, 1 at the market, 2 at the hall; own: it stands apart, else it shares the ground of what it is beside.
 struct Asked { Need need=Need::rite; double per=1000, times=1, hours=1, share=1, m2=1; int beside=0; bool own=true; Said why{"",""}; };
-struct Also { double founded=-1e9, windX=1, windY=0, raids=0, reachM=28; bool fresh=true; double sight=1; Guess given{}; std::function<std::vector<Asked>(double)> asked; };      // founded: else ten lives ago; wind: where it blows to; raids: 0..1; fresh: one can drink the water that lies there; reachM: from the door of the farthest house to a street; sight: 0, they see no stars given: ways a year out of Trips.h, where they are known; asked: for so many heads, in place of the rites and halls of Guess
+struct Also { double founded=-1e9, windX=1, windY=0, raids=0, reachM=28; bool fresh=true; double sight=1; Guess given{}; std::function<std::vector<Asked>(double)> asked; bool afoot=false; };      // founded: else ten lives ago; wind: where it blows to; raids: 0..1; fresh: one can drink the water that lies there; reachM: from the door of the farthest house to a street; sight: 0, they see no stars given: ways a year out of Trips.h, where they are known; asked: for so many heads, in place of the rites and halls of Guess; afoot: see afoot()
 
 namespace detail {
 inline double luck(std::uint64_t a, std::uint64_t b) { std::uint64_t x=a*0x9e3779b97f4a7c15ull^(b+0x632be59bd9b4e019ull)*0xbf58476d1ce4e5b9ull; x^=x>>31; x*=0x94d049bb133111ebull; x^=x>>29; return double(x>>11)*0x1p-53; }
@@ -50,14 +52,16 @@ struct Maker {
     double far(int a, int b) const { return std::hypot(X(a)-X(b),Y(a)-Y(b)); }
     int edge(int a, int b) const { if (b<a) std::swap(a,b); const int d=b-a; return a*4+(d==1 ? 0 : d==n ? 1 : d==n+1 ? 2 : 3); }
     int other(int e) const { const int a=e/4, k=e%4; const int x=a%n+kTo[k][0], y=a/n+kTo[k][1]; return x<0 || x>=n || y>=n ? -1 : y*n+x; }
-    Maker(const later::Folk& folk, std::span<const float> ground, int side, double metres, std::uint64_t s, const std::function<double(double)>& a, const Also& o, Town& town) : f(folk), w(uphill::way(folk)), t(town), also(o), area(a), seed(s), n(side), cell(metres), high(ground.begin(),ground.end()), step(w,side,metres,high), N(high.size()), still(N*4,uphill::kNever), went(N*4,0), loads(N*4,0), near(N,0), A(N,0), heads(N,0), wings(w.flyMps>0) { rebuild(); }
+    Maker(const later::Folk& folk, std::span<const float> ground, int side, double metres, std::uint64_t s, const std::function<double(double)>& a, const Also& o, Town& town) : f(folk), w(o.afoot ? afoot(uphill::way(folk)) : uphill::way(folk)), t(town), also(o), area(a), seed(s), n(side), cell(metres), high(ground.begin(),ground.end()), step(w,side,metres,high), N(high.size()), still(N*4,uphill::kNever), went(N*4,0), loads(N*4,0), near(N,0), A(N,0), heads(N,0), wings(w.flyMps>0) { rebuild(); }
     /// Patches of worse ground, 0..1, some thirty to a hundred metres wide.
     double rough(double x, double y) const { double v=0; for (const double wide:{31.,83.}) { const double u=x/wide+1000, q=y/wide+1000; const auto a=std::uint64_t(u), b=std::uint64_t(q); const double s=u-double(a), t_=q-double(b), S=s*s*(3-2*s), T=t_*t_*(3-2*t_); const auto l=[&](std::uint64_t i, std::uint64_t k) { return luck(seed+std::uint64_t(wide),i*4096+k); }; v+=.5*((l(a,b)*(1-S)+l(a+1,b)*S)*(1-T)+(l(a,b+1)*(1-S)+l(a+1,b+1)*S)*T); } return v; }
     void rebuild() { step=uphill::Steps(w,n,cell,high); for (int e=0;e<int(N)*4;++e) if (const int a=e/4, b=other(e);b>=0) { const auto p=step(a,b,float(e%4<2 ? cell : cell*1.41421356)), q=step(b,a,float(e%4<2 ? cell : cell*1.41421356)); still[z(e)]=(p.worth+q.worth)*.5f*float(.9+.2*luck(seed,std::uint64_t(e))+.55*rough(X(a),Y(a))); } }      // stones and bushes: no ground is quite even
     /// Seconds there and back over an edge as the ways are now.
     float now(int a, int b) const { return quick[z(edge(a,b))]; }
     std::vector<float> quick;
-    void tread() { quick.assign(N*4,uphill::kNever); for (int e=0;e<int(N)*4;++e) if (still[z(e)]<uphill::kNever) quick[z(e)]=trodden(e/4,other(e),e); }
+    void tread() { quick.assign(N*4,uphill::kNever); for (int e=0;e<int(N)*4;++e) if (still[z(e)]<uphill::kNever) quick[z(e)]=trodden(e/4,other(e),e)*jam(z(e)); }
+    /// A street that must carry more than its ground and levels hold is slow, so some go round by the next one: the law of the Bureau of Public Roads, 1964.
+    float jam(std::size_t e) const { const double v=need(went[e],loads[e])/(cell*levels()); return v<.5 ? 1.f : float(std::min(1+.15*v*v*v*v,8.)); }
     float trodden(int a, int b, int e) const { const float q=went[z(e)]+3*loads[z(e)], path=q/(q+float(g.beaten)); const auto built=[&](int i) { const auto u=t.use[z(i)]; return u==Use::home || u==Use::work || u==Use::store; }; const double raw=built(a) || built(b) ? g.yards : g.rough; if (t.use[z(a)]==Use::grave || t.use[z(b)]==Use::grave) return still[z(e)]*8; return still[z(e)]*float(1+(raw-1)*(1-path)); }
     /// The nearest of some cells from everywhere: seconds, and the tree of ways to them.
     struct Tree { std::vector<float> cost; std::vector<int> before, order; };
@@ -181,7 +185,12 @@ struct Maker {
             for (int i:touched) d[z(i)]=-1; if (best<0) continue; int i=s; bool ok=true; std::vector<int> path; while (i!=best && ok) { const int dx=best%n-i%n, dy=best/n-i/n, j=i+(dx>0)-(dx<0)+n*((dy>0)-(dy<0)); ok=dry(j) && still[z(edge(i,j))]<uphill::kNever && t.use[z(j)]!=Use::grave; if (ok) path.push_back(edge(i,j)); i=j; if (ok && on[z(i)] && i!=best) break; } if (!ok) continue; for (int e:path) if (!is[z(e)]) { is[z(e)]=1; ++deg[z(e/4)]; ++deg[z(other(e))]; on[z(e/4)]=on[z(other(e))]=1; went[z(e)]=std::max(went[z(e)],float(by*g.visit/365)); } ++made; }
     }
     /// Two abreast, or two carts once there are any, and room for the busiest hour.
-    double wide(double feet, double goods) const { const double one=std::max(2*f.who.wideM,.5), carts=later::ramp(2,8,f.hand), peak=(feet+goods)*.12/3600, pass=2*one+(goods>20 ? carts*2*std::max(1.4*one,1.) : 0); return std::max(pass*.9+.3,peak/(.25/std::max(one*one,.2)*w.walkMps)+pass); }
+    double wide(double feet, double goods) const { const double all=need(feet,goods), level=std::max(3*pass(goods),8.); return std::min(all>level ? level+(all-level)/levels() : all,std::max(level,cell)); }
+    double pass(double goods) const { const double one=std::max(2*f.who.wideM,.5), carts=later::ramp(2,8,f.hand); return 2*one+(goods>20 ? carts*2*std::max(1.4*one,1.) : 0); }
+    double need(double feet, double goods) const { const double one=std::max(2*f.who.wideM,.5), peak=(feet+goods)*.12/3600; return std::max(pass(goods)*.9+.3,peak/(.25/std::max(one*one,.2)*w.walkMps)+pass(goods)); }
+    /// Where ground is as dear as that and engines dig and lift, what one street cannot hold goes under and over it.
+    // GIVEN(lay-levels): on as many levels as they deal on; by what a tunnel and a stair cost (Dig.h, Uphill.h).
+    double levels() const { return 1+(floors()-1)*later::ramp(8,14,f.hand); }
     static void smooth(std::vector<P2>& l) { if (l.size()<3) return; for (int k=0;k<2;++k) { std::vector<P2> q{l.front()}; for (std::size_t i=1;i+1<l.size();++i) { const auto &a=l[i-1], &b=l[i], &c=l[i+1]; q.push_back({.25*a[0]+.5*b[0]+.25*c[0],.25*a[1]+.5*b[1]+.25*c[1]}); } q.push_back(l.back()); l=std::move(q); } std::vector<P2> q{l.front()}; for (std::size_t i=1;i+1<l.size();++i) { const auto &a=q.back(), &b=l[i], &c=l[i+1]; const double L=std::hypot(c[0]-a[0],c[1]-a[1]); if (L<1e-9 || std::fabs((c[0]-a[0])*(b[1]-a[1])-(c[1]-a[1])*(b[0]-a[0]))/L>.35) q.push_back(b); } q.push_back(l.back()); l=std::move(q); }
     void measure(const std::vector<std::uint8_t>& is, const std::vector<std::uint8_t>& on, int ends, int forks) {
         auto& o=t.told; double cells=0, m2=0, sq=0, people=0; std::vector<int> live; for (int i=0;i<int(N);++i) { const auto u=t.use[z(i)]; if (u!=Use::open && u!=Use::water && u!=Use::bridge) ++cells; if (u==Use::square) sq+=cell*cell; if (u==Use::home) { ++o.homes; people+=heads[z(i)]; live.push_back(i); } } for (const auto& s:t.streets) { double L=0; for (std::size_t k=1;k<s.line.size();++k) L+=std::hypot(s.line[k][0]-s.line[k-1][0],s.line[k][1]-s.line[k-1][1]); const auto& c=s.line[s.line.size()/2]; if (t.use[z(at(c[0],c[1]))]!=Use::open) { m2+=L*s.width; o.km+=L/1000; } o.widest=std::max(o.widest,s.width); }
