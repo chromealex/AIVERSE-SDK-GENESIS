@@ -359,7 +359,7 @@ void main() {
 #if defined(ICE_LEAN)&&!defined(NEAR)
     // A phone takes the pattern of far woods from the picture of the ground: the three octaves of woodGround were a quarter of a frame at twenty kilometres.
     if(g_leaf.a>0.0&&form.z>0.004) {
-        float away=length(v_pos)*g_offset.w,far=max(smoothstep(g_far.x,g_far.y,away),1.0-g_far.w);
+        float away=length(v_pos)*g_offset.w,far=woodFar(away,form.z,dot(up,v));
         raw*=1.0-0.6*smoothstep(g_far.z*0.55,g_far.z*1.15,away)*(1.0-far)*smoothstep(0.0,0.8,form.z);
         float cover=(1.0-exp(-1.5*form.z/clamp(dot(up,v),0.22,1.0)))*far;
         raw=mix(raw,g_leaf.rgb*woodTone*(1.0-0.7*patches()),cover); n=normalize(mix(n,normalize(up+n*0.6),cover));

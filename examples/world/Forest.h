@@ -78,7 +78,8 @@ struct ForestQuality {
     double floor=60; bool half=false;           // metres to which the plants of the floor of a wood stand (WoodKind::storey); half: every other one
     bool spare=false;                           // what near leaves and bark are made of is fetched when somebody stands in a crown, see dress()
     bool coarse=false;                          // far models are the files' own third mesh
-    static ForestQuality phone() { ForestQuality q{{.8,4,4},0,36,36,100,150,{330,800},64,2,1500}; q.leaves=.6; q.rind=1; q.twigs=12; q.faces=160; q.shoots=3; q.round=.6; q.bits=80; q.floor=26; q.half=true; q.coarse=true; q.spare=true; return q; }
+    double slant=6;                             // for an eye above the trees: cards to so many times its height, but no farther than `high`
+    static ForestQuality phone() { ForestQuality q{{.8,4,4},0,36,36,100,150,{330,800},64,2,1500}; q.leaves=.6; q.rind=1; q.twigs=12; q.faces=160; q.shoots=3; q.round=.6; q.bits=80; q.floor=26; q.half=true; q.coarse=true; q.spare=true; q.slant=2.8; return q; }
 };
 
 class Forest final : public Layer {
@@ -253,7 +254,7 @@ public:
     void shadowReach(double metres) { fixed_=metres; }
 
     int ahead(gfx::Device&, const Frame& f, std::vector<Want>& out) override {
-        Land* l=find(f); if (!l || f.altitude<-20) return 0; const double crown=l->plan.wood.crownM, zoom=std::exchange(l->zoom,std::clamp(f.camera.proj(1,false).at(1,1)*f.height/2300.0,.5,2.5)), near=std::min(l->zoom,1.5), cards=std::clamp(f.altitude*2.8,q_.cards*crown*near,q_.high*crown*near);
+        Land* l=find(f); if (!l || f.altitude<-20) return 0; const double crown=l->plan.wood.crownM, zoom=std::exchange(l->zoom,std::clamp(f.camera.proj(1,false).at(1,1)*f.height/2300.0,.5,2.5)), near=std::min(l->zoom,1.5), cards=std::clamp(f.altitude*q_.slant,q_.cards*crown*near,q_.high*crown*near);
         if (f.altitude>cards) { l->zoom=zoom; return 0; }
         l->comes=now_;          // the cards are taken on the way
         auto shown=std::move(l->shown), far=std::move(l->far); auto needs=std::move(needs_); l->shown.clear(); l->far.clear(); needs_.clear(); const auto was=std::tuple(l->share,l->farShare,all_,floor_); tally_=0;
@@ -269,7 +270,7 @@ public:
         const double among=4.5*crown, own=f.altitude*2.6;                    // 2.6: what World.cpp gives the map over open ground
         wide_=fixed_<=0 && own<among; shadowReach_=fixed_>0 ? fixed_ : std::max(own,among);
         l->zoom=std::clamp(wide*f.height/2300.0,.5,2.5);                    // a long lens and a large picture bring trees nearer
-        const double near=std::min(l->zoom,1.5), cards=std::clamp(f.altitude*2.8,q_.cards*crown*near,q_.high*crown*near), early=std::max(cards,q_.high*crown*near)*1.6;    // the cards are taken on the way down, a form a frame, to be there when they are needed
+        const double near=std::min(l->zoom,1.5), cards=std::clamp(f.altitude*q_.slant,q_.cards*crown*near,q_.high*crown*near), early=std::max(cards,q_.high*crown*near)*1.6;    // the cards are taken on the way down, a form a frame, to be there when they are needed
         std::fill(l->ground,l->ground+2,float4{-2,-1,0,0});
         const bool under=f.altitude<-20;
         // Cards are pictures of the models: fewer leaves, other pictures. In fifths, and not while somebody still turns the year.
@@ -277,6 +278,8 @@ public:
         if ((f.altitude<early || now_-l->comes<1) && !under) { l->near=now_; bake(dev,*l); }
         else if (now_-l->near>30) l->forget(dev);        // the cards are 180 MB: they go when the eye has been far from trees, or under the sea, for a while
         l->stands[0]=q_.stands[0]*crown*std::min(l->zoom,1.5); l->stands[1]=q_.stands[1]*crown*std::min(l->zoom,1.5);
+        // Above the reach of cards no tree is drawn at all. Before that the farthest stands come nearer, and the ground takes over behind them, so that they do not go all at once.
+        if (const double k=std::clamp((f.altitude/cards-.7)/.28,0.,1.); k>0 && q_.stands[1]>0) { l->stands[1]+=(std::min(cards,l->stands[1])-l->stands[1])*k; l->stands[0]=std::min(l->stands[0],l->stands[1]*.7); }
         if (f.altitude>cards || under) { block(*l,f,cards); ground(*l,f,0); return; }
         choose(*l,f,cards);
         if (!l->shot) {        // the ground keeps the colour of the wood until there are cards; the tiles are on their way meanwhile
@@ -402,7 +405,7 @@ private:
     struct Patch { planet::Grove grove; std::vector<planet::Tree> whole, later; unsigned town=0; int row=-1, rows=0; std::size_t grown=0, stay=0; double reach=0, seen=0, born=0, view=-1e9; bool planted=false, fresh=false, cast=false; std::vector<Way> ways; unsigned sized=0; };     // ways: of each tree while it is in the pool, by the sizes of the forms numbered `sized`; later: trees whose model is on its way; cast: the kept shadows know of it
     struct Run { int form, level; std::uint32_t first, count; };
     struct Block { float clip[16]; float4 turn[3], eye, up, sun, face, leaf, bark, reach, more, forms[kForms], low[kForms/4], year{}, shed[kForms/4]{}, small[kForms/4]{}, floor{}; };
-    struct GroundBlock { float4 leaf{}, bark{}, reach{-2,-1,0,0}, cell[3]{}, part[3]{}; };
+    struct GroundBlock { float4 leaf{}, open{-2,-1,-2,-1}, reach{-2,-1,0,0}, cell[3]{}, part[3]{}; };
     struct Shown { const Patch* patch; double d; bool seen; };
     /// The trees of all tiles in one texture, a tile from the start of a row; `places` says for every row where the middle of its tile is from the eye.
     struct Pool {
@@ -1238,7 +1241,7 @@ private:
         GroundBlock& g=l.land; const float* c=l.plan.leaf; const float lum=c[0]*.3f+c[1]*.6f+c[2]*.1f, to[3]={1.02f,1.05f,.52f};
         for (int i=0;i<3;++i) (&g.leaf.x)[i]=(c[i]*.36f+to[i]*lum*.64f)*.74f;        // leaves as the cards show them, less what crowns shade of each other
         if (l.plan.wood.own && l.plan.wood.leaf[1]>0) for (int i=0;i<3;++i) (&g.leaf.x)[i]=l.plan.wood.leaf[i]*.91f+l.plan.bark[i]*.035f;      // these let the light through, and boughs are seen among them: measured against their cards
-        g.leaf.w=1; g.bark=color(l.plan.bark,.5f); g.bark.w=float(2/(f.camera.proj(1,false).at(1,1)*f.height));
+        g.leaf.w=1; g.open=cards>0 ? float4{float(l.stands[1]*.75),float(std::max(l.stands[1],1.)),float(cards),0} : float4{-2,-1,1,0}; g.open.w=float(2/(f.camera.proj(1,false).at(1,1)*f.height));
         g.reach=cards>0 ? float4{float(cards*.32),float(cards*.72),0,0} : float4{-2,-1,0,0}; g.reach.z=float(std::min(shadowReach_,1e9)); { const double s=std::clamp((l.share-.55)/.45,0.0,1.0); g.reach.w=float(s*s*(3-2*s)); }      // the ground lets go of its colour when the trees are there
         const double lam[3]={1.3,3.7,11};
         for (int i=0;i<3;++i) { const double w=l.plan.wood.crownM*lam[i]; const Vec q=f.eye*(1/w), k{std::floor(q.x),std::floor(q.y),std::floor(q.z)}; g.cell[i]=pack(k,w); g.part[i]=pack(q-k); }
@@ -1489,22 +1492,22 @@ void main(){ fade(vFade); float leafy=step(.5,vQ.z), near=leafy>.5&&vQ.w>=0.?d_v
 uniform highp sampler2D tex4,tex3; flat out vec3 vStand;
 out vec3 vP; out vec3 vUp; out vec2 vU; out vec3 vTint; out vec2 vLow; flat out mat3 vM; flat out vec4 vCell; flat out vec4 vBend; flat out float vSide; out vec2 vLamp; flat out float vFade; flat out float vLimb; flat out float vStem; flat out vec3 vOwn;
 // A stand: an upright card across the view, its foot along the slope. What stands on it: stand() in kCardIn.
-// d_view: metres to which the nearer level reaches and the farther. Cards go and the nearer level comes, that goes and the farther comes, all by one dither.
+// d_view: metres to which the nearer level reaches and the farther. Cards go and the nearer level comes, that goes and the farther comes, tree by tree: vBend.x is the share that is there.
 void stand(vec3 b,vec3 up,vec4 A,vec4 S,int k){
   vec3 x, z; axes(up,0.,x,z); vec2 fall=(vec2(mod(S.x,4096.),floor(S.x/4096.))/4095.-.5)*3.; float d=length(b), wide=-S.y, keep=mod(S.z,2.), far=step(2.,S.z); int m=int(S.w), one=m%64, two=m/64;
   float come=far>.5?smoothstep(d_view.x*.9,d_view.x,d):smoothstep(w_reach.y*.55,w_reach.y,d), go=far>.5?smoothstep(d_view.y*.75,d_view.y,d):smoothstep(d_view.x*.9,d_view.x,d);
   vec3 v=normalize(b), n=normalize(up-x*fall.x-z*fall.y), r=normalize(cross(v,up)); go=max(go,smoothstep(.6,.85,dot(-v,n)));      // from above rows would show: there the ground has the crowns
-  vFade=come<1.?min(come-1.,-1e-4):1.-go; float H=max(w_forms[one].x,w_forms[two].x)*1.14; if(come<1.&&go>0.) vFade=0.;
+  float part=come*(1.-go), H=max(w_forms[one].x,w_forms[two].x)*1.14; vFade=1.;
   vec2 q=vec2(k%2,k/2); float s=(q.x-.5)*wide, fallTo=dot(vec2(dot(v,x),dot(v,z)),fall)+clamp(dot(-v,up),0.,1.), rise=clamp(fallTo,-1.2,1.2)*wide/1.5, low=H*.2+abs(rise)*.5; H+=abs(rise)*.5; vU=vec2(q.x*wide,mix(-low,H,q.y)); vP=b+r*s+up*(dot(vec2(dot(r,x),dot(r,z)),fall)*s+vU.y);
   vec3 to=normalize(cross(r,up)); vM=mat3(r,up,dot(to,v)>0.?-to:to); float el=degrees(asin(clamp(dot(-v,up),0.,1.)));
-  vStand=vec3(wide,keep,clamp((el-8.)/28.,0.,2.)); vCell=vec4(float(one),float(two),fract(S.w),A.w); vBend=vec4(0.); vSide=rise; vTint=vec3(1.); vUp=up; vLow=vec2(1.,keep); vLamp=vec2(LIVES>0.?-1.-A.w:0.,H*.5); vLimb=.5; vStem=0.; { float sheds=w_shed[one/4][one%4]; vOwn=vec3(step(1.5,sheds)*(sheds-(sheds>3.5?3.:1.)),w_up.w,0.); }
-  if(vFade==0.||come<=0.||w_forms[one].x<=0.){ vP=b; gl_Position=vec4(2.,2.,2.,1.); LIGHT(vP,up); return; } LIGHT(vP,up); gl_Position=w_clip*vec4(place(toScene(vP)),1.); }
+  vStand=vec3(wide,keep,clamp((el-8.)/28.,0.,2.)); vCell=vec4(float(one),float(two),fract(S.w),A.w); vBend=vec4(part,0.,0.,0.); vSide=rise; vTint=vec3(1.); vUp=up; vLow=vec2(1.,keep); vLamp=vec2(LIVES>0.?-1.-A.w:0.,H*.5); vLimb=.5; vStem=0.; { float sheds=w_shed[one/4][one%4]; vOwn=vec3(step(1.5,sheds)*(sheds-(sheds>3.5?3.:1.)),w_up.w,0.); }
+  if(part<=0.||w_forms[one].x<=0.){ vP=b; gl_Position=vec4(2.,2.,2.,1.); LIGHT(vP,up); return; } LIGHT(vP,up); gl_Position=w_clip*vec4(place(toScene(vP)),1.); }
 void main(){
   int i=gl_VertexID/4, k=gl_VertexID%4; ivec2 at=ivec2(i%512*2,i/512); vec4 A=texelFetch(tex4,at,0), S=texelFetch(tex4,at+ivec2(1,0),0), O=texelFetch(tex3,ivec2(0,at.y),0);
   float a=A.w, age=S.x, keep=S.z, model=floor(S.w), lit=fract(S.w)/.9; vec3 b=O.xyz+A.xyz, up=normalize(b+w_eye.xyz), x, z; vStand=vec3(0.); if(S.y<-1.){ stand(b,up,A,S,k); return; } axes(up,a,x,z); vM=mat3(x,up,z);
   float d=length(b), small=w_small[int(model)/4][int(model)%4], under=step(age,-.999), e=d*mix(age<0.?2.2:keep>=10.?(age>1.4?.25/age:1.):min(small,1.),max(small,1.),under)/(.9+.2*fract(a*97.)), less=under>.5?max(max(w_floor.y,small*.7),age<-2.5?w_reach.y/(w_floor.x*(.25+.75*fract(age*173.3))):0.):age<0.?5.:1., stay=step(fract(a*331.7),.4999999), thin=smoothstep(.62,.95,d/w_reach.z);
   vFade=e>=w_reach.x*1.1?2.:max((e/w_reach.x-1.)*10.,0.);
-  float gone=keep>=10.?smoothstep(w_reach.w*.75,w_reach.w*.86,d):smoothstep(w_reach.y*.55,w_reach.y,d*less); if(gone>0.) vFade=min(vFade,1.)*(1.-gone);   // the ground takes its colour over meanwhile
+  float gone=keep>=10.?smoothstep(w_reach.w*.75,w_reach.w*.86,d):smoothstep(w_reach.y*.55,w_reach.y,d*less); if(gone>0.) vFade=min(vFade,clamp((1.09-gone*1.09-fract(a*53.17))*12.,0.,1.));   // one after another, so that few of them are half there; stands take over meanwhile, and a tree that is gone casts no shadow
   float size=O.w*mix(1.-thin,1.,stay), low=w_low[int(model)/4][int(model)%4];
   vec4 F=w_forms[int(model)]; vStem=step(.29,F.w)*step(F.w,.33); vec3 own=shaped(a,age,keep,low); bool street=keep>=10.; float H=(street?keep-10.:F.x*own.x)*size, W=(street?age*10.:F.y*own.y)*size*mix(1.,1.3,thin*stay); if(street) own.z=16./15.;
   vec3 v=w_face.w>.5?-w_face.xyz:normalize(b+up*H*.5), r=normalize(cross(v,up+.001)), u=cross(r,v), w=-(v*vM);
@@ -1539,8 +1542,8 @@ vec4 card(out vec4 shape){ vec2 p=drawn(vU); vec2 g=floor(gl_FragCoord.xy), n=mi
 // Four dice of a tree by its place in the row, its row, its stand.
 vec4 dice4(float c,int row){ uint h=uint(int(c)+4096)*0x9E3779B1u^uint(row+1)*0x85EBCA77u^uint(int(vCell.w*65536.))*0xC2B2AE3Du; h^=h>>15u; h*=0x2c1b3c6du; h^=h>>13u; return vec4(h&255u,h>>8u&255u,h>>16u&255u,h>>24u)/256.; }
 vec4 stand(out vec3 N,out vec4 shape,out vec3 tint){
-  vec2 dx=dFdx(vU), dy=dFdy(vU); vec4 F=w_forms[int(vCell.x)]; float gap=F.y*1.55, sn=sin(radians(8.+28.*vStand.z)), cs=sqrt(1.-sn*sn), g=mix(.5,grain(),min(w_eye.w,1.)), shade=0.;
-  for(int i=0;i<3;i++){ float q=vU.x/gap+float(i)*.37, c=floor(q), h; vec4 R=dice4(c,i); h=R.x; if(h>vStand.y*1.25) continue; float h2=R.y; int m=int(h2<vCell.z?vCell.y:vCell.x); if(w_forms[m].x<=0.) m=int(vCell.x); vec4 G=w_forms[m];
+  vec2 dx=dFdx(vU), dy=dFdy(vU); vec4 F=w_forms[int(vCell.x)]; float gap=F.y*1.55, sn=sin(radians(8.+28.*vStand.z)), cs=sqrt(1.-sn*sn), g=mix(.5,grain(),min(w_eye.w,1.)), shade=0., most=min(vStand.y*1.25,1.)*vBend.x-(vBend.x<1.?.05*g:0.);      // of a stand that comes or goes the trees do so one by one
+  for(int i=0;i<3;i++){ float q=vU.x/gap+float(i)*.37, c=floor(q), h; vec4 R=dice4(c,i); h=R.x; if(h>most) continue; float h2=R.y; int m=int(h2<vCell.z?vCell.y:vCell.x); if(w_forms[m].x<=0.) m=int(vCell.x); vec4 G=w_forms[m];
     float H=G.x*(.62+.5*R.z), W=G.y*(.8+.35*h2), at=(c+.5-float(i)*.37+(h2-.5)*.3)*gap, y=vU.y-vSide*((float(i)+R.w)/3.-.5); if(at<W||at>vStand.x-W) continue;
     shade+=step(abs(vU.x-at),W*1.4)*step(-H*.04,y)*step(y,H*.62);
     vec2 full=vec2(W*2.6,2.*(H*.56*cs+W*1.3*sn)), p=vec2((vU.x-at)/full.x+.5,(y-H*.5)*cs/full.y+.5); if(any(lessThan(p,vec2(.02)))||any(greaterThan(p,vec2(.98)))) continue;
@@ -1588,18 +1591,23 @@ void main(){ ivec2 p=ivec2(gl_FragCoord.xy), c=ivec2(uCell.x), lo=p/c*c, hi=lo+c
 layout(std140) uniform U0 { vec4 uStep; }; uniform sampler2D tex0,tex1; layout(location=0) out vec4 oS; layout(location=1) out vec4 oN;
 void main(){ int n=int(uStep.x); ivec2 p=(ivec2(gl_FragCoord.xy)-ivec2(uStep.yz))*n; oS=oN=vec4(0.); for(int i=0;i<n*n;i++){ ivec2 q=p+ivec2(i%n,i/n); oS+=texelFetch(tex0,q,0); oN+=texelFetch(tex1,q,0); } oS/=float(n*n); oN/=float(n*n); }
 )";
-    static constexpr const char* kGround=R"( { vec4 g_leaf,g_bark,g_far,g_cell[3],g_part[3]; };
+    static constexpr const char* kGround=R"( { vec4 g_leaf,g_open,g_far,g_cell[3],g_part[3]; };
 vec3 woodTone=vec3(1.);      // the caller's: how the crowns there differ from the common ones, where a satellite has seen them
 float woodHash(ivec3 c){ uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=(h^u.y)*0xC2B2AE3Du; h^=h>>13; h=(h^u.z)*0x27D4EB2Fu; h^=h>>16; h*=0x165667B1u; h^=h>>11; return float(h>>8)/8388607.5-1.; }
 vec4 woodNoise(ivec3 cell,vec3 p){ vec3 k=floor(p), f=p-k, u=f*f*f*(f*(f*6.-15.)+10.), du=30.*f*f*(f*(f-2.)+1.); ivec3 i=cell+ivec3(k);
   float a=woodHash(i),b=woodHash(i+ivec3(1,0,0)),c=woodHash(i+ivec3(0,1,0)),d=woodHash(i+ivec3(1,1,0)),e=woodHash(i+ivec3(0,0,1)),g=woodHash(i+ivec3(1,0,1)),h=woodHash(i+ivec3(0,1,1)),l=woodHash(i+ivec3(1,1,1));
   float k0=a,k1=b-a,k2=c-a,k3=e-a,k4=a-b-c+d,k5=a-c-e+h,k6=a-b-e+g,k7=-a+b+c-d+e-g-h+l;
   return vec4(k0+k1*u.x+k2*u.y+k3*u.z+k4*u.x*u.y+k5*u.y*u.z+k6*u.z*u.x+k7*u.x*u.y*u.z,du*vec3(k1+k4*u.y+k6*u.z+k7*u.y*u.z,k2+k5*u.z+k4*u.x+k7*u.z*u.x,k3+k6*u.x+k5*u.y+k7*u.x*u.y)); }
+// How much of the wood the ground has to show there. Under a wood it begins below the last trees. Where trees stand alone their colour would lie on the earth between them:
+// there it waits until nothing stands any more, g_open: behind the farthest stands, and from above, where no stands are drawn, behind the cards.
+float woodFar(float away,float trees,float steep){ float far=smoothstep(g_far.x,g_far.y,away), lone=smoothstep(.34,.28,trees); if(lone>0.) far=mix(far,max(smoothstep(g_open.x,g_open.y,away),smoothstep(.6,.85,steep)*smoothstep(g_open.z*.55,g_open.z,away)),lone); return max(far,1.-g_far.w); }
 void woodGround(vec3 p,vec3 up,vec3 view,float trees,inout vec3 colour,inout vec3 normal){
-  if(g_leaf.a<=0.||trees<=.004) return; float away=length(p), far=max(smoothstep(g_far.x,g_far.y,away),1.-g_far.w), near=1.-far, dim=smoothstep(g_far.z*.55,g_far.z*1.15,away)*near;
+  if(g_leaf.a<=0.||trees<=.004) return; float away=length(p), far=woodFar(away,trees,dot(up,view)), near=1.-far, dim=smoothstep(g_far.z*.55,g_far.z*1.15,away)*near;
   colour*=1.-.6*dim*smoothstep(0.,.8,trees);        // under the trees that stand there, beyond the shadow map
-  if(far<=0.) return; float cover=(1.-exp(-1.5*trees/clamp(dot(up,view),.22,1.)))*far, light=0.; vec3 bump=vec3(0.);
-  for(int i=0;i<3;i++){ float lam=g_cell[i].w, w=smoothstep(1.5,4.,lam/(away*g_bark.w)); if(w>0.){ vec4 z=woodNoise(ivec3(g_cell[i].xyz),g_part[i].xyz+p/lam); bump+=z.yzw*w*(i==0?.55:.3); light+=z.x*w*(i==0?.6:.22); } }
+  if(far<=0.) return; float cover=(1.-exp(-mix(1.,1.5,smoothstep(.3,.6,trees))*trees/clamp(dot(up,view),.22,1.)))*far, light=0.; vec3 bump=vec3(0.), dots=vec3(0.);
+  for(int i=0;i<3;i++){ float lam=g_cell[i].w, w=smoothstep(1.5,4.,lam/(away*g_open.w)); if(w>0.){ vec4 z=woodNoise(ivec3(g_cell[i].xyz),g_part[i].xyz+p/lam); bump+=z.yzw*w*(i==0?.55:.3); light+=z.x*w*(i==0?.6:.22); float m=i==0?1.:.7-.45*min(dots.z,1.); dots+=vec3(z.x*w*m,w*w*m*m,0.); dots.z=max(dots.z,i==0?w:w*(i==1?.6:.3)); } }
+  // A sparse wood is dark crowns on bright ground, not a haze: the same cover, gathered where the noise is highest (.205: its spread).
+  float sparse=smoothstep(.6,.3,trees)*dots.z; if(sparse>0.){ float c=clamp(cover/far,.002,.998), s=.205*sqrt(dots.y), t=s*log((1.-c)/c); cover=mix(cover,smoothstep(t-s*.8,t+s*.8,dots.x)*far,sparse); }
   colour=mix(colour,g_leaf.rgb*woodTone*(1.+light),cover); normal=normalize(mix(normal,normalize(up+normal*.6-(bump-up*dot(bump,up))*.7),cover)); }
 )";
 };
