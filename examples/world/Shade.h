@@ -84,10 +84,15 @@ float sunSoft(vec2 m,float d,float texel,float deep,ivec2 lo,ivec2 hi,float hard
     }
     if(met<0.5||(met>7.5&&hard<0.01))return hard;
     float wide=min(way/met/lean,SHADE_WIDE); if(wide<1.5)return hard;
-    float lit=0.0; at=first;
+    float lit=0.0,low=0.0; at=first;
     for(int j=0;j<SHADE_DISC;++j) {
-        float r=sqrt((float(j)+0.5)/float(SHADE_DISC))*wide;
-        lit+=step(d-r*lean*0.35,texelFetch(tex0,clamp(ivec2(floor(m+r*at)),lo,hi),0).r); at=kNext*at;
+        float r=sqrt((float(j)+0.5)/float(SHADE_DISC))*wide,h=d-texelFetch(tex0,clamp(ivec2(floor(m+r*at)),lo,hi),0).r; at=kNext*at;
+        if(h<=r*lean*0.35){lit+=1.0; if(h>r*lean*aTo.w*2.0)low+=1.0;}
+    }
+    // Something high above a low thing: the wide look of the high one passes under the low one, whose own shadow has a hard edge there. low: looks that met it, steeper than any ground.
+    if(low>0.0) {
+        float over=d-texelFetch(tex0,clamp(ivec2(floor(m)),lo,hi),0).r;
+        if(over>way/met*0.5)lit=min(lit,float(SHADE_DISC)*(1.0-low/lit)); else if(over>3.0*lean*aTo.w)return hard;
     }
     // The ends of the edge run out softly: a pixel with two looks of sixteen in the light beside one that found none was a grid of bright dots along the shadow.
     return mix(hard,smoothstep(0.1,0.9,lit/float(SHADE_DISC)),smoothstep(1.5,3.0,wide));

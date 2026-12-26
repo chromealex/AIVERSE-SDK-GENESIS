@@ -666,7 +666,8 @@ public:
     enum Kind { kGrains=1, kFrost=2, kVoid=4, kWet=8, kNear=16, kKinds=32 };
     struct Kin { gfx::ShaderHandle shader; gfx::PipelineHandle pipe; int state=0; double since=0; };       // 0 not asked, 1 the driver works on it, 2 ready, 3 failed; since: when it became so
     bool lean_=false, aged_=false, ages_=false, lit_=false, lamp_=false; std::array<Kin,kKinds> kin;      // aged_: the shaders know the seas of a young Moon, ages_: somebody has asked for one
-    mutable std::uint32_t asks=0, tried=0; int building=-1; bool broken=false, calm=true; mutable int rehearsal=-1;      // tried: has drawn before; calm: the eye rests
+    mutable std::uint32_t asks=0, tried=0; int building=-1; bool broken=false, calm=true; mutable int rehearsal=-1; void (*patient)(bool)=nullptr; bool broad=false;      // broad: near ground is drawn by the sorts that know of shores, so half as many draw for the first time
+         // tried: has drawn before; calm: the eye rests
     static std::string words(int kind) {
         std::string s=kind&kVoid ? "#define VOID 1\n" : "#define AIRY 1\n"; if (kind&kFrost) s+="#define FROST 1\n"; if (kind&kWet) s+="#define WET 1\n"; if (kind&kNear) s+="#define NEAR 1\n"; return s; }
     /// A phone's ground from above in two shorter programs: 0 from 25 km, without the maps of shadows, 1 from 1200 km, without the shade of
@@ -2075,8 +2076,8 @@ public:
             // The ball of a wide tile holds the eye that is a hundred metres over it: no nearer than its highest place is below.
             const double away=std::max(planet::length(t.ball.centre-at)-t.ball.reach,planet::length(at)-v.frame.radius-t.node->high); close=away<within;
             // Before they are needed, for the driver takes its time.
-            if (over<2e5 && &t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
-            const auto pipe=high(fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<(t.node->wood ? grains : treeless)) ? kGrains : 0) : 0)));
+            if (over<2e5 && &t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); else if (broad && !(k&kVoid)) k|=kWet; if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
+            const auto pipe=high(fit(t.kind|(broad && close && !(t.kind&kVoid) ? kWet : 0)|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<(t.node->wood ? grains : treeless)) ? kGrains : 0) : 0)));
             const int was=chart; if (fold && close) { double x, y; chart=planet::faceOf(planet::cross(t.node->across,t.node->along),x,y); }
             if (packs) {      // near before far, roughly: what stands in front hides the rest before it is painted
                 std::size_t k=0; while (k<sorts.size() && !(sorts[k].pipe.id==pipe.id && sorts[k].close==close && sorts[k].chart==chart)) ++k; if (k==sorts.size()) sorts.push_back({pipe,close,chart});
@@ -2094,7 +2095,8 @@ public:
             tried|=1u<<k; dev.setPipeline(kin[std::size_t(k)].pipe); bound(true);
             if (packs) { copies_={}; dev.setUniforms(0,&copies_,sizeof copies_); const auto& p=packs_[std::size_t(t.node->pack)]; dev.setTexture(1,p.skins); dev.setTexture(2,p.knots); }
             else dev.setUniforms(0,&nothing,sizeof nothing), dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
-            dev.setIndexBuffer(ib); dev.drawIndexed(3);
+            // Behind the film only one program draws first in a picture, the others are left out: this one is meant.
+            if (patient) patient(false); dev.setIndexBuffer(ib); dev.drawIndexed(3); if (patient) patient(true);
         }
     }
     /// For a rehearsal of a body that is not in the picture: one of its tiles, folded up into a point.
@@ -2107,6 +2109,13 @@ public:
     bool unbuilt(bool airy) const { bool some=false; for (const int k:sort(airy)) if (const int s=kin[std::size_t(k)].state; s<2) { if (!s) asks|=1u<<k; some=true; } return some; }
     /// The near ground of such a world has yet to be built or to draw for the first time.
     bool untried(bool airy, bool here=true) { if (unbuilt(airy)) return true; for (const int k:sort(airy)) if ((here || !(k&kNear)) && kin[std::size_t(k)].state==2 && !(tried>>k&1)) { rehearsal=k; return true; } return false; }
+    /// The longest four, all of a ground looked at from a man's height: single grains and frost come only there. As untried(), but each draws as soon as it is built. True while one of them has yet to.
+    bool unseen() {
+        bool some=false; for (const int k:{kNear|kWet|kGrains,kNear|kWet|kGrains|kFrost,kNear|kWet|kFrost,kNear|kWet}) {
+            const int s=kin[std::size_t(k)].state; if (s==2 && !(tried>>k&1)) { rehearsal=k; return true; }
+            if (s<2) { if (!s && !some) asks|=1u<<k; some=true; } }
+        return some;
+    }
     /// Where no light of the day comes: black, and its depth.
     void dark(gfx::Device& dev, const View& v) const {
         dev.setPipeline(darkPipe); dev.setIndexBuffer(ib);

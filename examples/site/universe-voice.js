@@ -13,7 +13,7 @@
 const LATE = { 0: .8, 44: .8, 54: 1, 55: 1.2, 56: 1.6, 58: .3 }, cue = (starts, i) => starts[i] + (LATE[i] ?? .5);
 // The line about the Earth of today is told over two chapters: the second of them changes only the words on the screen. Nor is anything told over the fall seen from the glade: it has its own sounds.
 // SILENT: both, counted among the chapters. From here on the lines are counted without them.
-const SILENT = [57, 60], told = starts => starts.filter((_, i) => !SILENT.includes(i));
+const SILENT = [56, 60], told = starts => starts.filter((_, i) => !SILENT.includes(i));
 if (typeof module !== 'undefined') { module.exports = { cue, told }; return; }
 
 const HOME = new URL('universe-voice/', document.baseURI).href, V = window.GENESIS_V || '', S = window.GenesisUniverseSound, T = window.GENESIS_FILM_TONGUE || window.T.tongue(), TARDY = 1.5;      // a line later than this is left out

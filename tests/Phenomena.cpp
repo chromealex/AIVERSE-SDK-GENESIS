@@ -26,7 +26,7 @@ void tell(const People& p, const ph::Tale& t) {
 }
 }
 int main(int argc, char** argv) {
-    const auto all=peoples(); int bad=0; const auto need=[&](bool ok, const char* who, const char* what) { if (!ok) { ++bad; std::printf("FAILED %s: %s\n",who,what); } }; std::vector<ph::Tale> tales;
+    const auto all=peoples(); int bad=0; const auto need=[&](bool ok, const char* who, const char* what) { if (!ok) { ++bad; std::printf("FAILED %s: %s\n",who,what); } }; std::vector<ph::Tale> tales, later;
     for (const auto& p:all) {
         const auto home=ph::with(p.home,p.seed); const auto s=live(home,-10000,9000); const double up=upYear(s); auto t=ph::unfold(home,s,p.seed,up+100); if (argc>1) { if (!std::strcmp(argv[1],p.name) || !std::strcmp(argv[1],"all")) { std::printf("%s: off the planet %.0f\n",p.name,up); tell(p,t); } continue; }
         need(!t.turns.empty(),p.name,"nothing leads their force"); if (t.turns.empty()) return 1;
@@ -38,14 +38,14 @@ int main(int argc, char** argv) {
         }
         const auto n=ph::nets(t.last); double most=1e300; for (const auto& q:n) if (q.no==No::None) { const double g=ph::gain(q,t.last.patience,false); need(g<=most*(1+1e-9)+1e-12,p.name,"order"); most=g; } const auto o=ph::option(n.front()); weigh::Purse purse; purse.patience=t.last.patience; const auto w=weigh::worth(o,purse); need(std::fabs(w.net-ph::gain(n.front(),t.last.patience,false))<1e-9,p.name,"Weigh.h counts it otherwise");
         { const auto of=ph::offers(t.last); need(!of.empty(),p.name,"offers"); for (const auto& q:of) need(q.option.id<1000 && q.mostW>0 && q.option.cost>0,p.name,"an offer without a number"); } need(t.at(-1e6)==nullptr && t.at(1e6)==&t.turns.back() && t.knew(ph::Turn::Leaf,-1e6),p.name,"asked by the year");
-        tales.push_back(std::move(t));
+        tales.push_back(std::move(t)); later.push_back(ph::unfold(home,s,p.seed,up+300));
     }
     if (argc>1) return 0;
     const auto led=[](const ph::Tale& t, ph::Form f) { for (const auto& q:t.turns) if (q.net.carrier==f) return true; return false; }; const auto knows=[](const ph::Tale& t, ph::Turn k) { return t.last.known[std::size_t(k)]; };
     // The Earth is the measure: falling water and ropes first, a current from magnets before they leave the planet.
     need(led(tales[3],ph::Form::Motion) && tales[3].turns.back().net.carrier==ph::Form::Current && knows(tales[3],ph::Turn::Induce),"Earth","does not come to electricity");
     // The three go their own ways, each for a reason of its planet.
-    const auto gathers=[](const ph::Tale& t) { for (const auto& q:t.turns) if (q.net.source==ph::Source::Sun && q.net.carrier!=ph::Form::Current) return true; return false; }; for (std::size_t i=0;i<3;++i) need(gathers(tales[i]),all[i].name,"a clear sky and nobody gathers its light"); need(!gathers(tales[3]),"Earth","lives off gathered light under its clouds"); need(!knows(tales[2],ph::Turn::Induce) && !knows(tales[2],ph::Turn::Mirror),"Lethe","magnets and metal bowls without metal");
+    /* looked for in the 300 years after the first flight: the hundred asked before was a guess, and force changes only as the old works wear out */ const auto gathers=[](const ph::Tale& t) { for (const auto& q:t.turns) if (q.net.source==ph::Source::Sun && q.net.carrier!=ph::Form::Current) return true; return false; }; for (std::size_t i=0;i<3;++i) need(gathers(later[i]),all[i].name,"a clear sky and nobody gathers its light"); need(!gathers(later[3]),"Earth","lives off gathered light under its clouds"); need(!knows(tales[2],ph::Turn::Induce) && !knows(tales[2],ph::Turn::Mirror),"Lethe","magnets and metal bowls without metal");
     for (std::size_t a=0;a<4;++a) for (std::size_t b=0;b<a;++b) { bool same=tales[a].turns.size()==tales[b].turns.size(); for (std::size_t i=0;same && i<tales[a].turns.size();++i) same=tales[a].turns[i].net.id()==tales[b].turns[i].net.id(); need(!same,"all","two peoples go one way"); }
     // Choice.h decides over chains instead of its own list: they still learn, build and leave their planet, and what stands at home comes from here.
     for (const auto& p:all) { const auto home=ph::with(p.home,p.seed); const auto s=live(home,-10000,9000); need(upYear(s)<9000,p.name,"goes nowhere with chains of phenomena"); if (!std::strcmp(p.name,"Earth")) { Year y; for (const auto& q:s.years) if (q.year<=2000) y=q; need(upYear(s)>1850 && upYear(s)<2050 && y.people>1.5e9 && y.people<2e10 && y.homeW/y.people>600 && y.homeW/y.people<2e4,"Earth","far from what was"); for (const auto& c:s.choices) if (!c.learnt && c.what.kind==Kind::Rise) std::printf("Earth rises on: %s\n",told(s,c.what.key(),false).c_str()); } int ours=0; for (const auto& q:s.choices) if (q.what.kind==Kind::Power && q.what.place<Place::Orbit) { need(q.what.own>0 && !told(s,q.what.key(),true).empty(),p.name,"a machine out of the list"); ours+=!q.learnt; } need(ours>=2,p.name,"builds none of it"); const auto& e=s.years.back(); need(e.homeW>500*std::max(e.people-e.away,1.),p.name,"goes dark at home once most live elsewhere"); }
@@ -54,6 +54,10 @@ int main(int argc, char** argv) {
     // Who only warms cannot stand in for who turns; a life begins with an empty memory, however often its home is copied.
     { auto h=all[3].home; h.sources=[](const weigh::Purse&) { choice::Source q; q.option.id=1; q.option.ru=q.option.en="warmth"; q.option.no=No::None; q.option.cost=1e-6; q.option.lasts=30; q.mostW=1e15; q.serves=2; return std::vector<choice::Source>{q}; }; for (const auto& y:live(h,-10000,1000).years) need(y.homeW<=200*std::max(y.people,1.),"Earth","warmth stands in for motion"); }
     { const auto h=ph::with(all[3].home,1); const auto other=h; const auto a=live(h,-10000,2000), b=live(other,-10000,2000), c=live(h,-10000,2000); need(a.years.back().people==b.years.back().people && a.years.back().homeW==c.years.back().homeW && a.choices.size()==c.choices.size(),"Earth","a life remembers another"); }
+    // When a thing is noticed goes by the body: a skin that feels a current meets the magnet's current sooner, who has no eyes meets lights later, and a plain mark asks for no instrument.
+    { const auto met=[&](felt::Senses q, ph::Turn t) { auto h=ph::with(all[3].home,all[3].seed); h.folk.senses=q; const auto s=live(h,-10000,3000); for (const auto& m:ph::unfold(h,s,all[3].seed).met) if (m.turn==t) return m.year; return 1e9; }; felt::Senses ours, felt, blind; felt.volt=1e-4; blind.light=0;
+      const double a=met(ours,ph::Turn::Induce), b=met(felt,ph::Turn::Induce); need(b<a-50,"a skin that feels a current","no sooner with a magnet"); need(met(blind,ph::Turn::Alight)>met(ours,ph::Turn::Alight),"without eyes","lights as soon");
+      need(felt::asks(ours,{.newton=1})==0 && felt::asks(ours,{.volt=.01})>3.9 && felt::asks(blind,{.light=5,.warmK=5})==0,"marks","a wrong level"); }
     // What nature does not allow is never offered.
     { auto s=tales[0].last; s.ground.oxygenPermille=80; s.ground.of(); for (const auto& q:ph::nets(s)) for (const auto& step:q.before) need(step.turn!=int(ph::Turn::Burn) && step.turn!=int(ph::Turn::BurnGas),"no oxygen","burns"); }
     { auto s=tales[0].last; s.ironWork=s.copperWork=s.lightWork=0; for (const auto& q:ph::nets(s)) if (q.no==No::None) for (const auto& step:q.before) need(step.turn!=int(ph::Turn::Induce) && step.turn!=int(ph::Turn::Mirror),"no metal","a magnet or a metal bowl"); }

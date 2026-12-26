@@ -175,7 +175,7 @@ inline double homeCanopy(const Build& b, int plan, int size) {
 inline int bodies(Manner w) { return w==Manner::Mound || w==Manner::Grown ? 4 : 3; }
 /// Which body a house of a village has: every people has one it likes, one it knows and one it seldom builds.
 inline int body(Manner way, const Folk& f, const Style& s, double luck) { const int n=bodies(way), a=int(chance(f.seed*17ull+s.seed,31)*n)%n, step=1+int(chance(f.seed*17ull+s.seed,32)*(n-1))%std::max(n-1,1); const int second=(a+step)%n; int third=(second+1)%n; if (third==a) third=(third+1)%n; return luck<.50 ? a : luck<.80 ? second : third; }
-inline Stuff skinOf(Manner w) { constexpr Stuff of[]{kClay,kRind,kShell,kIce,kHewn,kCoral,kRind}; return of[int(w)]; }
+inline Stuff skinOf(Manner w) { constexpr Stuff of[]{kClay,kRind,kShell,kIce,kHewn,kCoral,kRind}; return int(w)<int(std::size(of)) ? of[int(w)] : kTimber; }
 inline Rgb bodyOf(Manner w, const Hues& h) { return w==Manner::Mound || w==Manner::Carved ? h.wall : w==Manner::Needle ? h.shell : w==Manner::Frozen ? Rgb{.50,.62,.70} : w==Manner::Reef ? Rgb{.60,.52,.44} : h.rind; }
 /// Water in a basin of radius r whose floor lies `deep` under it: the wall goes down behind the water line, wet above it.
 inline void pool(const Build& b, V at, double r, double deep, Rgb wall, Stuff s) {
