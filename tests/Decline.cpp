@@ -1,6 +1,7 @@
 // What the years take from a people (src/Decline.h) and how lore outlives those who have it (src/Lore.h). `decline Earth` tells the life of one.
 #include "../src/Decline.h"
 #include "Peoples.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -30,7 +31,7 @@ int main(int argc, char** argv) {
         need(count(q.tale,decline::What::Town)>0 && count(q.tale,decline::What::Fell)>0 && count(q.tale,decline::What::Again)>0,who,"no town rises, falls and rises again"); // The Earth forgets in about eight lives of ten: one of its two here must.
         need(count(q.tale,decline::What::Lost)+(i==3 ? count(t[7].tale,decline::What::Lost) : 0)>0,who,"nothing is ever forgotten"); need(first(q.tale,decline::What::Marks)<=first(q.tale,decline::What::Words),who,"words before counting"); }
     // The Earth: clay marks for counting some thousands of years before writing, writing about -3300, orbit about 1950.
-    { const auto& e=t[3]; const double marks=first(e.tale,decline::What::Marks), words=first(e.tale,decline::What::Words), up=choice::upYear(e.story); need(words>-5200 && words<-2300,"Earth","writing"); need(marks<words && marks>-9000,"Earth","counting"); need(up>1900 && up<2000,"Earth","off the planet"); for (const auto& x:e.tale.events) if (x.what==decline::What::Words) { need(x.stuff==int(Stuff::Earth),"Earth","not on clay"); break; } }
+    { const auto& e=t[3]; const double marks=first(e.tale,decline::What::Marks), words=first(e.tale,decline::What::Words), up=choice::upYear(e.story); need(words>-5200 && words<-2300,"Earth","writing"); need(marks<words && marks>-9000,"Earth","counting"); need(up>1900 && up<2000,"Earth","off the planet"); for (const auto& x:e.tale.events) if (x.what==decline::What::Words) { /* clay or leaves is theirs to weigh (Egypt and China did not write on clay): what they write on must be at hand and outlast a generation, so that the next can copy it, as palm leaves are copied in India */ const auto& y=*std::lower_bound(e.story.years.begin(),e.story.years.end(),x.year,[](const auto& a, double b) { return a.year<b; }); lore::Desk d; if (x.stuff>=0) d.kg[std::size_t(x.stuff)]=y.kg[std::size_t(x.stuff)]; const decline::Life earth(all[3].home,all[3].seed,nullptr); const auto& l=earth.lands[std::size_t(std::clamp(x.land,0,decline::kLands-1))]; d.wet=l.wet; d.warmC=l.warm; d.fine=y.skill[std::size_t(Skill::Fine)]; const auto m=lore::marks(d); std::printf("the Earth writes on %s in a land of %.0f degrees and %.0f mm of rain, which keeps %.0f years\n",x.stuff>=0 ? weigh::kMatter[x.stuff].name.en : "nothing",l.warm,l.rain,m.lasts); need(m.stuff>=0 && m.lasts>all[3].home.folk.grown*1.5,"Earth","writes on what is not at hand or does not keep"); break; } }
     { bool same=t[3].story.years.size()==t[4].story.years.size(); for (std::size_t i=0;same && i<t[3].story.years.size();++i) same=t[3].story.years[i].people==t[4].story.years[i].people; need(same && t[3].tale.events.size()==t[4].tale.events.size(),"Earth","not the same twice"); }
     need(t[7].story.years[1500].people!=t[3].story.years[1500].people,"Earth","another seed, the same weather");
     // Three in a hundred are left in the year 300. All are set back; who never made marks is set back by far more, and is slower even without a fall.
