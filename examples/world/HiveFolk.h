@@ -6,15 +6,16 @@
 //   for (const auto& q:hivefolk::about(eyeX, eyeY, seconds, reach, hall, seed)) ...      metres of the city, x east, y north
 #include "AbodeHive.h"
 #include "AbodeHall.h"
+#include "../../src/Manner.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <vector>
 
 namespace genesis::world::hivefolk {
-enum class Does : std::uint8_t { Stand, Walk, Carry, Talk, Work, Build };
+enum class Does : std::uint8_t { Stand, Walk, Carry, Talk, Work, Build, Greet, Threat };
 enum Caste : std::uint8_t { Builder, Speaker, Keeper, Carrier };      // as the four bodies of a people go: man, woman, elder, child
-struct One { double x=0, y=0, turn=0, walked=0, size=1, off=0; std::uint32_t id=0; Caste caste=Builder; Does does=Does::Stand; };      // turn: radians from the east against the clock; off: metres to the eye
+struct One { double x=0, y=0, turn=0, walked=0, size=1, off=0; std::uint32_t id=0; Caste caste=Builder; Does does=Does::Stand, was=Does::Stand; float blend=1, gaze=0, nod=0; };      // turn: radians from the east against the clock; off: metres to the eye; was, blend: how far it has gone over from the one to the other; gaze: to its left, down
 inline constexpr std::size_t kMost=180; inline constexpr double kSeen=320;
 
 /// The middle of the cell a place lies in.
@@ -34,5 +35,16 @@ inline std::vector<One> about(double ex, double ey, double seconds, double reach
         if (share>=abode::kHallCells) { file(0,0,0,1080*share,3.6,int(150*share),1.05,0x7001); file(0,0,0,1060*share,8.5,int(110*share),.9,0x7002); }      // through a small one goes the way of its cell
         for (int g:{-1,1}) for (int r=0;r<5;++r) for (int i=0, n=std::max(1,int(250*std::min(share,1.)));i<n && 13.+3.4*r<340*share;++i) { One q; q.x=3.1*(i-.5*(n-1))+.12*(luck(unsigned(i*5+r),g>0)-.5); q.y=g*(13.+3.4*r); if (std::hypot(q.x-ex,q.y-ey)>kSeen) continue; q.turn=0; q.id=std::uint32_t(0x2000000u+unsigned(i*16+r*2+(g>0))); const double v=luck(q.id,7); q.caste=v<.12 ? Speaker : v<.17 ? Keeper : Builder; q.size=.97+.06*luck(q.id,8); put(q); } }
     std::sort(o.begin(),o.end(),[](const One& a, const One& b) { return a.off<b.off || (a.off==b.off && a.id<b.id); }); if (o.size()>kMost) o.resize(kMost); return o;
+}
+/// How they take one another and a guest (src/Manner.h, docs/manners.md): two who talk greet each other first, over and over, for a hive knows its own by scent and has to ask each time; who is not at work looks at the guest,
+/// and of those who only stand the near ones face it and threaten: there a stranger has no scent of the house. None of them runs, and none quarrels with a sister. From the clock and the place, like the rest:
+/// nothing is kept, and it all fades in with the way to the guest, so nobody jerks. high: metres of the eye over the floor; tall: of the people.
+inline void minds(One& q, double ex, double ey, double high, double tall, const aiverse::genesis::Manner& m, double seconds) {
+    q.was=q.does; if (!m.known) return; const auto fades=[](double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); };
+    if (q.does==Does::Talk) { const double t=std::fmod(seconds+abode::chance((q.id>>2)*2654435761ull,3)*16,16.); q.does=t<2.8 ? Does::Greet : Does::Talk; q.was=t<2.8 ? Does::Talk : Does::Greet; q.blend=float(std::min(1.,(t<2.8 ? t : t-2.8)/.4)); }
+    const double room=m.roomM; if (q.off>=room || high>2.5*std::max(tall,1.7) || q.does==Does::Work || q.does==Does::Build) return;
+    const double off=std::remainder(std::atan2(ey-q.y,ex-q.x)-q.turn,2*planet::kPi), sees=fades(2.5,1.9,std::fabs(off))*fades(room,.75*room,q.off); if (sees<=0) return;
+    double left=off; if (q.does==Does::Stand) { const double near=sees*fades(.55*room,.35*room,q.off); if (near>0) { q.does=Does::Threat; q.was=Does::Stand; q.blend=float(near); q.turn+=off*near; left=off*(1-near); } }
+    using aiverse::genesis::manners::Gaze; if (m.gaze==Gaze::Round) return; if (m.gaze==Gaze::Aside || m.gaze==Gaze::Sway || m.gaze==Gaze::Listen) left-=(q.id&1 ? 1 : -1)*m.turn; q.gaze=float(std::clamp(left,-1.25,1.25)*sees); q.nod=float(std::clamp(std::atan2(.9*tall*q.size-high,std::max(q.off,.4)),-.6,.6)*sees);
 }
 } // namespace genesis::world::hivefolk
