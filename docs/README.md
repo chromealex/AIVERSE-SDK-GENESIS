@@ -152,6 +152,7 @@ Labels:
 | Thinking peoples of a planet, each visitor's own | `src/Bestiary.h`, `src/Own.h` | experimental | [peoples.md](peoples.md) *RU* |
 | How a people lives its life: bodies of the young, long winters, sexes and castes | `src/Lives.h` | experimental | [lives.md](lives.md) *RU* |
 | Why no two of one people look alike: ages, growth, kin, faces, colour, work and wounds | `src/Selves.h` | experimental | [selves.md](selves.md) *RU* |
+| The same for peoples out of the tree of life, out of their genes | `src/BecomingSelves.h` | experimental | [selves.md](selves.md) *RU* |
 | Who of a people wears what: heat, rain, work, means, wear | `src/Wardrobe.h` | experimental | [selves.md](selves.md) *RU* |
 | How many live together and how: alone, in packs, in houses with one mother, on the move, by robbing | `src/Society.h` | experimental | [society.md](society.md) *RU* |
 | The food of a planet out of its own plants and beasts: seeds, leaves, game, herds, fields, mounts | `src/Larder.h` | experimental | [society.md](society.md) *RU* |
