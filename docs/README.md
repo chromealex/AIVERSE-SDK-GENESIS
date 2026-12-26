@@ -60,6 +60,7 @@ Labels:
 | A people that settles: places, growth, eras from the first fire to ships, plans of its towns, roads between them | `src/Nation.h` | experimental | [nations.md](nations.md) *RU* |
 | From star to star slower than light, and the wave of a people over the galaxy | `src/Starflight.h`, `src/Farship.h`, `src/Diaspora.h` | experimental | [starfaring.md](starfaring.md) |
 | The look of its houses and towns, from huts to a city over a whole planet | `examples/world/Abodes.h` | experimental | [folk-houses.md](folk-houses.md) *RU* |
+| Where the houses of a town stand: streets, places, paths, fields | `examples/world/Lots.h` | experimental | [lots.md](lots.md) *RU* |
 | Everyday life of a settlement: a day for everybody, carriers, smoke, sounds, all of it in the viewer | `examples/world/Settlers.h` | experimental | [town-life.md](town-life.md) *RU* |
 | What houses are built of: rock, earth, plants, ores and paints of the planet itself | `src/Fabric.h`, `examples/world/AbodeFabric.h` | experimental | [building-stuffs.md](building-stuffs.md) |
 | What the pieces of a wall measure and what weather and years do to them | `src/Wear.h` | experimental | [wear.md](wear.md) *RU* |
@@ -82,6 +83,7 @@ Labels:
 | Houses of any outline, for any body | `src/Hollows.h` | experimental | [hollows.md](hollows.md) *RU* |
 | What stands in a house: beds, seats, work, stores, fire, light | `src/Things.h` | experimental | [things.md](things.md) *RU* |
 | What stands on the ground beside a house: water, stores, racks, beds, pens, fences, each because it pays | `src/Yard.h` | experimental | [yard.md](yard.md) *RU* |
+| What stands in the streets of a town: shafts to the water, places to swap, work under the sky, stacks and heaps, how many and how far apart | `src/Street.h` | experimental | [street.md](street.md) *RU* |
 | The light on the ways of a settlement, or none | `src/Lamps.h` | experimental | [lamps.md](lamps.md) *RU* |
 | What is brought home by hand: how much, in what, on which part of the body | `src/Borne.h` | experimental | [borne.md](borne.md) *RU* |
 | What a town builds together: hall, holy place, workshop, market, stores, byres, quay, mill, wall, each out of its deed | `src/Commons.h` | experimental | [commons.md](commons.md) *RU* |
@@ -155,6 +157,7 @@ Labels:
 | Thinking peoples of a planet, each visitor's own | `src/Bestiary.h`, `src/Own.h` | experimental | [peoples.md](peoples.md) *RU* |
 | How a people lives its life: bodies of the young, long winters, sexes and castes | `src/Lives.h` | experimental | [lives.md](lives.md) *RU* |
 | Why no two of one people look alike: ages, growth, kin, faces, colour, work and wounds | `src/Selves.h` | experimental | [selves.md](selves.md) *RU* |
+| The same for peoples out of the tree of life, out of their genes | `src/BecomingSelves.h` | experimental | [selves.md](selves.md) *RU* |
 | Who of a people wears what: heat, rain, work, means, wear | `src/Wardrobe.h` | experimental | [selves.md](selves.md) *RU* |
 | How many live together and how: alone, in packs, in houses with one mother, on the move, by robbing | `src/Society.h` | experimental | [society.md](society.md) *RU* |
 | The food of a planet out of its own plants and beasts: seeds, leaves, game, herds, fields, mounts | `src/Larder.h` | experimental | [society.md](society.md) *RU* |

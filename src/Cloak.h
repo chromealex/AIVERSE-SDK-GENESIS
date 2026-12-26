@@ -54,6 +54,8 @@ struct Beast {
     Eye eye;                                          // who looks at it
     int kin=1;                                        // kinds of like body in the same place
     double band=0;                                    // how many of its own it lives among and has to tell apart, 0: nobody said
+    double courts=0;                                   // 1: is chosen by the other sex and does little for the brood, -1: does it all, 0: both alike, or nobody said
+    double old=0;                                      // 0..1: how far its dye cells have run out
     std::uint64_t seed=1;                              // of its lineage: which dyes come easily
     std::uint64_t own=0;                               // of the kind itself: which ground it keeps to
 };
@@ -180,6 +182,7 @@ struct Colours {
     Marks marks=Marks::plain; double contrast=0, grain=0, share=0;      // contrast 0..1; grain: m from one mark to the next; share: of the skin that is marked
     RGB iris{.3,.15,.03}, horn{.3,.2,.1}, blood{.5,.2,.17}; Dyes irisDyes, hornDyes;      // horn: of claws, beaks and horns; blood: how a thin skin looks that is full of it
     double signShare=0, gloss=.6, takes=.7, seen=0;      // signShare: of the skin that shows the sign of the kind; gloss: roughness; takes: share of the sun's heat; seen: 0..1, how well its hunters tell it from what is behind it
+    RGB face{}; double faceShare=0, faceWorth=0, flush=0; bool faceBare=false; Dyes faceDyes;      // round eyes and mouth. faceShare: 0..1, how far it differs from the back; faceWorth: share of the children that a face others can read is worth; flush: 0..1, how well its own see blood come and go under it; faceBare: no hair grows there
     Aim aim=Aim::hides;
 };
 
@@ -258,7 +261,7 @@ inline Colours paint(const Beast& b, const Place& p, const Hide& h, const std::v
     // What a watt of sun is worth to it, by how its warmth stands with a dark and with a pale back.
     const auto need=[&](double takes) { const Heat q=heat(h,b,p,takes); return b.warm*(.9*q.want+(.10+.35*p.dry)*q.over)/std::max(b.fieldW,1e-12); }; // Half of the hot hours can be spent in the shade.
     const double heatDark=need(.9)-need(.3), cool=wet(p) ? 0 : (1-b.warm)*(1-b.night)*.18*std::min(p.light*(1-.85*p.trees),1.5)*(part((24-p.C-p.day*.5)/14)-part((p.C+p.day-30)/10));      // cold blood gains from it until it is too hot
-    const double sunny=.12*tanh_((.5*heatDark-cool)/.12), bare=1-shaggy(h), look=b.eye.any ? part(.04+1.1*b.hunted+.6*b.seeks) : 0, damp=(1-p.dry)*part((p.C+5)/25);
+    const double sunny=.12*tanh_((.5*heatDark-cool)/.12), bare=1-shaggy(h), look=b.eye.any ? part((.04+1.1*b.hunted+.6*b.seeks)*(1+.6*std::max(0.,-b.courts))) : 0, damp=(1-p.dry)*part((p.C+5)/25);
     // Dust and mud: whoever walks the ground wears some of it, and more who crawls; snow washes it off.
     const double dust=wet(p) ? 0 : (.12+.14*p.dry+.12*b.rubs)*(1-p.snow)*(1-.7*b.leaves)*(b.flies ? .3 : 1); const Curves curves(paper,s.foodNm,s.dirt,dust,s.screenNm); Seen land; for (int c=0;c<s.kinds;++c) land.c[c]=s.behind[c]; land.known();
     // GIVEN(leaning): every lineage makes some dyes a little more easily than others, and every kind once more, by lot; by its genes for them.
@@ -285,7 +288,16 @@ inline Colours paint(const Beast& b, const Place& p, const Hide& h, const std::v
     // ---- the sign: a small patch that kin see from near. The more kinds alike live there, the more it is worth and the larger it is; at night only its lightness tells.
     // GIVEN(faces): who lives in a band of twelve gains a fortieth of its children by faces that are easy to tell apart and to read, up to twice that in a large one; the faces of monkeys grow more colourful with both [Santana et al. 2012]; by the quarrels and the help counted in such bands.
     // GIVEN(sign): worth a tenth of all children where many kinds are alike; by matings with the wrong kind counted in the place.
-    { std::vector<Seen> taken; for (const auto& c:others) taken.push_back(catches(spread(c),s)); const One* sign=best([&](const One& q) { double least=apart(q.see,back->see,s); for (const auto& t:taken) least=std::min(least,1.5*apart(q.see,t,s)); return -.10*notices(least*.6)+q.costs*.3; }); const double worth=.10*(1-1./(1+std::max(0,b.kin-1)*.5))+.05*(1-1./(1+std::max(0.,b.band-2)/10)), risk=.55*look*notices(apart(sign->see,land,s)); o.signShare=p.light<1e-5 ? 0 : std::clamp(.12*worth/(worth+risk*.25+1e-9),0.,.12); if (b.kin<2 && b.band<=2) o.signShare=0; o.sign=rgb(curves.looks(sign->d)); o.signDyes=sign->d; }
+    { std::vector<Seen> taken; for (const auto& c:others) taken.push_back(catches(spread(c),s)); const One* sign=best([&](const One& q) { double least=apart(q.see,back->see,s); for (const auto& t:taken) least=std::min(least,1.5*apart(q.see,t,s)); return -.10*notices(least*.6)+q.costs*.3; }); const double worth=.10*(1-1./(1+std::max(0,b.kin-1)*.5))+.05*(1-1./(1+std::max(0.,b.band-2)/10))+.10*std::max(0.,b.courts), risk=.55*look*notices(apart(sign->see,land,s)); o.signShare=p.light<1e-5 ? 0 : (.12+.12*std::max(0.,b.courts))*worth/(worth+risk*.25+1e-9); if (b.kin<2 && b.band<=2 && b.courts<=0) o.signShare=0; o.sign=rgb(curves.looks(sign->d)); o.signDyes=sign->d; }
+    // ---- the face. Whoever lives with others is helped by seeing what they feel, and that is told by an eye and a mouth that move: the skin round them pays when both stand out against it.
+    // GIVEN(reads): half as much as knowing a face, .025 of all children in a band of twelve; a second colour on one skin costs .002 of them; by quarrels that were seen coming and those that were not.
+    // GIVEN(flush): bare skin that lets blood be seen come and go is worth another .02 where eyes tell its colours apart, as those of monkeys do whose faces are bare [Changizi et al. 2006]; the face is a sixtieth of the skin, and four times as much in the sun as the rest.
+    const Seen lips=[&] { Paper lip; lip.scatters=.8; lip.own=.10; lip.blood=1.; lip.copper=p.copper; return catches(Curves(lip,s.foodNm,s.dirt,0,s.screenNm).looks({}),s); }();
+    if (b.band>2 && p.light>1e-5) { const double lit=1-.7*b.night, far=s.blur*3/25/(.02*b.length), clear_=e_(-.5*far*far), band=1-1./(1+(b.band-2)/10), W=.05*band*lit*clear_; Spectrum black; black.fill(.02); const Seen pit=catches(black,s); o.faceWorth=W;
+      const auto cost=[&](const One& q) { return -W*.5*(notices(apart(q.see,lips,s)*.7)+notices(apart(q.see,pit,s)*.5))+.55*look*.15*notices(apart(q.see,land,s))+q.costs*.15; }; const One* face=best(cost); const double gain=cost(*back)-cost(*face); o.faceShare=gain>0 ? gain/(gain+.002) : 0; o.face=rgb(curves.looks(face->d)); o.faceDyes=face->d;
+      if (hairy) { Hide naked=h; naked.hair=1e-5; naked.dense=.001; const double cold=b.warm*.9*std::max(0.,heat(naked,b,p,.6).want-heat(h,b,p,.6).want)/std::max(b.fieldW,1e-12)/60; double top=0; for (double dark:{0.,.08,.25,.7,2.}) for (double rust:{0.,.2}) { Paper thin; thin.scatters=.8; thin.own=.05; thin.copper=p.copper; const Dyes d{dark,rust,0,0,0}; thin.blood=.05; const auto pale=Curves(thin,s.foodNm,s.dirt,0,s.screenNm).looks(d); thin.blood=.30; const auto red=Curves(thin,s.foodNm,s.dirt,0,s.screenNm).looks(d); const double tells=notices(apart(catches(pale,s),catches(red,s),s)*.7), sun=.10/60*4*std::min(p.uv*p.light*(1-.85*p.trees),3.)*(1-b.night)*(1-(dark+.5*rust)/(dark+.5*rust+.25)), v=.04*band*lit*clear_*tells-sun-cold-.004*dark/(dark+.5); if (v>top) { top=v; o.flush=tells; o.faceBare=true; o.faceDyes=d; thin.blood=.12; o.face=rgb(Curves(thin,s.foodNm,s.dirt,0,s.screenNm).looks(d)); o.faceShare=1; } } } }
+    // GIVEN(grey): dye cells of hairs and feathers run out with age and are not made anew, those of the skin are; by cells that divide and wear out.
+    if (b.old>0 && hairy) { const double left=1-.85*b.old; const auto fade=[&](const One* q) { Dyes d=q->d; d.dark*=left*left; d.rust*=left; d.layers*=.5+.5*left; return std::make_unique<One>(dyed(d)); }; fine.push_back(fade(back)); back=fine.back().get(); if (mark) { fine.push_back(fade(mark)); mark=fine.back().get(); } }
     const auto finish=[&](const One* q, RGB& c, Dyes& d) { c=rgb(curves.looks(q->d)); d=q->d; }; finish(back,o.back,o.backDyes); finish(mark,o.mark,o.markDyes); o.takes=back->takes; o.seen=notices(apart(back->see,land,s));
     if (!loud) { const double hides=.55*look*(1-o.seen); if (hides<.04 || p.light<1e-6) o.aim=std::fabs(sunny)>.02 ? (sunny<0 ? Aim::warms : Aim::shades) : Aim::free_; else if (std::fabs(sunny)>hides) o.aim=sunny<0 ? Aim::warms : Aim::shades; }
     // ---- the small things. Blood under a skin as thin as that of a lip.

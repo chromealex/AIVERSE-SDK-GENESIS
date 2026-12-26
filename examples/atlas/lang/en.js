@@ -8343,4 +8343,7 @@ GENESIS_LANG({
 "висит в воздухе":"hanging in the air",
 "плывёт по воздуху":"drifting through the air",
 "висит в воздухе, ищет корм":"hanging in the air, looking for food",
+"дрейфует":"drifting",
+"идёт по дну":"walking on the seabed",
+"прыгает по дну":"hopping over the seabed",
 });

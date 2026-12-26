@@ -17,8 +17,15 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
 
 namespace aiverse::genesis::selves {
+
+/// What of a body differs on its own: the whole of it, the length of what it stands on, of what it does not, of neck, the size of the head, how thick the trunk and the limbs are. All but the first against the first.
+enum Measure : int { Size, Leg, Arm, Neck, Head, Trunk, Limbs, kMeasures };
+inline constexpr int kSway=kMeasures*(kMeasures+1)/2;
 
 /// What of a people decides how its people differ. Plain numbers: goes from the worker to the scene as it lies.
 struct People {
@@ -27,6 +34,8 @@ struct People {
     double heads=300;                                                         // of this town
     std::array<double,3> work{1,0,0};                                         // of a house with one mother: shares of who digs, guards, nurses
     double plenty=.5;                                                         // 0 hunger, 1 more than they can eat
+    // Of a people whose genes are known (BecomingSelves.h). sway: lower triangle that turns seven throws into the ln of the seven measures, so that what one gene does to several goes together; apart: ln of his height over hers.
+    bool own=false; std::array<float,kSway> sway{}; float apart=0;
     std::array<float,33> grows{};                                             // height against a grown one at 0, 1/32 ... 1 of the years it grows
 };
 
@@ -104,14 +113,18 @@ inline double inherited(const People& p, const Born& b, unsigned lane) {
     return std::sqrt(kHeritable)*(town+std::sqrt(1-F)*(parents+std::sqrt(.5)*bell(b.key^p.seed,lane+400)))+std::sqrt(1-kHeritable)*bell(b.key^p.seed,lane+500);
 }
 
+inline bool male(const People& p, std::uint64_t key) { return detail::even(key^p.seed,63)<.5; }
+
 /// made: height of the body it is laid on, of a grown one: 1, or kChild.
 inline Self self(const People& p, const Born& b, double years, double made=1) {
-    Self o; o.on=true; const auto z=[&](unsigned lane) { return std::clamp(inherited(p,b,lane),-2.6,2.6); }; const double grown=height(p,years), life=years/p.lifeYears, worn=std::clamp((life-.65)/.35,0.,1.), full=std::clamp((grown-.8)/.2,0.,1.);
+    Self o; o.on=true; const auto z=[&](unsigned lane) { return std::clamp(inherited(p,b,lane),-2.6,2.6); }; std::array<double,kMeasures> x{}; if (p.own) for (int i=0;i<kMeasures;++i) for (int j=0;j<=i;++j) x[std::size_t(i)]+=p.sway[std::size_t(i*(i+1)/2+j)]*z(unsigned(j)); const auto of=[&](Measure m, double else_) { return p.own ? x[std::size_t(m)] : else_; };
+    const double grown=height(p,years), life=years/p.lifeYears, worn=std::clamp((life-.65)/.35,0.,1.), full=std::clamp((grown-.8)/.2,0.,1.);
     // GIVEN(spread): of a height 4 parts in a hundred, as in people; of the shares of limbs, head and neck less, of thickness more.
-    o.size=float(grown*std::exp(.040*z(0))*(1-.03*worn)); const double lean=.022*z(1); o.leg=float(std::exp(lean)); o.arm=float(std::exp(.5*lean+.022*z(2))); o.neck=float(std::exp(.05*z(3))); o.ear=float(std::exp(.06*z(4)));
-    o.head=float(std::clamp(detail::headAt(grown)/std::max(grown,.1)/(detail::headAt(made)/made),.8,1.3)*std::exp(.022*z(5)));
+    // He is as much larger than she as the people has it; what sets them apart comes with the end of growing.
+    const double sex=(o.male=p.apart!=0 && male(p,b.key)) ? .5 : -.5, more=p.apart*sex*full; o.size=float(grown*std::exp(of(Size,.040*z(0))+more)*(1-.03*worn)); const double lean=.022*z(1); o.leg=float(std::exp(of(Leg,lean))); o.arm=float(std::exp(of(Arm,.5*lean+.022*z(2)))); o.neck=float(std::exp(of(Neck,.05*z(3)))); o.ear=float(std::exp(.06*z(4)));
+    o.head=float(std::clamp(detail::headAt(grown)/std::max(grown,.1)/(detail::headAt(made)/made),.8,1.3)*std::exp(of(Head,.022*z(5))));
     // Bones first, then food on the trunk and work on the limbs; the old lose flesh. GIVEN(flesh): a tenth more of the trunk between hunger and plenty, the same of an arm between a scholar and a smith.
-    const double bone=.035*z(6), fed=.10*(p.plenty-.5)+.035*detail::bell(b.key^p.seed,20)*(.4+1.2*p.plenty), toil=.10*(b.work-.4)*full-.09*worn; o.trunk=float(std::exp(bone+fed*(1-.4*worn))); o.arms=float(std::exp(bone+toil+.3*fed)); o.legs=float(std::exp(bone+.6*toil+.4*fed));
+    const double bone=of(Trunk,.035*z(6)), limb=of(Limbs,bone)+more, fed=.10*(p.plenty-.5)+.035*detail::bell(b.key^p.seed,20)*(.4+1.2*p.plenty), toil=.10*(b.work-.4)*full-.09*worn; o.trunk=float(std::exp(bone+fed*(1-.4*worn))); o.arms=float(std::exp(limb+toil+.3*fed)); o.legs=float(std::exp(limb+.6*toil+.4*fed));
     const double wide=faces(p)*(.55+.45*full); for (unsigned i=0;i<6;++i) o.face[i]=float(wide*(i<3 ? 1 : kSmall)*z(7+i)); o.face[4]+=float(.03*worn);      // a child's face is not yet its own
     // GIVEN(skin): where a people has lived long one sun has chosen one colour, and what is left between its own is a tenth of what the pigment takes.
     o.dark=float(.13*z(13)); o.second=float(.05*z(14)); o.mark=float(std::clamp(faces(p)*1.6*(1+.5*detail::bell(b.key^p.seed,21)),0.,.14)); o.grey=float(.8*std::clamp((life-.48-.07*z(15))/.35,0.,1.));
@@ -121,5 +134,14 @@ inline Self self(const People& p, const Born& b, double years, double made=1) {
 
 /// Which of those who work one is, in a house with one mother: 0 digs, 1 guards, 2 nurses.
 inline int work(const People& p, std::uint64_t key) { double left=detail::even(key,62)*(p.work[0]+p.work[1]+p.work[2]); for (int i=0;i<2;++i) { if (left<p.work[std::size_t(i)]) return i; left-=p.work[std::size_t(i)]; } return 2; }
+
+/// As one word of a table, the way the worker tells the scene of a people (examples/world/Descended.h); how it grows is reckoned again there.
+inline std::string say(const People& p) {
+    char t[64]; std::snprintf(t,sizeof t,"%llu",static_cast<unsigned long long>(p.seed)); std::string o=t; const auto put=[&](double v) { std::snprintf(t,sizeof t," %.4g",std::isfinite(v) ? v : 0.); o+=t; };
+    for (double v:{p.lifeYears,p.grownYears,p.brain,p.knows,double(p.sees+2*p.oneMother+4*p.own),p.heads,p.plenty,double(p.apart)}) put(v); if (p.own) for (float v:p.sway) put(v); return o; }
+inline bool read(const std::string& s, People& p) {
+    People o; const char* at=s.c_str(); char* end=nullptr; o.seed=std::strtoull(at,&end,10); if (end==at) return false; at=end; bool good=true; const auto next=[&] { const double v=std::strtod(at,&end); good=good && end!=at && std::isfinite(v); at=end; return v; };
+    o.lifeYears=next(); o.grownYears=next(); o.brain=next(); o.knows=next(); const int how=int(next()); o.sees=how&1; o.oneMother=how&2; o.own=how&4; o.heads=next(); o.plenty=next(); o.apart=float(next()); if (o.oneMother) o.work={.62,.13,.24}; if (o.own) for (float& v:o.sway) v=float(next());
+    if (!good || !(o.lifeYears>0) || !(o.grownYears>0) || !(o.heads>=1)) return false; grow(o); p=o; return true; }
 
 } // namespace aiverse::genesis::selves

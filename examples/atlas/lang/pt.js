@@ -8439,4 +8439,7 @@ GENESIS_LANG({
 "висит в воздухе":"flutuando no ar",
 "плывёт по воздуху":"deslocando-se pelo ar",
 "висит в воздухе, ищет корм":"flutuando no ar e procurando comida",
+"дрейфует":"à deriva",
+"идёт по дну":"andando pelo fundo",
+"прыгает по дну":"saltando pelo fundo",
 });

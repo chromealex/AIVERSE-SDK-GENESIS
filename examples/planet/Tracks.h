@@ -5,6 +5,7 @@
 // A mark belongs to the route and not to the tile: on a finer step it only gains detail. What a step cannot hold is not
 // pressed but darkens the ground by its share, so a route stays visible from as far as it is on photographs.
 #include "Noise.h"
+#include "Soil.h"
 #include <cstring>
 #include <memory>
 #include <span>
@@ -63,17 +64,19 @@ public:
     }
 
     /// A foot as it stands on the ground, metres: a pad and digits that spread from its middle. Angles from ahead, positive outwards; hoof: it ends in one.
-    struct Sole { struct Digit { double angle, length, wide; bool hoof; }; double pad=.18, depth=.034, middle=0; std::vector<Digit> digits; double across=0; };      // middle: of the whole length, ahead of the middle of the pad; across: the pad lies outward by so much
-    // GIVEN(print-depth): 34 mm under a fore foot and 30 under a hind one, 11 more under a hoof. Dense sand (Bekker: k_c 102 kN/m^1.79, k_phi 5301 kN/m^2.79, n .79) would give way by 1 cm under some 160 kPa of such a foot, looser ground by more; by the weight on the foot, its sole and the ground of the place.
+    struct Sole { struct Digit { double angle, length, wide; bool hoof; }; double pad=.18, area=.16, middle=0; std::vector<Digit> digits; double across=0; };      // middle: of the whole length, ahead of the middle of the pad; across: the pad lies outward by so much
+    // GIVEN(trail): it walks at the weight of its own drawn body, 11.6 cubic metres of water, on dense dry sand, half of it on the fore feet, each foot down for .69 of a step; by the ground of the place.
     static const Sole& sole(bool hind) {
-        static const Sole fore{.165,.034,.09,{{-.91,.22,.070,true},{-.38,.27,.075,true},{.14,.27,.075,true},{.66,.21,.066,false},{1.15,.17,.060,false}},.014},
-                          back{.185,.030,.15,{{-.63,.33,.078,true},{-.24,.39,.085,true},{.14,.39,.085,true},{.52,.34,.078,true}}};      // Triceratops (tools/blender/dinos_macro.py)
+        static const Sole fore{.165,.160,.09,{{-.91,.22,.070,true},{-.38,.27,.075,true},{.14,.27,.075,true},{.66,.21,.066,false},{1.15,.17,.060,false}},.014},
+                          back{.185,.234,.15,{{-.63,.33,.078,true},{-.24,.39,.085,true},{.14,.39,.085,true},{.52,.34,.078,true}}};      // Triceratops (tools/blender/dinos_macro.py)
         return hind ? back : fore;
     }
+    /// Metres that foot goes down: the weight of the body on it and the ground under it (Soil.h).
+    static double depth(bool hind, double size, double gravity=9.81, const Soil& soil=Soil::dense()) { const Sole& s=sole(hind); return soil.sinks(Soil::load(11600*size*size*size,gravity,4,.69),s.area*size*size,s.pad*size); }
     /// The print of one foot: heading from north to east, side 1 of a left foot and -1 of a right one. The ground within 1.2 m has to be filled again.
     void paw(Vec place, double heading, bool hind, int side, double size) {
         const Vec e=std::fabs(place.y)<.9999 ? normalize(cross(Vec{0,1,0},place)) : Vec{1,0,0}, n=cross(place,e), ahead=n*std::cos(heading)+e*std::sin(heading);
-        paws_.push_back({place,ahead,cross(place,ahead)*double(side),size,.62*size,hind,0xb0b5u+2654435761u*++trodden_}); if (paws_.size()>64) paws_.erase(paws_.begin());
+        paws_.push_back({place,ahead,cross(place,ahead)*double(side),size,.62*size,depth(hind,size)/size,hind,0xb0b5u+2654435761u*++trodden_}); if (paws_.size()>64) paws_.erase(paws_.begin());
     }
 
     /// None of them was ever here: the same step shown again must not go down into its own old print.
@@ -197,7 +200,7 @@ private:
     struct Crater { Vec middle, along, side; double longer=0, half=0, depth=0, reach=0; bool dark=false; std::uint32_t seed=0; };
     std::unique_ptr<Surface> ground_;
     std::vector<Crater> craters_;
-    struct Paw { Vec middle, ahead, out; double size=1, reach=0; bool hind=false; std::uint32_t seed=0; };
+    struct Paw { Vec middle, ahead, out; double size=1, reach=0, depth=.03; bool hind=false; std::uint32_t seed=0; };      // depth: of a body of size 1
     /// Feet that stood on one place: the ground bears there what it bore the first time, so the second goes no deeper than the deeper of the two would alone. A hind foot comes down in the print of the fore one at nearly every step.
     struct Trod { double down=0, up=0, dark=1, pale=1, soft=.01; bool any=false;
         void add(const Paw& c, const Print& p) { any=true; soft=.01*c.size; down=std::min(down,p.lift); up=std::max(up,p.lift); dark=std::min(dark,p.shade); pale=std::max(pale,p.shade); }
@@ -267,7 +270,7 @@ private:
         double hoof=0; const double in=outline(c,u,v,hoof);
         const double at=step/c.size, slump=soil(u,v,.11,at,c.seed), lump=soil(u,v,.043,at,c.seed+1), clod=soil(u,v,.018,at,c.seed+2), edge=in+.007*slump+.005*lump+.003*clod;
         const double wall=ease((edge+.004)/std::max(.017,at)), out=std::max(0.,-edge), berm=ease((.115+.03*slump-out)/.09)*(1-wall);
-        const double lift=c.size*(-wall*(s.depth*(1+.10*slump)+.011*hoof+.0035*lump+.0025*clod)+berm*(.013+.008*slump+.009*lump+.008*clod));
+        const double lift=c.size*(-wall*(c.depth*(1+.10*slump)+.3*c.depth*hoof+.0035*lump+.0025*clod)+berm*(.013+.008*slump+.009*lump+.008*clod));
         return {lift*fine,1-fine*(.34*wall-.09*berm*(1+lump))};
     }
 

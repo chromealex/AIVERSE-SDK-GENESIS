@@ -127,6 +127,10 @@ add_test(NAME becoming COMMAND becoming)
 add_executable(cloak tests/Cloak.cpp)
 target_include_directories(cloak PRIVATE src)
 add_test(NAME cloak COMMAND cloak)
+# What sticks to a hide and what takes it off (src/Grime.h, docs/grime.md).
+add_executable(grime tests/Grime.cpp)
+target_include_directories(grime PRIVATE src)
+add_test(NAME grime COMMAND grime)
 # Whether a body made of bones and muscle moves, how fast and at what price, against living animals (src/Locomotion.h, docs/locomotion.md).
 add_executable(locomotion tests/Locomotion.cpp)
 target_include_directories(locomotion PRIVATE src)
@@ -1230,7 +1234,7 @@ add_test(NAME world_sea_made COMMAND world_sea_made "${CMAKE_SOURCE_DIR}/example
 # Ways to swim (src/Swimming.h): push against drag, beats against way, who takes which.
 add_executable(world_sea_swim examples/world/sea_swim_check.cpp)
 target_include_directories(world_sea_swim PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
-add_test(NAME world_sea_swim COMMAND world_sea_swim)
+add_test(NAME world_sea_swim COMMAND world_sea_swim "${CMAKE_SOURCE_DIR}/examples/world")
 # Tiles of the ground that come in any order while the eye moves: no holes, no fine drafts beside whole ones (docs/world-viewer.md).
 add_executable(world_ground examples/world/ground_check.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
 target_include_directories(world_ground PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
@@ -1458,7 +1462,12 @@ add_test(NAME things COMMAND things)
 # What stands on the ground beside it, if it pays (src/Yard.h, src/YardCast.h, docs/yard.md).
 add_executable(yard tests/Yard.cpp)
 target_include_directories(yard PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(yard PRIVATE Threads::Threads)
 add_test(NAME yard COMMAND yard)
+# What stands in the streets (src/Street.h, src/StreetCast.h, docs/street.md).
+add_executable(street tests/Street.cpp)
+target_include_directories(street PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME street COMMAND street)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
 target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1475,6 +1484,12 @@ find_package(Threads REQUIRED)
 target_link_libraries(later PRIVATE Threads::Threads)
 add_test(NAME later COMMAND later)
 
+# The same late house reckoned anew for others, and who gets which house of a town (src/LaterKin.h, examples/world/Whose.h, docs/folk-houses.md).
+add_executable(later_kin tests/LaterKin.cpp)
+target_include_directories(later_kin PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(later_kin PRIVATE Threads::Threads)
+add_test(NAME later_kin COMMAND later_kin)
+
 # What sits on such a building: ledges, decks, porches, cisterns, each because it pays (src/LaterFit.h, docs/later.md).
 add_executable(later_fit tests/LaterFit.cpp)
 target_include_directories(later_fit PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1490,6 +1505,7 @@ add_executable(borne tests/Borne.cpp)
 target_include_directories(borne PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
 target_compile_options(borne PRIVATE ${genesis_no_contract})
 add_test(NAME borne COMMAND borne)
+
 
 # How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
 add_executable(spin tests/Spin.cpp)

@@ -26,5 +26,18 @@ int main() {
         const int before=p.count(); p.walk(7,at(300,0),way,R,1,11,1.4,0,false,feet,all); check(p.count()==before,"none on bare ground",p.count()-before);
         p.step(1,20); check(p.count()==0,"another planet has none",p.count()); p.walk(7,at(0,0),way,R,1,10,1.4,.05,false,feet,[](Vec) { return 0.; }); check(p.count()==0,"nor does a trail lie where no snow is",p.count());
     }
+    {   // ---- how deep: an African elephant of 2635 kg on river sand left 20 to 26 mm, its foot is as a plate of .32 m [Schanz et al. 2013: PLoS One 8, e77606]
+        const double area=gp::kPi*.16*.16, one=gp::Soil::dense().sinks(gp::Soil::load(2635,9.81,4,.7),area,.16)*1e3, pushed=gp::Soil::dense().sinks(360e3*area,area,.16)*1e3; check(one>10 && one<26,"an elephant in dense sand, mm",one); check(pushed>20 && pushed<40,"the same at the 360 kPa they reckoned, mm",pushed);
+        const auto wades=[](double kg, double half, double leg) { return Prints::depth(gp::Soil::load(kg,9.81,4,.6),half,half*1.2,leg); }; check(wades(3,.035,.2)<wades(40,.045,.7) && wades(40,.045,.7)<=.2,"a hare stays higher in the snow than a wolf, m",wades(3,.035,.2)); check(wades(2635,.16,1.5)==.2,"an elephant treads down to the ground",wades(2635,.16,1.5));
+        check(gp::Soil::loose().sinks(300,.02,.07)>gp::Soil::dense().sinks(300,.02,.07),"loose sand gives way more, mm",gp::Soil::loose().sinks(300,.02,.07)*1e3); }
+    {   // ---- other ground than snow
+        const double newtons=gp::Soil::load(3000,9.81,4,.65), half=.2, area=gp::kPi*half*half; const auto in=[&](gp::Bed b) { return b.sinks(newtons,area,half); }; const gp::Bed dune{1,0,0,0,0,0,true}, beach{1,0,0,0,0,.8,true}, field{0,1,0,0,0,.4,true}, soaked{0,1,0,0,0,1,true}, sod{0,1,0,1,0,.4,true}, stone{0,0,0,0,0,.4,true};
+        check(in(dune)>.05 && in(dune)<.2,"three tonnes on a dune, m",in(dune)); check(in(beach)>.004 && in(beach)<in(dune)*.4,"on a wet beach",in(beach)); check(in(soaked)>in(field) && in(field)>in(sod) && in(sod)>0,"mud, a field, a meadow",in(field)); check(in(stone)==0,"none on rock",in(stone));
+        check(dune.keeps(.2,half)<.06 && field.keeps(.1,half)>.0999,"dry sand runs back into the hollow",dune.keeps(.2,half));
+        check(gp::blown(5,1.2,9.81)==0 && gp::blown(8,1.2,9.81)>0 && gp::blown(16,1.2,9.81)>8*gp::blown(8,1.2,9.81),"a breeze carries no sand, a storm much, m2/s",gp::blown(16,1.2,9.81)); check(gp::blown(8,1.2,9.81,917)>gp::blown(8,1.2,9.81),"snow goes sooner",gp::blown(8,1.2,9.81,917));
+        const double R=6.371e6; const Vec up=gp::normalize({.2,.9,.1}), way=gp::normalize(gp::cross(up,{0,0,1})); const auto left=[&](double wind, double rain, double falls, double hours, double runs, bool snow) { Prints p; p.step(0,1); p.add(up,way,R,.2,.18,.05,runs,snow); const Prints::Weather w{gp::blown(wind,1.2,9.81),gp::blown(wind,1.2,9.81,917),rain/3600,falls/3600}; for (double t=1;t<hours*3600;t+=5) p.step(0,t,w); return -p.height(up,R)/.05; };
+        check(left(3,0,0,2,1,false)>.95,"two still hours leave a print in sand",left(3,0,0,2,1,false)); check(left(11,0,0,2,1,false)<.1,"two hours of a strong breeze fill it",left(11,0,0,2,1,false)); check(left(11,0,0,2,0,false)>left(11,0,0,2,1,false)+.3,"in soil it stays longer",left(11,0,0,2,0,false));
+        check(left(3,10,0,3,0,false)<.2,"three hours of rain wash it out",left(3,10,0,3,0,false)); check(left(3,0,.05,3,0,true)<.1,"and new snow covers it",left(3,0,.05,3,0,true));
+    }
     std::printf(bad ? "%d failed\n" : "all good\n",bad); return bad!=0;
 }

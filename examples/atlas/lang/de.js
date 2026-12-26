@@ -8440,4 +8440,7 @@ GENESIS_LANG({
 "висит в воздухе":"schwebt in der Luft",
 "плывёт по воздуху":"treibt durch die Luft",
 "висит в воздухе, ищет корм":"schwebt in der Luft und sucht Futter",
+"дрейфует":"treibt",
+"идёт по дну":"läuft über den Grund",
+"прыгает по дну":"hüpft über den Grund",
 });

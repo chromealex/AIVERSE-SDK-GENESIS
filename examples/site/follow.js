@@ -7,7 +7,7 @@
 (() => {
 'use strict';
 const T = window.T;
-const DOES = { stand: 'стоит', walk: 'идёт', graze: 'кормится', look: 'смотрит вокруг', fly: 'летит', glide: 'парит', run: 'бежит', forage: 'ищет корм', alert: 'прислушивается', shake: 'отряхивается', groom: 'чистится', spar: 'меряется силой', lie: 'лежит', work: 'работает', guard: 'защищается', greet: 'приветствует', threat: 'угрожает', fear: 'боится', play: 'играет', rest: 'отдыхает', swim: 'плывёт', drift: 'качается на воде', dive: 'погружается', under: 'плывёт под водой', rise: 'всплывает' };
+const DOES = { stand: 'стоит', walk: 'идёт', graze: 'кормится', look: 'смотрит вокруг', fly: 'летит', glide: 'парит', run: 'бежит', forage: 'ищет корм', alert: 'прислушивается', shake: 'отряхивается', groom: 'чистится', spar: 'меряется силой', lie: 'лежит', work: 'работает', guard: 'защищается', greet: 'приветствует', threat: 'угрожает', fear: 'боится', play: 'играет', rest: 'отдыхает', swim: 'плывёт', float: 'дрейфует', bed: 'идёт по дну', hop: 'прыгает по дну', drift: 'качается на воде', dive: 'погружается', under: 'плывёт под водой', rise: 'всплывает' };
 // The same by how its body gets about (gait of world.js): who has no feet does not walk, and nobody who lies on the belly stands.
 const WAYS = { belly: { stand: 'лежит', walk: 'ползёт', run: 'быстро ползёт', forage: 'ползёт, ищет корм' }, wheel: { walk: 'катится', run: 'быстро катится', forage: 'катится, ищет корм' }, gas: { stand: 'висит в воздухе', walk: 'плывёт по воздуху', run: 'плывёт по воздуху', fly: 'плывёт по воздуху', glide: 'плывёт по воздуху', forage: 'висит в воздухе, ищет корм' } };
 const doing = b => T((WAYS[b.gait] || {})[b.act] || DOES[b.act] || 'стоит');
