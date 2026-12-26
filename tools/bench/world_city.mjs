@@ -1,13 +1,14 @@
 // What a whole city costs: seconds until all its houses are there, memory, and a picture with them and without them. Needs playwright.
-//   node tools/bench/world_city.mjs BUILD OUT.json --city life-nox=nox.bin --city life-aera=aera.bin [--card] [--phone] [--rounds 6] [--size 390x700] [--shots DIR] [--year 0]
-// BUILD: what examples/world/build.sh made. --city PLANET=FILE: a planet of examples/site/alien/systems.json and the houses of its people, a file of Found.h with a place of its own.
+//   node tools/bench/world_city.mjs BUILD OUT.json [--city PLANET=FILE ...] [--card] [--phone] [--rounds 6] [--size 390x700] [--shots DIR] [--year 0]
+// BUILD: what examples/world/build.sh made. --city PLANET=FILE: a planet of examples/site/alien/systems.json and the houses of its people, a file of Found.h with a place of its own, .br: packed. Without it the two in cities/, of Nox and Aera.
 // --card: the installed Chrome on the real card; without it SwiftShader draws, and only the difference with and without houses means something. --phone: the light settings of a phone, on whatever machine this is.
 // Ends with 0: measured, 1: a picture with the city takes over 1/30 s on a card, or the memory of the engine grew by more than 60 MB, 2: something did not measure.
 // The clock, the turns and the rounds are those of world_release.mjs: houses on, off, off, on, so whoever else uses the machine disturbs both.
-import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { arrive, compare, layers, measure, open, price } from './world_release.mjs';
+import fs from 'node:fs'; import path from 'node:path'; import { brotliDecompressSync } from 'node:zlib'; import { createRequire } from 'node:module'; import { arrive, compare, layers, measure, open, price } from './world_release.mjs';
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 6), shots = opt('--shots'), year = +opt('--year', 0), limit = +opt('--limit', 600) * 1000, [W, H] = opt('--size', phone ? '390x700' : card ? '1600x1000' : '640x400').split('x').map(Number), cities = []; for (let c; (c = opt('--city'));) cities.push(c.split('='));
-const [build, out] = args; if (!out || !cities.length) { console.error('BUILD OUT.json --city PLANET=FILE'); process.exit(2); } if (shots) fs.mkdirSync(shots, { recursive: true });
+const stock = new URL('cities/', import.meta.url).pathname; if (!cities.length) cities.push(...['life-nox', 'life-aera'].map(id => [id, `${stock}${id}.bin.br`]));
+const [build, out] = args; if (!out) { console.error('BUILD OUT.json'); process.exit(2); } if (shots) fs.mkdirSync(shots, { recursive: true });
 const { chromium } = createRequire(process.cwd() + '/')('playwright'), here = new URL('../../examples/', import.meta.url).pathname, mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 // From above, from its edge, and from a street: metres of the eye from where it looks, degrees from straight down.
 const VIEWS = { 'сверху': { distance: 1000, tilt: 62, heading: 160 }, 'с края': { distance: 300, tilt: 78, heading: 160 }, 'с улицы': { distance: 40, tilt: 85, heading: 200 } }, SEEN = 2;      // SEEN: how much the houses must change the picture, of 255, or they are not in it
@@ -22,7 +23,7 @@ for (const [id, file] of cities) {
     const empty = await side.do(() => view.memory().engine / 1e6), town = await side.do(async ([id, file, year]) => {
       const t = await view.folktown(id, { year, index: 0, way: -1, found: Uint8Array.from(atob(file), c => c.charCodeAt(0)) }); if (!t) return null; const from = performance.now(), c = window.city = { ready: 0, engine: 0 };
       let begun = false; c.watch = setInterval(() => { const n = view.townState().ready; begun ||= n < 1; c.engine = Math.max(c.engine, view.memory().engine / 1e6); if (begun && n >= 1 && !c.ready) c.ready = (performance.now() - from) / 1000; }, 100); return t;
-    }, [id, fs.readFileSync(file, 'base64'), year]); if (!town) throw new Error('no city');
+    }, [id, (file.endsWith('.br') ? brotliDecompressSync(fs.readFileSync(file)) : fs.readFileSync(file)).toString('base64'), year]); if (!town) throw new Error('no city');
     for (const [name, view_] of Object.entries(VIEWS)) {
       const row = { name: `${id}, ${name}` }; result.places.push(row);
       const at = { clear: true, go: { body: id, lat: town.lat, lon: town.lon, ...view_ } }, came = await arrive(side, at, limit); row.load = +(came.load / 1000).toFixed(1); row.share = came.share;
