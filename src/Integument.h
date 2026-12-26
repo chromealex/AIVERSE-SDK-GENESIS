@@ -510,10 +510,13 @@ struct Maker {
         const auto through=[&](std::size_t a, std::size_t b) { const double least=std::min(flesh.chain[a].apart,flesh.chain[b].apart); if (least<=0 || flesh.chain[a].of==int(b) || flesh.chain[b].of==int(a)) return false; for (int i:of[a]) { const auto& p=flesh.pieces[std::size_t(i)]; for (int k:of[b]) { const auto& q=flesh.pieces[std::size_t(k)]; if (len(p.mid-q.mid)>p.reach+q.reach) continue; for (int t=0;t<=12;++t) { const V x=mix(p.cone.a,p.cone.b,t/12.); if (toCone(q.cone,x)<kTouch*p.small && flesh.gap(x,int(a),int(b))>.9*least) return true; } } } return false; };
         std::vector<char> out(n,0), stays(n,0); stays[0]=1; const auto keep=[&](int bone) { if (bone>=0) for (int c=flesh.chainOf[std::size_t(bone)];c>=0;c=flesh.chain[std::size_t(c)].of) stays[std::size_t(c)]=1; }; for (const auto& e:f.eyes) keep(e.bone); keep(f.mouth.bone); keep(head); for (const auto& p:f.plates) keep(p.bone); for (std::size_t c=0;c<n;++c) if (trunk[std::size_t(flesh.chain[c].bones[0])]) keep(flesh.chain[c].bones[0]);
         const auto lift=[&](std::size_t c) { out[c]=1; for (std::size_t k=c+1;k<n;++k) if (flesh.chain[k].of>=0 && out[std::size_t(flesh.chain[k].of)]) out[k]=1; };      // and all that grows from it
+        // A limb rooted deep in the flesh of a trunk much thicker than itself: cut from one skin, it would take a piece of the flank with it at every swing.
+        for (std::size_t c=1;c<n;++c) { const auto& q=flesh.chain[c]; if (!stays[c] && !out[c] && q.thick<kBuried*flesh.chain[std::size_t(q.of)].thick && flesh.at(f.bones[std::size_t(q.bones[0])].a,of[std::size_t(q.of)])<-1.5*q.thick) lift(c); }
         for (std::size_t c=1;c<n;++c) if (!stays[c] && !out[c] && flesh.chain[c].thick<kSlim*flesh.chain[std::size_t(flesh.chain[c].of)].thick) for (std::size_t o=0;o<n && !out[c];++o) if (o!=c && !out[o] && (through(c,o) || through(o,c))) lift(c);
         for (;;) { double all=0, best=0; std::size_t at=0; for (std::size_t c=0;c<n;++c) { if (out[c]) continue; const double a=asks(c); all+=a; const double own=a/std::max(flesh.chain[c].length,1e-12); if (!stays[c] && own>best) { best=own; at=c; } } if (all<most*kCrowd || !at) return out; lift(at); }      // the thinnest first
     }
     static constexpr double kSlim=.2;
+    static constexpr double kBuried=.5;
     static constexpr double kTouch=.3;      // of its half width: how near the middle of one limb comes to the skin of the other
     static constexpr double kCrowd=2.2;      // above it the cubes grow past three quarters of half a limb
     /// The skin of such a limb: rings round its bones, closer at the joints, and a round end.
