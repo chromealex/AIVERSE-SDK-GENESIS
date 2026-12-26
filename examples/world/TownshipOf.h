@@ -53,6 +53,9 @@ public:
     }
     /// What grows the forms of its masses, for any worker: one a mass, empty where the scene finds it at once. Its cells go with it, the town keeps their size.
     static std::vector<std::vector<std::uint8_t>> sow(Township& o, bool lean) {
+        // A telephone holds fewer and fewer of the houses of the districts, the farther from the middle: whole round it, and never a line where they get few.
+        static constexpr double kWhole=900;      // GIVEN(town.phone): metres round the middle within which a telephone keeps every house of the districts
+        if (lean) std::erase_if(o.homes.plots,[](const abode::Plot& p) { return p.id>>63 && abode::chance(p.id,77)*std::hypot(p.x,p.y)>kWhole; });
         auto& t=o.homes; std::vector<std::vector<std::uint8_t>> all(t.masses.size()); t.away.assign(t.masses.size(),0); t.hangs.clear(); for (std::size_t i=0;i<t.masses.size();++i) t.hangs.push_back(abode::hung(t.masses[i],i<t.raised.size() ? &t.raised[i] : nullptr)); for (std::size_t i=0;i<t.masses.size();++i) { auto& m=t.masses[i]; const bool raised=i<t.raised.size() && !t.raised[i].empty(); if (!m.good() || (!raised && std::none_of(m.cells.begin(),m.cells.end(),[](const auto& c) { return c.stuff!=mass::kNothing; }))) continue;
             t.away[i]=opening(m).deep>0 ? 2 : 1; abode::Seedling s; s.mass=std::move(m); if (raised) s.raised=std::move(t.raised[i]); s.land=o.land; s.folk=o.build; s.material=t.material; s.era=t.era; s.own=int(i); s.lean=lean; all[i]=s.packed(); m=std::move(s.mass); m.cells=std::vector<mass::Cell>(); m.pieces.clear(); if (raised) t.raised[i]={}; } return all;
     }
