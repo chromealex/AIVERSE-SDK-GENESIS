@@ -97,7 +97,7 @@ public:
             return ax.root+ax.side*(p.x*size)+ax.fore*(p.z*size); };
         const auto ask=[&](Step& s) { double h=0; Vec k=body.up; if (!ground(planet::normalize(s.hold),h,&k)) return false; s.high=h; s.normal=k; s.asked=now; s.hold=planet::normalize(s.hold)*(body.radius+h); return true; };
         const auto flat=[&](Vec v) { return v-body.up*planet::dot(v,body.up); };
-        // A foot first seen where it stands may stand in its own print, on the rim of it: its slope is that of the ground round the print.
+        // A foot stands in its own print, on the rim of it or on a clod: its slope is that of the ground round the print.
         const auto bed=[&](Step& s, const Leg& l) { double r=0; for (const auto& e:l.edge) r=std::max(r,double(std::hypot(e.x-l.tip.x,e.y-l.tip.y,e.z-l.tip.z))); r*=1.7*size; if (r<=0) return;
             const auto off=[&](const Vec& way, double& h) { return ground(planet::normalize(s.hold+way*r),h,static_cast<Vec*>(nullptr)); }; double e=0, w=0, n=0, z=0;
             if (off(ax.side,e) && off(ax.side*-1,w) && off(ax.fore,n) && off(ax.fore*-1,z)) s.normal=planet::normalize(body.up-flat(ax.side)*((e-w)/(2*r))-flat(ax.fore)*((n-z)/(2*r))); };
@@ -118,6 +118,7 @@ public:
                 // A foot in the air over the edge of a stone does not leap up on it: what is steeper than any slope it makes up for within a few pictures.
                 if (ask(s) && known) { const double rose=s.high-under, slope=kSteep*planet::length(flat(s.hold-from)); s.sink-=rose-std::clamp(rose,-slope,slope); }
                 if (s.own ? s.s>=1 : !lifted) { bool meets=true; if (l.stiff()) { if (!s.seeks) s.stood=now; s.seeks=true; for (int k=0;k<4;++k) { s.hold=want(i); if (!ask(s)) break; } meets=planet::length(inside(ax,s.hold,size)-point(world[std::size_t(l.a)])+Vec{0,base+l.heel+rolls(world,l,within(ax,s.lies)),0})<l.reach*(1+.6*kGirdle) || now-s.stood>std::min(kSeeks,.35*l.air); } if (meets) { s.down=true; s.own=s.seeks=false; s.stood=now; } } else s.seeks=false;
+                if (s.own || s.s>.5) bed(s,l);      // it lies along the ground under all of its sole: the wall of a print or a clod under one point of it would turn it on its edge
             // It keeps the slope it came down on: the ground now has its own print in it, and the rim of that would turn the foot over.
             } else if (now-s.asked>kAgain) { const double was=s.high; const Vec lay=s.normal; if (ask(s)) { if (std::fabs(s.high-was)>.03*top) anew=true; else { s.normal=lay; s.sink+=was-s.high; if (was-s.high>.008*top) s.gave=now; } } }
             const double quick=std::max(1.,.18/(l.air*std::sqrt(size)));      // small ones step many times a second: the foot has to lie on the slope before it leaves it

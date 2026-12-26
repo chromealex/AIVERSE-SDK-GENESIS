@@ -433,9 +433,12 @@ struct Made { gameglb::Asset asset; Body body; std::vector<std::uint8_t> colour;
 
 inline Made landBody(const Kind& kind,int texture) {
     const auto& g=kind.land->genome;
-    creature::detail::Maker maker(g);
-    maker.detail_=1;
-    creature::Body b=maker.make(true);
+    // Triangles of the nearest copy in a game. Thirty toes with their claws alone take half of them: the trunk and the limbs of such a body are drawn coarser.
+    static constexpr std::size_t most=29000;
+    const auto faces=[](const creature::Body& q) { std::size_t n=0; for (const auto& s:q.copies[0]) n+=s.faces.empty() ? std::size_t(2*(s.rows-1)*(s.cols-1)) : s.faces.size(); return n; };
+    std::optional<creature::detail::Maker> made; creature::Body b;
+    for (double fine=1;fine>.65;fine-=.1) { made.emplace(g); made->detail_=fine; b=made->make(true); if (faces(b)<=most) break; }
+    auto& maker=*made;
     if (g.guise) creature::folk::dress(maker,b);
     const auto skin=creature::paint(b,texture);
     Made done;
