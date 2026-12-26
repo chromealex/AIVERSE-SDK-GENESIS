@@ -1093,6 +1093,7 @@ public:
             [this] { bindSun(renderer); },pagedShadowGlsl(),[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
         co_yield 0;
+        if (herd) herd->round=[this] { const auto& a=views[std::size_t(herd->body())].air; return a.airy && a.sheets && a.block.ground.w>0 ? a.sky() : gfx::TextureHandle{}; };
         if (herd) herd->stones=[this](int i, Vec at, double reach, double least, std::vector<Boulder>& out) { standing(i,at,reach,least,out); };
         if (herd) { herd->trample=&trample; if (forest) forest->trample=&trample; }
         if (herd) herd->solid=[this](int i, Vec from, Vec way, double far) { double t=-1; for (const auto& l:layers) if (l.get()!=herd) if (const double q=l->solidHit(i,from,way,t>0 ? t : far);q>0) t=q; return t; };
@@ -1953,6 +1954,8 @@ public:
     int awaited=-1;                 // a body the page brings in next: its six faces are asked for while nobody sees it
     // The time of the year (Year.h). chosenLs: the one somebody chose for one body, else that of the orbit.
     float4 underEye{0,0,0,0};       // the season where the eye is
+    around::Ring ring_;      // the land round the eye, for mirrors
+    under::Under below_; double belowAt_=0;       // the ground there, for the light that comes up from it
     Years years; double chosenLs=-1; int chosenOf=-1; double iceDue=-1;
     planet::YearOf yearOf(int i, Years::Orbit& o) const {
         const auto& x=extra[std::size_t(i)]; if (!x.globe || space.bodies[std::size_t(i)].look!=Body::Globe || !Years::orbit(space,i,jd,o)) return {};
@@ -3037,14 +3040,15 @@ public:
         // A picture drawn anew because an airliner has crept on by a part of a pixel is still one at rest: were it taken for a moving one, it alone would
         // have fewer pixels and another history, and the whole planet would twitch with its shores every time.
         tempo.rest(steady>.35 && !stirs && !(cosmos.on() && aside_!=2));
-        // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
+        // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Of animals and peoples the picture knows where they
+        // are (Herd::going): only there it forgets sooner, and the ground, the grass and the woods round them stay as sharp as without them. Beside a craft
         // the corners the sky does not reach are darker, and so they are under a large animal or a house tree: the foot of a trunk, a stone in the grass; a phone goes without.
         // The camera is shaken by a part of a pixel only over a picture that stands: the frames before take it out again. With
         // anything moving they weigh too little, and the whole planet trembled.
         const bool calm=steady>.05 && !stirs;
         // From afar not even then: a shore or a limb is one hard edge there, and a twentieth of a pixel of trembling was left in it, which the eye sees.
         const bool fine=calm && (beside || altitude<std::min(3e5,R*.05));
-        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes || rushes_ || (spires && near==spires->body() && spires->out()>0) ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : follow.on() ? follow.distance() : rail_.body>=0 && ringed(rail_.body) ? std::min(ringRoom(rail_.body),course.spot().distance) : course.spot().distance,.corners=(beside || (herd && alive && !submerged && herd->fills())) && corners,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.dusk=dusk_,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
+        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : ((among || alive) && !(herd && herd->goes(near))) || goes || rushes_ || (spires && near==spires->body() && spires->out()>0) ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : follow.on() ? follow.distance() : rail_.body>=0 && ringed(rail_.body) ? std::min(ringRoom(rail_.body),course.spot().distance) : course.spot().distance,.corners=(beside || (herd && alive && !submerged && herd->fills())) && corners,.close=corners && !submerged && near>=0 && solid>1 ? int(std::lround(4*clampd(1.6-altitude/60,0,1))) : 0,.meter=!submerged && near>=0 && solid>1 && !hasRooms(near) && !(cities && near==cities->body() && cities->light().metered()!=0) && !views.empty() && std::size_t(near)<views.size() ? int(std::lround(4*clampd(1.5-altitude/2000,0,1)*clampd((views[std::size_t(near)].frame.sun.y-.05)/.15,0,1))) : 0,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.dusk=dusk_,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH); Dot::part=double(h)/std::max(allH,1);
         if (clouds) clouds->effort(tempo.effort());
@@ -3097,6 +3101,7 @@ public:
         // Under a closed sky the light is given as the eye sees it.
         const auto& shades=extra[std::size_t(near)].shades;
         const double local=shades.empty() || extra[std::size_t(near)].sea || extra[std::size_t(near)].sheets && extra[std::size_t(near)].sheets->closed() || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? 0 : clampd(std::log(.3*R/std::max(altitude,1.))/std::log(30.),0,1);
+        const double low=near>=0 && extra[std::size_t(near)].sea && solid>1 && below_.body==near && !(extra[std::size_t(near)].sheets && extra[std::size_t(near)].sheets->closed()) ? clampd(1-(std::log(std::max(altitude,1.))-std::log(300.))/std::log(100.),0,1) : 0;
         const auto greyOf=[&](int body) {
             const auto& c=space.bodies[std::size_t(body)].color; double grey=std::max(.2126*c[0]+.7152*c[1]+.0722*c[2],.03);
             // Clouds and sea make a blue planet bright from afar; down on its land there is only soil and grass.
@@ -3104,6 +3109,8 @@ public:
             // Among coal the eye gets used to coal: the blocks count, not the planet behind them.
             if (ringed(body)) grey=std::lerp(ringGrey(body),grey,clampd((std::log(ringRoom(body))-std::log(5e6))/std::log(20.),0,1));
             if (body==near && local>0) { const double here=std::max(shadeAt(shades,dir),.02); grey*=std::pow(here/grey,here>grey ? local : local*.5); }
+            // Where the ground itself is loaded it counts, with its snow: a winter valley in the Alps was lit like a meadow and burnt out. The eye goes some way only: snow and straw stay bright, a wood stays dark.
+            if (body==near && low>0) { const double here=std::max(below_.grey(),.05); grey*=std::pow(here/grey,low*(here>grey ? .6 : .5)); }
             // Roofs seen from above are bright; down between the houses there is shade.
             if (paved>0 && body==near) grey=std::lerp(grey,.21,std::min(paved*1.5,1.)*clampd(std::log(std::max(altitude,1.)/15)/std::log(8.),0,1));
             return grey;
@@ -3128,7 +3135,7 @@ public:
             dusk_=int(std::lround(5*facing*(1-low)*2)); if (dusk_>5) dusk_=5; if (near!=sun && extra[std::size_t(near)].cinema && !also.empty()) dusk_=std::max(dusk_,int(std::lround(3*clampd((.75-day)/.45,0,1)*(1-k))));      // nor may an eclipse
             // Ice in full light is brighter than any planet's clouds: the eye squints, or its ringlets run together into white.
             const double calm=ringed(near) ? std::lerp(.55,1.,clampd((std::log(ringRoom(near))-std::log(5e6))/std::log(20.),0,1)) : 1;
-            const double want=near==sun || lonely(near) ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(calm,.5,local),std::max(std::lerp(street>0 ? 9. : 5.,14.,1-day),opens))*(1-(near!=sun && extra[std::size_t(near)].cinema ? also.size()>1 ? .76 : .56 : .78)*facing*low)*(near!=sun && extra[std::size_t(near)].sea ? std::lerp(1.,1.25,k) : 1.)*(rain && rain->host()==near ? rain->dull() : 1.)*(tele_.on() ? 1-.5*tele_.share() : 1.);      // clouds over a sea are white from orbit; through the long lens the body in the sky is what counts
+            const double want=near==sun || lonely(near) ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(calm,.5,std::max(local,low)),std::max(std::lerp(street>0 ? 9. : 5.,14.,1-day),opens))*(1-(near!=sun && extra[std::size_t(near)].cinema ? also.size()>1 ? .76 : .56 : .78)*facing*low)*(near!=sun && extra[std::size_t(near)].sea ? std::lerp(1.,1.25,k) : 1.)*(rain && rain->host()==near ? rain->dull() : 1.)*(tele_.on() ? 1-.5*tele_.share() : 1.);      // clouds over a sea are white from orbit; through the long lens the body in the sky is what counts
             exposure=frames && !atOnce ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }
@@ -3267,9 +3274,13 @@ public:
             a.block.season=inYear && int(i)==near ? years.here(near,planet::normalize(f.eye),d-b.radius-altitude) : float4{0,0,0,0}; if (int(i)==home_) underEye=a.block.season;
             if (x.glows>0) {      // the glow of a wood is lost in some 300 lux; a day has a hundred thousand
                 double lux=0; for (int k=0;k<f.moreCount;++k) { const auto& m=f.more[k]; lux+=1.1e5*m.power*std::max(m.way.y,0.f)*(m.colour.x+m.colour.y+m.colour.z)/(3*power/all); }
-                const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) { herd->life=a.block.life; herd->bounce=x.soil && std::min({x.soil->x,x.soil->y,x.soil->z})>.5f ? *x.soil : float3{.30f,.24f,.15f}; }      // the glow of a wood is lost in some 300 lux
+                const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) { herd->life=a.block.life;}      // the glow of a wood is lost in some 300 lux
             a.block.cave=settlers.hive() && int(i)==settlers.body() && int(i)==near ? float4{float(settlers.abodes->cave(f.eye)),1/420.f,0,0} : float4{};
             if (wetter) a.block.season.x=std::max({a.block.season.x,float(rain->soaked.white),rain->soaked.wet>0 ? 1e-4f : 0.f});      // fresh snow lies as the old one does; shaders look at what is on a thing only when this is over zero
+            // What throws light up at whatever stands there: the very ground that is drawn. Far away, and where none is loaded, that of the whole body.
+            { const auto whole=x.soil ? under::Tone{x.soil->x,x.soil->y,x.soil->z} : x.airy && x.wood ? under::kUsual : under::Tone{b.color[0],b.color[1],b.color[2]}; under::Tone t=whole;
+              if (int(i)==near) { under::Patch p; if (ground.tone(near,planet::normalize(f.eye),R,p)) { const auto& s=a.block.season; t=under::seasoned(p,{s.x,s.y,s.z,s.w},a.block.fall.y); } if (below_.step(near,t,seconds-belowAt_)) dirty=true; belowAt_=seconds; t=below_.now; }
+              a.block.ground={t[0],t[1],t[2],0}; if (herd && herd->body()==int(i)) herd->bounce={t[0],t[1],t[2]}; }
             if (b.look==Body::Hole || b.look==Body::Place) { x.seen=false; continue; }
             if (craft) { const auto& c=x.soil ? *x.soil : float3{b.color[0],b.color[1],b.color[2]}; craft->under(int(i),a.block,x.airy,c); if (int(i)==near && x.airy) craft->foot(near,f,a.block.foot); }
             if (px>14 && b.look==Body::Giant) need(int(i),1);
@@ -3406,6 +3417,14 @@ public:
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=camera;
         // What the clouds leave of the star's light, before anything that stands under them is drawn.
         if (clouds) for (const auto& i:items) if (const auto k=std::size_t(i.body); extra[k].airy) { const auto t=pulse.scope("roof","clouds"); clouds->roof(*dev,views[k].frame,Lens::of(views[k].frame),*extra[k].sheets,views[k].air.block); }
+        // Then what stands round the eye, for whatever mirrors: land as it is loaded, two ways of sixteen a frame. Not under water, in a hall or where the ground hangs over itself.
+        if (near>=0 && extra[std::size_t(near)].airy && extra[std::size_t(near)].sheets && altitude<3e3 && !submerged && !ground.folds(near) && near!=aged) {
+            const auto t=pulse.scope("round"); auto& v=views[std::size_t(near)]; auto& b=v.air.block; const Vec up=planet::normalize(v.frame.eye), sun=v.frame.toBodyAxis(v.frame.sun); const double R=space.bodies[std::size_t(near)].radius;
+            const std::array<float,4> season{b.season.x,b.season.y,b.season.z,b.season.w}; const bool full=ring_.full() && ring_.body==near;
+            const bool changed=ring_.look(near,around::Basis::of(up,sun),sun,R,planet::length(v.frame.eye)-R,[&](Vec d, double& h) { return ground.height(near,d,R,h); },
+                [&](Vec d, under::Tone& t) { under::Patch p; t=ground.tone(near,d,R,p) ? under::seasoned(p,season,b.fall.y) : below_.now; },full ? 2 : around::kWays);
+            b.ground.w=b.cave.x<=0 && extra[std::size_t(near)].sheets->around(*dev,ring_,below_.now,changed) ? 1.f : 0.f;
+        }
         std::vector<int> inShip;
         if (!layers.empty()) {
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) if (i->body!=aged) order.push_back(i->body);
@@ -3603,6 +3622,7 @@ public:
         // The first picture is tried once with what is built already: that asks for all it draws with, side by side, and nobody sees it. The real one is drawn when they are there.
         const bool trial=!frames && !tried_ && pageTrial(1);
         { const auto t=pulse.scope("render"); renderer.render(pass,&prisma); } pagePatient(0);
+        if (!lean && herd && near>=0 && std::size_t(near)<views.size() && herd->goes(near)) renderer.addMotionReactiveDraw([this,near](gfx::Device& g, gfx::TextureHandle depth, int, int) { herd->going(g,views[std::size_t(near)].frame,depth); });
         { const auto t=pulse.scope("prisma"); renderer.resolvePrisma(); }
         dev->endPass();
         if (melted) { const auto t=pulse.scope("macro.lens"); macroLens_.gather(*dev,Lens::of(front.frame),gazesDown_,altitude); gfx::PassDesc glass; glass.clearColorEnabled=false; if (wet || hot) glass.colorTarget=onward; dev->beginPass(glass); macroLens_.lay(*dev,!wet && !hot && (outW!=allW || outH!=allH)); dev->endPass(); }
@@ -4421,6 +4441,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_state() {
 int aiverseMain(int,char**) {
     setenv("AIVERSE_PRISMA_TEMPORAL","1",1);
     setenv("AIVERSE_PRISMA_JITTER","1",1);
+    setenv("AIVERSE_PRISMA_AUTO_EXPOSURE","1",1);
     setenv("AIVERSE_PRISMA_UPSCALE","1",1);
     // Everything the picture is made of takes some 80 bytes a pixel: 240 MB for three million, a gigabyte for a whole screen of 5K.
     setenv("AIVERSE_WEB_MAX_PIXELS",std::to_string(EM_ASM_INT({ return (Module['world'] && Module['world'].pixels) || 3e6; })).c_str(),1);

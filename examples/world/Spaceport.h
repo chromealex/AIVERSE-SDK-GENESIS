@@ -503,7 +503,7 @@ void main(){
   float wide=aSize.x*aSize.x/(far*far); vec3 ground=mix(cSoil.rgb,vec3(.30,.31,.33),dip)*(v_sun*max(mu,0.)+v_sky)*wide, diffuse=v_sun*nl*shade*day+open*(v_sky*(.5+.5*lift)+ground*(.5-.5*lift));
   diffuse+=v_sun*day*wrap*.22*pow(.5+.5*dot(n,aTo.xyz),2.)*(.35+.65*shade+.0); vec3 F0=mix(vec3(.04),base,metal), h=normalize(v+aTo.xyz); float al=max(rough*rough,.01), a2=al*al, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=al*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
   if(thin_>0.) diffuse+=(v_sun*day*(.85*max(-dot(n,aTo.xyz),0.)*(s==12?1.:shade)+.12)+v_sky*.3)*thin_*vec3(1.15,.85,.65);
-  vec3 re=reflect(-v,n); float t=dot(re,up)+dip, soft=.05+rough*.9; vec3 seen=mix(ground,v_sky*mix(1.6,1.05,smoothstep(0.,.7,t)),smoothstep(-soft,soft,t))*open, Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
+  vec3 re=reflect(-v,n); float t=dot(re,up)+dip, soft=.05+rough*.9; vec3 seen=airRound(re,rough,mix(ground,v_sky*mix(1.6,1.05,smoothstep(0.,.7,t)),smoothstep(-soft,soft,t)))*open, Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
   vec3 c=base*(1.-metal)*diffuse+seen*Fs+v_sun*3.14159265*min(D*vis,40.)*F*nl*shade*day;
 #ifdef SUNS
   c+=base*(1.-metal)*moreLight(v_pos,n,face,v,.12,1.,1.);

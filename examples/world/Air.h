@@ -14,6 +14,8 @@ struct Air {
     CloudAir::Block block{};                    // block U2; eye.w: height of the eye, to.w: angular radius of the star, ozone.w: haze over the ground
     bool airy=false;
     void bind(gfx::Device& dev, int first) const { sheets->bind(dev,first,block); }
+    /// The sheet airRound() reads, for a layer that has only this one (Herd.h).
+    gfx::TextureHandle sky() const { return sheets->sky(); }
     float top() const { return airy ? block.size.y-block.size.x : 0; }
 };
 /// Needs three free texture slots from `first`. White under the star at the top of the air: AIR_WHITE.

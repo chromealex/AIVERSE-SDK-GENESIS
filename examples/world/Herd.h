@@ -9,6 +9,7 @@
 // gives back its pictures and meshes; its number stays, alive() is false, and the page fetches the file again when it is needed.
 // Close up the hide itself is drawn from numbers (Hide.h): hairs, leather, scales, feathers.
 // Fur (Pelt.h) grows on the fine part by itself, a few hundred locks a frame, once the picture of roughness has told where the skin is bare.
+#include "CloudAir.h"
 #include "Bc7.h"
 #include "Beast.h"
 #include "Crawl.h"
@@ -59,8 +60,10 @@ public:
     bool level(int body, Vec d, double& h) const { return height_(body,d,h); }
     /// Stones and trunks round a place, metres from the middle of the body: Layer::stands. Feet come down on the small ones.
     std::function<void(int, Vec, double, double, std::vector<Boulder>&)> stones;
-    float3 bounce{.30f,.24f,.15f};                               // the light of the ground on bellies and legs: grass and dry earth; snow is white (World.cpp)
+    float3 bounce{.10f,.11f,.06f};                               // what the ground gives back of the light on it, for bellies and legs: Under.h
     double breeze=1;                                            // how much the wind takes hair along against that of a usual day, as in Grass.h
+    /// The land, the sky and the clouds round the eye, for eyes and wet hides (CloudAir::around()): nothing where they are not drawn.
+    std::function<gfx::TextureHandle()> round;
     float4 life{};                                              // the light living things of this body give at night, as in the air's block (Layer.h aLife)
 
     /// Adds a model, speed in metres a second at which its clip Walk keeps the feet still. -1: broken.
@@ -167,14 +170,15 @@ public:
         const int n=air_.textures;
         if (!lightDraw_.init(dev,"herd light",{air_.glsl(0)+"uniform highp sampler2D tex"+std::to_string(n)+";\n#define BONES tex"+std::to_string(n)+kLight,n+1,3})) { error_=lightDraw_.error(); return false; }
         const std::string head=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kBlock;
-        vs_=head+kVertex; fs_=head+(air_.phone ? "#define HIDE_LAYERS 2\n" : "#define HIDE_LAYERS 4\n")+Hide::kGlsl+aiverse::genesis::creature::eye::kGlsl+Jaw::kFlesh+kLifeTone+kTorchGlsl+"float cloudLit(vec3 p,float lit){ return lit; }      // the clouds are in the light of the animal, see kLight\n"+shade_+kFragment; cast_=std::string(kBlock)+kCast;
+        vs_=head+kVertex; fs_=head+(air_.phone ? "#define HIDE_LAYERS 2\n" : "#define HIDE_LAYERS 4\n")+Hide::kGlsl+aiverse::genesis::creature::eye::kGlsl+Jaw::kFlesh+kLifeTone+kTorchGlsl+"uniform highp sampler2D tex6;\n#define AIR_SKY tex6\n#define ROUND_UP vec3(0.0,1.0,0.0)\n#define ROUND_ON h_round.x\n"+CloudAir::kRoundGlsl+"float cloudLit(vec3 p,float lit){ return lit; }      // the clouds are in the light of the animal, see kLight\n"+shade_+kFragment; cast_=std::string(kBlock)+kCast; go_=head+kGo;
         gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=16; s.uniformSlots=7; s.label="herd"; skinShader_=dev.createShader(s);
         s={}; s.glslVertex=cast_.c_str(); s.glslFragment="void main(){}"; s.textureSlots=6; s.uniformSlots=1; s.label="herd shadow"; castShader_=dev.createShader(s);
+        if (!air_.phone) { s={}; s.glslVertex=go_.c_str(); s.glslFragment=kGoes; s.textureSlots=6; s.uniformSlots=7; s.label="herd, where it goes"; goShader_=dev.createShader(s); }
         gfx::PipelineDesc p; p.shader=skinShader_; p.stride=sizeof(aiverse::render::ModelVertex); p.attrCount=7; p.indexType=gfx::IndexType::UInt32; p.label="herd";
         using gfx::VertexFormat; using V=aiverse::render::ModelVertex;
         p.attrs[0]={0,VertexFormat::Float3,offsetof(V,pos)}; p.attrs[1]={1,VertexFormat::Float3,offsetof(V,nrm)}; p.attrs[2]={2,VertexFormat::Float2,offsetof(V,uv)}; p.attrs[3]={3,VertexFormat::Float4,offsetof(V,tangent)};
         p.attrs[4]={4,VertexFormat::UByte4N,offsetof(V,color)}; p.attrs[5]={5,VertexFormat::UByte4,offsetof(V,joints)}; p.attrs[6]={6,VertexFormat::UByte4N,offsetof(V,weights)};
-        skinPipe_=dev.createPipeline(p); const gfx::PipelineDesc furry=p; p.blend=gfx::BlendMode::Premultiplied; p.depthWrite=false; p.label="herd wings"; wingPipe_=dev.createPipeline(p); p=furry; p.cull=gfx::CullMode::None; hairPipe_=dev.createPipeline(p);
+        skinPipe_=dev.createPipeline(p); const gfx::PipelineDesc furry=p; if (goShader_.valid()) { auto q=p; q.shader=goShader_; q.cull=gfx::CullMode::None; q.label="herd, where it goes"; goPipe_=dev.createPipeline(q); } p.blend=gfx::BlendMode::Premultiplied; p.depthWrite=false; p.label="herd wings"; wingPipe_=dev.createPipeline(p); p=furry; p.cull=gfx::CullMode::None; hairPipe_=dev.createPipeline(p);
         p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=1; p.depthBiasSlope=1.5f; castPipe_=dev.createPipeline(p);
         using F=Pelt::Vertex; p=furry; p.shader=skinShader_; p.stride=sizeof(F); p.cull=gfx::CullMode::None; p.label="herd fur";
         p.attrs[0]={0,VertexFormat::Float3,offsetof(F,pos)}; p.attrs[1]={1,VertexFormat::Float3,offsetof(F,nrm)}; p.attrs[2]={2,VertexFormat::Float2,offsetof(F,uv)}; p.attrs[3]={3,VertexFormat::UByte4N,offsetof(F,side)};
@@ -271,14 +275,14 @@ public:
         if (f.body!=body_ || !rows_) return;
         Uniform u=uniform(f);
         for (int two=0;two<2;++two) {
-            dev.setPipeline(two ? hairPipe_ : skinPipe_); sunFrame_(); dev.setTexture(4,bones_); dev.setTexture(5,light_);
+            dev.setPipeline(two ? hairPipe_ : skinPipe_); sunFrame_(); dev.setTexture(4,bones_); dev.setTexture(5,light_); dev.setTexture(6,round ? round() : gfx::TextureHandle{});
             draw(dev,u,[&](const Part& p) { return p.look!=6 && p.two==(two==1); },true);
         }
         bool set=false;
         for (const auto& k:kinds_) for (int level=0;level<kFine;++level) { const Level& l=k->levels[level]; if (!l.count || k->fur.empty()) continue;
             // Every animal beside the eye has its whole coat, a herd shares what one coat costs.
             int left=worn(*k,level); if (left<=0) continue;
-            if (!set) { set=true; dev.setPipeline(furPipe_); sunFrame_(); dev.setTexture(4,bones_); dev.setTexture(5,light_); }
+            if (!set) { set=true; dev.setPipeline(furPipe_); sunFrame_(); dev.setTexture(4,bones_); dev.setTexture(5,light_); dev.setTexture(6,round ? round() : gfx::TextureHandle{}); }
             for (int i=0;i<3;++i) dev.setTexture(1+i,k->tex[i].valid() ? k->tex[i] : k->small[i]);
             u.misc[0]=float(l.first); u.misc[1]=3; u.misc[2]=.8f; for (float& c:u.color) c=1; u.color[3]=k->style.low*6;      // the height of the hips: snow stays on the back
              u.hide[0]=float(k->hide.kind); { // Fewer locks are broader ones, so that no skin shows between them; the wind takes the tips.
@@ -286,18 +290,23 @@ public:
             dev.setUniforms(0,&u,sizeof u); dev.setIndexBuffer(k->style.hang>0 ? longIb_ : furIb_);
             for (const auto& p:k->fur) { if (left<=0) break; const int n=std::min(left,p.locks); dev.setVertexBuffer(p.vb); dev.drawIndexed(std::uint32_t(n*(k->style.hang>0 ? Pelt::kLongIndices : Pelt::kIndices)),0,0,std::uint32_t(l.count)); left-=n; } }
     }
+    /// Where the frames before are not to be trusted: the bodies, a pixel or two wider than they are. The rest of the picture keeps its long memory while they walk (Finish.h).
+    bool goes(int body) const { return body==body_ && rows_>0 && goPipe_.valid(); }
+    void going(gfx::Device& dev, const Frame& f, gfx::TextureHandle depth) const {
+        Uniform u=uniform(f); dev.setPipeline(goPipe_); sunFrame_(); dev.setTexture(0,depth); dev.setTexture(4,bones_); u.fur[0]=2*std::tan(f.camera.fovY*.5f)/float(f.height)*1.5f; draw(dev,u,[](const Part& p) { return p.look!=5; },false);
+    }
     /// Wings of skin so thin that one sees through them.
     void blend(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !rows_ || std::none_of(kinds_.begin(),kinds_.end(),[](const auto& k) { return std::any_of(std::begin(k->levels),std::end(k->levels),[](const Level& l) { return l.count && std::any_of(l.parts.begin(),l.parts.end(),[](const Part& p) { return p.look==6; }); }); })) return;
-        dev.setPipeline(wingPipe_); sunFrame_(); dev.setTexture(4,bones_); dev.setTexture(5,light_); draw(dev,uniform(f),[](const Part& p) { return p.look==6; },true);
+        dev.setPipeline(wingPipe_); sunFrame_(); dev.setTexture(4,bones_); dev.setTexture(5,light_); dev.setTexture(6,round ? round() : gfx::TextureHandle{}); draw(dev,uniform(f),[](const Part& p) { return p.look==6; },true);
     }
     double ready() const override { return 1; }
     void shutdown(gfx::Device& dev) override {
         for (auto& k:kinds_) release(dev,*k);
         kinds_.clear(); jobs_.clear(); for (auto* t:{&bones_,&light_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
         for (auto* b:{&furIb_,&longIb_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
-        for (auto* p:{&skinPipe_,&hairPipe_,&castPipe_,&furPipe_,&wingPipe_}) if (p->valid()) { dev.destroyPipeline(*p); *p={}; }
-        for (auto* s:{&skinShader_,&castShader_}) if (s->valid()) { dev.destroyShader(*s); *s={}; }
+        for (auto* p:{&skinPipe_,&hairPipe_,&castPipe_,&furPipe_,&goPipe_,&wingPipe_}) if (p->valid()) { dev.destroyPipeline(*p); *p={}; }
+        for (auto* s:{&skinShader_,&castShader_,&goShader_}) if (s->valid()) { dev.destroyShader(*s); *s={}; }
         lightDraw_.shutdown(dev);
     }
 private:
@@ -332,7 +341,7 @@ private:
     };
     struct Job { int kind, which, w, h; std::vector<std::uint8_t> rgba; Bc7 to; int x=0, y=0; };
     struct Place { int kind=0; Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; std::vector<Boulder> pebbles; Vec pebbled; double pebbledAt=-1e9; int level=0, before=0; float turn=0, shown=1; double soft=0; Tread::State tread; Crawl::State crawl; std::vector<Vec> bowed; double bowedAt=-1; Vec tips, tipsGo, backAt; double tipsAt=-1, white=-1, whiteAt=0; wardrobe::Need need; wardrobe::Worn worn; };      // tips: where the ends of long hair are, metres from where they hang at rest, and how fast they go there
-    struct Uniform { float clip[16]; float to[4], misc[4], color[4], bounce[4]; float4 torch[4], life; float hide[4]; float fur[4]{}; float head[4]{}; };
+    struct Uniform { float clip[16]; float to[4], misc[4], color[4], bounce[4]; float4 torch[4], life; float hide[4]; float fur[4]{}; float head[4]{}; float round[4]{}; };
 
     static bool packs(const gfx::Device& dev, int w, int h) { return w>=512 && h>=512 && w%4==0 && h%4==0 && Bc7::fits(dev); }
     void pack(int kind, int which, int w, int h, const std::uint8_t* rgba) { jobs_.push_back({kind,which,w,h,{rgba,rgba+std::size_t(w)*h*4},Bc7(w,h)}); }
@@ -700,7 +709,7 @@ private:
     }
     bool dressedInFur(const Kind& k, int level) const { return k.style.hang>0 && !k.pelt && k.furred>=k.locks() && worn(k,level)>0; }
     Uniform uniform(const Frame& f) const {
-        Uniform u{}; const float sun=std::max(f.sun.y,0.f); u.to[0]=f.sun.x; u.to[1]=f.sun.y; u.to[2]=f.sun.z; u.bounce[0]=bounce.x; u.bounce[1]=bounce.y; u.bounce[2]=bounce.z; u.bounce[3]=sun; f.torch.pack(u.torch,[](float3 v) { return v; }); u.misc[3]=float(f.unit); u.life=life; u.fur[1]=float(std::fmod(f.seconds,3600.)); return u;
+        Uniform u{}; const float sun=std::max(f.sun.y,0.f); u.to[0]=f.sun.x; u.to[1]=f.sun.y; u.to[2]=f.sun.z; u.bounce[0]=bounce.x; u.bounce[1]=bounce.y; u.bounce[2]=bounce.z; u.bounce[3]=sun; f.torch.pack(u.torch,[](float3 v) { return v; }); u.misc[3]=float(f.unit); u.life=life; u.fur[1]=float(std::fmod(f.seconds,3600.)); u.round[0]=round && round().valid() ? 1.f : 0.f; return u;
     }
     /// The rows of one copy that throw a shadow into the map that is drawn now: they lie by distance (prepare()), so the ends that miss it fall away. stand_ has a ball for every row.
     std::pair<int,int> thrown(const Level& l, const Frame& f) const {
@@ -717,7 +726,7 @@ private:
                 dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(p.count,p.first,0,std::uint32_t(p.look==5 ? l.open : count)); } }
     }
 
-    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 h_clip; vec4 aTo; vec4 h_misc; vec4 h_color; vec4 h_bounce; vec4 aTorch,aTorchAt,aTorchTo,aTorchSpot; vec4 aLife; vec4 h_hide; vec4 h_fur; vec4 h_head; };\n";
+    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 h_clip; vec4 aTo; vec4 h_misc; vec4 h_color; vec4 h_bounce; vec4 aTorch,aTorchAt,aTorchTo,aTorchSpot; vec4 aLife; vec4 h_hide; vec4 h_fur; vec4 h_head; vec4 h_round; };\n";
 #define GENESIS_HERD_SKIN R"(
 layout(location=0) in vec3 a_pos; layout(location=1) in vec3 a_nrm; layout(location=2) in vec2 a_uv; layout(location=3) in vec4 a_tan; layout(location=4) in vec4 a_col; layout(location=5) in vec4 a_joint; layout(location=6) in vec4 a_weight;
 uniform highp sampler2D tex4;
@@ -758,6 +767,15 @@ void main(){
     static constexpr const char* kCast=GENESIS_HERD_SKIN R"(
 void main(){ int row=int(h_misc.x+0.5)+gl_InstanceID; float fade=texelFetch(tex4,ivec2(1,row),0).a; if(fade>0.0 ? fade<0.5 : fade<=-0.5){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
   float n=worn().x; if(off(row,n)){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; } vec4 x,y,z; bones(row,x,y,z); vec4 p=vec4(faced(row,a_pos),1.0); p.y=max(p.y,hem(row,n)); vec3 at=vec3(dot(x,p),dot(y,p),dot(z,p)); if(h_misc.y<0.5) at+=swung(row,x.xyz,y.xyz,z.xyz); gl_Position=h_clip*vec4(at,1.0); }
+)";
+    // The bodies once more for the memory of the picture, swollen by h_fur.x of their distance: what a leg has just left is as new as the leg.
+    static constexpr const char* kGo=GENESIS_HERD_SKIN R"(
+void main(){ int row=int(h_misc.x+0.5)+gl_InstanceID; float k=worn().x; if(off(row,k)){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; } vec4 x,y,z; bones(row,x,y,z); vec4 p=vec4(faced(row,a_pos),1.0); p.y=max(p.y,hem(row,k)); vec3 at=vec3(dot(x,p),dot(y,p),dot(z,p)); if(h_misc.y<0.5) at+=swung(row,x.xyz,y.xyz,z.xyz); vec3 n=transpose(mat3(x.xyz,y.xyz,z.xyz))*a_nrm;
+  at+=n*(length(at)*h_fur.x/max(length(n),1e-9)); gl_Position=u_viewProj*vec4(place(at),1.0); }
+)";
+    static constexpr const char* kGoes=R"(
+uniform highp sampler2D tex0; layout(location=0) out vec4 o_color;
+void main(){ if(gl_FragCoord.z>texelFetch(tex0,ivec2(gl_FragCoord.xy),0).r+1e-6) discard; o_color=vec4(1.0); }
 )";
 #undef GENESIS_HERD_SKIN
     static constexpr const char* kFragment=R"(
@@ -816,11 +834,11 @@ void main(){
   float up=dot(N,v_up)*0.5+0.5, edge=pow(1.0-nv,4.0)*(look==2?0.0:0.10);
   vec3 bounce=h_bounce.rgb*(v_sun.rgb*h_bounce.w*0.75+v_sky.rgb), round=mix(bounce,v_sky.rgb,smoothstep(0.0,1.0,up))*ao;
   if(wet) round=mix(round,dot(round,vec3(0.3,0.5,0.2))*(v_uv.x>0.5&&v_uv.x<1.5?vec3(1.35,0.95,0.80):vec3(1.75,0.88,0.76)),0.92);      // in a mouth what the sky sends comes back from flesh, not from the sky
-  vec3 R=reflect(-V,N), mirror=mix(bounce,v_sky.rgb,smoothstep(-0.2,0.3,R.y))*(f0+(max(1.0-rough,f0)-f0)*pow(1.0-nv,5.0))*mix(1.0,0.5,rough)*ao*(wet?0.5:1.0);
-  if(live) mirror=mix(bounce*0.6,v_sky.rgb*(1.0+1.2*smoothstep(0.1,0.9,R.y)),smoothstep(-0.04,0.08,R.y))*(0.035+0.75*pow(1.0-nv,5.0))*3.14159*ao*(1.0-0.7*smoothstep(0.3,0.5,rough));      // the wet film shows the sky and the edge of the ground sharply
+  vec3 R=reflect(-V,N), mirror=airRound(R,rough,mix(bounce,v_sky.rgb,smoothstep(-0.2,0.3,R.y)))*(f0+(max(1.0-rough,f0)-f0)*pow(1.0-nv,5.0))*mix(1.0,0.5,rough)*ao*(wet?0.5:1.0);
+  if(live) mirror=airRound(R,0.0,mix(bounce*0.6,v_sky.rgb*(1.0+1.2*smoothstep(0.1,0.9,R.y)),smoothstep(-0.04,0.08,R.y)))*(0.035+0.75*pow(1.0-nv,5.0))*3.14159*ao*(1.0-0.7*smoothstep(0.3,0.5,rough));      // the wet film shows the sky and the edge of the ground sharply
   vec3 c=base*(v_sun.rgb*lit*shade*mix(1.0,ao,0.4)+round)+edge*(v_sky.rgb+v_sun.rgb*0.3*shade)*sqrt(max(base,vec3(0.0)))+v_sun.rgb*(spec*shade+through*sqrt(max(base,vec3(0.0)))*shade)+mirror;
   // A film of water over a skin: the sun small and sharp in it, the sky and the edge of the ground; what goes into the thin hide comes out past the edge of the shadow, bluer than it went in.
-  if(film>0.0){ float g2=0.0144, e2=nh*nh*(g2-1.0)+1.0, f1=0.03+0.97*pow(1.0-max(dot(H,V),0.0),5.0), f2=0.03+0.62*pow(1.0-nv,5.0); c+=film*(v_sun.rgb*shade*l*f1*g2/(e2*e2*4.0*max(l*nv+0.06*(l+nv),1e-3))*0.55+mix(bounce*0.5,v_sky.rgb*(1.0+1.1*smoothstep(0.1,0.9,R.y)),smoothstep(-0.05,0.10,R.y))*f2*3.14159*ao*0.55+sqrt(max(base,vec3(0.0)))*vec3(0.035,0.040,0.085)*v_sun.rgb*(smoothstep(-0.45,0.15,nl)-smoothstep(0.15,0.75,nl))); }
+  if(film>0.0){ float g2=0.0144, e2=nh*nh*(g2-1.0)+1.0, f1=0.03+0.97*pow(1.0-max(dot(H,V),0.0),5.0), f2=0.03+0.62*pow(1.0-nv,5.0); c+=film*(v_sun.rgb*shade*l*f1*g2/(e2*e2*4.0*max(l*nv+0.06*(l+nv),1e-3))*0.55+airRound(R,0.12,mix(bounce*0.5,v_sky.rgb*(1.0+1.1*smoothstep(0.1,0.9,R.y)),smoothstep(-0.05,0.10,R.y)))*f2*3.14159*ao*0.55+sqrt(max(base,vec3(0.0)))*vec3(0.035,0.040,0.085)*v_sun.rgb*(smoothstep(-0.45,0.15,nl)-smoothstep(0.15,0.75,nl))); }
   // What glows of itself on a body: the blue of the third picture says how much, its own colour whether it is nearer to the sea's blue or to the green of fungi.
   if(aLife.x>0.0 && look==0){ float dark=aLife.x*(1.0-smoothstep(-0.16,0.05,dot(v_up,L))*aLife.y)*(1.0-aLife.w); c+=dark*(lifeTone(clamp(0.42+1.6*(base.g-base.b)/max(base.g+base.b,1e-3),0.0,1.0))*own*own*(2.6+0.4*sin(aLife.z*0.7+v_side))+base*vec3(0.05,0.35,0.42)*0.8*ao); }
   if(aLife.x<=0.0 && look==0 && own>0.0){ float dusk=1.0-smoothstep(-0.10,0.16,dot(v_up,L)); c+=base*vec3(1.25,0.95,0.55)*own*own*dusk*(3.2+0.25*sin(v_pos.x*3.0)); }      // lamps and windows of a village
@@ -846,7 +864,7 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y
     std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; double radius_=1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;
     std::unordered_map<std::uint32_t,Place> places_; Pose now_, then_; std::vector<mat4> world_; std::vector<float> rowsData_;
     std::deque<Job> jobs_; std::vector<std::uint8_t> square_;
-    gfx::TextureHandle bones_, light_; Program lightDraw_; gfx::ShaderHandle skinShader_, castShader_; gfx::PipelineHandle skinPipe_, hairPipe_, castPipe_, furPipe_, wingPipe_; gfx::BufferHandle furIb_, longIb_;
+    gfx::TextureHandle bones_, light_; Program lightDraw_; gfx::ShaderHandle skinShader_, castShader_, goShader_; gfx::PipelineHandle skinPipe_, hairPipe_, castPipe_, furPipe_, goPipe_, wingPipe_; std::string go_; gfx::BufferHandle furIb_, longIb_;
 };
 
 } // namespace genesis::world

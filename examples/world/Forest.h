@@ -1435,7 +1435,7 @@ void main(){ if(vQ.z>.5){ vec4 c=spray(); if(c.a<.5||fallen(c,lost(d_view.w))) d
     static constexpr const char* kLeafLight=R"(
 layout(location=0) out vec4 o; flat in vec3 vSun; flat in vec3 vSky; in vec3 vHaze; in vec3 vLeft;
 vec3 skyOn(vec3 N,vec3 up,float ao){ return mix(vSky,vec3(dot(vSky,vec3(.3333))),.45)*mix(.45,1.,.5+.5*dot(N,up))*ao*1.15; }
-vec3 bounce(float mu,float ao){ return vSun*max(mu,0.)*(vec3(.05,.055,.03)*mix(1.,.4,ao)+vec3(.13,.155,.07)*(.45+.55*ao)); }   // from the ground and from the leaves around
+vec3 bounce(float mu,float ao){ return vSun*max(mu,0.)*(aGround.rgb*.5*mix(1.,.4,ao)+greens()*2.36*(.45+.55*ao)); }   // from the ground (Under.h) and from the leaves around, which let through more than they show
 void put(vec3 L){ o=vec4(rtsEncodeScene(L*.31831*vLeft+vHaze),1.); }
 // The light the living give at night (docs/film-planets.md). a: the number of the tree, 0..1; some give much, most a little, each breathes in its own time.
 float ownDark(float mu,float glow){ return max(lifeDark(mu)*(.10+1.4*glow),.7*glow*(1.-smoothstep(-.16,.05,mu))); }      // of a plant that says itself how much it gives; it needs no planet that glows
@@ -1475,7 +1475,7 @@ void main(){ fade(vFade); float leafy=step(.5,vQ.z), near=leafy>.5&&vQ.w>=0.?d_v
   if(own) through=alb*mix(vec3(1.),alb/max(max(alb.r,max(alb.g,alb.b)),.01),.6)*1.9*R.b;
   vec3 behind=own?leafy*through*(skyOn(-N,up,ao)*mix(vec3(.55,.60,.25),vec3(.85),sh)+bounce(mu,ao)*.8):vec3(0.);      // the light of the sky comes through a leaf as well: no crown is black against it. In the shade it has come through other leaves before
   vec3 L=alb*(vSun*k*sh*(leafy>.5?mix(.55,1.,ao):mix(.3,1.,smoothstep(.4,.8,vAo)))+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*max(vLamp.x,0.)*mix(.5,4.,leafy)*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*vSun*back*sh*mix(.4,1.,ao)+behind;
-  vec3 h=normalize(V+w_sun.xyz); float nh=max(dot(N,h),0.), fr=.04+.96*pow(1.-max(dot(V,h),0.),5.); if(own){ float e=mix(110.,5.,sqrt(R.a)); L+=(vSun*sh*max(nl,0.)*fr*pow(nh,e)*(e+2.)*.07+vSky*(1.-R.a)*.05*pow(1.-max(dot(N,V),0.),3.)+leafy*vSky*mix(.18,1.,sh)*mix(.15,1.,smoothstep(-.2,.5,dot(reflect(-V,N),up)))*(.035+(max(1.-R.a,.04)-.035)*pow(1.-max(dot(N,V),0.),5.))*.8*(1.-.8*R.a))*ao; }
+  vec3 h=normalize(V+w_sun.xyz); float nh=max(dot(N,h),0.), fr=.04+.96*pow(1.-max(dot(V,h),0.),5.); if(own){ float e=mix(110.,5.,sqrt(R.a)); L+=(vSun*sh*max(nl,0.)*fr*pow(nh,e)*(e+2.)*.07+vSky*(1.-R.a)*.05*pow(1.-max(dot(N,V),0.),3.)+leafy*airRound(reflect(-V,N),R.a,vSky*mix(.15,1.,smoothstep(-.2,.5,dot(reflect(-V,N),up))))*mix(.18,1.,sh)*(.035+(max(1.-R.a,.04)-.035)*pow(1.-max(dot(N,V),0.),5.))*.8*(1.-.8*R.a))*ao; }
   else if(leafy>.5) L+=(vSun*sh*max(nl,0.)*fr*pow(nh,22.)*1.7+vSky*.012*pow(1.-max(dot(N,V),0.),3.))*ao;
   float dark=1.8*(own?ownDark(mu,leafy>.5?d_at.z:d_at.w):lifeDark(mu)); if(dark>0.){ float a=-1.-vLamp.x, own=lifeOf(a)*dark; vec3 tone=lifeTone(.12+.55*fract(a*23.7));
     // Leaves: their veins faintly and dots along them; bark: threads in its cracks, most of them near the root. What is lit so lights the leaves around.

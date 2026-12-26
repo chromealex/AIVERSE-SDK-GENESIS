@@ -131,13 +131,14 @@ inline constexpr const char* kPlaceGlsl=
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
 #define GENESIS_LIFE_TONE "vec3 lifeTone(float k) { return mix(mix(vec3(0.05,0.16,0.95),vec3(0.03,0.48,0.88),smoothstep(0.05,0.30,k)),vec3(0.10,0.86,0.40),smoothstep(0.55,0.92,k)); }\n"
 inline constexpr const char* kLifeTone=GENESIS_LIFE_TONE;
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aDust,aWhirl[9],aCave,aLife,aFoot[2]; };\n"
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aDust,aWhirl[9],aCave,aLife,aGround,aFoot[2]; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
     // The weather there (Rain.h). aMist: loss of light in fog or dust at the ground, 1/m, the eye over the ground, m, the height the fog thins out in, share of the
     // day under the clouds. aFall: loss of light in what falls, 1/m, how wet the ground is, fresh snow on it, metres up to the cloud. aTint: colour of the fog,
     // light of a lightning. aHot: the glow of an air so thick and hot that it is never quite dark under it. aDust: diamond dust (Crystals.h). aWhirl: whirlpools of the sea (Whirl.h). wetted(): water fills the pores of a thing, and more light stays in them.
     // aLife: the light living things give at night: its strength, how much of the star's light an eclipse leaves, seconds, how much of the dark another light
     // in the sky takes. lifeDark(): what of it is seen where the star stands at mu; lifeTone(): its colour, from the blue of the sea to the green of fungi.
+    // aGround: what the ground under the eye gives back of the light on it, linear: for whatever is lit from below (Under.h).
     "float lifeDark(float mu) { return aLife.x<=0.0 ? 0.0 : aLife.x*(1.0-smoothstep(-0.16,0.05,mu)*aLife.y)*(1.0-aLife.w); }\n"
     GENESIS_LIFE_TONE
     "vec3 wetted(vec3 c) { return c*mix(vec3(1.0),vec3(0.50,0.52,0.56),aFall.y); }\n"
