@@ -34,7 +34,7 @@ struct Place {
     double dayHours=24, radiusM=6.371e6;
     bool sea=false, locked=false;
 };
-struct Swing { double air=0, ground=0, coldC=0, warmC=0, coldHour=0, warmHour=0; };      // hours: share of the day after midnight
+struct Swing { double air=0, ground=0, coldC=0, warmC=0, coldHour=0, warmHour=0, frostC=0, bareC=0; };      // hours: share of the day after midnight; frostC, bareC: the ground itself at its coldest and warmest
 
 /// 0..1: how much of what the sun could dry up falls as rain (Budyko's curve).
 inline double wetness(const Place& p) {
@@ -46,7 +46,7 @@ inline double wetness(const Place& p) {
 inline double inertia(const Place& p) { const double dry=60+560*p.airPa/(p.airPa+1200); return dry+(2050-dry)*wetness(p)*(p.airPa>600 ? 1 : 0); }
 
 inline Swing swing(const Place& p) {
-    Swing o; o.coldC=o.warmC=p.meanC;
+    Swing o; o.coldC=o.warmC=o.frostC=o.bareC=p.meanC;
     if (p.locked || p.dayHours<=0) return o;
     const double T=std::max(30.,p.meanC+273.15), w=2*kPi/(p.dayHours*3600), g=9.80665*std::max(.02,p.gravityG), cp=3.5*8.314/p.molar, rho=p.airPa*p.molar/(8.314*T), column=p.airPa/g, bar=column/10330;
     const double rad=kPi/180, a=dmath::sin(p.latDeg*rad)*dmath::sin(p.leanDeg*rad), b=dmath::cos(p.latDeg*rad)*dmath::cos(p.leanDeg*rad), wet=wetness(p);
@@ -74,7 +74,7 @@ inline Swing swing(const Place& p) {
     // No ground gets hotter than what gives back all the light of its noon; without air the linear answer would.
     const double noon=std::max(0.,a+b), most=std::sqrt(std::sqrt(full*noon/kSigma+T*T*T*T*.6*sky))-T; const double top=*std::max_element(ground.begin(),ground.end());
     if (top>most && top>0) { const double less=std::max(most,0.)/top; for (int i=0;i<N;++i) { auto& q=ground[std::size_t(i)]; auto& u=air[std::size_t(i)]; if (q>0) q*=less; if (u>0) u*=less; } }
-    const auto [l,h]=std::minmax_element(ground.begin(),ground.end()); o.ground=*h-*l; const auto [c,m]=std::minmax_element(air.begin(),air.end()); o.air=*m-*c; o.coldC=p.meanC+*c; o.warmC=p.meanC+*m; o.coldHour=(double(c-air.begin())+.5)/N; o.warmHour=(double(m-air.begin())+.5)/N; return o;
+    const auto [l,h]=std::minmax_element(ground.begin(),ground.end()); o.ground=*h-*l; o.frostC=p.meanC+*l; o.bareC=p.meanC+*h; const auto [c,m]=std::minmax_element(air.begin(),air.end()); o.air=*m-*c; o.coldC=p.meanC+*c; o.warmC=p.meanC+*m; o.coldHour=(double(c-air.begin())+.5)/N; o.warmHour=(double(m-air.begin())+.5)/N; return o;
 }
 
 // GIVEN(daily-storm): 9 mm fall from a storm at 15 C, as over the Earth; by how fast its air rises.

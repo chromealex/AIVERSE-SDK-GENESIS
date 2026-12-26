@@ -31,7 +31,7 @@
 //                sky's sunlight (direct beam lost, much of it scattered down: Lemmon et al. 2015), the
 //                day's swing shrinks as 1 / (1 + tau/2) (Viking: Ryan & Henry 1979) and the view is
 //                3.9 H / tau (Koschmieder, dust lifted into the lowest ~2 km). Clear Mars keeps tau 0.5.
-//   frost        when the night's low (mean minus half the day's swing) falls below the frost point:
+//   frost        when the ground's low at night (Daily.h) falls below the frost point:
 //                water frost at 0 C on a wet planet, at the vapour's -75 C on a dry one with ice (Viking
 //                Lander 2 frost, Svitek & Murray 1990), CO2 frost at T = 3148 / (23.102 - ln p_mbar)
 //                K of the CO2 partial pressure (James et al. 1992; 148 K at Mars's 6 mbar). A frost that
@@ -74,6 +74,7 @@ inline bool wet(Sky s) { return s==Sky::rain || s==Sky::storm || s==Sky::snow ||
 struct Climate {
     std::array<I,12> tempMilliC{}, rainMm{};
     I diurnalMilliC=10000;
+    I groundNightMilliC=6000, groundNoonMilliC=9000;      // how far the bare ground itself goes under and over the mean of the day (Daily.h)
     I pressurePa=101325, oxygenPermille=210, gravityMg=1000;
     I oceanPermille=710, rainYearMm=1000, meanMilliC=15000;
     I tiltTenths=234, eccentricityPermille=17;
@@ -95,6 +96,11 @@ inline void dustAndFrost(Climate& c,const bodyplan::Environment& e) {
     c.dustStorms=!rain && e.pressure_Pa>=100 && e.pressure_Pa<50000 && e.ocean_permille<300;
 }
 
+// The night and the noon of the ground, on which frost grows.
+inline void ground(Climate& c,const biome::Planet& p,double latDeg,double meanC,double rainMm,bool sea=false) {
+    const auto s=daily::swing(biome::dayAt(p,latDeg,meanC,rainMm,sea)); c.groundNightMilliC=I(std::llround(1000*(meanC-s.frostC))); c.groundNoonMilliC=I(std::llround(1000*(s.bareC-meanC)));
+}
+
 // The climate of an atlas biome.
 inline Climate climate(const biome::Atlas& at,int biomeId) {
     const auto& b=at.biomes.at(std::size_t(biomeId));
@@ -102,6 +108,7 @@ inline Climate climate(const biome::Atlas& at,int biomeId) {
     Climate c;
     c.tempMilliC=b.tempMilliC; c.rainMm=b.rainMm;
     c.diurnalMilliC=b.diurnalMilliC;
+    ground(c,at.planet,double(b.latMeanTenths)/10,double(b.meanMilliC)/1000,double(b.rainYearMm),biome::marine(b.kind));
     c.pressurePa=e.pressure_Pa; c.oxygenPermille=e.oxygen_permille; c.gravityMg=e.gravity_mg;
     c.oceanPermille=e.ocean_permille; c.rainYearMm=b.rainYearMm; c.meanMilliC=b.meanMilliC;
     c.tiltTenths=at.planet.tiltTenths; c.eccentricityPermille=at.planet.eccentricityPermille;
@@ -121,7 +128,7 @@ inline Climate climate(const bodyplan::Environment& e,I yearDays=365) {
         c.rainMm[std::size_t(m)]=std::max<I>(e.rain_mm,0)/12;
     }
     c.pressurePa=e.pressure_Pa; c.oxygenPermille=e.oxygen_permille; c.gravityMg=e.gravity_mg;
-    { biome::Planet p; p.env=e; p.dayHours=std::max<I>(e.day_hours,1); c.diurnalMilliC=biome::diurnal(p,45,double(e.temperature_C),double(e.rain_mm)); }
+    { biome::Planet p; p.env=e; p.dayHours=std::max<I>(e.day_hours,1); c.diurnalMilliC=biome::diurnal(p,45,double(e.temperature_C),double(e.rain_mm)); ground(c,p,45,double(e.temperature_C),double(e.rain_mm)); }
     c.oceanPermille=e.ocean_permille; c.rainYearMm=e.rain_mm; c.meanMilliC=e.temperature_C*1000;
     c.yearDays=std::max<I>(yearDays,1); c.locked=e.locked;
     dustAndFrost(c,e);
@@ -516,9 +523,9 @@ private:
             n.visibilityM=std::min<I>(20000,7800000/std::max<I>(tau,1));
         }
         n.diurnalMilliC=swing;
-        // Frost: the night's low against the frost points of water and of CO2.
+        // Frost: the night's low of the ground against the frost points of water and of CO2.
         if (!wet(sky)) {
-            const I low=temp-swing/2, high=temp+swing/2;
+            const I full=std::max<I>(c_.diurnalMilliC,1), low=temp-c_.groundNightMilliC*swing/full, high=temp+c_.groundNoonMilliC*swing/full;
             const auto cover=[&](I point,bool thin) {
                 I f=std::clamp<I>((point-low)*1000/8000,0,1000);
                 // Burnt off by day: a morning frost; from a dry air's trace of vapour too thin to see
