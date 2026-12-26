@@ -1,7 +1,7 @@
 // The price of a piece of a shader without a build: the text of the shaders lies in engine.wasm as it was written, so it can be changed there.
 //   node tools/bench/shader_swap.mjs SITE OUT 'FROM=>TO' ['FROM=>TO' ...]
 // SITE: a checkout of gh-pages or what examples/world/build.sh made. OUT/world gets engine.wasm alone, all the rest world_release.mjs takes from the other side:
-//   node tools/bench/world_release.mjs SITE OUT out.json --card
+//   node tools/bench/world_release.mjs SITE OUT/world out.json --card
 // FROM must stand there; every place of it is changed. TO may not be longer, it is filled up with blanks.
 import fs from 'node:fs'; import path from 'node:path';
 const [site, out, ...swaps] = process.argv.slice(2); if (!out || !swaps.length) { console.log('node tools/bench/shader_swap.mjs SITE OUT "FROM=>TO" ...'); process.exit(2); }
