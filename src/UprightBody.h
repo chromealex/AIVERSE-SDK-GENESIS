@@ -216,7 +216,7 @@ template<class Round, class Hang, class Hold, class Lined, class Fine> void wear
     const auto collar=[&](double r, V tint) { a.tube(Weave,0,[&](double t) { const double q=2*kPi*t; return over(V{std::sin(q)*.030*H,yn+.024*H-.008*H*std::cos(q),-.010*H+std::cos(q)*.030*H},r*.70); },[&](double) { return r*H; },.5,fine(30,8),copy ? 5 : 9,tint); hold(m.neck()); };
     const Clothes& c=u.wear; const V cloth=c.cloth, dyed=c.trim, low=mix(deep*1.4,cloth*.55,.35); const double hem=c.body==3 ? .055*H : c.body==2 ? .375*H : c.body==5 ? .235*H : yp-.005*H; const bool girt=c.low || c.body;
     // Legs and feet.
-    if (c.legs==1) { for (int i:{0,1}) { leg(i,.02,c.boots ? .82 : .86,.0055,1.1,Weave,low); if (c.boots) leg(i,.71,1.,.0090,.28,Hide,leather*.65); } if (c.body!=2 && c.body!=3) seat(Weave,low); } else if (c.boots) for (int i:{0,1}) leg(i,.71,1.,.0090,.28,Hide,leather*.65);
+    if (c.legs==1) { for (int i:{0,1}) { leg(i,.02,c.boots ? .745 : .86,.0055,1.1,Weave,low); if (c.boots) leg(i,.71,1.,.0090,.28,Hide,leather*.65); } if (c.body!=2 && c.body!=3) seat(Weave,low); } else if (c.boots) for (int i:{0,1}) leg(i,.71,1.,.0090,.28,Hide,leather*.65);
     if (c.legs==2) for (int i:{0,1}) leg(i,.55,.98,.0045,.9,Weave,cloth*.75);
     // Round the hips.
     if (c.low==1) coat(waist+.025*H,.17*H,.0070,.010,.9,Hide,leather*.95,0,.006); if (c.low==3) coat(waist-.015*H,yp-.055*H,.0070,.010,.8,Weave,dyed*.75,0,.010);

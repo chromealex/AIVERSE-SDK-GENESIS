@@ -39,7 +39,8 @@ struct Shape {
 /// What it costs a small thinker of that mass to hang in the air; its two pairs of wings sweep a disc as wide as it is tall, twice.
 inline Hover hover(double gravityG, double airKg, double massKg=12) { const double g=gravityG*9.80665, area=2*std::pow(massKg/12,2./3), v=std::sqrt(massKg*g/(2*std::max(airKg,.01)*area)); Hover o; o.downMps=v; o.wattKg=g*v/.55; o.pays=v<2.75 && o.wattKg<32 && airKg>1.6; return o; }
 
-inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK, double ageGyr, double airKg) {
+/// kin: how the forebears lived, where the tree of life says it (Thought.h); reckoned from the planet else.
+inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK, double ageGyr, double airKg, const Life* kin=nullptr) {
     Shape o; o.seed=seed^0x8c77f54504d60ff4ull; const auto& e=planet.env; const double G=std::max(.05,double(e.gravity_mg)/1000), T=double(e.temperature_C), rain=double(e.rain_mm), o2=double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000, sea=double(e.ocean_permille)/1000;
     if (ageGyr<4) { o.no=No::young; return o; } if (o2<.10) { o.no=No::air; return o; }
     std::uint64_t x=o.seed; const auto roll=[&](double a, double b) { x+=0x9e3779b97f4a7c15ull; std::uint64_t z=x; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; };
@@ -50,7 +51,8 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     const double dim=o.dim=std::max(ramp(4300,3200,starK),ramp(.55,.15,double(e.light_permille)/1000)), uv=o.uv=unit((starK-4200)/2400)*(1-.45*wet)*(1-dim), thin=ramp(1.0,.55,airKg/1.2), dense=ramp(1.4,2.6,airKg/1.2);
 
     // ---- the lives that pay here
-    Life& l=o.life; { double* v[]{&l.run,&l.climb,&l.swim,&l.dig,&l.browse,&l.fly}; const double pays[]{.90*(1-.85*wet)*(1-.45*dry)*(1-heavy)*(1-.35*cold),wet*(.35+1.15*light)*(1-heavy),.78*wet+.40*ramp(.6,.95,sea),.72*dry+.80*cold+.60*heavy,1.15*light*(1-.55*wet)*(1-.55*dry),o.hover.pays ? 1.7 : 0.}; double top=1e-6; for (int i=0;i<6;++i) { *v[i]=std::max(0.,pays[i]+.12)*roll(.35,1.45); top=std::max(top,*v[i]); } for (double* k:v) *k=std::pow(*k/top,2.2); l.night=std::max(unit(dim*roll(.42,1.08)),roll(0,1)<.16 ? roll(.4,.8) : 0.); }
+    Life& l=o.life; { double* v[]{&l.run,&l.climb,&l.swim,&l.dig,&l.browse,&l.fly}; const double pays[]{.90*(1-.85*wet)*(1-.45*dry)*(1-heavy)*(1-.35*cold),wet*(.35+1.15*light)*(1-heavy),.78*wet+.40*ramp(.6,.95,sea),.72*dry+.80*cold+.60*heavy,1.15*light*(1-.55*wet)*(1-.55*dry),o.hover.pays ? 1.7 : 0.}; double top=1e-6; for (int i=0;i<6;++i) { *v[i]=std::max(0.,pays[i]+.12)*roll(.35,1.45); top=std::max(top,*v[i]); } for (double* k:v) *k=std::pow(*k/top,2.2); l.night=std::max({unit(dim*roll(.42,1.08)),roll(0,1)<.16 ? roll(.4,.8) : 0.}); }
+    if (kin) { const double night=l.night; l=*kin; l.night=std::max(night,kin->night); }
     const double run=l.run, climb=l.climb, swim=l.swim, dig=l.dig, browse=l.browse, fly=l.fly>.99 ? 1 : 0, night=l.night;
 
     // ---- size: what the pull lets grow, and what the life wants

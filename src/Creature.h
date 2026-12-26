@@ -10,6 +10,7 @@
 // Metres; x to the left, y up, z forward, as glTF has it; the ground is y = 0. Names of bones and clips are those the scene knows
 // (examples/world/Herd.h): neck*, head, tail*, ear*, femur*, toe*; Walk, Idle, Fly, Glide. Same numbers, same body.
 #include <map>
+#include <memory>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -87,6 +88,8 @@ struct Form {
     int crests=0, beards=0, vanes=0, leaves=0, swarm=1; bool suckers=false, still=false;      // swarm: of how many bodies one mind is made
     double rock=0; int drums=0, crown=0; bool alike=false;      // rock: a crust of mineral slabs; drums: round skins it hears with; crown: feelers that rise round the top; alike: every limb is a leg and an arm
     int cloak=0, belts=1, pouches=1; bool harness=false, beads=false, bands=false;      // cloak: 1 a poncho, 2 an apron of leaves
+    double mantle=0, mantleLong=1, bag=0, bagLong=1, ruff=0, fin=0, glass=0, glow=0, pattern=0, iron=0; int bags=0, lobes=0, pits=0; bool roof=false; V leaf{.06,.1,.03};      // mantle: half the width of a flat skin that lives on light, lobes: into how many it is cut; bag: radius of the bags of gas it hangs on; ruff: radius of a collar that stands up, in heads; fin: how high a ribbon along the back is; glass, glow, pattern, iron: 0..1, what the skin shows (Minds.h); pits: rows of organs that feel a current; roof: it stands on the lower side of ice
+    int wits=0, zooids[4]{}; double bladder=0, unit=0;      // where the mind lives (Minds.h: 1 a pack, 2 a colony, 3 two kinds); of a colony how many bodies think, carry, eat, make; unit: how tall one body is, of the whole
 };
 /// The head, hands and feet of one of a people that thinks (Hominid.h).
 struct Face { int kin=0, fingers=4, garb=0, strap=0, furs=0; double muzzle=.5, broad=1, neck=0, tail=.5, heel=.13, hand=1, foot=1, marks=0, hem=0, waist=0; V horn{.30,.20,.09}, blood{.45,.20,.16}; Stand own; Form form; };      // kin: hominid::Kin; muzzle, broad: 0..1 and a share of the usual; neck, tail, heel, hem, waist: shares of the height, neck over the usual one; garb: 0 hides, 1 cloth; horn: of beak, claw and shank
@@ -118,6 +121,7 @@ struct Genome {
     double glow=0; V lit{.20,.62,.80};           // 0..1: marks that give light of their own at night (the third picture's blue), and their colour
     bool hunts=false; double soft=0;             // lives on others; 0..1: how far the ground gives under it, sand, snow or mud: what its feet are like (CreatureLimb.h)
     double gloss=.6, contrast=1;       // roughness; how sharply the marks stand out
+    std::vector<Genome> mate;          // the other kind of two that live as one people (MindBand.h)
     Face face;                         // of guise 10 and more: trunk is its whole height, skull that of the head, wide its girth against the usual
     int shell=0; double shellHigh=.4, moss=0; int scutes=4;      // a shell round the trunk: 1 a dome, 2 flat, 3 with keels, 4 with spikes; its height against its width; 0..1: how much grows on it; plates in a row
     V dye{0,0,0}; double bleach=0, winter=0;      // of fur (Pelage.h): the second pigment, black: nobody has said; how far the sun fades the tips; how white it turns on snow
@@ -135,9 +139,9 @@ struct Point { V p, n; float u=0, v=0; std::uint8_t joint[4]{}; float weight[4]{
 /// A sheet of rows x columns points, column 0 and the last one lie on one another; its place in the pictures.
 /// faces: its triangles; none means all squares of the grid. A limb has points after its grid: copies of the points `rim` of the trunk. root: share of a limb over which it grows out of the trunk. side: the own x of an eye.
 struct Sheet { int rows=0, cols=0, what=0; std::vector<Point> points; double x=0, y=0, w=0, h=0; double long_=1, round=1; int limb=-1;
-    std::vector<std::array<int,3>> faces; std::vector<int> rim; float root=0; V side{1,0,0}; };      // what: 0 skin, 1 wing or sail, 2 horn, 3 shield, 4 eye, 5 hoof, 6 lock of hair, 7 feeler or thread, 8 disc of a whirl, 9 tooth, 10 and more: Arbor.h
+    std::vector<std::array<int,3>> faces; std::vector<int> rim; float root=0; V side{1,0,0}; int unit=0, same=-1; };      // what: 0 skin, 1 wing or sail, 2 horn, 3 shield, 4 eye, 5 hoof, 6 lock of hair, 7 feeler or thread, 8 disc of a whirl, 9 tooth, 10 and more: Arbor.h
 struct Clip { std::string name; double seconds=1; std::vector<std::vector<Q>> turns; std::vector<V> root; std::vector<double> size; };        // turns[bone][key]; size: of every bone for the whole clip, empty: 1 (a tool that is not in the hand has none)
-struct Body { std::vector<Bone> bones; std::vector<std::vector<Sheet>> copies; std::vector<Clip> clips; std::vector<V> eyes, nostrils; V mouth; V headAt; double eye=.03, speed=1, length=1, tall=1, wide=1, size=1; V sac; double sacWide=0; Genome genome; int canvas=1024; struct Unit { V at; double yaw=0; }; std::vector<Unit> units; double unit=1; std::vector<double> balls; };        // balls: how large each eye is, where they differ; units: where each of the small bodies stands that make up one mind, and how tall each is (MindBody.h); canvas: side of its pictures, set by paint()
+struct Body { std::vector<Bone> bones; std::vector<std::vector<Sheet>> copies; std::vector<Clip> clips; std::vector<V> eyes, nostrils; V mouth; V headAt; double eye=.03, speed=1, length=1, tall=1, wide=1, size=1; V sac; double sacWide=0; Genome genome; int canvas=1024; struct Unit { V at; Q turn; }; std::vector<Unit> units; std::vector<Body> parts; double unit=1; std::vector<double> balls; std::vector<std::pair<V,double>> organs; };        // balls: how large each eye is, where they differ; units: where each of the bodies stands that make up one mind (MindBand.h), parts: whose genome, head and eyes each of them has, unit: how tall one is; canvas: side of its pictures, set by paint()
 
 inline constexpr int kKeys=24, kCopies=4;
 
@@ -292,7 +296,7 @@ struct Maker {
         case Head::blunt: c.nodes.push_back({at(.25,.08),s*.38,s*.42,head}); c.nodes.push_back({at(.58,.0),s*.36,s*.36,head}); c.nodes.push_back({at(.78,-.06),s*.29,s*.25,head}); c.nodes.push_back({at(.88,-.09),s*.21,s*.18,head}); break;
         case Head::hammer: if (g.broad>1) { c.nodes.push_back({at(.24,.06),s*.33,s*.34,head}); c.nodes.push_back({at(.60,-.02),s*.27,s*.25,head}); c.nodes.push_back({at(.95,-.12),s*.21,s*.16,head}); c.nodes.push_back({at(1.08,-.15),s*.12,s*.08,head});
                 Chain bar; bar.join=s*.30; const double B=s*.62*g.broad; for (double end:{-1.,1.}) { bar.nodes.clear(); for (double x:{0.,.6,.90,1.}) { const double q=x*end; bar.nodes.push_back({at(.80-.16*x*x,.05+.06*x)+V{q*B,0,0},s*(x>.95 ? .10 : x>.8 ? .20 : .17),s*(x>.95 ? .07 : x>.8 ? .13 : .13),head}); } chains.push_back(bar); } break; }
-            c.nodes.push_back({at(.22,.04),s*.34,s*.30,head}); c.nodes.push_back({at(.48,.04),s*.62*g.broad,s*.19,head}); c.nodes.push_back({at(.70,.0),s*.50*g.broad,s*.13,head}); c.nodes.push_back({at(.80,-.02),s*.2,s*.05,head}); break;
+            c.nodes.push_back({at(.22,.04),s*.34,s*.30,head}); c.nodes.push_back({at(.48,.04),s*.62*g.broad,s*.19,head}); c.nodes.push_back({at(.70,.0),s*.50*g.broad,s*.13,head}); c.nodes.push_back({at(.83,-.02),s*.30,s*.07,head}); break;
         case Head::trunk: c.nodes.push_back({at(.25,.1),s*.42,s*.46,head}); c.nodes.push_back({at(.58,-.02),s*.27,s*.30,head}); { const double L=g.nose>0 ? g.nose : std::max(p.y*.86,s*.9); int k=head; V q=at(.72,-.16); for (int i=0;i<5;++i) { k=bone("nose"+std::to_string(i),q,k); const double h=(i+1)/5.; q=q+V{0,-std::cos(.5*(1-h)),std::sin(.62*(1-h))+.10*h}*(L/5.4); const double r=s*mix(.17,.055,std::pow(h,.8)); c.nodes.push_back({q,r,r,k}); } } break;
         case Head::jaw: c.nodes.push_back({at(.22,.06),s*.25,s*.27,head}); c.nodes.push_back({at(.50,.0),s*.18,s*.19,head}); c.nodes.push_back({at(.88,-.07),s*.095,s*.125,head}); c.nodes.push_back({at(1.16,-.115),s*.092,s*.112,head}); c.nodes.push_back({at(1.31,-.135),s*.080,s*.090,head}); break;
         case Head::maw: c.nodes.push_back({at(.24,.05),s*.40,s*.36,head}); c.nodes.push_back({at(.58,.01),s*.345,s*.285,head}); c.nodes.push_back({at(.86,-.02),s*.265,s*.225,head}); c.nodes.push_back({at(1.07,-.055),s*.195,s*.170,head}); break;
@@ -724,6 +728,7 @@ struct Maker {
 #include "Hominid.h"
 #include "UprightBody.h"
 #include "MindBody.h"
+#include "MindBand.h"
 #include "Garb.h"
 namespace aiverse::genesis::creature {
 

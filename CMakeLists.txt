@@ -182,7 +182,7 @@ list(APPEND files Coat.h)
 # What peoples like: ornament, whole houses (docs/taste.md, docs/liking.md).
 list(APPEND files Taste.h Liking.h Mass.h Fabric.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
-list(APPEND files Bestiary.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
+list(APPEND files Bestiary.h Abodes.h Own.h Hominid.h Upright.h UprightBody.h Minds.h Wits.h MindBody.h MindBand.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -452,6 +452,12 @@ foreach(mode IN ITEMS 0 1)
     # What the model says of a people that thinks has its words in every language (src/Upright.h, src/Minds.h).
     add_executable(people_words tests/PeopleWords.cpp)
     add_test(NAME people_words COMMAND people_words "${CMAKE_SOURCE_DIR}/examples/atlas/lang")
+    # Which branch of the tree of life comes to think, against beasts of the Earth (src/Thought.h).
+    add_executable(world_thought tests/Thought.cpp)
+    add_test(NAME world_thought COMMAND world_thought)
+    # Peoples under the ice of a moon, in the clouds of a giant, at a small and at a great pull (src/Abodes.h, src/Minds.h).
+    add_executable(people_bodies tests/PeopleBodies.cpp)
+    add_test(NAME people_bodies COMMAND people_bodies)
     # Who is told of in a history is who a visitor sees there (src/Kinfolk.h).
     add_executable(kinfolk tests/Kinfolk.cpp)
     add_test(NAME kinfolk COMMAND kinfolk)
@@ -1051,6 +1057,12 @@ add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/worl
          "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.ink.glb.gz" 0.48 "${CMAKE_SOURCE_DIR}/examples/world/animals/clinker.slate.glb.gz" 0.48)
 # The skin of every animal in every clip and on hills: no holes, no limbs that leave the body, no tears (docs/world-viewer.md).
 # Mouths of animals: the lower jaw is parted when a model is loaded (examples/world/Jaw.h).
+# Where the mind of a people lives: one head, a pack, a grown colony or two kinds (src/Wits.h, docs/other-minds.md).
+find_package(Threads REQUIRED)
+add_executable(wits_test tests/Wits.cpp)
+target_include_directories(wits_test PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+target_link_libraries(wits_test PRIVATE Threads::Threads)
+add_test(NAME wits COMMAND wits_test)
 add_executable(world_jaw examples/world/jaw_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
 target_include_directories(world_jaw PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
 target_compile_options(world_jaw PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffunction-sections -fdata-sections>)
@@ -1246,6 +1258,11 @@ add_executable(ways tests/Ways.cpp)
 target_include_directories(ways PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(ways PRIVATE Threads::Threads)
 add_test(NAME ways COMMAND ways)
+# A people takes one of the houses that stand (src/Chosen.h, docs/liking.md).
+add_executable(chosen tests/Chosen.cpp)
+target_include_directories(chosen PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(chosen PRIVATE Threads::Threads)
+add_test(NAME chosen COMMAND chosen)
 # Houses of any outline, out of the body, the life and the place (src/Hollows.h, docs/hollows.md).
 add_executable(hollows tests/Hollows.cpp)
 target_include_directories(hollows PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1267,6 +1284,11 @@ add_test(NAME shells COMMAND shells)
 add_executable(later tests/Later.cpp)
 target_include_directories(later PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME later COMMAND later)
+
+# Roofs that a net of forces shapes (src/Hall.h, docs/hall.md).
+add_executable(hall tests/Hall.cpp)
+target_include_directories(hall PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME hall COMMAND hall)
 # A found house made true: even planes, walls no thicker than they need be, weighed again (src/True.h, docs/cells.md).
 add_executable(truing tests/True.cpp)
 target_include_directories(truing PRIVATE "${CMAKE_SOURCE_DIR}/src")

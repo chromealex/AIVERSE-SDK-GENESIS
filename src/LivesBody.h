@@ -9,7 +9,7 @@
 
 namespace aiverse::genesis::lives {
 
-inline Grown grown(const minds::Shape& m) { Grown g; g.many=m.swarm>1; g.massKg=m.massKg/std::max(1,m.swarm); g.still=m.still; g.shore=m.home==minds::Home::shore; g.place=m.home==minds::Home::seabed ? Place::seabed : m.lift>0 || m.home==minds::Home::air ? Place::air : Place::ground; return g; }
+inline Grown grown(const minds::Shape& m) { Grown g; g.many=m.swarm>1; g.massKg=m.massKg/std::max(1,m.swarm); g.still=m.still; g.shore=m.home==minds::Home::shore; g.place=m.home==minds::Home::seabed || m.home==minds::Home::ice ? Place::seabed : m.lift>0 || m.home==minds::Home::air || m.home==minds::Home::clouds ? Place::air : Place::ground; return g; }
 inline Grown grown(const upright::Shape& u) { Grown g; g.massKg=u.massKg; g.shore=u.gills>0; if (u.wings>0) g.place=Place::air; return g; }
 
 /// One of that weight and that work.
