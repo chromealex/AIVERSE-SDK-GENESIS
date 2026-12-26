@@ -1,5 +1,6 @@
 // Joints for limbs that grew straight (src/SkeletonLimbs.h), tried on kinds that came out of the selection and on one body built by hand.
 #include "../src/Flesh.h"
+#include "../src/SkeletonHead.h"
 #include "../src/SkeletonJaw.h"
 #include "../src/SkeletonLimbs.h"
 #include "../src/SkeletonTrunk.h"
@@ -28,7 +29,14 @@ int main() {
     { auto b=table(.02,1); skeleton::jointed(b,earth); CHECK(b.rods.size()==13); }
     // ---- soles and teeth against beasts of the Earth
     { const auto horse=skeleton::sole(500*9.81*2.5/4,skeleton::ground(0)); std::cout<<"horse: sole "<<horse.radius<<" m, hoof "<<horse.hoof<<" m\n"; CHECK(horse.radius>.035 && horse.radius<.09 && horse.hoof>.006 && horse.hoof<.02); }
-    { soma::Body lion; lion.mass=190; soma::Rod head; head.wideA=head.highA=.12; lion.rods.push_back(head); lion.mouth.jaws=2; lion.mouth.wide=.12; lion.mouth.gape=.13; lion.mouth.bite=3500; lion.life.spanY=12; lion.life.diet[6]=1; const auto l=skeleton::teeth(lion); std::cout<<"lion: fang "<<l.fang<<" m, radius "<<l.thick<<" m\n"; CHECK(l.kind==skeleton::Bites::holds && l.fang>.04 && l.fang<.08 && l.thick>.006 && l.thick<.015 && l.shows);
+    // ---- the same head for a hunter and for a grazer: temples or cheeks, fangs only past the lips
+    { soma::Body b; b.mass=190; soma::Rod head; head.a={0,1,1}; head.b={0,1,1.3}; head.wideA=head.wideB=head.highA=head.highB=.1; b.rods.push_back(head); b.mouth.jaws=2; b.mouth.wide=.1; b.mouth.gape=.13; b.mouth.bite=3500; b.life.spanY=12; b.life.diet[6]=1;
+      const auto scene=[](double r) { integument::Form f; integument::Bone h; h.a={0,1,1}; h.b={0,1,1.3}; h.ra=h.rb=r; f.bones.push_back(h); f.mouth.bone=0; return f; };
+      auto f=scene(.1); const auto lion=skeleton::headed(f,b); CHECK(lion.temple>lion.cheek && lion.temple>.03 && lion.temple<.09 && lion.jaw>.005 && f.mouth.bites && f.horns.empty() && f.muscles.size()==6 && f.bones[0].rb<f.bones[0].ra);
+      auto sabre=b; sabre.mouth.gape=.25; sabre.mouth.bite=9000; f=scene(.1); const auto cat=skeleton::headed(f,sabre); CHECK(cat.fang>.01 && f.horns.size()==2);
+      auto horse=b; horse.life.diet={}; horse.life.diet[3]=1; horse.life.spanY=25; f=scene(.1); f.mouth.bites=true; const auto grazer=skeleton::headed(f,horse); CHECK(grazer.cheek>grazer.temple && !f.mouth.bites && f.horns.empty());
+      f=scene(.1); f.mouth.ring=true; CHECK(skeleton::headed(f,b).jaw==0 && f.muscles.empty()); }
+    { soma::Body lion; lion.mass=190; soma::Rod head; head.wideA=head.highA=.12; lion.rods.push_back(head); lion.mouth.jaws=2; lion.mouth.wide=.12; lion.mouth.gape=.13; lion.mouth.bite=3500; lion.life.spanY=12; lion.life.diet[6]=1; const auto l=skeleton::teeth(lion); std::cout<<"lion: fang "<<l.fang<<" m, radius "<<l.thick<<" m\n"; CHECK(l.kind==skeleton::Bites::holds && l.fang>.04 && l.fang<.08 && l.thick>.006 && l.thick<.015 && !l.shows); auto sabre=lion; sabre.mouth.gape=.2; sabre.mouth.bite=9000; CHECK(skeleton::teeth(sabre).shows);
       auto horse=lion; horse.life.diet={}; horse.life.diet[3]=1; horse.life.spanY=25; horse.mouth.bite=1500; const auto h=skeleton::teeth(horse); std::cout<<"horse: crown "<<h.crown<<" m\n"; CHECK(h.kind==skeleton::Bites::grinds && h.crown>.05 && h.crown<.1 && !h.shows); auto deer=horse; deer.life.diet={}; deer.life.diet[4]=1; CHECK(skeleton::teeth(deer).crown<.5*h.crown); auto worm=lion; worm.mouth.jaws=0; CHECK(skeleton::teeth(worm).kind==skeleton::Bites::none); }
     // ---- a trunk on legs: a head, a thinner neck, a deep chest
     { soma::Body b=table(1,0); b.rods[0].a={0,.8,1.1}; b.rods[0].b={0,.8,-.6}; b.rods[0].kg[soma::organ]=.3*b.rods[0].mass; b.rods[0].kg[soma::soft]-=.3*b.rods[0].mass; b.mouth.at=b.rods[0].a; b.mouth.jaws=2; b.mouth.wide=.2; b.mouth.gape=.15; b.mouth.bite=1500; const double kg=b.mass; const auto o=skeleton::shaped(b,earth); std::cout<<"head "<<o.head<<" neck "<<o.neck<<" chest "<<o.chest<<" belly "<<o.belly<<'\n'; CHECK(soma::wrong(b).empty() && same(b.mass,kg) && o.parts==10 && o.neck>0 && o.neck<.8*o.chest); }

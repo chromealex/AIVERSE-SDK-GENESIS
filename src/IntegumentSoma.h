@@ -4,6 +4,7 @@
 #include "Integument.h"
 #include "Skeleton.h"
 #include "LocomotionPose.h"
+#include "SkeletonHead.h"
 
 namespace aiverse::genesis::integument {
 
@@ -75,6 +76,6 @@ struct Reader {
 } // namespace detail
 
 /// What the scene draws of a grown body, with its gait where it has legs that carry it.
-inline Form form(const soma::Body& b, const locomotion::World& w={}) { if (const auto e=soma::wrong(b);!e.empty()) throw std::invalid_argument("body: "+e); detail::Reader r(b); r.root(); r.bones(); r.organs(); r.looks(); r.moves(w); return std::move(r.f); }
+inline Form form(const soma::Body& b, const locomotion::World& w={}) { if (const auto e=soma::wrong(b);!e.empty()) throw std::invalid_argument("body: "+e); detail::Reader r(b); r.root(); r.bones(); r.organs(); skeleton::headed(r.f,b); r.looks(); r.moves(w); return std::move(r.f); }
 
 } // namespace aiverse::genesis::integument
