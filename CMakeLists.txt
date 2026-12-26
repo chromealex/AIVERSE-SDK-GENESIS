@@ -1468,6 +1468,9 @@ add_test(NAME carriage COMMAND carriage)
 add_executable(ride tests/Ride.cpp)
 target_link_libraries(ride PRIVATE Threads::Threads)
 add_test(NAME ride COMMAND ride)
+# What carries the loads of a settlement, out of its streets and what its people can make (src/CartOf.h, docs/cart.md).
+add_executable(cart tests/Cart.cpp)
+add_test(NAME cart COMMAND cart)
 add_executable(devise tests/Devise.cpp)
 add_test(NAME devise COMMAND devise)
 # Clocks, reckoning and things that mind themselves, out of physics (src/Automat.h, docs/automat.md).
