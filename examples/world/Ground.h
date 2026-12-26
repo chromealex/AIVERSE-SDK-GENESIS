@@ -964,7 +964,7 @@ void main() {
         kin[kWet]={landShader,landPipe,2};
         q=p; q.shader=sheetShader; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheetPipe=dev.createPipeline(q); kneeDesc=q; q.shader=plainShader; plainPipe=dev.createPipeline(q);
         q=p; q.shader=darkShader; darkPipe=dev.createPipeline(q);
-        q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=4; castPipe=dev.createPipeline(q);
+        q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=8; q.depthBiasSlope=4; castPipe=dev.createPipeline(q);      // constant: steps of a depth over a kilometre and more, with two the ground at the feet lay in stripes of its own shadow under a high sun
         const std::uint8_t black[4]={0,0,0,255}; gfx::TextureDesc t; t.width=t.height=1; t.data=black; blank=dev.createTexture(t);
         if (stride>1) { const auto paint=paintMud(); t={}; t.width=t.height=kMudSide; t.repeat=t.mipmaps=true; t.data=paint.data(); t.label="mud"; mud=dev.createTexture(t); }
         const auto lattice=[&](int by, gfx::BufferHandle& to, std::uint32_t& count) {
@@ -1929,14 +1929,18 @@ public:
             s.few=stride==1 && coarse>0 && n.tile.side(R)/kMesh<coarse*pixel*std::max(planet::length(n.centre-f.eye)-n.reach,0.0); out.push_back(s); up=std::max(up,planet::dot(sun,n.centre-f.eye)+n.reach);
         };
         const std::size_t seen=out.size();
+        // While the picture is of tiles in full, a fine draft beside it stands metres over the ground or under it, for only those that are shown are put right (choose(), raised):
+        // one of the finest, a pace wide, hung over a beach for good and laid a black square on the sand. The wider tile above throws the shadow till it has come in full.
+        const auto r_=rough_.find(f.body); const auto m_=apart_.find(f.body); const double most_=r_!=rough_.end() && !r_->second ? m_!=apart_.end() ? m_->second : mixing() : 0;
+        const auto aloft=[&](const Node& n) { return n.draft && n.shown!=picture && n.tile.side(R)/kGrid<=most_; };
         const auto walk=[&](auto&& self, const Key& k) -> void {
             const auto i=nodes.find(k); if (i==nodes.end() || !i->second.ready) return;
             Node& n=i->second; const bool here=n.shown==picture; if ((here && n.parts==15) || !falls(n.centre,n.reach)) return;
             n.seen=now; const double d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
             const bool open=n.opened==now || here, deeper=open || (k.level<kFinest && n.tile.side(R)/kGrid>.5 && d*shy_<split(k.level,R,pixel) && out.size()-seen<most);
-            if (!deeper) { put_(n,k,-1,false); return; }
+            if (!deeper) { if (!aloft(n)) put_(n,k,-1,false); return; }
             Key child[4]; bool there[4]; int lacks=0;
-            for (int c=0;c<4;++c) { child[c]={k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}; const auto w=nodes.find(child[c]); there[c]=(here && (n.parts>>c&1)) || (w!=nodes.end() && w->second.ready); lacks+=!there[c]; }
+            for (int c=0;c<4;++c) { child[c]={k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}; const auto w=nodes.find(child[c]); there[c]=(here && (n.parts>>c&1)) || (w!=nodes.end() && w->second.ready && (w->second.opened==now || !aloft(w->second))); lacks+=!there[c]; }
             for (int c=0;c<4;++c) if (!there[c]) {
                 constexpr int H=kMesh/2, S=kMesh+1; const auto at=[&](int i, int j) { const auto& a=n.knots[std::size_t(((c>>1)*H+j)*S+(c&1)*H+i)].at; return n.centre+Vec{a[0],a[1],a[2]}; };
                 const Vec mid=at(H/2,H/2); double wide=0; for (int j=0;j<=H;j+=H/2) for (int i=0;i<=H;i+=H/2) wide=std::max(wide,planet::length(at(i,j)-mid));
@@ -1944,8 +1948,8 @@ public:
                 auto& w=nodes[child[c]]; w.seen=now; if (w.asked<0 || now-w.asked>12) wishes.push_back({child[c],1e-2/(1+child[c].level),true,false});
             }
             // Until all four are here the tile throws its shadow whole: a rim half of which is fine has a step in its shadow.
-            if (lacks && !open) { put_(n,k,-1,false); return; }
-            for (int c=0;c<4;++c) { if (here && (n.parts>>c&1)) continue; const auto w=nodes.find(child[c]); if (w!=nodes.end() && w->second.ready) self(self,child[c]); else if (!there[c]) put_(n,k,c,true); }
+            if (lacks && !open) { if (!aloft(n)) put_(n,k,-1,false); return; }
+            for (int c=0;c<4;++c) { if (here && (n.parts>>c&1)) continue; const auto w=nodes.find(child[c]); if (w!=nodes.end() && w->second.ready && (w->second.opened==now || !aloft(w->second))) self(self,child[c]); else if (!there[c] && !aloft(n)) put_(n,k,c,true); }
         };
         for (int face=0;face<6;++face) walk(walk,{f.body,face,0,0,0});
         // More than there is room for: all of them a little coarser. The two bounds lie apart, or it would go to and fro.
