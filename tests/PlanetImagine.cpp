@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
     for (std::string line;std::getline(f,line);) {
         const auto colon=line.find("\":{"); if (colon==std::string::npos) continue; ++lines;
         const std::string id=line.substr(1,colon-1), body=line.substr(colon+2,line.rfind('}')-colon-1);
-        const bool dry=id=="trappist-1-c", lava=id=="55-cnc-e", land=id=="proxima-cen-b", ocean=id=="toi-2285-b";
+        const bool dry=id=="trappist-1-c", lava=id=="corot-7-b", land=id=="proxima-cen-b", ocean=id=="toi-2285-b";
         if (!dry && !lava && !land && !ocean) continue;
         ++seen; auto o=imagine(body,256); const auto again=imagine(body,256);
         check(!o.globe.empty(),id+" is made"); if (o.globe.empty()) continue;

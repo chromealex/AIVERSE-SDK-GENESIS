@@ -1,5 +1,6 @@
 // What AbodeMass.h promises of any heap of matter, without a renderer: a closed skin that keeps its size, thin things that stay, every stuff in its place, no more triangles than allowed.
 #include "AbodeMass.h"
+#include "Found.h"
 #include "Township.h"
 #include <chrono>
 #include <cstdio>
@@ -27,5 +28,10 @@ int main() {
       const auto q=ab::surface(m); std::map<std::pair<std::uint32_t,std::uint32_t>,int> e; for (const auto& f:q.face) if (f.of==of(K::Woven)) for (std::size_t k=0;k<3;++k) { const auto a=f.v[k], b=f.v[(k+1)%3]; ++e[{std::min(a,b),std::max(a,b)}]; } int feet=0; double high=-1e9, rim=-1e9; for (const auto& [k,n]:e) if (n==1) for (auto v:{k.first,k.second}) if (std::hypot(std::max(std::fabs(q.p[v].x),2.),std::max(std::fabs(q.p[v].y),2.))>3.2) { ++feet; const bool by=q.p[v].x>0 && std::fabs(q.p[v].y)<1.5; (by ? rim : high)=std::max(by ? rim : high,q.p[v].z); }
       std::printf("%d feet of the roof, the highest at %.2f m, by the pit %.2f\n",feet,high,rim); sure(feet>60 && high<-.05,"a roof that lies on the ground does not hang over it"); sure(rim<0 && rim>-.05,"nor into a pit beside it");
       const auto f=ab::settle(m,l,s,who); double lit=0; int many=0; for (std::size_t i=0;i<f.near.points.size();++i) { const auto& p=f.near.points[i]; if (p.z<-1.8 && p.x>3.2 && p.x<4 && std::fabs(p.y)<.8 && p.n[2]>230) { lit+=f.near.light[i][0]/255.; ++many; } } std::printf("floor of the open end of a pit sees %.2f of the sky, %d points\n",many ? lit/many : 0.,many); sure(many && lit/many>.2,"the floor of an open pit sees the sky"); }
+    // A house on a trunk: it hangs, the trees it counts on go with it, and neither a cut file nor one without trees is taken for it.
+    { ab::Found f; ms::Mass m; m.make(.2,-3,-3,0,4,4,4); ms::Raised r; r.poles.push_back({{.3f,0,3.6f},{2,0,5.7f},.05f,0,of(K::Timber),1}); ms::Leaf floor; floor.rim={{-2,-2,5.9f},{2,-2,5.9f},{2,2,5.9f},{-2,2,5.9f}}; floor.out={0,0,1}; floor.up={0,1,0}; floor.stuff=of(K::Timber); r.leaves={floor}; f.masses={m}; f.raised={r}; f.works={{3,4,0,0,50,0}}; std::vector<std::uint8_t> plain, all; f.write(plain); f.trunks={{3,4,.6,34,1e9},{20,4,.6,34,10}}; f.write(all);
+      ab::Found g; sure(g.read(plain.data(),plain.size()) && g.trunks.empty(),"a file without trees"); sure(g.read(all.data(),all.size()) && g.trunks.size()==2 && g.trunks[1].x==20 && g.trunks[1].gone==10,"the trees come back"); bool cut=false; for (std::size_t n=plain.size();n<all.size();++n) cut|=g.read(all.data(),n) && !g.trunks.empty(); sure(!cut && !g.read(all.data(),all.size()-1),"a cut list of trees is refused");
+      ab::Town t; f.into(t); const auto h=ab::hung(t,0); sure(std::fabs(h.floor-5.9)<1e-3 && std::fabs(h.grip-3.6)<1e-3,"a house in the air hangs"); t.raised[0].leaves[0].rim[0][2]=0; sure(!(ab::hung(t,0).floor>0),"one with a wall down to the ground stands");
+      genesis::world::Township a, b; a.homes=t; const auto bytes=a.packed(); sure(b.unpack(bytes.data(),bytes.size()) && b.homes.trunks.size()==2 && b.homes.trunks[0].high==34,"the trees go to the scene"); }
     std::printf("%d wrong\n",wrong); return wrong ? 1 : 0;
 }

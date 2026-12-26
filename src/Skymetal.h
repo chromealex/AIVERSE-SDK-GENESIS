@@ -181,12 +181,12 @@ inline Market market(const Case& c, const Asker& w, const std::array<double,kMet
 }
 inline Market market(const Case& c, double year, const std::array<double,kMetals>& used) {
     Asker w; w.purse=choice::purse(c.story,year,c.home.folk); const choice::Year *y=&c.story.years.front(), *next=y; for (const auto& q:c.story.years) { if (q.year<=year) y=&q; if (q.year<=year+25) next=&q; } w.sinceUp=year-choice::upYear(c.story); w.atHome=std::max(y->people-y->away,0.);
-    for (const auto& q:c.story.choices) if (!q.learnt && q.what.kind==choice::Kind::Rise && q.year<=year) w.waste=choice::detail::kLift[q.what.form].waste;
+    w.waste=c.story.waste;
     const double dt=std::max(next->year-y->year,5.); w.buildKg=std::max(next->away-y->away,0.)/dt*2e4*.5+std::max(next->awayW-y->awayW,0.)/dt*1e-3; return market(c,w,used);      // homes and sheets
 }
 /// Fields want a people that knows what a current does to a magnet; gathered heat one that has seen a bright bowl or a drop of water burn. Whoever never met that at home does not think of it.
 inline Case caseOf(const choice::Home& home, std::uint64_t seed, double rubble=1, double to=9000) {
-    Case c; c.home=home; if (c.home.sources) c.home.sources=phenomena::sources(home,seed); c.rubble=rubble;      // what remembers a life is not lent to another
+    Case c; c.home=phenomena::with(home,seed); c.rubble=rubble;      // what remembers a life is not lent to another
     const auto& g=home.ground; metals::World w; w.seed=seed; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.airPa*g.oxygenPermille/1000; w.flux=g.flux; w.fuel=std::max(g.tame ? g.fuel : 0.,g.clear*std::min(1.,g.flux)); c.lodes=metals::lode(w); choice::ores(c.home,seed);
     c.story=choice::live(c.home,-10000,to); c.met.fill(-1e30); const double up=choice::upYear(c.story); if (up>1e8) return c; using phenomena::Turn; const auto tale=phenomena::unfold(c.home,c.story,seed,up+2100);
     const auto since=[&](Turn t) { for (const auto& m:tale.met) if (m.turn==t) return m.year; return tale.last.known[std::size_t(t)] ? -1e30 : 1e30; }; const double field=since(Turn::Drive), bowl=std::min(since(Turn::Mirror),since(Turn::Drop));

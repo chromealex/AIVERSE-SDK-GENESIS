@@ -8,6 +8,7 @@
 #include "Tile.h"
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <memory>
 #include <span>
 #include <utility>
@@ -17,7 +18,7 @@ namespace genesis::planet {
 
 /// One place where ground was taken or thrown. Plain memory: it travels to every worker as it lies.
 struct Work {
-    enum Kind : std::int32_t { Pit, Heap, Court, Ditch, Found };      // Found: whatever somebody dug under what they built, told point by point
+    enum Kind : std::int32_t { Pit, Heap, Court, Ditch, Found };      // Ditch: a way for water, told by nodes (Way); Found: whatever somebody dug under what they built, told point by point
     std::int32_t kind=Pit; std::uint32_t seed=1; Vec at;
     double heading=0;                       // radians from north towards east: where the way out of a pit leads
     double along=20, across=16, deep=5;     // half of its length and width at the rim, metres down; Heap: up
@@ -30,6 +31,10 @@ struct Work {
     double level=0;                         // Found: metres over the radius that the ground round it was brought to, over the length and width; it goes over into the land within `ease` metres
     double ease=4, grid=0;                  // grid: metres of one square of dug, which lies round the middle; dug: how deep, 255: deep. Rows from right to left, each from the back to the way ahead
     static constexpr int kGrid=48; std::array<std::uint8_t,std::size_t(kGrid*kGrid)> dug{};
+    /// One point of a ditch, eight bytes of `dug`. x, y: ahead and to the left, 5 cm each; bed: over `level`, cm; water: how deep it stands, cm; form: 0..63 half the width of the bed in 4 cm, +64: the way to the next is a hollow under whole ground, +128: over it a shaft comes up here. `grid` counts them; side: how far the wall lies back for a metre up; deep: the most metres under the ground.
+    struct Way { std::int16_t x=0, y=0, bed=0; std::uint8_t water=0, form=0; }; static constexpr int kWays=128; static_assert(sizeof(Way)==8);
+    Way way_(int i) const { Way w; std::memcpy(&w,dug.data()+std::size_t(i)*8,8); return w; }
+    void way_(int i, const Way& w) { std::memcpy(dug.data()+std::size_t(i)*8,&w,8); }
 };
 
 class Delve final : public Surface {
@@ -49,7 +54,7 @@ public:
     double warmth(Vec d) const override { return ground_->warmth(d); }
     double height(Vec d, double step) const override { return cut(ground_->height(d,step),d,step); }
     void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const override { ground_->heights(d,step,h); if (!pits_.empty()) for (std::size_t i=0;i<8;++i) h[i]=cut(h[i],d[i],step); }
-    bool swept(Vec d, double r) const override { for (const auto& p:pits_) if (p.w.old<.5 && near(p,d)) { const auto [u,v]=on(p,d); if (p.w.kind==Work::Found && yard(p.w,u,v)>.5) return true; if (inside(p.w,u,v)>(p.w.kind==Work::Found ? -.6-r : p.w.kind==Work::Court ? -2 : -3)) return true; } return ground_->swept(d,r); }
+    bool swept(Vec d, double r) const override { for (const auto& p:pits_) if (p.w.old<.5 && near(p,d)) { const auto [u,v]=on(p,d); if (p.w.kind==Work::Found && yard(p.w,u,v)>.5) return true; if (p.w.kind==Work::Ditch) { const Run q=run(p,u,v); if (q.off<1e8 && !q.under && q.off-q.half-q.water*p.w.side<.5+r) return true; if (q.shaft<2.6+r) return true; continue; } if (inside(p.w,u,v)>(p.w.kind==Work::Found ? -.6-r : p.w.kind==Work::Court ? -2 : -3)) return true; } return ground_->swept(d,r); }
     void boulders(const Tile& t, double least, double most, std::vector<Boulder>& out) const override { const auto from=out.size(); ground_->boulders(t,least,most,out); if (!pits_.empty()) out.erase(std::remove_if(out.begin()+std::ptrdiff_t(from),out.end(),[&](const Boulder& b) { return swept(b.dir,b.radius); }),out.end()); }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         ground_->fill(tile,n,height,cover); const double R=radius(), step=tile.side(R)/n;
@@ -57,7 +62,7 @@ public:
         const Vec mid=tile.at(.5,.5), du=tile.at(1,.5)-tile.at(0,.5), dv=tile.at(.5,1)-tile.at(.5,0); const double uu=dot(du,du), vv=dot(dv,dv), uv=dot(du,dv), det=uu*vv-uv*uv; const bool flat=tile.side(R)<R*.01 && det>0;
         for (const auto& p:pits_) { if (length(mid-p.w.at)*R>p.reach+tile.side(R)*.9+4*step || step>=p.reach) continue; int i0=-1, i1=n+1, j0=-1, j1=n+1;
             if (flat) { const Vec to=p.w.at-mid; const double a=dot(to,du), b=dot(to,dv), x=(.5+(a*vv-b*uv)/det)*n, y=(.5+(b*uu-a*uv)/det)*n, r=p.reach*n/(R*std::sqrt(det/std::max(uu,vv)))+2; i0=std::max(i0,int(std::floor(x-r))); i1=std::min(i1,int(std::ceil(x+r))); j0=std::max(j0,int(std::floor(y-r))); j1=std::min(j1,int(std::ceil(y+r))); }
-            for (int j=j0;j<=j1;++j) for (int i=i0;i<=i1;++i) { const Vec d=tile.at(double(i)/n,double(j)/n); if (!near(p,d)) continue; const auto [u,v]=on(p,d); const auto at=std::size_t((j+1)*(n+3)+i+1); const double seen=ease(2-step/(p.reach*.5)), lift=shape(p.w,u,v,step)*seen; height[at]=evened(p.w,u,v,height[at],seen)+lift; cover[at]=open(p.w,u,v,lift,step,cover[at]); } }
+            for (int j=j0;j<=j1;++j) for (int i=i0;i<=i1;++i) { const Vec d=tile.at(double(i)/n,double(j)/n); if (!near(p,d)) continue; const auto [u,v]=on(p,d); const auto at=std::size_t((j+1)*(n+3)+i+1); if (p.w.kind==Work::Ditch) { const Run q=run(p,u,v); if (q.off<1e8) lead(p,q,d,step,height[at],cover+at); continue; } const double seen=ease(2-step/(p.reach*.5)), lift=shape(p.w,u,v,step)*seen; height[at]=evened(p.w,u,v,height[at],seen)+lift; cover[at]=open(p.w,u,v,lift,step,cover[at]); } }
     }
 
     /// Metres the ground went up at a place of the plane of a work, u ahead and v to the left; step: of the mesh.
@@ -94,13 +99,43 @@ public:
     }
 
 private:
-    struct Pit { Work w; Vec ahead, left; double reach=0; };
+    struct Pit { Work w; Vec ahead, left; double reach=0; double cell=0, far=0; std::vector<std::array<std::uint8_t,2>> by; };      // of a ditch: which of its nodes a square of the map has to ask, kMap a side of `cell` metres; far: how wide it works
+    static constexpr int kMap=40;
+    /// The nearest place of a ditch. off: metres from its middle line; half, bed, water: of it there; shaft: metres to the nearest shaft; ahead: the way it runs, in the plane.
+    struct Run { double off=1e9, half=0, bed=0, water=0, shaft=1e9, x=0, y=0; bool under=false; };
+    static Run run(const Pit& p, double u, double v) {
+        Run o; const int a=int(std::floor(u/p.cell+kMap*.5)), b=int(std::floor(v/p.cell+kMap*.5)); if (a<0 || b<0 || a>=kMap || b>=kMap) return o; const auto [from,to]=p.by[std::size_t(b*kMap+a)]; if (from>to) return o; double under=1e9; Run low;
+        for (int i=from;i<=to;++i) { const auto s=p.w.way_(i), e=p.w.way_(i+1); const double x0=s.x*.05, y0=s.y*.05, dx=e.x*.05-x0, dy=e.y*.05-y0, l=std::max(dx*dx+dy*dy,1e-9), t=std::clamp(((u-x0)*dx+(v-y0)*dy)/l,0.,1.), off=std::hypot(u-x0-dx*t,v-y0-dy*t); for (const auto& q:{s,e}) if (q.form&128) o.shaft=std::min(o.shaft,std::hypot(u-q.x*.05,v-q.y*.05));
+            Run& q=(s.form&64) ? low : o; double& best=(s.form&64) ? under : o.off; if (off<best) { best=off; const double L=std::sqrt(l); q.half=std::lerp(double(s.form&63),double(e.form&63),t)*.04; q.bed=std::lerp(double(s.bed),double(e.bed),t)*.01; q.water=std::lerp(double(s.water),double(e.water),t)*.01; q.x=dx/L; q.y=dy/L; } }
+        if (o.off>1e8 && under<1e8) { const double shaft=o.shaft; o=low; o.off=under; o.shaft=shaft; o.under=true; } return o;
+    }
+    /// The ground and what lies on it at a ditch: cut down to the bed, or banks set up where the land lies lower than the water; the soil on both sides, the water in it, and round a shaft the ring of what was hauled up.
+    double lead(const Pit& p, const Run& q, const Vec& d, double step, double& h, Cover* cover) const {
+        const auto& w=p.w; const double land=h; const auto at=[&](double u) { const Vec m=(d-w.at)*radius(); return grain(dot(m,p.ahead),dot(m,p.left),u,step,w.seed); };
+        if (q.shaft<4) { const double r=q.shaft+.12*at(.9); h+=(.55*ease((3-r)/1.6)*ease((r-.35)/.6)-2.6*ease((.95-r)/.4))*ease(2-step/.7); if (cover && r<3.4) dye(*cover,ease((3.4-r)/1.2)*.85,w.under,1); }
+        if (q.under) return h; const double level=w.level+q.bed+q.water, down=std::max(land-w.level-q.bed,0.);
+        // Knots farther apart than the ditch is wide would hit it now and then: to such a mesh it is wider and its walls lie flatter, and farther off it goes over into the land.
+        const double half=q.half+.55*step, side=std::max(w.side,1.5*step/std::max(down,.4)), edge=half+q.water*side, lip=half+down*side+.35, seen=ease(2.2-step/std::max(.5,.45*(q.half+down*w.side+.35))), r=q.off+.05*at(.7);
+        const double cut=w.level+q.bed+std::max(r-half,0.)/std::max(side,.05), bank=level+.16-std::max(r-edge-.45,0.)*.6, heap=std::min(.55,.32*std::sqrt(std::max(down*(2*q.half+down*w.side),0.)));
+        double y=std::max(land,std::min(bank,land+2.5)); y+=heap*ease(1-std::fabs(r-lip-.5)/.95)*(1+.4*at(1.6)); y=std::min(y,cut); const double wet=level-cut; h=std::lerp(land,y,seen);
+        if (!cover) return h; Cover& c=*cover; const double cover1=std::min(1.,(2*edge+.5)/std::max(step,.01)), bare=ease((lip+1.3-r)/.8)*(r<edge+.1 ? 1 : .8); if (bare>0) dye(c,bare*std::max(seen,.8*cover1),w.under,.95-.3*ease((edge+.5-r)/.5));
+        // Along the water it is green on both sides, seen from afar when the ditch is not.
+        const double green=ease((edge+3.2+.8*at(2.3)-r)/2)*(1-ease((edge+.55-r)/.4)*seen)*std::min(1.,3.2/std::max(step*.7,1.)); if (green>0) { c.grass=std::uint8_t(std::max(double(c.grass),215*green)); const double leaf[3]{w.rock[0],w.rock[1],w.rock[2]}; for (int i=0;i<3;++i) { const double was=double(c.color[i])/255; c.color[i]=std::uint8_t(std::clamp(std::lround(255*std::sqrt(std::lerp(was*was,leaf[i],.6*green))),0l,255l)); } }
+        if (q.water>.004 && seen>.5 && step<1.1*(q.half+q.water*w.side)) { const double most=std::max(.05*step,.05), share=std::clamp(.5+wet/(2*most),0.,1.); c.deep=float(std::max(wet,-2.)); if (wet>0) { h=std::max(h,level); c.lake=std::uint8_t(std::max(128.,std::ceil(share*255))); c.wet=255; c.grass=c.trees=0; c.shoal=std::uint8_t(std::clamp(254*std::exp(-wet/.5),0.,254.)+1); c.froth=0; c.clear=255;
+                const Vec east=normalize(std::fabs(d.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},d)), north=cross(d,east), along=p.ahead*q.x+p.left*q.y; c.flow[0]=std::uint8_t(std::lround(128+70*dot(along,east))); c.flow[1]=std::uint8_t(std::lround(128+70*dot(along,north))); } else c.lake=std::max(c.lake,std::uint8_t(std::min(127.,share*255))); }
+        return h;
+    }
+    static void dye(Cover& c, double much, const float* rgb, double k) { much=std::clamp(much,0.,1.); const auto fade=[&](std::uint8_t& o, double to) { o=std::uint8_t(std::clamp(std::lround(std::lerp(double(o),to,much)),0l,255l)); }; fade(c.grass,0); fade(c.trees,0); fade(c.rock,0); fade(c.sand,0); fade(c.snow,0); fade(c.soil,250); if (much>.3) c.clear=255; const bool own=c.stone[0]|c.stone[1]|c.stone[2]; for (int i=0;i<3;++i) { const double was=double(c.color[i])/255, soil=own ? double(c.stone[i])/255 : was, to=std::lerp(soil*soil,double(rgb[i]),.4)*k; c.color[i]=std::uint8_t(std::clamp(std::lround(255*std::sqrt(std::lerp(was*was,to,much))),0l,255l)); } }
+    static void map(Pit& p) {
+        const auto& w=p.w; double most=1; const int n=std::clamp(int(w.grid),0,Work::kWays); for (int i=0;i<n;++i) { const auto q=w.way_(i); most=std::max({most,std::fabs(q.x*.05),std::fabs(q.y*.05)}); } p.far=3.5+w.deep*w.side+1.2; most+=p.far; p.cell=2*most/kMap; p.reach=most*1.4143; p.by.assign(std::size_t(kMap*kMap),{255,0});
+        for (int i=0;i+1<n;++i) { const auto a=w.way_(i), b=w.way_(i+1); const auto in=[&](double v) { return std::clamp(int(std::floor(v/p.cell+kMap*.5)),0,kMap-1); }; const int u0=in(std::min(a.x,b.x)*.05-p.far), u1=in(std::max(a.x,b.x)*.05+p.far), v0=in(std::min(a.y,b.y)*.05-p.far), v1=in(std::max(a.y,b.y)*.05+p.far); for (int v=v0;v<=v1;++v) for (int u=u0;u<=u1;++u) { auto& o=p.by[std::size_t(v*kMap+u)]; if (o[0]>o[1]) o={std::uint8_t(i),std::uint8_t(i)}; else o={std::uint8_t(std::min<int>(o[0],i)),std::uint8_t(std::max<int>(o[1],i))}; } }
+    }
     std::unique_ptr<Surface> ground_; std::vector<Pit> pits_;
 
-    static Pit set(const Work& w) { Pit p; p.w=w; const Vec e=std::fabs(w.at.y)<.9999 ? normalize(cross(Vec{0,1,0},w.at)) : Vec{1,0,0}, n=cross(w.at,e); p.ahead=n*std::cos(w.heading)+e*std::sin(w.heading); p.left=cross(w.at,p.ahead); p.reach=w.kind==Work::Found ? std::hypot(w.along,w.across)+w.ease+.5 : std::max(w.along,w.across)*1.35+9; return p; }
+    static Pit set(const Work& w) { Pit p; p.w=w; const Vec e=std::fabs(w.at.y)<.9999 ? normalize(cross(Vec{0,1,0},w.at)) : Vec{1,0,0}, n=cross(w.at,e); p.ahead=n*std::cos(w.heading)+e*std::sin(w.heading); p.left=cross(w.at,p.ahead); p.reach=w.kind==Work::Found ? std::hypot(w.along,w.across)+w.ease+.5 : std::max(w.along,w.across)*1.35+9; if (w.kind==Work::Ditch) map(p); return p; }
     bool near(const Pit& p, const Vec& d) const { return length(d-p.w.at)*radius()<p.reach; }
     std::pair<double,double> on(const Pit& p, const Vec& d) const { const Vec q=(d-p.w.at)*radius(); return {dot(q,p.ahead),dot(q,p.left)}; }
-    double cut(double h, const Vec& d, double step) const { for (const auto& p:pits_) if (near(p,d)) { const auto [u,v]=on(p,d); const double seen=ease(2-step/(p.reach*.5)); h=evened(p.w,u,v,h,seen)+shape(p.w,u,v,step)*seen; } return h; }
+    double cut(double h, const Vec& d, double step) const { for (const auto& p:pits_) if (near(p,d)) { const auto [u,v]=on(p,d); if (p.w.kind==Work::Ditch) { const Run q=run(p,u,v); if (q.off<1e8) lead(p,q,d,step,h,nullptr); continue; } const double seen=ease(2-step/(p.reach*.5)); h=evened(p.w,u,v,h,seen)+shape(p.w,u,v,step)*seen; } return h; }
 
     static double ease(double t) { t=std::clamp(t,0.,1.); return t*t*(3-2*t); }
     /// 0 .. 1 over a wall with a worn lip above and crumbled soil at its foot: no edge is sharp.

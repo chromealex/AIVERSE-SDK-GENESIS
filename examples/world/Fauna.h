@@ -61,7 +61,7 @@ public:
     using Height=std::function<bool(Vec,double&)>;               // of the loaded ground over the radius
 
     /// Metres: places and models are made ready from this height down, so that a herd stands there before it can be seen.
-    static constexpr double kReady=60000, kFar=9000, kNear=1500, kGrove=3500, kFew=1400, kStray=1.9;      // kFew: how far off the small groups between the herds are kept; kStray: how far stragglers of a grove stand, in its own radii
+    static constexpr double kReady=60000, kFar=9000, kNear=1500, kGrove=3500, kFew=1400, kStray=1.9, kSoon=400;      // kSoon: how far outside the sight of a herd its models are fetched; kFew: how far off the small groups between the herds are kept; kStray: how far stragglers of a grove stand, in its own radii
     /// How far a kind is larger than a pixel of `sharp` radians.
     double sight(const Kind& k, double sharp) const { return std::clamp(.5*std::hypot(std::max(k.length,1.2),k.tall)*1.1/(.8*sharp),kNear,k.rooted() ? kGrove : kFar); }
 
@@ -89,14 +89,14 @@ public:
     /// One frame. foot: under the eye; look: the place looked at, or where the camera is going to land; sharp: radians in a pixel.
     /// The list is good until the next call.
     const std::vector<Beast>& step(Vec foot, Vec look, double altitude, double pace, const Height& height, double sharp=.0006) {
-        out_.clear(); near_.clear(); asks_.clear(); ++frame_;
+        out_.clear(); near_.clear(); asks_.clear(); ++frame_; sharp_=sharp;
         if (kinds_.empty()) return out_;
         double range=0; for (auto& k:kinds_) range=std::max(range,k.sight=sight(k,sharp));
         if (altitude<kReady) { gather(foot,look,altitude,range+kNear*.5); if (hosts_) { receive(foot,look,altitude,height); escort(foot,look,altitude,height); } }
         search();
         for (auto* h:near_) { double dt=pace;
             const Kind& k=kinds_[std::size_t(h->kind)]; if (k.wheel.as==Rolling::As::Ball && h->far>k.sight+Habits::kDrift+100) for (auto& m:h->all) if (std::hypot(m.x,m.y)>Habits::kDrift*.6) { m.x*=.1; m.y*=.1; }      // blown away and out of sight: the next one comes with the wind from the other side
-            if (h->far>std::max(k.sight,h->guests<0 ? 0 : kinds_[std::size_t(h->guests)].sight)+300 || (h->small && h->far>std::max(300.,.5*std::hypot(k.length,k.tall)/(1.5*sharp)))) continue;       // only made ready
+            if (h->far>shown(*h)) continue;       // only made ready
             h->owed+=std::min(dt,.1); if (!k.flies() && h->far>kNear && (frame_+h->turn)%6) dt=0; else dt=std::exchange(h->owed,0.0);
             if (dt>0) { if (k.flies()) soar(*h,k,dt); else if (!k.rooted()) live(*h,dt,height); }
             if (k.dark) { const double open=light && light(h->dir)<.03 ? 1 : 0; h->out=h->out<0 ? open : std::clamp(h->out+(open>.5 ? pace/8 : -pace/5),0.0,1.0); if (h->out<=0) continue; }
@@ -117,8 +117,12 @@ public:
         if (cells_.size()>8000) std::erase_if(cells_,[&](const auto& c) { return c.second.seen+600<frame_; });
         return out_;
     }
-    /// Kinds in sight, for their models to be fetched.
-    std::vector<int> present() const { std::vector<int> v; for (const auto* h:near_) for (int k:{h->kind,h->guests}) if (k>=0 && std::find(v.begin(),v.end(),k)==v.end()) v.push_back(k); return v; }
+    /// Kinds in sight or soon to be, for their models to be fetched and kept: a land of hundreds of kinds has thirty of them within ten kilometres, most
+    /// too small to be seen from there. Who stands where the camera is going to land counts as near.
+    std::vector<int> present() const {
+        std::vector<int> v; for (const auto* h:near_) if (std::min(h->far,length(h->dir-look_)*radius_)<shown(*h)+kSoon) for (int k:{h->kind,h->guests}) if (k>=0 && std::find(v.begin(),v.end(),k)==v.end()) v.push_back(k);
+        return v;
+    }
     std::vector<Near> herds() const {
         std::vector<Near> v; for (const auto* h:near_) for (int who:{h->kind,h->guests}) { if (who<0 || h->out==0 || (h->out<0 && kinds_[std::size_t(who)].dark)) continue; const Kind& k=kinds_[std::size_t(who)]; if (h->far>(k.rooted() ? k.spread*2 : 2600)) continue; double x=0, y=0, up=0, n=0; for (const auto& m:h->all) { if (m.kind!=who) continue; x+=m.x; y+=m.y; up=std::max(up,k.flies() && m.high>-1e29 ? m.high-h->base : m.lift); ++n; }
             if (n>0) { std::uint32_t id=0; double best=1e30; for (const auto& m:h->all) if (m.kind==who && modelOf(m)>=0) if (const double d=std::hypot(m.x-x/n,m.y-y/n)+(m.own.calf ? 1e6 : 0);d<best) { best=d; id=m.id; }
@@ -186,6 +190,11 @@ private:
 
     std::uint32_t dice(const planet::Tile& t, int slot) const { std::uint32_t h=faunaDice(t)^seed_*2654435761u^std::uint32_t(slot)*0x5bd1e995u; h^=h>>15; h*=0x2c1b3c6du; h^=h>>12; return h ? h : 1; }
     /// The model of one animal, -1 until it is here.
+    /// Metres from the eye within which a herd is drawn.
+    double shown(const Flock& h) const {
+        const Kind& k=kinds_[std::size_t(h.kind)]; const double far=std::max(k.sight,h.guests<0 ? 0 : kinds_[std::size_t(h.guests)].sight)+300;
+        return h.small ? std::min(far,std::max(300.,.5*std::hypot(k.length,k.tall)/(1.5*sharp_))) : far;
+    }
     int modelOf(const One& m) const { const Kind& k=kinds_[std::size_t(m.kind)]; return m.form>=0 && k.forms[std::size_t(m.form)].own ? k.forms[std::size_t(m.form)].beast : k.beast; }
     bool roostsIn(const Kind& k, const planet::Tile& t) const { return k.roosts && k.flies() && tile(planet::direction(k.roost[0],k.roost[1]),level_)==t; }
     /// The kind that lives in a cell, -1 for none. Hangs on the tile and its site only.
@@ -428,7 +437,7 @@ private:
         Habits::live(h,dt,ways,dry,light ? light(h.dir) : .5,slope);
     }
 
-    double radius_=1; Vec look_; std::uint32_t seed_=0, ids_=0x10000; int level_=2; std::uint64_t frame_=1;
+    double radius_=1, sharp_=.0006; Vec look_; std::uint32_t seed_=0, ids_=0x10000; int level_=2; std::uint64_t frame_=1;
     std::vector<Kind> kinds_; std::unordered_map<std::uint64_t,Cell> cells_; std::unordered_map<std::uint64_t,Few> few_; std::vector<Flock*> near_; std::vector<Ask> asks_; std::vector<Beast> out_; std::vector<Boulder> found_; Seek seek_; std::vector<Host> host_; Host wing_; bool hosts_=false;
 };
 

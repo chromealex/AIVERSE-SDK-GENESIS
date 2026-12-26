@@ -55,6 +55,9 @@ int main() {
     seen=500; const int there=look(4,false); check(there>200,"and lie on it once it is here",there);
     // A ground a hand off, as between two meshes, takes none away.
     seen=500.4; const int near=look(4,false); check(near>200,"stones on a ground a little coarser",near);
+    look(25,false); check(stones.hangs(0,rock.radius())<.03,"and they come up to lie on it, m",stones.hangs(0,rock.radius()));
+    seen=499.4; look(25,false); check(stones.drawn(0)>200 && stones.hangs(0,rock.radius())<.03,"or down, m",stones.hangs(0,rock.radius()));
+    seen=500.4; look(1,false); check(stones.hangs(0,rock.radius())>.5,"which is what is measured, m",stones.hangs(0,rock.radius())); look(25,false);
     look(3,true);
     // One tile alone, measured after all.
     { std::vector<Want> w; const pl::Tile none{0,0,0,0}; stones.again(0,&none); look(1,false); check(asked==0,"a tile without stones changes nothing",asked); stones.again(1,nullptr); look(1,false); check(asked==0,"nor another body",asked); }

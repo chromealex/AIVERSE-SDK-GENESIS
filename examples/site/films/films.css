@@ -30,3 +30,5 @@
 .lift-wait::before{content:'';flex:none;width:18px;height:18px;border:2px solid #ffffff40;border-top-color:#fff;border-radius:50%;animation:lift-wait 1s linear infinite}
 @keyframes lift-wait{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.lift-wait::before{animation-duration:4s}}
+/* Before the board of the lift: the places in one row under it, and no hint of the keys over it. */
+.explore.near.cabin:not(.slim) .spots.spots{bottom:92px}.explore.near.cabin:not(.slim) .spots div{flex-wrap:nowrap;justify-content:safe center;overflow:auto hidden;scrollbar-width:thin;pointer-events:auto}.explore.near.cabin:not(.slim) .spots div>button{flex:none;white-space:nowrap}.explore.near.cabin:not(.slim) .spots [data-film=out]{order:-1}.explore.near.cabin:not(.slim) .spots :is(p,.census){display:none}.explore.near.cabin:not(.slim)>.helm{visibility:hidden}

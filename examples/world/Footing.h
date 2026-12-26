@@ -1,7 +1,7 @@
 #pragma once
 // How a building sits in the ground: nobody's wall ends in a straight line on a level floor. Soil thrown out by the builders lies in a ragged bank against the wall, slides
 // from it, is trodden flat at the doors; the wall itself runs out in lumps where it was laid wet; stones and what broke off lie round it, many and small close by, few and
-// large farther off. For any building on any ground (moon bases: MoonBase.h; houses: Abodes.h). Out of the form alone, in its own axes, so one mesh serves all that share
+// large farther off. For any building on any ground (houses: Abodes.h). Out of the form alone, in its own axes, so one mesh serves all that share
 // the form: the bank goes down `dip` below its floor and the ground cuts it where it will. Metres, x and y along the ground, z up from the floor. No renderer.
 //
 //   auto feet=footing::contours(points,triangles,at,.12);       // the section of a mesh just over the ground: any number of closed walls, posts, roots
@@ -25,8 +25,8 @@ inline P cross(P a, P b) { return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b
 inline double dot(P a, P b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
 inline P unit(P a) { const double l=std::sqrt(dot(a,a)); return l>1e-12 ? a*(1/l) : P{0,0,1}; }
 
-/// The foot of a wall: places along it and the way out of each. closed: it comes back to its beginning. size: half the width of what stands on it.
-struct Edge { std::vector<P> at, out; bool closed=true; double size=1; };
+/// The foot of a wall: places along it and the way out of each. closed: it comes back to its beginning. size: half the width of what stands on it. bare: places on it where no wall stands, the mouth of a porch or between two wings: soil has nothing to lean on there.
+struct Edge { std::vector<P> at, out, bare; bool closed=true; double size=1; };
 /// Where feet go in and out: no bank there, trodden ground.
 struct Gate { double x=0, y=0, wide=2; };
 struct Ask {
@@ -60,7 +60,9 @@ template<class At> std::vector<Edge> contours(const std::vector<std::uint32_t>& 
         P lo{1e9,1e9,0}, hi{-1e9,-1e9,0}; for (auto i:g) for (const P& p:{cuts[i].a,cuts[i].b}) { lo.x=std::min(lo.x,p.x); lo.y=std::min(lo.y,p.y); hi.x=std::max(hi.x,p.x); hi.y=std::max(hi.y,p.y); } const P mid{(lo.x+hi.x)*.5,(lo.y+hi.y)*.5,0}; const double size=std::min(hi.x-lo.x,hi.y-lo.y)*.5; if (size*2<least) continue;
         const int n=std::clamp(int(std::max(hi.x-lo.x,hi.y-lo.y)*3.2/.25),12,320); std::vector<double> r(std::size_t(n),0.); for (auto i:g) { P a=cuts[i].a-mid, b=cuts[i].b-mid; a.z=b.z=0; const double t0=std::atan2(a.y,a.x); double turn=std::atan2(b.y,b.x)-t0; turn-=2*M_PI*std::round(turn/(2*M_PI)); const double k0=t0/(2*M_PI)*n, k1=(t0+turn)/(2*M_PI)*n; const int from=int(std::ceil(std::min(k0,k1)-1e-6)), to=int(std::floor(std::max(k0,k1)+1e-6)); for (int k=from;k<=to;++k) { const double q=2*M_PI*k/n, cx=std::cos(q), sy=std::sin(q); const P d=b-a; const double w=cx*d.y-sy*d.x, l=std::fabs(w)>1e-9 ? (a.x*d.y-a.y*d.x)/w : std::max(std::hypot(a.x,a.y),std::hypot(b.x,b.y)); auto& e=r[std::size_t(((k%n)+n)%n)]; e=std::max(e,std::min(l,std::max(std::hypot(a.x,a.y),std::hypot(b.x,b.y)))); } }
         if (std::count(r.begin(),r.end(),0.)>n/3) continue; for (int k=0;k<n;++k) if (r[std::size_t(k)]<=0) { int a=1, b=1; while (r[std::size_t((k-a+n)%n)]<=0) ++a; while (r[std::size_t((k+b)%n)]<=0) ++b; r[std::size_t(k)]=(r[std::size_t((k-a+n)%n)]*b+r[std::size_t((k+b)%n)]*a)/(a+b); }
-        Edge e; e.size=size; for (int k=0;k<n;++k) { const double q=2*M_PI*k/n; e.at.push_back(mid+P{std::cos(q)*r[std::size_t(k)],std::sin(q)*r[std::size_t(k)],0}); } for (int k=0;k<n;++k) { const P d=e.at[std::size_t((k+1)%n)]-e.at[std::size_t((k+n-1)%n)]; e.out.push_back(unit({d.y,-d.x,0})); } o.push_back(std::move(e)); }
+        Edge e; e.size=size; for (int k=0;k<n;++k) { const double q=2*M_PI*k/n; e.at.push_back(mid+P{std::cos(q)*r[std::size_t(k)],std::sin(q)*r[std::size_t(k)],0}); } for (int k=0;k<n;++k) { const P d=e.at[std::size_t((k+1)%n)]-e.at[std::size_t((k+n-1)%n)]; e.out.push_back(unit({d.y,-d.x,0})); }
+        const auto stands=[&](P p) { for (auto i:g) { const P a=cuts[i].a, d=cuts[i].b-a; const double l=d.x*d.x+d.y*d.y, t=l>1e-12 ? std::clamp(((p.x-a.x)*d.x+(p.y-a.y)*d.y)/l,0.,1.) : 0; if (std::hypot(a.x+d.x*t-p.x,a.y+d.y*t-p.y)<.25) return true; } return false; };
+        for (int k=0;k<n;++k) { const P a=e.at[std::size_t(k)], d=e.at[std::size_t((k+1)%n)]-a; const int parts=std::max(1,int(std::ceil(std::hypot(d.x,d.y)/.3))); for (int i=0;i<parts;++i) if (const P p=a+d*(double(i)/parts);!stands(p)) e.bare.push_back(p); } o.push_back(std::move(e)); }
     return o;
 }
 /// Both sides of something long that lies on the ground, `half` wide each way.
@@ -71,7 +73,7 @@ inline std::vector<Edge> along(const std::vector<P>& line, double half) {
 /// How high the soil lies against the wall there, how far it reaches: more in one place than in another, next to nothing at a gate. trod: at a gate.
 struct Bank { double high, wide, trod; };
 inline Bank bank(const Ask& a, const Edge& e, P p) {
-    const double small=std::clamp(std::sqrt(e.size/2.6),.16,1.); double trod=0; for (const auto& g:a.gates) trod=std::max(trod,1-ease(g.wide*.55,g.wide*1.15,std::hypot(p.x-g.x,p.y-g.y)));
+    const double small=std::clamp(std::sqrt(e.size/2.6),.16,1.); double trod=0; for (const auto& g:a.gates) trod=std::max(trod,1-ease(g.wide*.55,g.wide*1.15,std::hypot(p.x-g.x,p.y-g.y))); for (const auto& q:e.bare) trod=std::max(trod,1-ease(.35,.85,std::hypot(p.x-q.x,p.y-q.y)));
     const double slow=wave(p.x*.31,p.y*.31,a.seed), mid=wave(p.x*.9+9,p.y*.9,a.seed+5), fine=wave(p.x*2.7,p.y*2.7+3,a.seed+9); return {a.high*small*(.22+1.35*slow*slow+.55*mid*slow+.16*fine)*(1-.93*trod),a.wide*small*(.42+.85*slow+.40*mid)*(1+.25*trod),trod};
 }
 /// Share of its height the soil has at t: a steep heap at the wall, then an apron that runs out into the ground. From .8 on there is nothing left to throw a shadow.
@@ -102,7 +104,7 @@ inline Skirt skirt(const Ask& a) {
     // Lumps of the wall that ran out while it was wet, and what broke off it later.
     std::uint32_t id=100; const auto room=[&](int more) { return int((s.index.size()+thin.size())/3)+more<=a.most; };
     for (const auto& w:walks) { const Edge& e=*w.e; const double small=std::clamp(std::sqrt(e.size/2.6),.16,1.); const auto free_=[&](P p, double r) { for (const auto& g:a.gates) if (std::hypot(p.x-g.x,p.y-g.y)<g.wide*.62+r) return false; return true; };
-        if (e.size>.7) for (int i=0, n=int(w.length*.42*a.slumps);i<n;++i,++id) { const Spot q=spot(e,w.length,(i+dice(a.seed,id*7))/n); const double r=(.45+.95*dice(a.seed,id*7+1))*small; if (!free_(q.at,r) || !room(200)) continue; const P side{-q.out.y,q.out.x,0}; const double up=r*(.55+.5*dice(a.seed,id*7+2)), deep=r*(.40+.3*dice(a.seed,id*7+3)); const auto from=std::uint32_t(s.points.size()); constexpr int nu=12, nv=7;
+        if (e.size>.7) for (int i=0, n=int(w.length*.42*a.slumps);i<n;++i,++id) { const Spot q=spot(e,w.length,(i+dice(a.seed,id*7))/n); const double r=(.45+.95*dice(a.seed,id*7+1))*small; if (!free_(q.at,r) || !room(200) || bank(a,e,q.at).trod>.3) continue; const P side{-q.out.y,q.out.x,0}; const double up=r*(.55+.5*dice(a.seed,id*7+2)), deep=r*(.40+.3*dice(a.seed,id*7+3)); const auto from=std::uint32_t(s.points.size()); constexpr int nu=12, nv=7;
             const auto at=[&](double u, double v) { const double b=M_PI*(u-.5)*1.08, c=std::pow(1-v,.7), k=1+.30*(wave(u*4+id,v*3,a.seed+31)-.5); return q.at+side*(std::sin(b)*r*c*k)+q.out*(std::cos(b)*deep*c*k-.16*small-.22*up*v)+P{0,0,-.25+(up+.25)*v*(1+.2*(k-1))}; };
             for (int j=0;j<=nv;++j) for (int k=0;k<=nu;++k) { const double u=double(k)/nu, v=double(j)/nv; const P p=at(u,v), x=at(std::min(u+.03,1.),std::min(v,.95))-at(std::max(u-.03,0.),std::min(v,.95)), y=at(u,std::min(v+.04,1.))-at(u,std::max(v-.04,0.)); s.points.push_back({p,unit(cross(x,y)),(u-.5)*r*3,p.z,.45+.55*ease(0,.7,v),0,kWall}); } for (int j=0;j<nv;++j) for (int k=0;k<nu;++k) { const auto f=from+std::uint32_t(j*(nu+1)+k), g=f+nu+1; s.index.insert(s.index.end(),{f,f+1,g+1,f,g+1,g}); } }
         for (int i=0, n=int(w.length*(4.6*a.stones)*std::max(small,.4));i<n;++i,++id) { const double q=dice(a.seed,id*7), far=dice(a.seed,id*7+1), kind=dice(a.seed,id*7+2); const Spot p=spot(e,w.length,dice(a.seed,id*7+3)); const Bank b=bank(a,e,p.at); const double size=std::min(.035/std::pow(q+.004,.62),.42)*(.55+.45*small), away=b.wide*(.10+.95*far*far+.25*far)+size; const P o=p.at+p.out*away; if (!free_(o,size)) continue; const bool fine=size>.15; if (!room(fine ? 80 : 20)) break;

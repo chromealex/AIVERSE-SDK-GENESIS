@@ -36,13 +36,16 @@ ROOT = HERE.parent
 LIVE = "live"                                      # fresh orbits, written every day by .github/workflows/sky.yml
 MOON, OLD = "moon", "genesis"                      # the lunar demo's folder; where the site lived until Dec 22 2026
 SHELF = "cities"                                   # the branch with what does not fit into the site: cities, heights, heavy models
+DOMAIN = "CNAME"                                   # GitHub Pages keeps the address of the site in this file: a publication that drops it takes the domain away
 AHEAD = re.compile(r"\(\?<[=!]|\bstatic\s*\{")
 PAST = "bygone"                                    # world/bygone/ of the viewer: animals of the Earth's past, asked for in their own age
 ROOM = 950                                         # MB: GitHub Pages takes a gigabyte, and a day of work adds tens of megabytes
 MOVED = """<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>GENESIS</title><meta http-equiv="refresh" content="1;url={to}">
 <script>location.replace("{to}"+location.search+location.hash)</script><a href="{to}">Сайт GENESIS переехал</a></html>
 """
-URL = "https://chromealex.github.io/AIVERSE-SDK-GENESIS/"
+URL = "https://nemi.space/"
+HOME = "https://github.com/chromealex/nemi.space"      # the repository GitHub Pages serves the site from, branch gh-pages; the code, the shelf and the fresh orbits stay in this one
+OLD_URL = "https://chromealex.github.io/AIVERSE-SDK-GENESIS/"      # the address until December 2026: it hands over what browsers keep (site/carry/)
 LEAD = "kepler-452b"
 NAMES = {"Earth": "Земля", "Mars": "Марс", "Venus": "Венера", "Planet of an F star": "Планета звезды класса F",
          "Super-Earth of a K star": "Суперземля звезды класса K",
@@ -367,6 +370,7 @@ def build(a):
     shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
     shutil.copytree(HERE / "site/fonts", a.out / "fonts")   # AIVERSE Display with its licence: the words before the film (explore.js)
     shutil.copytree(HERE / "site/universe-voice", a.out / "universe-voice")   # the teller of the history of the Universe (docs/cosmos.md)
+    if (HERE / "site/universe-reel").is_dir(): shutil.copytree(HERE / "site/universe-reel", a.out / "universe-reel")     # the dinosaurs of that film as a video, for ?dive=0 (tools/site/reel.js)
     shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
     craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models
     if (craft / "craft.js").exists():
@@ -398,6 +402,7 @@ def build(a):
     shutil.copytree(HERE / "site" / "stories", a.out / "stories")   # the articles, one file a language
     if (HERE / "site" / "film").exists():
         shutil.copytree(HERE / "site" / "film", a.out / "film")     # what is seen from the places of the atlas (tools/site/film.js)
+    (a.out / "carry.html").write_text(carry("carry.html"), encoding="utf-8")      # takes the journal and the systems of a visitor from the old address
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
@@ -598,6 +603,38 @@ def stamp(out, engine):
 TRIAL = "site-check"
 
 
+def carry(name):
+    """A page of site/carry/ with the two addresses written into it."""
+    text = (HERE / "site" / "carry" / name).read_text(encoding="utf-8")
+    for key, value in {"NEW": URL, "OLD": OLD_URL, "BASE": "/" + OLD_URL.split("/", 3)[3]}.items():
+        text = text.replace("{{" + key + "}}", value)
+    return text
+
+
+def leave(a):
+    """The old address after the move: one page that hands over what the browser keeps and opens the same place at the new address. Also there: the fresh orbits,
+    which sky.yml and lunar-ephemeris.yml write and the scripts read from this branch by its raw address."""
+    def git(*args, cwd=ROOT):
+        return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+    git("fetch", "--depth", "1", "origin", "gh-pages")
+    now, tree = git("rev-parse", "FETCH_HEAD"), Path(tempfile.mkdtemp(prefix="genesis-old-"))      # FETCH_HEAD is not known in another worktree
+    git("worktree", "add", "--no-checkout", "--detach", str(tree), now)
+    try:
+        git("read-tree", "--empty", cwd=tree)
+        git("checkout", now, "--", ".nojekyll", LIVE, f"{MOON}/lro.json", f"{MOON}/vsm/lro.json", cwd=tree)
+        for name in ("index.html", "404.html"):
+            (tree / name).write_text(carry("moved.html"), encoding="utf-8")
+        git("add", "-A", "-f", ".", cwd=tree)
+        git("commit", "-m", f"The site has moved to {URL}" + (f"\n\n{a.trailer}" if a.trailer else ""), cwd=tree)
+        if a.trial:
+            print("not pushed:", git("rev-parse", "HEAD", cwd=tree), *git("ls-tree", "-r", "--name-only", "HEAD", cwd=tree).splitlines(), sep="\n")
+        else:
+            git("push", "origin", "HEAD:gh-pages", cwd=tree)
+            print(f"{OLD_URL} leads to {URL}")
+    finally:
+        git("worktree", "remove", "--force", str(tree))
+
+
 def publish(a):
     def git(*args, cwd=ROOT):
         return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
@@ -612,17 +649,17 @@ def publish(a):
         raise SystemExit("not published, these scripts are broken: " + ", ".join(broken))
     source = git("rev-parse", "--short", "HEAD")
     tree = Path(tempfile.mkdtemp(prefix="genesis-pages-"))
-    git("fetch", "--depth", "1", "origin", "gh-pages")
+    git("fetch", "--depth", "1", HOME, "gh-pages")
     git("worktree", "add", "--detach", str(tree), "FETCH_HEAD")
     try:
         moving = not (tree / MOON).exists()
         if moving:                                 # once: the lunar demo used to live at the root of the address
             (tree / MOON).mkdir()
             for f in list(tree.iterdir()):
-                if f.name not in (".git", ".nojekyll", MOON, OLD):
+                if f.name not in (".git", ".nojekyll", DOMAIN, MOON, OLD):
                     f.rename(tree / MOON / f.name)
         for f in list(tree.iterdir()):
-            if f.name not in (".git", ".nojekyll", MOON, LIVE):
+            if f.name not in (".git", ".nojekyll", DOMAIN, MOON, LIVE):
                 shutil.rmtree(f) if f.is_dir() else f.unlink()
         shutil.copytree(a.out, tree, dirs_exist_ok=True)
         for page in ("", "atlas/", "toi-715b/"):   # links given out before the move
@@ -644,7 +681,7 @@ def publish(a):
             raise SystemExit("the commit would touch files of " + MOON)
         git("commit", "-m", f"Publish the GENESIS site from {source}" + (f"\n\n{a.trailer}" if a.trailer else ""), cwd=tree)
         # A trial is the same commit on a branch nobody serves: Windows opens it first (windows-start.yml), then it goes to gh-pages as it is.
-        git("push", "origin", *(["--force", f"HEAD:refs/heads/{TRIAL}"] if a.trial else ["HEAD:gh-pages"]), cwd=tree)
+        git("push", *(["origin", "--force", f"HEAD:refs/heads/{TRIAL}"] if a.trial else [HOME, "HEAD:gh-pages"]), cwd=tree)
         print(f"{len(names)} files changed, {git('rev-parse', '--short', 'HEAD', cwd=tree)}: {URL}")
     finally:
         git("worktree", "remove", "--force", str(tree))
@@ -667,12 +704,16 @@ def main():
     ap.add_argument("--room", type=int, default=ROOM, help="publish nothing larger than this, MB")
     ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
     ap.add_argument("--model", type=Path, help="folder written by examples/site/forge/build.sh: GENESIS for the tab «Собрать свою систему»; without it the site has no such tab")
-    ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
+    ap.add_argument("--publish", action="store_true", help=f"push the built site to gh-pages of {HOME}")
+    ap.add_argument("--leave", action="store_true", help=f"put the page of site/carry/ at {OLD_URL}, once {URL} works; with --trial nothing is pushed")
     ap.add_argument("--trial", action="store_true", help=f"with --publish: put the commit on the branch {TRIAL} instead, to be opened on Windows before it is served")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()
     if a.push_models:
         push_models(a)
+        return
+    if a.leave:
+        leave(a)
         return
     if a.atlas:
         if not a.stage or not a.world:

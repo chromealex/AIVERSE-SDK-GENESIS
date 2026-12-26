@@ -54,6 +54,11 @@ def tidal(id, name, au, mass, radius, day, tilt, colour, bright, **air):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air, "tides": {"day": day, "tilt": tilt, "bright": bright}}
 
 
+def kindly(id, name, au, mass, radius, day, tilt, seed, colour, bright, **air):
+    """A world like ours: its meadows and woods stay as the model makes them. seed: of the land, chosen among those whose people come from it as on Earth (src/Nation.h, Craft::Built)."""
+    return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air, "kept": {"day": day, "tilt": tilt, "seed": seed, "bright": bright}}
+
+
 def rock(id, name, au, mass, radius, colour, **air):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air}
 
@@ -93,6 +98,10 @@ SYSTEMS = [
     (star("life-vihor-star", "Vihor's star", 5600, .96, .93, .85, 5, 309, -18, 770), [
         alive("life-vihor", "Vihor", .92, .5, .82, 19, 31, (.200, .055, .030), (.216, .102, .051), (.372, .222, .114), "#c58a58", .24, pressurePa=80000, oxygenPpm=200000, carbonDioxidePpm=400, oceanPermille=80),
         rock("life-vihor-c", "Vihor c", 1.5, .06, .41, "#9d8a7e"), gas("life-vihor-d", "Vihor d", 3.4, 210, 12.1, "#e0b98e"), gas("life-vihor-e", "Vihor e", 8.9, 19, 4.4, "#7fa3cf")]),
+    (star("life-verna-star", "Verna's star", 5720, .98, .97, .945, 4.7, 143, 41, 410), [
+        rock("life-verna-b", "Verna b", .44, .4, .75, "#a58f7a"),
+        kindly("life-verna", "Verna", 1.0, .80, .94, 22, 19, 1574, "#5f86a8", .30, pressurePa=102000, oxygenPpm=214000, carbonDioxidePpm=420, oceanPermille=640),
+        rock("life-verna-d", "Verna d", 1.7, .15, .55, "#b07a58"), gas("life-verna-e", "Verna e", 4.6, 260, 11.6, "#d6c3a0"), gas("life-verna-f", "Verna f", 9.8, 40, 6.2, "#b9c4c6")]),
     (star("life-quartz-star", "Quartz's star", 6900, 1.4, 1.48, 4.5, 2.6, 77, 5, 1180), [
         gas("life-quartz-b", "Quartz b", .06, 300, 14.2, "#caa08a"),
         alive("life-quartz", "Quartz", 2.1, .7, .9, 22, 8, (.250, .075, .035), (.300, .270, .252), (.444, .420, .384), "#d8c4b4", .26, oxygenPpm=350000, magneticPermille=100, pressurePa=90000, carbonDioxidePpm=500, oceanPermille=480),
@@ -168,8 +177,6 @@ def melt(n, world):
 # JavaScript keeps 53 bits of a number, so the page would build another planet than the checks. Of these planets the towns were looked at: Vihor keeps its seed as text, the
 # other two carry the number that the page makes of it.
 PAGE_SEED = {"life-vihor": {"seed": "11341461096369591362"}, "life-aera": {"seed": 1753362629165262000}, "life-lethe": {"seed": 4450912626212366000}}
-# Where a people has settled a moon of its own planet by today (src/Lunar.h, docs/moon-bases.md). world_moonbase examples/site/alien/systems.json --tell life-vihor works a record out from its history.
-BASES = {"life-vihor-m1": {"lat": 81.01359, "lon": -26.9613, "lit": 0.542, "iceFar": 5200, "iceWay": 1.634, "landed": 0.273, "night": 1116144, "cargo": 1300, "more": 92.61, "seed": 68169, "year": 35, "manner": 0, "people": 1171401802, "gravity": 0.9973, "farKm": 293700, "icy": 0, "wearer": "0 5 1.45 0.258 0.264 0.923 0.0296 0.331 0.19 0.0562 0 677 0 0 919 -9 0 1133 -20 0 1244 10 0 1322 44 72 638 -3 75 374 58 69 141 -73 75 27 26 133 1066 -15 180 829 -34 200 625 11 202 569 17 52 1392 31 0 638 -67 0 553 -145 0 416 -223 0 299 -315 0 260 -445"}, "life-lethe-m1": {"lat": -83.13283, "lon": 7.13115, "lit": 0.542, "iceFar": 1129, "iceWay": 2.4, "landed": 0.52, "night": 813330, "cargo": 10999, "more": 82.84, "seed": 62387, "year": 158, "manner": 2, "people": 3781068133, "gravity": 0.3207, "farKm": 147500, "icy": 0, "wearer": "2 4 2.76 0.413 0.173 0.724 0.0588 0.193 0.228 0.287 0 1518 0 0 1854 -17 0 2153 -39 0 2432 29 0 2556 83 105 1464 -6 111 859 110 100 465 -138 111 47 50 193 2060 -28 286 1595 -65 326 1198 23 329 1088 34 83 2680 91 0 1507 -138 0 1507 -138 0 1507 -138 0 1507 -138 0 1507 -138"}}
 # How far the trees stay off the middle of a grove, metres: most of its radius in fauna.json, so that its ragged edge meets the wood.
 GLADES = {"life-aera": 150, "life-nox": 120, "life-grava": 95, "life-lethe": 190, "life-vihor": 135, "life-quartz": 120}
 
@@ -215,7 +222,15 @@ def main():
                     n["dayHours"], n["make"]["env"][11], o["bright"] = q["day"], q["day"], q["bright"]
                     o["animals"] = True      # the scene makes animals only for those in fauna.json and those that ask (world.js, settled())
                 else:
-                    grown, n["plants"] = n["plants"]["canopy"], {"canopy": None, "ground": None, "aquatic": None}
+                    model, n["plants"] = n["plants"], {"canopy": None, "ground": None, "aquatic": None}
+                    grown = model["canopy"]
+                if d := q.get("kept"):
+                    n["plants"] = model
+                    if n["climate"] != "temperate" or n["sea"] != "water" or n["stage"] != "animals" or not n["plants"]["canopy"]:
+                        raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}, {n['stage']}: not a world like ours")
+                    n.update(dayHours=d["day"], tiltDeg=d["tilt"], locked=False, seed=d["seed"])
+                    n["make"]["env"][10:12] = d["tilt"] * 10, d["day"]
+                    o["bright"], o["animals"] = d["bright"], True
                 if q.get("scorched"):
                     orthros.settle(n, o)
                 if d := q.get("dunes"):
@@ -264,14 +279,11 @@ def main():
             hosts.append({"id": q["id"], "seed": q["id"] + THROW.get(q["id"], ""), "light": light, "star": {"starTemperatureK": s["kelvin"], "starMassSun": s["massSun"], "ageGyr": s["age"], "starLuminositySun": round(light, 6)},
                           "planet": {"m": q["mass"], "r": q["radius"], "a": q["au"], "e": 0, "day": day, "locked": o["gas"]["locked"] if "gas" in o else numbers[q["id"]]["locked"]}})
         out.append(row)
-    found = moons.grow(tool, hosts)
+    found = moons.grow(tool, sorted(hosts, key=lambda h: h["id"].startswith("life-verna")))      # named last: no two moons share a name, and the older ones keep theirs
     for r in out:
         for q in r["planets"]:
             if found.get(q["id"]):
                 q["moons"] = found[q["id"]]
-                for m in q["moons"]:
-                    if m["id"] in BASES:
-                        m["moonbase"] = BASES[m["id"]]
     for s, planets in SYSTEMS:
         for q in planets:
             if m := q.get("living"):
