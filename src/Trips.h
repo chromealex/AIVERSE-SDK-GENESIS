@@ -8,6 +8,7 @@
 //
 // No renderer, no files, no chance. Numbers marked GIVEN stand in docs/given.md.
 #include "Purpose.h"
+#include "TripKinds.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -18,11 +19,6 @@
 #include <vector>
 
 namespace aiverse::genesis::trips {
-inline constexpr int kHours=24;      // parts of a day of the planet, however long it is; 12: the star stands highest
-using Hours=std::array<double,kHours>;
-enum class What : std::uint8_t { Water, Fuel, Field, Work, Fetch, Meet, Kin, Haul, Leave }; inline constexpr int kWhats=9;      // Work: they stay and do it; Fetch: they come for what is kept or made there; Haul: carriers from beyond the edge to the stores; Leave: what nobody wants, out of the town
-enum class Go : std::uint8_t { Foot, Ride, Wing, Cart };      // Cart: a thing that carries, with whoever minds it
-
 // GIVEN(trip-drink): a millilitre of water for each kilocalorie burnt, as our own bodies turn over, half as much again where it is hot.
 // GIVEN(trip-wash): who has water at the door uses forty litres a day more, for 65 kg of body and as its surface; of that a half is left once a litre costs six seconds of carrying (villages with taps, wells and far springs: 50, 20 and 10 litres, White, Bradley and White 1972, Cairncross and Feachem, from memory).
 // GIVEN(trip-pipe): a metre of the net, with its tanks and taps, is forty kilograms of whatever holds water and a cubic metre and a half of digging, it lasts forty years, and a line serves houses for twenty metres on either side; it stays full only where a force that never tires does the pumping, so nobody has it before they have engines.
@@ -31,7 +27,8 @@ enum class Go : std::uint8_t { Foot, Ride, Wing, Cart };      // Cart: a thing t
 // GIVEN(trip-choice): one goes to a farther place as readily as to the next while it is no more than five minutes farther: they differ in what they have.
 // GIVEN(trip-leaves): of all food and fuel a third has to leave the town again as dung, ash and rubbish.
 // GIVEN(trip-build): a tenth of a ton is built with for a head in a year, times the root of what a hand does (as in Errand.h).
-struct Guess { double drink=.239, wash=40, waste=6, pipeKg=40, trench=1.5, pipeYears=40, apart=40, pot=1/7., fuelMJ=16, kin=60, kinH=1.5, choiceS=300, leaves=1/3., build=.1; };
+// GIVEN(trip-lark): the hours of waking of a people stray by a twenty-fourth of their day from one to another, one deviation (the middle of sleep of humans on days of work, Roenneberg 2007, from memory).
+struct Guess { double drink=.239, wash=40, waste=6, pipeKg=40, trench=1.5, pipeYears=40, apart=40, pot=1/7., fuelMJ=16, kin=60, kinH=1.5, choiceS=300, leaves=1/3., build=.1, lark=1; };
 inline constexpr Guess kGuess{};
 
 /// The day where they live. awake: share of them that does not sleep; warmC; light: 0..1 of what their eyes need.
@@ -67,7 +64,9 @@ inline Hours working(const Sky& s, double hours) {
     while (left>1e-9) { int best=-1; for (int h=0;h<kHours;++h) if (!on[std::size_t(h)] && up(h)>.05 && (best<0 || cost(h)<cost(best)-1e-12)) best=h; if (best<0) break; on[std::size_t(best)]=true; const double much=std::min(1.,left/std::max(up(best),.05)); w[std::size_t(best)]=much*up(best); left-=w[std::size_t(best)]; }
     return w; }
 /// When they set out to stay for `stays` hours, and when they come home: where work begins and where it breaks off.
-inline void shift(const Hours& w, Hours& leave, Hours& home) { leave.fill(0); home.fill(0); for (int h=0;h<kHours;++h) { const double a=w[std::size_t((h+23)%24)], b=w[std::size_t(h)]; (b>a ? leave : home)[std::size_t(b>a ? (h+23)%24 : h)]+=std::fabs(b-a); } even(leave); even(home); }
+/// One is up early and another late: the ways of all around the hour that suits most of them.
+inline void apart(Hours& a) { Hours o{}; double k[7], all=0; for (int i=0;i<7;++i) all+=k[i]=dmath::exp(-(i-3)*(i-3)/(2*kGuess.lark*kGuess.lark)); for (int h=0;h<kHours;++h) for (int i=0;i<7;++i) o[std::size_t((h+i-3+kHours)%kHours)]+=a[std::size_t(h)]*k[i]/all; a=o; }
+inline void shift(const Hours& w, Hours& leave, Hours& home) { leave.fill(0); home.fill(0); for (int h=0;h<kHours;++h) { const double a=w[std::size_t((h+23)%24)], b=w[std::size_t(h)]; (b>a ? leave : home)[std::size_t(b>a ? (h+23)%24 : h)]+=std::fabs(b-a); } even(leave); even(home); apart(leave); apart(home); }
 /// What can be done at any hour is done in the pleasant ones, and mostly by whoever is not at work.
 inline void whenever(const Sky& s, const Hours& w, double stays, Hours& leave, Hours& home) {
     for (int h=0;h<kHours;++h) { const auto i=std::size_t(h); leave[i]=s.awake[i]*(1-.65*w[i])*dmath::exp(-2*hard(s,h)); } even(leave); home.fill(0); for (int h=0;h<kHours;++h) { const double at=h+stays; const int a=int(at); const double f=at-a; home[std::size_t(a%kHours)]+=leave[std::size_t(h)]*(1-f); home[std::size_t((a+1)%kHours)]+=leave[std::size_t(h)]*f; } }

@@ -49,7 +49,7 @@ template<class R> inline void rise(Mesh& m, V at, const R& line, int sides, cons
 }
 inline auto ellipse(double a, double b) { return [=](double t) { return std::array<double,2>{a*std::cos(2*kPi*t),b*std::sin(2*kPi*t)}; }; }
 
-/// GIVEN(ride-hour): the city is seen in the middle of its waking day, when six tenths of what flies in the thickest hour are in the air.
+/// GIVEN(ride-hour): as many craft are made as fly in a good hour of the day, six tenths of what flies in the thickest one. How many of them are in the air at an hour: Township::goes, by what the people have to do (docs/trips.md).
 inline constexpr double kNow=.6;
 inline constexpr int kBusy=3;      // how full a lane is: a third, as much as the middling one, twice as much
 /// Steps of pace the shader knows, so that every craft comes round to where it was after an hour, when its clock does.

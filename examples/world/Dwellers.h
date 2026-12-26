@@ -148,6 +148,12 @@ public:
             if (look.tame>=0) for (int k=0;haul->beast(w,at,k);++k) { b.id=kFirst+0x0c000000u+((w.id*8u+4u+std::uint32_t(k))&0x03ffffffu); b.kind=look.tame; b.size=float(haul->cart().known ? 1 : w.size/body_); put(b,at.x,at.z,w.turn,w.walked+.21*k); out.push_back(b); } }
         return out;
     }
+    /// Somebody of the streets (Walks.h) as Herd.h draws them: of this people, but nobody told one by one.
+    template<class Stride> bool passer(const walks::Crowd::One& q, Vec up, Vec x, Vec z, double radius, const Look& look, const Stride& stride, Beast& b) const {
+        const std::uint32_t id=q.id+0x51000000u; const auto own=key(id); b.id=kFirst+0x04000000u+(q.id&0x03ffffffu); b.kind=q.child ? look.child : look.castes ? caste(look,own) : q.old ? look.elder : look.grown[q.id&1]; if (b.kind<0) b.kind=look.grown[0]; if (b.kind<0) return false; const double years=q.child ? kin_.grownYears*(.35+.5*dice(id,1)) : std::max(kin_.grownYears,q.age*kin_.lifeYears);
+        b.self=selves::self(kin_,{own,own+1,town_.id,.5,1},years,q.child ? selves::kChild : 1); b.size=float(q.child && look.child>=0 && b.kind==look.child ? b.self.size/selves::kChild : b.self.size); const auto coat=clothes(id*31u,id); for (int i=0;i<3;++i) b.tint[i]=float(coat[std::size_t(i)]); b.need={true,float(sky_.warm),float(sky_.rain),.4f,float(q.age),float(.6+.8*dice(id,2)),q.child,id,id*31u}; b.was=b.act=q.kg>.12*folk_.loadKg ? Deed::Carry : Deed::Walk; b.blend=1; b.led=true;
+        b.dir=planet::normalize(up*radius+x*q.x+z*q.z); Vec e=planet::cross({0,1,0},b.dir); e=planet::length(e)>1e-9 ? planet::normalize(e) : Vec{1,0,0}; const Vec n=planet::cross(b.dir,e), w=x*std::sin(q.turn)+z*std::cos(q.turn); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); b.phase=q.walked/std::max(stride(b.kind)*b.size,.05); return true;
+    }
     /// What one of them has dressed for: the air they went out into, their work, their age and what their house can pay (src/Wardrobe.h).
     wardrobe::Need need(const One& q) const {
         wardrobe::Need n; n.on=true; n.airC=q.airC; n.rain=q.rain; n.work=float(q.trade==Trade::Elder ? .1 : heavy(q.trade)); n.life=float(q.age/std::max(folk_.lifeYears,1.)); n.child=q.child(); n.self=q.id; n.house=q.home>=0 ? town_.plots[std::size_t(q.home)].id : q.id; n.means=q.home>=0 && std::size_t(q.home)<means_.size() ? means_[std::size_t(q.home)] : 1.f; return n; }

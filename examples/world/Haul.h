@@ -56,6 +56,10 @@ public:
         if (ground_.water && !piers_.empty()) { const int m=c==Carry::Floats ? std::clamp(people/80,3,24) : std::clamp(people/300,1,4); for (int i=0;i<m;++i) { Wain w; w.id=t.id*4096u+2048u+std::uint32_t(i); w.kind=Carry::Floats; w.driven=strong; common(w); w.top=(strong ? 4.5 : 1.7)*(.85+.3*dice(w.id,2)); w.from=piers_[std::size_t(i)%piers_.size()]; all_.push_back(std::move(w)); } }
         for (auto& w:all_) { leave(w); w.ox=w.oz=0; const auto room=[&] { for (const auto& o:all_) { if (&o==&w) break; if (o.kind==w.kind && std::hypot(o.x-w.x,o.z-w.z)<2.2*nose(w)) return false; } return true; }; for (std::uint32_t k=0;k<12;++k) { w.s=w.way.empty() ? 0 : w.way.back().at*dice(w.id,5+97*k); w.wait=0; set_(w,0); if (w.way.empty() || room()) break; } }      // somebody comes while they are on their ways
     }
+    /// A carrier of this people whose way somebody else tells (Walks.h); false: what they carry with has ways of its own, over threads or under the ground.
+    bool guest(Wain& w, std::uint32_t id, double x, double z, double turn, double walked, double pace, double load) const {
+        const Carry c=ways_.carry; if (era_==nation::Era::Wander || c==Carry::Threadway || c==Carry::Burrows || c==Carry::Floats || (cart_.known && cart_.on==cart::On::Backs)) return false; const bool strong=era_>=nation::Era::Driven; w.id=id; w.kind=c; w.driven=strong; w.led=!strong && (c==Carry::Hoops || c==Carry::Striders || c==Carry::Skids || c==Carry::Wheels); if (cart_.known) { w.driven=cart_.driven; w.led=cart_.crew>0; } common(w); if (cart_.known) w.size=sized();
+        w.x=x; w.z=z; w.turn=turn; w.walked=walked; w.pace=w.top=pace; w.load=load; w.out=1; w.moving=true; if (c==Carry::Gliders) w.lift=18+10*dice(id,3); return true; }
     /// busy: share of them that go out again after a stop; people: those near the camera, metres of the town: who is in the way is waited for.
     void step(double dt, double busy=1, const std::vector<Point>& people={}) {
         dt=std::clamp(dt,0.,.25); for (std::size_t i=0;i<all_.size();++i) { auto& w=all_[i];

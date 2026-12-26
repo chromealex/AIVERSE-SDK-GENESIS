@@ -1,6 +1,8 @@
 #pragma once
 // A settlement whole, from the numbers of a planet on its ground: for the worker, which hands Township::packed() to the scene. No renderer.
 //   Townships all(surface, numbers, moons);  Township t; if (all.of(index, year, t)) ...      the first of them takes seconds: the whole history of the people
+#include "WalksOf.h"
+#include <memory>
 #include "AbodeFabric.h"
 #include "AbodeFacade.h"
 #include "AbodeGrown.h"
@@ -52,7 +54,7 @@ public:
           planet::Work look; for (int i=0;i<3;++i) { const auto at=std::size_t(i); look.soil[i]=float(l.soil[at]); look.under[i]=float(std::min(1.35*l.soil[at]+.25*l.rock[at],.6)); look.rock[i]=float(std::clamp(l.leaf[at],0.,1.)); } const auto led=waterings(land_,h,people.land,life,year,o.plan,numbers_,o.digs); for (auto& q:o.homes.plots) if (q.kind==abode::Kind::Field) { q.wealth=.7; for (std::size_t i=0;i<led.plots.size() && i<led.plan.share.size();++i) if (o.plan.plots[std::size_t(led.plots[i])].id==q.id) q.wealth=std::max(led.plan.share[i],0.); } const auto runs=leads(led,o.plan,land_,look); o.works.insert(o.works.end(),runs.begin(),runs.end()); }
         bodies(in,o); o.worn.clear(); if (o.homes.radius<1200 && o.homes.works.empty() && !o.homes.whole) {      // their day still goes by the plan, not by the houses they came to: no trace of it where nothing stands
             Dwellers d; d.dig(o.pit()); d.set(o.plan,o.era,o.folk,Customs::of(o.folk,o.ways,o.dayHours,o.locked),year); o.worn=d.worn(o.homes.radius*Township::kRound,Township::kWorn); }
-        { const auto kinds=made::kinds(in); const int one=o.kinds[std::size_t(Township::Man)]; o.sod=sod(o,h,people.land,numbers_,in.starK,one>=0 && std::size_t(one)<kinds.size() ? &kinds[std::size_t(one)].genome : nullptr); } return true;
+        stroll(o); { const auto kinds=made::kinds(in); const int one=o.kinds[std::size_t(Township::Man)]; o.sod=sod(o,h,people.land,numbers_,in.starK,one>=0 && std::size_t(one)<kinds.size() ? &kinds[std::size_t(one)].genome : nullptr); } return true;
     }
     /// What grows the forms of its masses, for any worker: one a mass, empty where the scene finds it at once. Its cells go with it, the town keeps their size.
     static std::vector<std::vector<std::uint8_t>> sow(Township& o, bool lean) {
@@ -63,6 +65,11 @@ public:
             t.away[i]=opening(m).deep>0 ? 2 : 1; abode::Seedling s; s.mass=std::move(m); if (raised) s.raised=std::move(t.raised[i]); s.land=o.land; s.folk=o.build; s.material=t.material; s.era=t.era; s.own=int(i); s.lean=lean; all[i]=s.packed(); m=std::move(s.mass); m.cells=std::vector<mass::Cell>(); m.pieces.clear(); if (raised) t.raised[i]={}; } return all;
     }
 private:
+    /// Whoever lives beyond the houses of the plan, or in more of them than Dwellers.h can tell: how they go about the streets. Their paths become ways of the town, and what they wear is laid over the map where it is fine enough to show.
+    void stroll(Township& o) const {
+        o.walks={}; o.goes.clear(); auto& t=o.homes; double told=0; for (const auto& p:o.plan.plots) told+=p.sleepers; if (o.folk.hive || (t.whole<=0 && (t.ways.size()<4 || t.population<told+60))) return; if (!needed_) needed_=std::make_unique<walks::Needed>(numbers_); const auto& at=needed_->site(); const auto day=needed_->day(o.year,t,Customs::of(o.folk,o.ways,o.dayHours,o.locked),o.locked); if (day.all.empty()) return;
+        if (t.whole>0) { o.goes=walks::goes(day); return; }
+        o.walks=walks::paths(t,o.plan,o.year,day,o.folk.loadKg,o.folk.heightM,needed_->bedM2()); if (!o.walks.any()) return; walks::doors(o.walks,t,o.year,day,needed_->bedM2(),at.body,at.place.gravity,at.place.grow,t.ways); const double half=t.radius*Township::kRound; if (2*half/Township::kWorn<4) walks::tread(o.walks,at.body,at.place.gravity,at.place.grow,o.worn,Township::kWorn,half); }
     /// A city where the model has put it, with nothing of the town the history has there. Its people live by its own doors and paths (CityStreets.h).
     void settled(const abode::Found& f, Township& o) const {
         auto& t=o.homes; t.up=planet::direction(f.place.lat,f.place.lon); t.population=f.place.people; t.id^=0x43495459ull; t.version^=std::uint64_t(f.works.size())*0x9e3779b97f4a7c15ull; t.plots.clear(); t.districts.clear(); t.whole=0; double far=0; for (const auto& w:t.works) far=std::max(far,std::hypot(w.x,w.y)+12); for (const auto& w:t.ways) for (const auto& p:w.line) far=std::max(far,std::hypot(p[0],p[1])+8); t.radius=far;
@@ -73,7 +80,7 @@ private:
     static void hived(Township& o) {
         static constexpr double by[nation::kEras]{420,520,760,1150,1650,2200,2700,3000,3400,4200}; auto& t=o.homes; t.whole=by[int(o.era)]*std::clamp(std::pow(std::max(t.population,1.)/1e6,.18),.45,1.); t.radius=t.whole+260; t.power=0; for (auto* v:{&o.plan.plots}) v->clear(); o.plan.nodes.clear(); o.plan.roads.clear(); o.plan.walls.clear(); o.plan.districts.clear(); t.plots.clear(); t.ways.clear(); t.walls.clear(); t.districts.clear(); t.masses.clear(); t.raised={}; t.trunks.clear(); t.hangs.clear(); t.away={}; t.works.clear();
     }
-    planet::Json numbers_; const planet::Surface& land_; Peopled people; mutable abode::Tastes tastes_;
+    planet::Json numbers_; const planet::Surface& land_; Peopled people; mutable abode::Tastes tastes_; mutable std::unique_ptr<walks::Needed> needed_;
     /// Which of the bestiary are its people, and which beast they keep: one that grazes, on four legs, about half again as heavy as one of them.
     static void bodies(const made::B::Input& in, Township& o) {
         const auto all=made::kinds(in); double best=1e9; const double want=std::log(std::clamp(o.folk.massKg*1.6,40.,220.)); namespace P=aiverse::genesis::creature; int castes=0;

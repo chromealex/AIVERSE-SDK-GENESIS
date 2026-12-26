@@ -1318,6 +1318,10 @@ foreach(town dwellers aloft haul)
 endforeach()
 add_executable(world_township examples/world/township_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_township PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+# The streets of a whole city by what its people have to do (examples/world/Walks.h, docs/trips.md).
+add_executable(world_walks examples/world/walks_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_walks PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_walks COMMAND world_walks "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor 0)
 # A village up in the trees, reckoned for one visitor in the page (examples/world/Village.h, docs/grove.md).
 add_executable(world_village examples/world/village_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_village PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")

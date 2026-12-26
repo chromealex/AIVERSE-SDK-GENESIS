@@ -4,6 +4,7 @@
 // what is plain memory goes over as it lies.
 //   const auto bytes=t.packed();      Township t; if (t.unpack(bytes, size)) ...
 #include "Aloft.h"
+#include "Walks.h"
 #include "../planet/Delve.h"
 #include "../../src/Cart.h"
 #include "../../src/Dig.h"
@@ -42,13 +43,14 @@ inline std::string told(const Sod& s) {
 struct Township {
     /// The pit that is worked now, for those who go there.
     Quarry pit() const { for (const auto& d:digs) if (d.crew>0 && d.node>=0 && d.spots>0) return {d.node,d.crew,d.x,d.z,d.rim,d.gateX,d.gateZ,d.heapX,d.heapZ,works[std::size_t(d.heap)].along,d.dug>0 ? d.set/d.dug : 0,d.spots,d.spot}; return {}; }
-    static constexpr std::uint32_t kMark=0x4B535754u;      // "TWSK": another one with every change of what is written
+    static constexpr std::uint32_t kMark=0x4C535754u;      // "TWSK": another one with every change of what is written
     enum Who { Man, Woman, Elder, Child, Tame, kWho };
     nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false, castes=false; aiverse::genesis::Manner manner;      // castes: Man, Woman and Elder of kinds are who digs, who guards and who nurses; manner: how they behave near by, told by their body
     abode::Town homes; abode::Land land; abode::Folk build;
     std::array<int,kWho> kinds{-1,-1,-1,-1,-1}; std::array<double,kWho> speeds{1.3,1.3,1,1.2,.8}; double wings=0;      // numbers of the bodies in the bestiary of the planet, gen:PLANET:NUMBER; wings: metres a second through the air (aloft::speed), 0: they have none
     static constexpr int kWorn=1024; static constexpr double kRound=1.15;      // the map of what feet have worn: its side, and its half against the radius of the town
     std::vector<std::uint8_t> worn;                                            // Dwellers::worn(); empty: too large a town for it
+    walks::Paths walks;                                                        // of those whom Dwellers.h does not tell one by one; empty where it tells all
 
     std::vector<std::uint8_t> packed() const { std::vector<std::uint8_t> o; Pen p{&o}; auto mark=kMark; p(mark); const_cast<Township*>(this)->each(p); return o; }
     bool unpack(const std::uint8_t* from, std::size_t size) { Pen p{nullptr,from,from+size}; std::uint32_t mark=0; p(mark); if (mark!=kMark) return false; each(p); return p.good && p.at==p.end; }
@@ -56,6 +58,7 @@ struct Township {
     std::vector<planet::Work> works;                                           // pits and heaps for the ground (Diggings.h); every worker carries them out
     std::vector<Digging> digs; aiverse::genesis::dig::Ways house; aiverse::genesis::cart::Cart cart;               // cart: what carries its loads (Tooling.h); house: hours a common house costs on the ground and in it
     Sod sod;
+    std::vector<float> goes;                                                   // of a city whose ways are in the air: how many are under way at each hour of its day, of the thickest one; else empty
 private:
     struct Pen {      // writes into `out`, or reads from at..end
         std::vector<std::uint8_t>* out=nullptr; const std::uint8_t *at=nullptr, *end=nullptr; bool good=true;
@@ -69,6 +72,7 @@ private:
         void operator()(abode::Way& w) { (*this)(w.line); (*this)(w.width); (*this)(w.grade); (*this)(w.bridge); (*this)(w.built); (*this)(w.gone); }
         void operator()(mass::Mass& m) { (*this)(m.seed); (*this)(m.cell); (*this)(m.nx); (*this)(m.ny); (*this)(m.nz); (*this)(m.x0); (*this)(m.y0); (*this)(m.z0); std::vector<std::uint32_t> q; if (out) q=m.packed(); (*this)(q); if (!out && good && !q.empty()) good=m.unpack(q); }      // without cells: away (abode::Town)
         void operator()(mass::Raised& r) { std::vector<std::uint8_t> q; if (out && !r.empty()) r.write(q); (*this)(q); std::size_t from=0; if (!out && good && !q.empty()) good=r.read(q.data(),q.size(),from); }
+        void operator()(walks::Stream& s) { (*this)(s.errand); (*this)(s.next); (*this)(s.out); (*this)(s.by); }
         void operator()(abode::Fence& w) { (*this)(w.line); (*this)(w.height); (*this)(w.gates); (*this)(w.built); (*this)(w.gone); }
     };
     template<class P> void each(P& p) {
@@ -76,7 +80,7 @@ private:
         { auto& t=plan; all(t.id,t.body,t.dir,t.founded,t.ended,t.population,t.radius,t.material,t.capital,t.port,t.wealth,t.power,t.stock,t.needs,t.jobs,t.version,t.nodes,t.plots,t.roads,t.walls,t.districts); }
         { auto& f=folk; all(f.present,f.no,f.seed,f.gravity,f.warmC,f.heightM,f.headM,f.massKg,f.fingers,f.girth,f.limbs,f.fur,f.snout,f.dark,f.bigEyes,f.longEars,f.wideNose,f.warmBlooded,f.day,f.fire,f.settled,f.food,f.stage,f.band,f.lifeYears,f.grownYears,f.foodKgDay,f.loadKg,f.walkMps,f.coldC,f.hotC,f.awakened,f.epochs,f.hive,f.oneMother,f.senses.light,f.sensed,f.sense.see,f.sense.hear,f.sense.smell,f.sense.touch,f.sense.field,f.sense.need,f.sense.dark); }
         { auto& t=homes; all(t.id,t.up,t.radius,t.whole,t.hall,t.population,t.power,t.material,t.era,t.seed,t.version,t.since,t.plots,t.ways,t.walls,t.districts,t.masses,t.raised,t.works,t.trunks,t.hangs,t.away,t.dress); }
-        all(era,ways,manner,year,dayHours,locked,land,build,kinds,speeds,wings,castes,worn,works,digs,house,cart); { auto& s=sod; all(s.any,s.lit,s.why,s.net,s.share,s.wet,s.quick,s.frontM,s.m2,s.years,s.half,s.deepM,s.veinM,s.reachM,s.tideM,s.hours,s.tint,s.map); }
+        all(era,ways,manner,year,dayHours,locked,land,build,kinds,speeds,wings,castes,worn,works,digs,house,cart); { auto& s=sod; all(s.any,s.lit,s.why,s.net,s.share,s.wet,s.quick,s.frontM,s.m2,s.years,s.half,s.deepM,s.veinM,s.reachM,s.tideM,s.hours,s.tint,s.map); } { auto& w=walks; all(w.nodes,w.links,w.errands,w.streams,w.loadKg,w.bodyM,w.people); } all(goes);
     }
 };
 

@@ -23,7 +23,7 @@ namespace gfx=aiverse::gfx;
 class Bustle final : public Layer {
 public:
     using Height=std::function<double(int body, Vec direction)>;      // of the ground over the radius, m; NaN while nobody knows
-    const Haul* haul=nullptr; std::vector<Reek> reeks; std::vector<Dwellers::Held> held; nation::Point wind{1.4,.6}; std::array<float,3> glow{.4,1,.6};      // wind: m/s; glow: of the motes
+    const Haul* haul=nullptr; std::vector<Reek> reeks; std::vector<Dwellers::Held> held; std::vector<Haul::Wain> guests; nation::Point wind{1.4,.6}; std::array<float,3> glow{.4,1,.6};      // guests: carriers that go by Walks.h; wind: m/s; glow: of the motes
     static constexpr double kSeen=9000;                               // metres from which on nothing of this is drawn
     Bustle(std::function<void()> sun, std::function<const Air*(int)> air, Height height, bool lean=false, bool paged=false) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), lean_(lean), paged_(paged) {}
     const char* name() const override { return "bustle"; }
@@ -50,7 +50,7 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         for (auto& l:list_) l.clear(); lights_.clear(); smoke_.clear(); drawn_=0; if (f.body!=body_) return; const double off=planet::length(f.eye-up_*radius_); if (off>kSeen+radius_*.02+(haul ? haul->town().radius : 0)) return; pixel_=2*std::tan(f.camera.fovY*.5)/f.height;
         if (stale_) { release(dev); for (int p=0;p<wain::kParts;++p) load(dev,p); stale_=false; }
-        if (haul) { for (const auto& w:haul->all()) if (w.out>.01) carrier(f,w); still(f); }
+        if (haul) { for (const auto& w:haul->all()) if (w.out>.01) carrier(f,w); for (const auto& w:guests) carrier(f,w); still(f); }
         for (const auto& h:held) { using H=Dwellers::Held; static constexpr int of[]{wain::kJar,wain::kCargo,wain::kPack,wain::kSheaf}; const double k=h.size*(h.what==H::Bundle ? .30 : 1); add(f,of[h.what],{h.x,h.z,ground(h.x,h.z)+h.lift-(h.what==H::Bundle ? .06*h.size : 0)},times(about({0,0,1},planet::kPi/2-h.turn),about(h.what==H::Bundle ? V{0,0,1} : V{0,1,0},h.what==H::Bundle ? planet::kPi/2 : h.what==H::Poles ? -.10 : 0)),k,k,float(Haul::dice(h.id,41)),0,true); }
         puffs(f);
     }
