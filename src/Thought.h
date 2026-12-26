@@ -17,6 +17,7 @@
 // than by a fifth in 0.3 My (Du et al. 2018). Sources and what was left out: docs/thought.md. What is set by hand is marked GIVEN(name) and listed in docs/thought.md.
 #include "Soma.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 #include <string>
@@ -42,7 +43,8 @@ struct Wit {
     double taught=0, lost=1;                              // what of a find is gone in the next generation; below a half finds gather
     double wokeMy=-1; bool thinks=false; No no=No::nobody;
 };
-struct Mind { bool present=false; No no=No::nobody; int kind=-1; Wit wit; std::vector<int> line; std::vector<std::pair<std::string,std::string>> why; };      // kind: who thinks, or who came nearest; line: its forebears, oldest first, itself last
+struct Mind { bool present=false; No no=No::nobody; int kind=-1; Wit wit; std::vector<int> line, hands; double handsMy=0; std::array<std::pair<No,double>,5> has{}; std::vector<std::pair<std::string,std::string>> why; };      // kind: who thinks, or who came nearest; line: its forebears, oldest first, itself last; hands: chains of the limbs it holds things with (Limb::chain), the best first;
+//      handsMy: for how long its line has had a grip better than a paw's without a break, My; has: of each thing that is asked for how much there is, 1: enough by itself, all five together still have to do
 
 // GIVEN(worth): what thinking pays without and with hard food in good hands, fitted to 23 animals of the Earth by hand-made marks for food and hands; replaced by foraging reckoned on the ground itself
 inline constexpr double kPlain=.126, kWorth=2.68;      // see the fit in tests/Thought.cpp
@@ -91,9 +93,14 @@ inline Ahead ahead(const Kind& k, const Place& p) {
 inline bool spares(const Kind& k, const soma::Limb& l) { if (!l.bears || (k.realm!=Realm::ground && k.realm!=Realm::shore)) return true; int n=0; for (const auto& q:k.limbs) n+=q.bears; return n>2; }
 /// How hard it holds, of what lifting a fiftieth of its own weight takes, 0..1. A tree of bodies says so for every limb; any other says nothing and is taken at its best.
 inline double strength(const Kind& k, const soma::Limb& l) { return l.grip>0 ? std::min(1.,l.grip/(9.8*.02*std::max(k.mass,1e-6))) : k.life.restW>0 ? 0 : 1; }
+/// How fine a foot that carries weight can still be, 0..1. Soles press with 110 kPa under an alpaca of 50 kg and 200 under a camel of 630 (PMC7051995), as their breadth
+/// that grows with the power .76 of the mass asks (Chi and Roth 2010); so toes grow with the load: 2 cm at a chimpanzee, 14 at four tonnes on eight legs of two toes. GIVEN(fine): what is worth holding, a fruit, a nut, a root, is 3 cm across, and a toe thicker than that takes hold of it so much the worse.
+inline double fine(const Kind& k, const soma::Limb& l, double G) {
+    const double kg=std::max(k.mass*G,1e-9), press=1.1e5*std::pow(kg/50,.24);
+    if (!l.bears || (k.realm!=Realm::ground && k.realm!=Realm::shore)) return 1; int n=0; for (const auto& q:k.limbs) n+=q.bears; return std::min(1.,.03/std::sqrt(4/3.14159*kg*9.81/std::max(1.,n*.5)/std::max(1,l.tips)/press)); }
 /// How well its best free or freeable limb holds a thing, before anything is learned with it.
-inline double hold(const Kind& k) {
-    double best=0; for (const auto& l:k.limbs) { if (!spares(k,l)) continue; const double ends=l.bends ? .9 : l.tips>=3 ? 1 : l.tips==2 ? .6 : .1, strong=strength(k,l), far=l.length>0 && k.mass>0 ? std::min(1.,l.length/(.25*std::cbrt(k.mass/1000))) : 1; best=std::max(best,ends*strong*far); }      // it reaches its own mouth
+inline double hold(const Kind& k, double G=1) {
+    double best=0; for (const auto& l:k.limbs) { if (!spares(k,l)) continue; const double ends=l.bends ? .9 : l.tips>=3 ? 1 : l.tips==2 ? .6 : .1, strong=strength(k,l), far=l.length>0 && k.mass>0 ? std::min(1.,l.length/(.25*std::cbrt(k.mass/1000))) : 1; best=std::max(best,ends*strong*far*fine(k,l,G)); }      // it reaches its own mouth
     return best; }
 /// Whether one holds while another works: a trunk alone does half of what two hands do.
 inline double both(const Kind& k) { int n=0; for (const auto& l:k.limbs) n+=(l.bends || l.tips>=2) && spares(k,l) && strength(k,l)>.5; return n>1 ? 1 : .5; }
@@ -115,10 +122,10 @@ inline double barkOf(double brainKg, Pack how) { const double kg=.8*brainKg; ret
 inline double brainW(double kg, double q) { return 15.5*std::pow(kg,.86)*q; }
 
 /// A: what thinking brings. Less where food cannot be found from afar, for there is nothing to plan (GIVEN(ahead): full from twenty lengths; Mugan and MacIver 2020 for why), where the air
-/// starves the brain, for cold bodies on land that wake with the sun (GIVEN(basking): a quarter),
+/// starves the brain, for cold bodies on land that wake with the sun (GIVEN(basking): a quarter, evenly more the more of its warmth is its own),
 /// and by as much as cold nerves are slower than warm ones: what is thought too late is worth nothing. Beasts of our size that stay cold have some twenty times fewer neurons than warm ones (Kverkova et al. 2022).
 inline double pays(const Kind& k, const Place& p, double hard, double grip) {
-    const double length=std::cbrt(std::max(k.mass,1e-6)/1000)*2; return (kPlain+kWorth*hard*grip)*(.2+.8*detail::ramp(.07,.14,p.oxygenBar))*(.4+.6*detail::ramp(2,20,ahead(k,p).metres/length))*(k.life.warm<.5 && !wet(k) ? .25 : 1)*std::min(1.,quick(k,p)); }
+    const double length=std::cbrt(std::max(k.mass,1e-6)/1000)*2; return (kPlain+kWorth*hard*grip)*(.2+.8*detail::ramp(.07,.14,p.oxygenBar))*(.4+.6*detail::ramp(2,20,ahead(k,p).metres/length))*(wet(k) ? 1 : .25+.75*std::clamp(k.life.warm,0.,1.))*std::min(1.,quick(k,p)); }
 
 /// What a branch hands on: brains grow and dwindle by their logarithm, hands by evenness of the years.
 struct State { double share=.01, grip=0; };
@@ -126,7 +133,7 @@ namespace detail {
 inline double toward(double from, double to, double my) { const double a=std::log(std::max(from,1e-5)), b=std::log(std::max(to,1e-5)); return std::exp(a+std::clamp(b-a,-kPace*my,kPace*my)); }
 /// The kind on its ground, reckoned once for all of its years.
 struct Ground { double hands=0, use=0, paws=0, held=0, per=1; bool keeps=false; };
-inline Ground ground(const Kind& k, const Place& p) { Ground g; g.hands=hold(k); g.use=wants(k); g.paws=hard(k,p,0); g.held=hard(k,p,1); g.per=pays(k,p,0,0)/kPlain; g.keeps=k.realm==Realm::ground && k.meat<.8; return g; }
+inline Ground ground(const Kind& k, const Place& p) { Ground g; g.hands=hold(k,p.G); g.use=wants(k); g.paws=hard(k,p,0); g.held=hard(k,p,1); g.per=pays(k,p,0,0)/kPlain; g.keeps=k.realm==Realm::ground && k.meat<.8; return g; }
 inline State after(const Ground& g, State s, double my) {      // steps, because the hands lead and the brain follows
     // GIVEN(hands): a paw becomes a hand, or a hand a hoof, in twenty million years
     const int n=std::clamp(int(my/2)+1,1,40); const double dt=my/n; for (int i=0;i<n;++i) {
@@ -162,13 +169,20 @@ inline std::vector<std::pair<std::string,std::string>> words(const Tree& t, cons
 inline std::vector<int> forebears(const Tree& t) {
     std::vector<int> o(t.kinds.size(),-1); std::unordered_map<int,int> at; for (std::size_t i=0;i<o.size();++i) { if (const auto f=at.find(t.kinds[i].parent); t.kinds[i].parent>=0 && f!=at.end()) o[i]=f->second; at[t.kinds[i].number]=int(i); } return o; }
 
+/// The limbs it takes hold of things with, the best first: the same that `hold` counts.
+inline std::vector<int> hands(const Kind& k) {
+    std::vector<std::pair<double,int>> o; for (const auto& l:k.limbs) if ((l.bends || l.tips>=2) && spares(k,l) && strength(k,l)>.5) o.push_back({-(l.bends ? .9 : l.tips>=3 ? 1 : .6)*strength(k,l),l.chain}); std::stable_sort(o.begin(),o.end(),[](auto& a, auto& b) { return a.first<b.first; }); std::vector<int> r; for (const auto& q:o) r.push_back(q.second); return r; }
+
 /// Goes down the tree from the oldest to the youngest and finds the first branch whose finds gather. ageMy: now.
 inline Mind find(const Tree& t, const Place& p) {
-    Mind m; const std::size_t n=t.kinds.size(); struct Way { State born; Pack how=Pack::loose, heirs=Pack::loose; detail::Ground g; }; std::vector<Way> ways(n); std::vector<Wit> wits(n); std::vector<char> leads(n); const auto up=forebears(t); for (std::size_t i=n;i--;) { leads[i]|=t.kinds[i].alive; const int q=up[i]; if (leads[i] && q>=0 && std::size_t(q)<i) leads[std::size_t(q)]=1; }      // only what leads to the living
+    Mind m; const std::size_t n=t.kinds.size(); struct Way { State born; Pack how=Pack::loose, heirs=Pack::loose; double aloftMy=0; detail::Ground g; }; std::vector<Way> ways(n); std::vector<Wit> wits(n); std::vector<char> leads(n); const auto up=forebears(t); for (std::size_t i=n;i--;) { leads[i]|=t.kinds[i].alive; const int q=up[i]; if (leads[i] && q>=0 && std::size_t(q)<i) leads[std::size_t(q)]=1; }      // only what leads to the living
     const auto lasts=[&](const Kind& k) { return (k.alive || k.goneMy<0 ? t.ageMy : k.goneMy)-k.bornMy; };
-    int best=-1, near=-1; for (std::size_t i=0;i<n;++i) { if (!leads[i]) continue; const auto& k=t.kinds[i]; Way w; if (up[i]>=0) { const auto& q=t.kinds[std::size_t(up[i])]; const auto& from=ways[std::size_t(up[i])]; w.born=detail::after(from.g,from.born,std::max(0.,k.bornMy-q.bornMy)); w.how=w.heirs=from.heirs; }
-        // GIVEN(packing): neurons lie close in lineages of climbers and fliers, for whom a heavy head is a loss, and stay so in all that come of them; on the sea bed too, but every tree begins there, so who leaves it does not keep that
-        if (k.realm==Realm::air) w.how=Pack::closest; else if (w.how==Pack::loose && (k.realm==Realm::crowns || k.realm==Realm::bed)) w.how=Pack::close; if (k.realm!=Realm::bed) w.heirs=w.how; w.g=detail::ground(k,p); ways[i]=w; const double my=lasts(k); if (my<=0) continue; const auto s=detail::after(w.g,w.born,my); Wit v=wit(k,p,s.share,s.grip,w.how);
+    int best=-1, near=-1; for (std::size_t i=0;i<n;++i) { if (!leads[i]) continue; const auto& k=t.kinds[i]; Way w; if (up[i]>=0) { const auto& q=t.kinds[std::size_t(up[i])]; const auto& from=ways[std::size_t(up[i])]; w.born=detail::after(from.g,from.born,std::max(0.,k.bornMy-q.bornMy)); w.how=w.heirs=from.heirs; w.born.share*=std::min(1.,rest(q,p)/quick(q,p)/(rest(k,p)/quick(k,p))); }      // what is handed on is the brain itself, and its pace was measured in cubic centimetres: a body that grows faster than that leaves its brain behind; one that dwindles takes it along
+        // GIVEN(packing): neurons lie close in lineages of climbers and fliers, for whom a heavy head is a loss, and stay so in all that come of them; GIVEN(hands): twenty million years of it, for a head is rebuilt no faster than a paw; on the sea bed too, but every tree begins there, so who leaves it does not keep that
+        const double my=lasts(k); const bool high=k.realm==Realm::crowns || k.realm==Realm::air; const auto close=[](Realm r) { return r==Realm::air ? Pack::closest : Pack::close; };
+        if (up[i]>=0) { const auto u=std::size_t(up[i]); const auto& from=ways[u]; const double years=from.aloftMy>0 ? from.aloftMy+std::max(0.,k.bornMy-t.kinds[u].bornMy) : 0; if (years>=20) w.how=w.heirs=std::max(w.heirs,close(t.kinds[u].realm)); if (high) w.aloftMy=years; }
+        if (high) { w.aloftMy=std::max(w.aloftMy,1e-9); if (w.aloftMy+std::max(0.,my)>=20) w.how=std::max(w.how,close(k.realm)); } else if (k.realm==Realm::bed) w.how=std::max(w.how,Pack::close);
+        w.g=detail::ground(k,p); ways[i]=w; if (my<=0) continue; const auto s=detail::after(w.g,w.born,my); Wit v=wit(k,p,s.share,s.grip,w.how);
         if (v.lost<kGather) {      // when it happened: halve the years until it had only just
             double a=0, b=my; for (int j=0;j<14;++j) { const double c=(a+b)/2; const auto q=detail::after(w.g,w.born,c); (wit(k,p,q.share,q.grip,w.how).lost<kGather ? b : a)=c; } v.wokeMy=k.bornMy+b;
             // From there on tools find the food, all share it, and the purse grows; as fast as brains grow.
@@ -176,8 +190,10 @@ inline Mind find(const Tree& t, const Place& p) {
             v=wit(k,p,detail::toward(q.share,purse*A/(1+A),left),q.grip,w.how); v.wokeMy=woke; v.help=.5; v.hard=.92; v.thinks=k.alive; v.no=k.alive ? No::none : No::time; }
         wits[i]=v; if (v.thinks && (best<0 || v.wokeMy<wits[std::size_t(best)].wokeMy)) best=int(i); if (k.alive && (near<0 || v.taught>wits[std::size_t(near)].taught)) near=int(i); }
     const int who=best>=0 ? best : near; if (who<0) return m; m.present=best>=0; m.kind=who; m.wit=wits[std::size_t(who)]; for (int k=who;k>=0;k=up[std::size_t(k)]) m.line.push_back(k); std::reverse(m.line.begin(),m.line.end());
-    if (!m.present) { const auto& w=m.wit; const auto& k=t.kinds[std::size_t(who)];      // what was furthest from enough
-        const std::pair<double,No> want[]{{w.grip*(.6+.4*w.free),No::hands},{w.hard/.8,No::food},{std::min(1.,w.bark/kApeBark),p.oxygenBar<.12 ? No::air : No::brain},{(w.group-1)/9,No::lonely},{w.spanY/55,No::brief}}; m.no=std::min_element(std::begin(want),std::end(want),[](auto& a, auto& b) { return a.first<b.first; })->second; (void)k; m.wit.no=m.no; }
+    m.hands=hands(t.kinds[std::size_t(who)]); for (std::size_t i=0;i<m.line.size();++i) { const auto q=std::size_t(m.line[i]); const double from=t.kinds[q].bornMy, to=i+1<m.line.size() ? t.kinds[std::size_t(m.line[i+1])].bornMy : from+std::max(0.,lasts(t.kinds[q])); const int n=8; for (int j=1;j<=n;++j) { const double my=(to-from)*j/n; m.handsMy=detail::after(ways[q].g,ways[q].born,my).grip>.45 ? m.handsMy+(to-from)/n : 0; } }
+    const auto& w=m.wit; m.has={{{No::hands,w.grip*(.6+.4*w.free)},{No::food,w.hard/.8},{p.oxygenBar<.12 ? No::air : No::brain,std::min(1.,w.bark/kApeBark)},{No::lonely,(w.group-1)/9},{No::brief,w.spanY/55}}};
+    if (!m.present) {      // what was furthest from enough
+        m.no=std::min_element(m.has.begin(),m.has.end(),[](auto& a, auto& b) { return a.second<b.second; })->first; m.wit.no=m.no; }
     else m.no=No::none; m.why=words(t,m); return m; }
 
 } // namespace aiverse::genesis::thought
