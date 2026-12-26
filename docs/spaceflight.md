@@ -36,11 +36,11 @@ One errand, 60 folk there and back and 200 t of cargo over 0.58 au:
 
 | People | Hull | Days one way | Leaves with | Light it gathers | Weight for those aboard |
 |---|---|---|---|---|---|
-| Vihor | steel, slag against rays | 220 | 2 317 t | 0.84 km² | turns |
-| Aera | grown | 500 | 9 536 t | 2.5 km² | none |
-| Lethe | thread | 270 | 6 414 t | 1.55 km² | turns |
+| Vihor | steel, slag against rays | 220 | 2 272 t | 0.80 km² | turns |
+| Aera | grown | 330 | 7 302 t | 1.84 km² | none |
+| Lethe | thread | 220 | 5 614 t | 1.96 km² | turns |
 
-All throw water, charged and driven by the light of the star, Vihor and Lethe at 120 km/s, Aera at 300 km/s, which takes longer and spares what has to be lifted: an engine of their own finding (`src/Thrust.h`, `src/Fit.h`). A sheet weighs more for every metre of its side, for something has to hold it out. The coil of `src/Vessel.h` fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out.
+All throw water, charged and driven by the light of the star at 120 km/s: an engine of their own finding (`src/Thrust.h`, `src/Fit.h`). A sheet weighs more for every metre of its side, for something has to hold it out. The coil of `src/Vessel.h` fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out.
 
 ## Its form
 `src/Shipform.h` knows what has to be aboard, what it weighs and what the frame is made of, and no picture of a ship. Rooms, tanks, holds, engines and landing craft are bodies with a volume. A search splits, stretches and turns them; each set goes out along its own directions until it touches nothing. What counts is mass: walls that hold air, stone or water against rays (none where a tank stands before the wall), ways between rooms, wheels that turn the ship, room behind the jet, balance full and empty. The sheets are searched by themselves: how many, with how many corners, how long.
@@ -51,7 +51,7 @@ Two ships of each people are grown so, one to planets and one to the nearest moo
 
 ## Put together in orbit
 
-No start brings a ship whole. The one to the nearest moon takes 160 flights from Vihor, 64 from Aera and 55 from Lethe (`flights`). `rocket::raised()` says what of it is there after so many: the frame from the middle outwards, the great bodies, what sheds heat, and last the sheets. In the scene every start adds a part beside the station (`view.escort('yard')`); a ship that is whole leaves and the next is begun. The order is ours; what goes into the ship is the model's.
+No start brings a ship whole. The one to the nearest moon takes 159 flights from Vihor, 64 from Aera and 54 from Lethe (`flights`). `rocket::raised()` says what of it is there after so many: the frame from the middle outwards, the great bodies, what sheds heat, and last the sheets. In the scene every start adds a part beside the station (`view.escort('yard')`); a ship that is whole leaves and the next is begun. The order is ours; what goes into the ship is the model's.
 
 ## The craft of a town
 
