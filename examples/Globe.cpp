@@ -41,6 +41,7 @@
 #include "Surface.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
+#include <charconv>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -116,6 +117,15 @@ std::string heights(std::vector<std::uint8_t> raw) {
 std::uint64_t seedOf(const std::string& id) { std::uint64_t s=1; for (const char c:id) s=s*1099511628211ull^std::uint64_t((unsigned char)c); return s; }
 /// A planet as the model sees it: the generator's input and the entries of globe.json that no map decides, the last brace left open.
 struct Described { g::globe::Input in; std::string fixed, name; };
+/// A seed as a page can hold it. JSON.parse() keeps 53 bits of a number, and another seed is another planet: one with more bits is written as text, with the
+/// digits JavaScript gives the rounded number, for those are the planets people have seen (tests/seeds.py).
+std::string told(std::uint64_t seed) {
+    if (seed<=(1ull<<53)) return std::to_string(seed);
+    char b[40]; const auto end=std::to_chars(b,b+sizeof b,double(seed),std::chars_format::scientific).ptr; const std::string t(b,end); const auto e=t.find('e');
+    std::string s; for (const char c:t.substr(0,e)) if (c!='.') s+=c;
+    s.resize(std::size_t(std::stoi(t.substr(e+1)))+1,'0'); return '"'+s+'"';
+}
+
 Described describe(const std::string& asked,std::uint64_t seed) {
     Value request;
     if (!plugins::json::parse(asked,request) || !request.isObject()) throw std::runtime_error("expected a JSON object");
@@ -180,7 +190,7 @@ Described describe(const std::string& asked,std::uint64_t seed) {
         return "{\"habit\":"+quote(text(p,"habit"))+",\"leaf\":"+quote(text(p,"leaf"))+",\"stem\":"+quote(text(p,"stem"))+",\"heightM\":"+fix(num(p,"heightMm",1000)/1000)+
             ",\"crownM\":"+fix(num(p,"crownMm",500)/1000)+",\"cover\":"+fix(num(p,"coverPermille",0)/1000)+",\"leafColor\":"+col(L)+",\"stemColor\":"+col(S)+"}";
     };
-    const std::string fixed="{\"schema\":1,\"name\":"+quote(text(sum,"name"))+",\"seed\":"+std::to_string(in.seed)+",\"born\":"+std::to_string(sp.born)+
+    const std::string fixed="{\"schema\":1,\"name\":"+quote(text(sum,"name"))+",\"seed\":"+told(in.seed)+",\"born\":"+(sp.born<=(1ull<<53) ? std::to_string(sp.born) : quote(std::to_string(sp.born)))+
         ",\"radiusKm\":"+fix(in.radiusKm,6)+",\"gravityG\":"+fix(double(e.gravity_mg)/1000)+",\"dayHours\":"+fix(double(in.planet.dayHours),6)+",\"tiltDeg\":"+fix(num(D,"tiltDeg",0))+
         ",\"locked\":"+(e.locked ? "true" : "false")+",\"rocky\":"+(in.rocky ? "true" : "false")+
         ",\"stage\":"+quote(sp.stage)+",\"climate\":"+quote(sp.climate)+",\"surfaceC\":"+fix(num(sum,"surfaceC",15))+",\"pressurePa\":"+fix(double(e.pressure_Pa),6)+

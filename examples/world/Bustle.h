@@ -11,13 +11,14 @@
 #include "Shade.h"
 #include "Suns.h"
 #include "Volume.h"
-#include "WainForm.h"
+#include "BorneForm.h"
 #include "engine/render/Shaders.h"
 #include <cstring>
 #include <functional>
 #include <string>
 
 namespace genesis::world {
+namespace borne=aiverse::genesis::borne;
 namespace gfx=aiverse::gfx;
 
 class Bustle final : public Layer {
@@ -29,7 +30,9 @@ public:
     const char* name() const override { return "bustle"; }
     const std::string& error() const { return error_; }
     int host() const override { return body_; }
-    void set(int body, double radius, Vec up, Vec east, Vec north, nation::Craft craft, bool strong, double size) { const bool other=craft!=craft_ || strong!=strong_; body_=body; radius_=radius; up_=planet::normalize(up); x_=east; y_=north; size_=size; craft_=craft; strong_=strong; stale_|=other; }
+    void set(int body, double radius, Vec up, Vec east, Vec north, nation::Craft craft, bool strong, double size, const cart::Cart& cart={}) { const bool other=craft!=craft_ || strong!=strong_ || cart.id!=cart_.id || cart.loadKg!=cart_.loadKg || cart.wheelM!=cart_.wheelM || cart.hull!=cart_.hull || cart.way!=cart_.way; cart_=cart; body_=body; radius_=radius; up_=planet::normalize(up); x_=east; y_=north; size_=size; craft_=craft; strong_=strong; stale_|=other; }
+    /// What the people carry by hand in this year (src/BorneWays.h), as tall as they are.
+    void bear(const std::vector<borne::Burden>& all, double year, double tall) { for (int k=0;k<borne::kLoads;++k) { const auto* b=borne::on(all,year,borne::Load(k)); const auto now=b ? *b : borne::Burden{}; auto& was=burdens_[std::size_t(k)]; stale_|=std::memcmp(&now,&was,sizeof now)!=0 || tall!=tall_; was=now; } tall_=tall; }
     std::size_t triangles() const { return drawn_; }
 
     bool init(gfx::Device& dev) override {
@@ -49,17 +52,18 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         for (auto& l:list_) l.clear(); lights_.clear(); smoke_.clear(); drawn_=0; if (f.body!=body_) return; const double off=planet::length(f.eye-up_*radius_); if (off>kSeen+radius_*.02+(haul ? haul->town().radius : 0)) return; pixel_=2*std::tan(f.camera.fovY*.5)/f.height;
-        if (stale_) { release(dev); for (int p=0;p<wain::kParts;++p) load(dev,p); stale_=false; }
+        if (stale_) { release(dev); for (int p=0;p<kAll;++p) load(dev,p); stale_=false; }
         if (haul) { for (const auto& w:haul->all()) if (w.out>.01) carrier(f,w); still(f); }
-        for (const auto& h:held) { using H=Dwellers::Held; static constexpr int of[]{wain::kJar,wain::kCargo,wain::kPack,wain::kSheaf}; const double k=h.size*(h.what==H::Bundle ? .30 : 1); add(f,of[h.what],{h.x,h.z,ground(h.x,h.z)+h.lift-(h.what==H::Bundle ? .06*h.size : 0)},times(about({0,0,1},planet::kPi/2-h.turn),about(h.what==H::Bundle ? V{0,0,1} : V{0,1,0},h.what==H::Bundle ? planet::kPi/2 : h.what==H::Poles ? -.10 : 0)),k,k,float(Haul::dice(h.id,41)),0,true); }
+        for (const auto& h:held) { const int part=kBorne+2*int(h.what)+h.full; if (reach_[std::size_t(part)]>0) add(f,part,{h.x,h.z,ground(h.x,h.z)+h.lift},about({0,0,1},planet::kPi/2-h.turn),h.size,h.size,float(Haul::dice(h.id,41)),0,true); }
         puffs(f);
     }
-    void casts(const Frame& f, Casts& out) override { if (f.body==body_) for (const auto& l:list_) for (const auto& o:l) if (o.moves && o.away<900) out.moving.push_back({o.at,o.size}); }
+    void casts(const Frame& f, Casts& out) override { movers(f,out.moving); }
+    void movers(const Frame& f, std::vector<Casts::Ball>& out) const override { if (f.body==body_) for (const auto& l:list_) for (const auto& o:l) if (o.moves && o.away<900) out.push_back({o.at,o.size}); }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_) return; bool any=false; for (int p=0;p<wain::kParts;++p) { some_.clear(); for (const auto& o:list_[std::size_t(p)]) if ((o.moves ? f.column.moves() : f.column.still()) && o.size>f.column.texel*.75 && f.column.meets(o.at-f.eye,o.size)) some_.push_back(&o); if (some_.empty()) continue; if (!any) { any=true; dev.setPipeline(castPipe_); } put(dev,f,p,f.sunClip); }
+        if (f.body!=body_) return; bool any=false; for (int p=0;p<kAll;++p) { some_.clear(); for (const auto& o:list_[std::size_t(p)]) if ((o.moves ? f.column.moves() : f.column.still()) && o.size>f.column.texel*.75 && f.column.meets(o.at-f.eye,o.size)) some_.push_back(&o); if (some_.empty()) continue; if (!any) { any=true; dev.setPipeline(castPipe_); } put(dev,f,p,f.sunClip); }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return; bool any=false; for (int p=0;p<wain::kParts;++p) { some_.clear(); for (const auto& o:list_[std::size_t(p)]) if (o.seen) some_.push_back(&o); if (some_.empty()) continue; if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,at_); } drawn_+=put(dev,f,p,{}); }
+        if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return; bool any=false; for (int p=0;p<kAll;++p) { some_.clear(); for (const auto& o:list_[std::size_t(p)]) if (o.seen) some_.push_back(&o); if (some_.empty()) continue; if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,at_); } drawn_+=put(dev,f,p,{}); }
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || (smoke_.empty() && lights_.empty())) return; const Air* a=air_(body_); if (!a || !a->sheets) return; dev.setPipeline(puffPipe_); sun_(); a->bind(dev,1); dev.setVertexBuffer(corners_); dev.setIndexBuffer(order_); PuffBlock b{}; const auto set=[&](float* o, Vec v) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); };
@@ -78,9 +82,9 @@ private:
     using V=camp::V;
 
     bool fail(gfx::Device& dev, const char* what) { error_=std::string(what)+": "+std::string(dev.lastError()); return false; }
-    void release(gfx::Device& dev) { for (int p=0;p<wain::kParts;++p) for (auto* b:{&points_[p],&index_[p]}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } }
+    void release(gfx::Device& dev) { for (int p=0;p<kAll;++p) for (auto* b:{&points_[p],&index_[p]}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } }
     void drop(gfx::Device& dev) { release(dev); for (auto* b:{&corners_,&order_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } for (auto* p:{&pipe_,&castPipe_,&puffPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_,&puff_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } }
-    void load(gfx::Device& dev, int p) { auto m=wain::make(wain::Part(p),craft_,strong_); const auto q=m.packed(); gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=q.size()*sizeof(hamlet::Point); b.data=q.data(); b.label="bustle"; points_[p]=dev.createBuffer(b); double r=0; for (const auto& o:m.points) r=std::max(r,std::sqrt(double(o.x)*o.x+double(o.y)*o.y+double(o.z)*o.z)); reach_[std::size_t(p)]=r;
+    void load(gfx::Device& dev, int p) { const bool own=p>=kBorne; if (own) { reach_[std::size_t(p)]=0; count_[std::size_t(p)]={}; if (!burdens_[std::size_t((p-kBorne)/2)].any) return; } auto m=own ? wain::borneBy(burdens_[std::size_t((p-kBorne)/2)],tall_,(p-kBorne)%2) : wain::make(wain::Part(p),craft_,strong_,cart_); if (m.index.empty()) return; const auto q=m.packed(); gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=q.size()*sizeof(hamlet::Point); b.data=q.data(); b.label="bustle"; points_[p]=dev.createBuffer(b); double r=0; for (const auto& o:m.points) r=std::max(r,std::sqrt(double(o.x)*o.x+double(o.y)*o.y+double(o.z)*o.z)); reach_[std::size_t(p)]=r;
         auto all=m.index; auto& part=count_[std::size_t(p)]; part[0]={0,std::uint32_t(all.size())}; for (int k=1;k<kLevels;++k) { const auto less=wain::coarse(m,r/kCells[k]); part[std::size_t(k)]={std::uint32_t(all.size()),std::uint32_t(less.size())}; all.insert(all.end(),less.begin(),less.end()); }
         b.type=gfx::BufferType::Index; b.size=all.size()*4; b.data=all.data(); index_[p]=dev.createBuffer(b); }
     /// How finely a thing is drawn: a corner less where two of them would fall into one pixel.
@@ -105,10 +109,12 @@ private:
         V lamp{.95,0,.8}; double wide=.16; switch (w.kind) {
         case C::Hoops: { const double R=wain::kRimR+.02; const Turn stand=times(yaw,about({1,0,0},w.roll)); const V mid{0,0,R}; part(wain::kRim,mid,times(stand,about({0,1,0},w.walked/(R*k)))); part(wain::kHoop,mid,times(stand,about({0,1,0},.05*std::sin(w.walked*1.3)-.10*std::clamp(w.pace/3,0.,1.)))); lamp={.95,0,R+.3}; break; }
         case C::Striders: if (w.led) { if (w.load>0) part(wain::kBaskets,{0,0,1.13+.025*std::sin(w.walked*6/k)},q,.92); lamp={0,0,1.2}; wide=0; break; } legs(f,w,o,yaw,k,seed); lamp={1.45,0,1.4}; break;
-        case C::Threadway: part(wain::kPod,{0,0,0},times(q,about({1,0,0},.05*std::sin(f.seconds*1.1+seed*9)))); lamp={0,0,-2.6}; break;
+        case C::Threadway: part(wain::kPod,{0,0,0},times(q,about({1,0,0},.05*std::sin(f.seconds*1.1+seed*9)))); lamp=cart_.known && cart_.id ? V{cart_.longM*.51,0,-.55-cart_.highM*.33} : V{0,0,-2.6}; break;
         case C::Gliders: part(wain::kGlider,{0,0,.55+.05*std::sin(f.seconds*1.7+seed*9)},q); lamp={.6,0,1}; wide=.22; break;
         case C::Burrows: { const double u=w.out*w.out*(3-2*w.out); const V p{-3.1+4.3*u,0,-1.75*(1-u)*(1-u)-.02}; part(wain::kCapsule,p,times(q,about({0,1,0},-.62*(1-u)))); lamp={p.x+1.3,0,p.z+.62}; if (u<.4) wide=0; break; }
         case C::Skids: part(wain::kSled,{0,0,0},q); if (w.load>0) add(f,wain::kCargo,on({-.12,0,.42}),q,k*(.8+.3*w.load),k*(.8+.3*w.load),seed,1,true); lamp={1.5,0,.7}; if (w.led) { Haul::Point b; if (haul->beast(w,b)) for (int s:{-1,1}) { const V p=on({1.62,s*.28,.66}), e{b.x-std::sin(w.turn)*.25*k-std::cos(w.turn)*s*.3*k,b.z-std::cos(w.turn)*.25*k+std::sin(w.turn)*s*.3*k,ground(b.x,b.z)+.85*k}; rope(f,p,e,.016*k,true,seed); } } break;
+        case C::Wheels: { auto c=cart_; if (!c.known) { c.wideM=1; c.longM=2.2; c.highM=.9; c.wheelM=.45; c.wheels=4; } const auto b=wain::bedOf(c); part(wain::kBed,{0,0,0},q); for (int i=0;i<c.wheels;++i) add(f,wain::kWheel,on({(c.wheels>2 ? (i<2 ? 1 : -1)*b.axle : 0),(i%2 ? 1 : -1)*b.side,c.wheelM}),times(q,about({0,1,0},w.walked/(c.wheelM*k))),c.wheelM*k,c.wheelM*k,seed,0,true);
+            if (w.load>0) { const double s=c.wideM*(.95+.2*w.load); add(f,wain::kCargo,on({0,0,b.floor+.03}),q,k*s,k*s,seed,1,true); } lamp={c.longM/2+.15*c.wideM,0,b.floor+.3*c.highM}; wide=.12+.05*c.wideM; break; }
         case C::Floats: part(wain::kHull,{0,0,0},q); if (w.load>0) add(f,wain::kCargo,on({-.25,0,.10}),q,k*.95,k*.95,seed,1,true); part(wain::kSail,{.55,0,.12},times(q,about({0,0,1},.55*std::sin(seed*20+f.seconds*.05)))); lamp={1.5,0,1.0}; break;
         }
         const V l=on(lamp); if (wide>0) light(f,l,wide*k,w.driven ? 1 : .45);
@@ -123,9 +129,9 @@ private:
     void rope(const Frame& f, V a, V b, double thick, bool moves, float seed) { using namespace camp; const V d=b-a; const double l=std::sqrt(dot(d,d)); const V m=(a+b)*.5; const double away=planet::length(at(m.x,m.y,m.z)-f.eye), t=std::max(thick,away*pixel_*.42); if (t>thick*14) return; add(f,wain::kRod,a,along(d),t,l,seed,0,moves,l); }
     void still(const Frame& f) {
         const double k=size_; for (const auto& m:haul->masts()) { const double c=std::cos(m.turn), s=std::sin(m.turn), top=m.foot+m.high; const Turn yaw=about({0,0,1},planet::kPi/2-m.turn); const V foot{m.x,m.z,m.foot-.8*k}, head{m.x-c*m.arm,m.z+s*m.arm,top}; if (planet::length(at(m.x,m.z,m.foot)-f.eye)>(lean_ ? 900 : 2200)) continue;
-            V p=foot; const V knee{m.x+c*.12*k,m.z-s*.12*k,top-1.3*k}, neck{m.x-c*m.arm*.55,m.z+s*m.arm*.55,top+.35*k}, end{head.x,head.y,top+.55*k}; const V way[]{knee,neck,end}; const double thick[]{.105,.075,.055}; for (int i=0;i<3;++i) { const V d=way[i]-p; const double l=std::sqrt(camp::dot(d,d)); add(f,wain::kRod,p,along(d),thick[i]*k,l,.3f,0,false,l*.6); p=way[i]; } add(f,wain::kArm,head,yaw,k,k,.3f,1,false); light(f,{head.x,head.y,top+.44*k},.12*k,.8); }
-        for (const auto& s:haul->spans()) rope(f,{s.ax,s.az,s.ay+.0},{s.bx,s.bz,s.by},.021*k,false,.5f);
-        for (const auto& m:haul->mouths()) { add(f,wain::kMouth,{m.x,m.z,ground(m.x,m.z)},about({0,0,1},planet::kPi/2-m.turn),k,k,.2f,1,false); light(f,{m.x,m.z,ground(m.x,m.z)+.7*k},.16*k,.7); }
+            V p=foot; const V knee{m.x+c*.12*k,m.z-s*.12*k,top-1.3*k}, neck{m.x-c*m.arm*.55,m.z+s*m.arm*.55,top+.35*k}, end{head.x,head.y,top+.55*k}; const V way[]{knee,neck,end}; const double thick[]{.105,.075,.055}; for (int i=0;i<3;++i) { const V d=way[i]-p; const double l=std::sqrt(camp::dot(d,d)); add(f,wain::kRod,p,along(d),thick[i]*k,l,.3f,0,false,l*.6); p=way[i]; } add(f,wain::kArm,head,yaw,haul->lane()/.85,haul->lane()/.85,.3f,1,false); light(f,{head.x,head.y,top+.44*k},.12*k,.8); }
+        for (const auto& s:haul->spans()) rope(f,{s.ax,s.az,s.ay+.0},{s.bx,s.bz,s.by},(cart_.known && cart_.on==cart::On::Rail ? .045 : .021)*k,false,.5f);
+        for (const auto& m:haul->mouths()) { const double k=haul->wide(); add(f,wain::kMouth,{m.x,m.z,ground(m.x,m.z)},about({0,0,1},planet::kPi/2-m.turn),k,k,.2f,1,false); light(f,{m.x,m.z,ground(m.x,m.z)+.7*k},.16*k,.7); }
     }
     void puffs(const Frame& f) {
         struct Far { double d; Puff p; }; std::vector<Far> all; for (const auto& p:reeks) { const Vec a=at(p.x,p.z,ground(p.x,p.z)+p.lift); const double d=planet::length(a-f.eye); if (d>kSeen || p.much<.02 || f.needed(a,p.sort==Reek::Motes ? 14 : 45)<1) continue; const auto s=f.toScene(a); all.push_back({d,{{s.x,s.y,s.z,float(p.wide)},{float(p.sort),float(p.much),float(Haul::dice(p.id,71)),0}}}); }
@@ -140,8 +146,9 @@ private:
         return drawn;
     }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false, strong_=false, stale_=true; int at_=1, body_=-1; nation::Craft craft_=nation::Craft::Cast; double radius_=1, size_=1, pixel_=1e-3; Vec up_{0,1,0}, x_{1,0,0}, y_{0,0,1}; std::size_t drawn_=0; std::string error_;
-    std::array<std::vector<One>,wain::kParts> list_; std::vector<const One*> some_, alike_; std::vector<Puff> smoke_, lights_; std::array<double,wain::kParts> reach_{}; struct Some { std::uint32_t from=0, count=0; }; std::array<std::array<Some,kLevels>,wain::kParts> count_{}; gfx::BufferHandle points_[wain::kParts], index_[wain::kParts], corners_, order_; gfx::ShaderHandle shader_, cast_, puff_; gfx::PipelineHandle pipe_, castPipe_, puffPipe_;
+    static constexpr int kBorne=wain::kParts, kAll=kBorne+2*borne::kLoads; std::array<borne::Burden,borne::kLoads> burdens_{}; double tall_=1.7;      // of each load the empty vessel and the full one
+    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false, strong_=false, stale_=true; int at_=1, body_=-1; cart::Cart cart_; nation::Craft craft_=nation::Craft::Cast; double radius_=1, size_=1, pixel_=1e-3; Vec up_{0,1,0}, x_{1,0,0}, y_{0,0,1}; std::size_t drawn_=0; std::string error_;
+    std::array<std::vector<One>,kAll> list_; std::vector<const One*> some_, alike_; std::vector<Puff> smoke_, lights_; std::array<double,kAll> reach_{}; struct Some { std::uint32_t from=0, count=0; }; std::array<std::array<Some,kLevels>,kAll> count_{}; gfx::BufferHandle points_[kAll], index_[kAll], corners_, order_; gfx::ShaderHandle shader_, cast_, puff_; gfx::PipelineHandle pipe_, castPipe_, puffPipe_;
 
 #include "BustleLook.inc"
 };

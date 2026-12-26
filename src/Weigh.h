@@ -56,6 +56,7 @@ struct Purse {
     double patience=23;                     // years in which a thing must give its work back
     double ease=.25, charm=.1;              // what of the spare one would give for a thing that fits altogether; that is altogether lovely. charm 0: they see no beauty
     double jouleWork=0;                     // work for a joule
+    double asks=1;                          // how many times more is found by those who look for it on purpose than by the few who always did (Choice.h, schools)
     std::array<double,kStuffs> kg{};        // work for a kilogram now; 0: they cannot have it
     std::array<double,kSkills> skill{};
     bool has(Stuff s) const { return kg[std::size_t(s)]>0; }

@@ -17,8 +17,8 @@ struct Folds {
 };
 } // namespace detail
 
-/// Paints a grown body (make() above) and gives every piece of it its place in the pictures. size: their side, 1024 for a desktop, 512 for a phone.
-inline Skin paint(Made& m, const Form& f, int size=1024) {
+/// Paints a grown body (make() above) and gives every piece of it its place in the pictures. size: their side, 1024 for a desktop, 512 for a phone. tall: takes the height of the skin, metres, 0 where there is none.
+inline Skin paint(Made& m, const Form& f, int size=1024, std::vector<float>* tall=nullptr) {
     using namespace detail; using creature::Sheet; using creature::Point; Body& b=m.body; const auto& G=b.genome; const Cut& near=m.cuts[0]; const auto& mesh=b.copies[0][0]; const std::size_t n=near.corners.size();
     // A place for every chart, among the horns, lids and plates.
     Body t; t.genome=b.genome; t.size=b.size; t.eyes=b.eyes; t.nostrils=b.nostrils; t.mouth=b.mouth; t.headAt=b.headAt; t.eye=b.eye; std::vector<int> of; t.copies.resize(1); auto& all=t.copies[0]; for (std::size_t c=0;c<m.charts.size();++c) { const auto& q=m.charts[c]; if (q.like>=0 || q.long_<=0) continue; Sheet s; s.limb=creature::detail::kMesh; s.rows=s.cols=2; s.points.resize(4); for (auto& p:s.points) p.p={1e6*double(c+1),0,0}; s.long_=q.long_; s.round=q.round; of.push_back(int(c)); all.push_back(std::move(s)); }
@@ -46,16 +46,17 @@ inline Skin paint(Made& m, const Form& f, int size=1024) {
             if (G.cover==Cover::feathers && dot_.rough>.50f && dot_.rough<.67f) dot_.rough=.67f;      // the scene draws feathers where it is rough, below that a bare hide
             // Joints bend in folds, shells in soft skin between two rings.
             const double deep=mix3(much[A],much[B],much[C])*mix(.35,1,limb), way=mix3(turn[A],turn[B],turn[C])+.22*creature::detail::noise(float(p.x/b.size*9),float(p.y/b.size*9),float(p.z/b.size*9),hide.s0+71); if (deep>.01) { const bool hairy=G.cover==Cover::fur || G.cover==Cover::feathers, shell=G.cover==Cover::chitin; const double groove=shell ? smooth(.34,.10,std::fabs(way))*.9 : std::pow(.5+.5*std::cos(2*kPi*way),3.)*(hairy ? .15 : .55); const double q=groove*deep; dot_.high-=float(q*(shell ? .030 : .017)*b.size*.35); dot_.colour=dot_.colour*(1-.50*q); dot_.ao*=float(1-.45*q); if (shell) dot_.rough=float(mix(dot_.rough,.75,q)); }
-            if (m.mouth.ring) {      // a mouth all round: a swollen rim in folds, dark within
-                const double r=len(p-m.mouth.at)/m.mouth.wide, in=smooth(.74,.55,r), rim=std::exp(-std::pow((r-.95)/.28,2.)); if (r<2) { const V d=p-m.mouth.at; const double a=std::atan2(dot(d,V{1,0,0}),dot(d,unit(cross(m.mouth.look,V{1,0,0}))))*11, f2=.5+.5*std::cos(a); dot_.colour=creature::mix(dot_.colour,creature::mix(V{.17,.035,.03},V{.03,.006,.006},smooth(.6,.2,r)),in); dot_.colour=dot_.colour*(1-.35*rim*(1-f2)); dot_.high+=float(m.mouth.wide*.05*rim*f2*(1-in)); dot_.ao*=float(1-.6*in); dot_.rough=float(mix(dot_.rough,.25,in)); } }
+            if (m.mouth.ring) {      // a mouth all round, shut as it is at rest: the ring of muscle draws the lips together, and they fold towards the middle
+                const double r=len(p-m.mouth.at)/m.mouth.wide, in=smooth(.17,.09,r), rim=std::exp(-std::pow((r-.42)/.30,2.)); if (r<2) { const V d=p-m.mouth.at; const double a=std::atan2(dot(d,V{1,0,0}),dot(d,unit(cross(m.mouth.look,V{1,0,0}))))*11, f2=.5+.5*std::cos(a); dot_.colour=creature::mix(dot_.colour,creature::mix(V{.17,.035,.03},V{.03,.006,.006},smooth(.14,.04,r)),in); dot_.colour=dot_.colour*(1-rim*(.18+.32*(1-f2))); dot_.high+=float(m.mouth.wide*.08*rim*(.4+.6*f2)*(1-in)); dot_.ao*=float(1-.6*in); dot_.rough=float(mix(dot_.rough,.25,in)); } }
             const std::size_t q=to(x,y); used[q]=2; high[q]=dot_.high; auto* k=&o.colour[q*4]; const auto put=[](double z) { return std::uint8_t(creature::detail::srgb(z)*255+.5f); }; k[0]=put(dot_.colour.x); k[1]=put(dot_.colour.y); k[2]=put(dot_.colour.z); k[3]=255; auto* l=&o.orm[q*4]; l[0]=std::uint8_t(std::clamp(dot_.ao,.12f,1.f)*255); l[1]=std::uint8_t(std::clamp(dot_.rough,.05f,1.f)*255); l[2]=std::uint8_t(std::clamp(dot_.glow,0.f,1.f)*255); l[3]=255; }
         for (int y=0;y<h;++y) for (int x=0;x<w;++x) { const std::size_t at=std::size_t(y)*w+x; if (face[at]<0) continue; const auto& me=size_[at]; const float mid=high[to(x,y)]; const auto q=[&](int dx, int dy) { const int X_=x+dx, Y_=y+dy; return X_<0 || Y_<0 || X_>=w || Y_>=h || face[std::size_t(Y_)*w+X_]<0 ? mid : high[to(X_,Y_)]; };
             const float nx=std::clamp((q(1,0)-q(-1,0))*.5f/me.x,-2.2f,2.2f), lean=std::clamp(me.lean,-.85f,.85f), ny=std::clamp(((q(0,1)-q(0,-1))*.5f/me.y-lean*nx)/std::sqrt(1-lean*lean),-2.2f,2.2f), l=1/std::sqrt(nx*nx+ny*ny+1); auto* k=&o.normal[to(x,y)*4]; k[0]=std::uint8_t((-nx*l*.5f+.5f)*255+.5f); k[1]=std::uint8_t((ny*l*.5f+.5f)*255+.5f); k[2]=std::uint8_t((l*.5f+.5f)*255+.5f); k[3]=255; }
         // The coarse copies cut their corners over what no fine face covers: the rest of the place takes the colour next to it.
         const auto spread=[&](std::size_t at, std::size_t from) { if (used[at] || !used[from]) return; used[at]=2; high[at]=high[from]; for (int c4=0;c4<4;++c4) { o.colour[at*4+std::size_t(c4)]=o.colour[from*4+std::size_t(c4)]; o.orm[at*4+std::size_t(c4)]=o.orm[from*4+std::size_t(c4)]; } o.normal[at*4]=o.normal[at*4+1]=128; o.normal[at*4+2]=o.normal[at*4+3]=255; };
         for (int y=0;y<h;++y) for (int x=0;x<w;++x) { if (x) spread(to(x,y),to(x-1,y)); if (y) spread(to(x,y),to(x,y-1)); } for (int y=h-1;y>=0;--y) for (int x=w-1;x>=0;--x) { if (x+1<w) spread(to(x,y),to(x+1,y)); if (y+1<h) spread(to(x,y),to(x,y+1)); }
+        if (tall) for (int y=0;y<h;++y) for (int x=0;x<w;++x) (*tall)[to(x,y)]=high[to(x,y)];
     };
-    Skin o=creature::paint(t,size,draw); b.canvas=size;
+    if (tall) tall->assign(std::size_t(size)*std::size_t(size),0); Skin o=creature::paint(t,size,draw); b.canvas=size;
     // Every piece of every copy looks at its place.
     for (std::size_t i=0;i<of.size();++i) { auto& q=m.charts[std::size_t(of[i])]; const auto& s=all[i]; q.x=s.x; q.y=s.y; q.w=s.w; q.h=s.h; } for (auto& q:m.charts) if (q.like>=0) { const auto& w=m.charts[std::size_t(q.like)]; q.x=w.x; q.y=w.y; q.w=w.w; q.h=w.h; }
     const auto sit=[](Sheet& s, const Sheet& from) { s.x=from.x; s.y=from.y; s.w=from.w; s.h=from.h; };
