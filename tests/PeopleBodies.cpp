@@ -23,5 +23,9 @@ int main() {
         auto giant=input(2.5,-108,1,0,0,k*104729); giant.world.kind=World::giant; giant.world.barK=165; giant.world.mu=2.3; const auto c=meet(giant); CHECK(c.present && c.home==Home::clouds && c.bags>=1 && c.bagM>1 && c.pattern>0 && !c.legs);
         const auto light=meet(input(.2,18,.7,.3,.4,k*15485863)), heavy=meet(input(3,18,1.4,.18,.4,k*32452843)); tall+=light.present && light.heightM>2.5; tiny+=heavy.present && heavy.heightM<1; CHECK(!heavy.present || heavy.home!=Home::land || heavy.heightM<1.6);      // water carries those who live in it, whatever the pull
     }
+    // Those who stand as we do and have wings can go from house to house through the air: the body lies forward, the legs trail behind.
+    int winged=0; for (std::uint64_t k=1;k<=60 && winged<4;++k) { auto in=input(.35,20,2.5,.25,.4,k*49979687); in.strange=false; in.upright=true; for (const auto& s:bestiary::kindredFor(in)) { const auto b=creature::make(s.genome); const creature::Clip* fly=nullptr; int flights=0; for (const auto& c:b.clips) if (c.name=="Fly") { fly=&c; ++flights; } CHECK(flights==(s.genome.wings>0)); if (!fly) continue; winged+=s.genome.guise==creature::hominid::Man;
+        const double H=s.genome.trunk; CHECK(fly->turns.size()==b.bones.size()); for (const auto& bone:fly->turns) for (const auto& q:bone) CHECK(std::fabs(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1)<1e-6); for (const auto& r:fly->root) CHECK(r.y>.25*H); } }
+    CHECK(winged>=2);
     CHECK(tall>=2 && tiny>=3); std::printf("people bodies: %d peoples, %d tall at 0.2 g, %d tiny at 3 g, %d faults\n",peoples,tall,tiny,failed); return failed!=0;
 }

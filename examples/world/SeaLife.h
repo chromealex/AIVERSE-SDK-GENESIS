@@ -139,7 +139,7 @@ public:
                 Shoal::Around o; o.guide=a.p; o.ahead=a.v; o.feared=here_; o.speed=s->speed; o.turn=std::clamp(s->speed/std::max(length,.08)*1.1,.5,3.5); o.shy=2.2+half*3; o.bare=1.1+half*1.5; o.rate=s->m.rate; o.ceiling=-half*.4;
                 o.floor=[&](double x, double z) { return bedNear(x,z,v)+std::min(s->off.from,.3); };
                 if (a.school.empty()) {
-                    a.school.fill(a.many,length*(loose ? 9 : length>1 ? 1.5 : .95),loose ? 0 : 1,rnd_,a.p,a.v,s->speed);
+                    a.school.fill(a.many,m->grown && !loose ? half*2.6 : length*(loose ? 9 : length>1 ? 1.5 : .95),loose ? 0 : 1,rnd_,a.p,a.v,s->speed);
                     if (v.still) for (int i=0;i<40;++i) { for (std::size_t c=0;c<3;++c) o.guide[c]+=a.v[c]*s->speed*.04; a.school.step(.04,o); }     // a school that has been under way
                 } else a.school.step(dt,o);
                 for (const auto& q:a.school.fish()) {

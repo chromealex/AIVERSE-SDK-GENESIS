@@ -389,6 +389,16 @@ GENESIS_LANG({
 "Сады на отмелях":"Des jardins sur les hauts-fonds",
 "Дома, осевшие из воды":"Des maisons déposées par l'eau",
 "Сила прилива":"La force de la marée",
+"Кочевье по дну":"Nomades du fond marin",
+"Подводные сады":"Jardins sous l’eau",
+"Сила течений":"La force des courants",
+"Ходят по дну вслед за пищей и живут тем, что опускается сверху.":"Ils suivent leur nourriture sur le fond de la mer et vivent de ce qui descend d’en haut.",
+"Осели там, куда ещё доходит свет, и сажают сады прямо на дне.":"Ils se sont fixés là où la lumière arrive encore et plantent leurs jardins à même le fond.",
+"Дома растят из того, что оседает из воды, как растёт риф. Огня под водой нет, поэтому металл не плавят.":"Les maisons poussent avec ce que l’eau dépose, comme un récif. Il n’y a pas de feu sous l’eau, ils ne fondent donc pas de métal.",
+"Течения и живые помощники делают тяжёлую работу. Грузы тянут на плаву от города к городу.":"Les courants et des aides vivantes font le gros du travail. Les charges sont remorquées à flot de ville en ville.",
+"Голоса слышны через весь океан. Город растёт от дна к свету.":"Les voix s’entendent à travers tout l’océan. La ville pousse du fond vers la lumière.",
+"Риф покрыл почти всё дно, куда доходит свет. Открытую глубину берегут: она уносит тепло города.":"Le récif couvre presque tout le fond que la lumière atteint. Le grand large profond est préservé : il emporte la chaleur de la ville.",
+"Их города стоят на дне моря, сверху их не видно.":"Leurs villes sont au fond de la mer, on ne les voit pas d’en haut.",
 "Голоса в глубине":"Des voix dans les profondeurs",
 "Корабль всплывает в небо":"Un vaisseau monte de la mer au ciel",
 "Капля моря на орбите":"Une goutte de mer en orbite",
@@ -7210,5 +7220,8 @@ GENESIS_LANG({
 "Каюты":"Cabines",
 "Трюм":"Soute",
 "Мастерская":"L’atelier",
-"Плавильня":"La fonderie"
+"Плавильня":"La fonderie",
+"Спутник связи":"Satellite de liaison",
+"Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"La largeur de l’antenne vient du calcul : plus elle est large, moins la liaison demande d’énergie, mais plus elle est lourde.",
+"Жителей здесь {n}, каждый остаётся на {d} дней.":"{n} habitants vivent ici, chacun reste {d} jours."
 });

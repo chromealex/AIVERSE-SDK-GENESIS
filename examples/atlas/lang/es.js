@@ -389,6 +389,16 @@ GENESIS_LANG({
 "Сады на отмелях":"Jardines en los bajíos",
 "Дома, осевшие из воды":"Casas sedimentadas del agua",
 "Сила прилива":"La fuerza de la marea",
+"Кочевье по дну":"Nómadas del fondo marino",
+"Подводные сады":"Jardines bajo el agua",
+"Сила течений":"La fuerza de las corrientes",
+"Ходят по дну вслед за пищей и живут тем, что опускается сверху.":"Siguen su alimento por el fondo del mar y viven de lo que cae desde arriba.",
+"Осели там, куда ещё доходит свет, и сажают сады прямо на дне.":"Se han asentado donde aún llega la luz y plantan sus jardines en el mismo fondo.",
+"Дома растят из того, что оседает из воды, как растёт риф. Огня под водой нет, поэтому металл не плавят.":"Las casas crecen con lo que se deposita del agua, como crece un arrecife. Bajo el agua no hay fuego, así que no funden metal.",
+"Течения и живые помощники делают тяжёлую работу. Грузы тянут на плаву от города к городу.":"Las corrientes y los ayudantes vivos hacen el trabajo pesado. Las cargas se remolcan a flote de ciudad en ciudad.",
+"Голоса слышны через весь океан. Город растёт от дна к свету.":"Las voces se oyen a través de todo el océano. La ciudad crece desde el fondo hacia la luz.",
+"Риф покрыл почти всё дно, куда доходит свет. Открытую глубину берегут: она уносит тепло города.":"El arrecife cubre casi todo el fondo al que llega la luz. Las aguas profundas se respetan: se llevan el calor de la ciudad.",
+"Их города стоят на дне моря, сверху их не видно.":"Sus ciudades están en el fondo del mar y desde arriba no se ven.",
 "Голоса в глубине":"Voces en las profundidades",
 "Корабль всплывает в небо":"Una nave sube del mar al cielo",
 "Капля моря на орбите":"Una gota de mar en órbita",
@@ -7210,5 +7220,8 @@ GENESIS_LANG({
 "Каюты":"Camarotes",
 "Трюм":"Bodega",
 "Мастерская":"El taller",
-"Плавильня":"La fundición"
+"Плавильня":"La fundición",
+"Спутник связи":"Satélite de enlace",
+"Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"El ancho de la antena salió del cálculo: cuanto más ancha, menos energía gasta el enlace, pero más pesa.",
+"Жителей здесь {n}, каждый остаётся на {d} дней.":"Aquí viven {n}; cada uno se queda {d} días."
 });

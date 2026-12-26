@@ -389,6 +389,16 @@ GENESIS_LANG({
 "Сады на отмелях":"Gardens in the shallows",
 "Дома, осевшие из воды":"Houses settled out of water",
 "Сила прилива":"The strength of the tide",
+"Кочевье по дну":"Wanderers on the sea floor",
+"Подводные сады":"Gardens under water",
+"Сила течений":"The strength of the currents",
+"Ходят по дну вслед за пищей и живут тем, что опускается сверху.":"They follow their food over the sea floor and live on what sinks from above.",
+"Осели там, куда ещё доходит свет, и сажают сады прямо на дне.":"They have settled where light still comes and plant their gardens on the floor.",
+"Дома растят из того, что оседает из воды, как растёт риф. Огня под водой нет, поэтому металл не плавят.":"Houses are raised from what settles out of water, as a reef grows. There is no fire under water, so no metal is smelted.",
+"Течения и живые помощники делают тяжёлую работу. Грузы тянут на плаву от города к городу.":"Currents and living helpers do the heavy work. Loads are towed afloat from town to town.",
+"Голоса слышны через весь океан. Город растёт от дна к свету.":"Voices are heard across the whole ocean. The town grows from the floor towards the light.",
+"Риф покрыл почти всё дно, куда доходит свет. Открытую глубину берегут: она уносит тепло города.":"The reef covers nearly all the floor that light comes to. The open deep is spared: it carries off the heat of the city.",
+"Их города стоят на дне моря, сверху их не видно.":"Their towns stand on the floor of the sea and cannot be seen from above.",
 "Голоса в глубине":"Voices in the deep",
 "Корабль всплывает в небо":"A ship rises from the sea",
 "Капля моря на орбите":"A drop of sea in orbit",
@@ -7113,5 +7123,8 @@ GENESIS_LANG({
 "Каюты":"Cabins",
 "Трюм":"Hold",
 "Мастерская":"The workshop",
-"Плавильня":"The smelter"
+"Плавильня":"The smelter",
+"Спутник связи":"A relay satellite",
+"Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"The width of the dish was worked out: the wider it is, the less power a message takes, but the heavier it gets.",
+"Жителей здесь {n}, каждый остаётся на {d} дней.":"{n} live here, each stays for {d} days."
 });
