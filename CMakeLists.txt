@@ -1430,6 +1430,10 @@ add_test(NAME hollows COMMAND hollows)
 add_executable(hollows_cast tests/HollowsCast.cpp)
 target_include_directories(hollows_cast PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
 add_test(NAME hollows_cast COMMAND hollows_cast)
+# What stands in a house: held bodies, work, food, fire and light, out of weight, limbs and stuffs (src/Things.h, docs/things.md).
+add_executable(things tests/Things.cpp)
+target_include_directories(things PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME things COMMAND things)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
 target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
