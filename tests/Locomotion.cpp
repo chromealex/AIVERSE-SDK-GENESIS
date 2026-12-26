@@ -2,6 +2,7 @@
 // [Pontzer 2007: J Exp Biol 210, 1752, table 1], levers of legs and the muscle a newton asks for [Biewener 1989, 1990; Kram & Taylor 1990];
 // what comes out (price, speed, gait) was measured by others and is not put in.
 #include "LocomotionPose.h"
+#include "Paces.h"
 #include <chrono>
 #include <cstdio>
 #include <stdexcept>
@@ -103,4 +104,11 @@ void limits() {       // what cannot be
 }
 void pace() { const auto b=beast(23,.429,4,true); const lo::World w; double s=0; const auto now=[] { return std::chrono::steady_clock::now(); }; const auto us=[](auto d) { return std::chrono::duration<double,std::micro>(d).count(); }; auto t=now(); for (int i=0;i<2000;++i) s+=lo::frame(b).mass; const double a=us(now()-t)/2000; const auto f=lo::frame(b); t=now(); for (int i=0;i<2000;++i) s+=lo::quick(f,w).step.cost; const double q=us(now()-t)/2000; t=now(); for (int i=0;i<20;++i) s+=lo::search(f,w,2).cost; t=now(); for (int i=0;i<50;++i) s+=lo::step(b,f,w,lo::Gait{.speed=1,.duty=.6,.step=.5}).seconds; const double joints=us(now()-t)/50000; std::printf("joints of a step %.2f ms\n",joints); std::printf("frame %.1f us, quick %.1f us, search %.2f ms%s\n",a,q,us(now()-t)/20000,s>0 ? "" : " "); }
 }
-int main() { try { running(); gaits(); others(); poses(); feet(); limits(); pace(); return 0; } catch (const std::exception& e) { std::fprintf(stderr,"locomotion: %s\n",e.what()); return 1; } }
+/// Legs spread to the sides, borrowed ones (Paces.h). Alligators of 1.4 to 5.6 kg walk at .10 to .18 of the root of g h, a foot down for .72 to .83 of the cycle [Iijima et al. 2021]; the large lift themselves on straighter legs or slide on the belly.
+void spread() {
+    namespace pa=aiverse::genesis::paces; const auto croc=[](double kg, double out) { const double l=std::cbrt(kg/5.64); pa::Stand s; s.kg=kg; s.trunk=.55*l; s.warm=false; for (double z:{.4,-.4}) for (double x:{1.,-1.}) s.legs.push_back({{x*.035*l,.115*l,z*s.trunk},{x*(.035+out)*l,0,z*s.trunk}}); return s; };
+    for (double kg:{1.7,5.64}) { const auto s=croc(kg,.085); CHECK(pa::splayed(s)); const auto p=pa::walks(s,.14*std::sqrt(9.81*s.legs[0].hip.y)); std::printf("alligator %.2f kg: %.2f m/s, a foot is down for %.2f, holds %.1f\n",kg,p.speed,p.duty,pa::holds(s)); CHECK(p.can && p.duty>.7 && p.duty<.86); }
+    CHECK(pa::holds(croc(300,.085))<1.2 && !pa::walks(croc(300,.085)).can); CHECK(!pa::splayed(croc(300,.05)) && pa::holds(croc(300,.05))>2);
+    const auto mind=[](double thick, double g) { return pa::spread(385,g,6,.18,.18,.37,thick,0); }; CHECK(!pa::walks(mind(.085,9.81)).can && pa::holds(mind(.085,9.81))<.5 && pa::holds(mind(.085,1.))>3); CHECK(pa::walks(mind(.22,9.81)).can);      // thin legs far out bear a third of nearly 400 kg, thick ones walk
+}
+int main() { try { running(); gaits(); others(); poses(); feet(); limits(); spread(); pace(); return 0; } catch (const std::exception& e) { std::fprintf(stderr,"locomotion: %s\n",e.what()); return 1; } }
