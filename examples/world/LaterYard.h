@@ -5,6 +5,7 @@
 //   later_yard::Yard y(numbers,who);  if (y.may()) while (!y.step()) {}      // y.ages, as they came: the first kilns, the first engines, and the first years in which walls are planted; without those that never come
 //   later_yard::Rise r(y.ages[0],number,trials);  while (!r.step()) {}  r.file()      // a mass and, where it is a skin, what is raised over it: a piece of a file of Found.h
 //   later_yard::Works w(y.ages[0],late::Use::Hall);  while (!w.step()) {}  w.file()      // what the town shares: the hall, the vats, the water; one of each kind, w.told().count of them in a town
+#include "../../src/YardCast.h"
 #include "AbodeMass.h"
 #include "DwellBody.h"
 #include "LaterWorks.h"
@@ -46,6 +47,14 @@ public:
         if (age_>=int(order_.size())) return true; const int kind=order_[std::size_t(age_)];
         Age a; a.from=from_[std::size_t(kind)]; a.engines=kind==1; a.grown=kind==2; a.body=t_.at.body; a.light=t_.at.light; a.time=means::of(t_.home,t_.story,t_.at.body,a.from).time; a.craft=late::craft(t_,a.from,t_.who.minds>1); a.folk=later::folk(t_,a.from); a.habit=habit_; a.rides=later::rides(t_,a.from); a.luck=own::seed(luck_,kind==2 ? "walls" : kind ? "engines" : "kilns",own::Of::houses); const auto s=later::amid(later::site(a.folk,habit_),a.luck,4000); a.each=s.eachM2; a.edge=s.edge; { double end=t_.until; for (double y:from_) if (y>a.from+1 && y<end) end=y; for (int k=0;k<2;++k) { a.year[std::size_t(k)]=a.from+(end-a.from)*(k ? .95 : .5); a.then[std::size_t(k)]=later::folk(t_,a.year[std::size_t(k)]); } } ages.push_back(a); return ++age_>=int(order_.size());
     }
+    /// What stands under the sky in the town of an age (src/Yard.h), some kinds of each: number 0-3 at a place where they deal, 4-7 the yard of a household. Bytes as those of a house; empty: nothing pays.
+    struct Kit { bool deals=false; double wideM=0, highM=0; std::vector<std::uint8_t> file; };
+    static constexpr int kKits=8;
+    // GIVEN(yard-kits): who deals has three to four and a half metres round them, a household seven to ten, and till they have engines two hundredweights of beasts; by what a head deals in a day (Purpose.h) and the price of the ground.
+    Kit kit(const Age& a, int number) const {
+        namespace yard=aiverse::genesis::yard; Kit o; o.deals=number<4; auto from=t_.at; from.place=a.folk.place; from.body=a.body; from.time=a.time; from.have=cells::stuffs(means::of(t_.home,t_.story,t_.at.body,a.from).hands,from.body.heightM/4.5,from.time.fuelHours,from.soil,from.place.rainMm); const auto who=aiverse::genesis::things::people(hollows::site(from,t_.who,hollows::lives(t_.who,from,t_.luck))); const std::uint64_t seed=a.luck^0x9e3779b97f4a7c15ull*std::uint64_t(number+1);
+        yard::Home h; const double big=std::clamp(a.folk.who.highM/1.75,.6,2.); h.roundM=o.deals ? .2 : 1; h.freeM=(o.deals ? 3+.5*number : 7+(number-4))*big; h.net=a.folk.hand>12; h.fuel=false; h.herdKg=!o.deals && a.folk.hand<12 ? 180 : 0; h.means=.6+.4*(number%4); auto y=yard::yard(who,h,seed);
+        if (o.deals) std::erase_if(y.all,[](const yard::Item& q) { return q.what==yard::What::Fence || q.what==yard::What::Beds || q.what==yard::What::Ash; }); if (y.all.empty()) return o; const auto up=yard::raised(y,who,seed); if (up.empty()) return o; mass::Mass m; m.seed=std::uint32_t(seed); double high=1; for (const auto& q:y.all) if (q.placed) high=std::max(high,q.h+q.up); const int n=int(std::ceil(2*h.freeM)); m.make(1,-n*.5,-n*.5,-.5,n,n,int(high)+2); m.write(o.file); up.write(o.file); o.wideM=n; o.highM=high; return o; }
     const later::Tale& tale() const { return t_; }
     /// How a body is built, as Hollows.h asks for it.
     static hollows::Who shape(const DwellBody& b) {

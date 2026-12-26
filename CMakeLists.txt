@@ -1372,6 +1372,10 @@ add_executable(lay tests/Lay.cpp)
 target_include_directories(lay PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(lay PRIVATE Threads::Threads)
 add_test(NAME lay COMMAND lay)
+add_executable(yard tests/Yard.cpp)
+target_include_directories(yard PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(yard PRIVATE Threads::Threads)
+add_test(NAME yard COMMAND yard)
 
 # What sits on such a building: ledges, decks, porches, cisterns, each because it pays (src/LaterFit.h, docs/later.md).
 add_executable(later_fit tests/LaterFit.cpp)

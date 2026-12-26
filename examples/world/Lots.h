@@ -29,6 +29,7 @@ public:
         for (const auto& w:town_.streets) if (w.line.size()>1) { Line l; l.wide=w.width; for (const auto& p:w.line) { if (!l.p.empty()) { const double d=std::hypot(p[0]-l.p.back()[0],p[1]-l.p.back()[1]); if (d<.05) continue; l.at.push_back(l.at.back()+d); } else l.at.push_back(0); l.p.push_back(p); } if (l.p.size()<2) continue; const int n=int(lines_.size()); for (double s=0;s<=l.at.back();s+=3) { const auto q=l.on(s); auto& v=roads_[key(q[0],q[1])]; if (v.empty() || v.back()!=n) v.push_back(n); } lines_.push_back(std::move(l)); }
     }
     const lay::Town& town() const { return town_; } int side() const { return side_; } double reach() const { return reach_; } const uphill::Way& way() const { return way_; }
+    std::vector<int> bare;      // masses nobody lives in: what stands under the sky, halls and tanks
     lay::Use use(double x, double y) const { const int i=index(x), j=index(y); return i<0 || j<0 || i>=side_ || j>=side_ ? lay::Use::water : town_.use[at(i,j)]; }
     double cell() const { return cell_; }
     /// Hours a year for each of so many who live there: every day's way from the next street and the path; infinite where nobody gets.
