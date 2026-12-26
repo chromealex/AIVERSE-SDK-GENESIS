@@ -29,6 +29,7 @@ struct Traits {
     int awakened=-1, epochs=1024; std::string forebear;       // the epoch of awakening out of all
     int bodies=1, keeps=1; double mateKg=0; bool rooted=false;       // of one mind (Wits.h): how many bodies that can die apart, and how many of them it needs; mateKg: the second of two kinds, not in massKg; rooted: the grown ones never leave their place
     bool hive=false;      // many bodies that decide as one (docs/hive.md)
+    bool oneMother=false, roams=false;      // how they kept together before they had fields and herds (Society.h, docs/society.md): one bore for all; they had no home to come back to
 };
 
 inline constexpr double kOldEnough=4;       // billions of years
