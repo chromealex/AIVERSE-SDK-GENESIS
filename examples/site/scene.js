@@ -118,8 +118,8 @@ window.GenesisScene = async (canvas, o) => {
   // and an animal, with which the camera goes along. A drag is not a click.
   // A finger is heard as it goes up: where the pictures are slow the browser takes a short tap for a long press and sends no click.
   let down = null, fingers = 0, wander = 0, caught = false; canvas.addEventListener('pointerdown', e => { fingers = e.isPrimary ? 1 : fingers + 1; if (e.isPrimary) { down = [e.clientX, e.clientY, e.pointerType, e.timeStamp]; wander = 0; caught = !!view.captured; } });
-  // How far the pointer has been from where it went down: a turn of the camera that ends where it began is no press.
-  canvas.addEventListener('pointermove', e => { if (down && e.isPrimary && e.buttons) wander = Math.max(wander, Math.hypot(e.clientX - down[0], e.clientY - down[1])); }, { passive: true });
+  // How far the pointer has been from where it went down: a turn of the camera that ends where it began is no press. Where pictures are slow, one event stands for several movements.
+  canvas.addEventListener('pointermove', e => { if (!down || !e.isPrimary || !e.buttons) return; const all = e.getCoalescedEvents ? e.getCoalescedEvents() : []; for (const q of all.length ? all : [e]) wander = Math.max(wander, Math.hypot(q.clientX - down[0], q.clientY - down[1])); }, { passive: true });
   canvas.addEventListener('pointerup', e => { if (e.pointerType === 'touch' && e.isPrimary && fingers === 1 && down && e.timeStamp - down[3] < 700) press(e); });
   canvas.addEventListener('click', e => { if (!down || down[2] !== 'touch') press(e); });
   const press = e => { if (!down || Math.max(wander, Math.hypot(e.clientX - down[0], e.clientY - down[1])) > (down[2] === 'touch' ? 12 : 6)) return; asked = 0; about(e); if (walls() || e.timeStamp - (lead.shut || -1e9) < 500) return;

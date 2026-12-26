@@ -57,7 +57,8 @@ function plant(t, w) {
   else if (earth && real) for (const [a, b] of real[2]) why.push(line(a, b, 'known'));
   else if (FORMS[t.model] || real) why.push(line('Почему здесь', 'Модель подбирает деревья планеты по теплу, дождям, тяжести и высоте леса. Такое подходит для её условий.'));
   if (!t.street) why.push(...lives(t, p)); else why.push(line('Место', earth ? 'Дерево посажено в городе. Место и вид выбрала программа.' : 'Дерево посажено жителями.', 'made'));
-  if (s && has(s.rainFrom) && n && has(n.rainMm)) why.push(line('Дожди', s.rainTo < 2e4 ? 'Виду нужно от {a} до {b} мм осадков в год. На планете в среднем {c} мм.' : 'Виду нужно не меньше {a} мм осадков в год. На планете в среднем {c} мм.', 'model', { a: whole(s.rainFrom), b: whole(s.rainTo), c: whole(n.rainMm) }));
+  // Rain falls unevenly, and only the mean of the planet is known here: where that does not answer for the place, nothing is said.
+  if (s && has(s.rainFrom) && n && n.rainMm >= s.rainFrom && !(n.rainMm > s.rainTo)) why.push(line('Дожди', s.rainTo < 2e4 ? 'Виду нужно от {a} до {b} мм осадков в год. На планете в среднем {c} мм.' : 'Виду нужно не меньше {a} мм осадков в год. На планете в среднем {c} мм.', 'model', { a: whole(s.rainFrom), b: whole(s.rainTo), c: whole(n.rainMm) }));
   if (!t.street && t.open) why.push(line('Свет', t.open > 0 ? 'Растёт на открытых местах, где деревьев мало.' : 'Растёт только под другими деревьями, в тени.'));
   if (t.bare) why.push(line('Листья', 'Сейчас холодное время года, и листья опали.'));
   if (earth && !t.street) why.push(line('Место', 'Сколько здесь леса, известно по спутниковым снимкам. Где стоит каждое дерево, решила программа.', 'made'));
@@ -86,10 +87,12 @@ const BUILT = {
   factory: ['Фабрика', 'Здесь делают много одинаковых вещей для всего города.'], power: ['Силовая станция', 'Отсюда идёт сила, которая крутит машины.'], mast: ['Мачта связи', 'Отсюда расходятся вести в другие города.'], pad: ['Стартовая площадка', 'Отсюда поднимаются корабли.'], yard: ['Верфь', 'Здесь собирают ракеты.'], dock: ['Причал', 'Здесь грузят лодки.'], shrine: ['Святилище', 'Сюда приходят побыть вместе с тем, что считают важным.'], tower: ['Башня', 'Сверху видно всё вокруг.'],
 };
 const WALL = ['Ограда', 'Она закрывает поселение, проходы оставлены у дорог.'], LAMP = ['Фонарь', 'Стоит у дороги и светится сам.'], PIECE = { fence: WALL, light: LAMP, lamp: LAMP, wall: WALL, gate: WALL, tree: ['Дерево', 'Дерево посажено жителями.'], car: ['Повозка', 'Едет на колёсах по дороге.'], trunk: ['Опорное дерево', 'На его стволе держится дом.'], way: ['Подвесная дорога', 'В лесу проще пройти от дерева к дереву, чем по земле.'], heart: BUILT.hearth, hood: ['Спуск в дом', 'Отсюда спускаются в комнаты под землёй.'], court: ['Двор под землёй', 'Комнаты выходят в этот двор: под землёй теплее зимой и прохладнее летом.'] };
+// Houses that fill a quarter have no plot of their own in the plan of the town: their form says what they are for.
+const ROLE = { block: 'home', stall: 'market', works: 'factory', watch: 'tower', quay: 'dock', tower: 'none' };
 const ERA = ['кочевье', 'первые деревни', 'ремесло', 'машины', 'связь', 'первые полёты', 'жизнь на орбите', 'высадка на луну', 'межпланетные корабли', 'единый город'];
 const town = t => has(t.people) ? T('поселение, жителей: {n}', { n: whole(t.people) }) : '';
 function building(t) {
-  const why = [], piece = PIECE[t.form], b = piece && !(t.form === 'heart' && t.what) ? piece : BUILT[t.what] || (/^(city|whole|hive)/.test(t.form) ? ['Часть города', 'Город один на всю сушу: он вырос из всех прежних.'] : ['Постройка', '']), age = t.year - t.built, inside = t.what && !piece;
+  const why = [], piece = PIECE[t.form], b = piece && !(t.form === 'heart' && t.what) ? piece : BUILT[t.what] || BUILT[ROLE[t.form] || t.form] || (/^(city|whole|hive)/.test(t.form) ? ['Часть города', 'Город один на всю сушу: он вырос из всех прежних.'] : ['Постройка', '']), age = t.year - t.built, inside = t.what && !piece;
   if (b[1]) why.push(line('Зачем', b[1]));
   if (inside && has(t.least)) why.push(line('Почему здесь', 'Такую постройку ставят, когда в поселении не меньше {a} жителей. Одна служит примерно {b} жителям.', 'model', { a: whole(t.least), b: whole(t.each) }));
   if (inside && t.what === 'home' && t.beds) why.push(line('Жители', 'Мест для сна {a}, живут здесь {b}.', 'model', { a: whole(t.beds), b: whole(t.sleepers || 0) }));
@@ -124,7 +127,7 @@ function ground(t, w) {
   if (t.town === 'road') why.push(line('Дорога', ['Тропа: её протоптали жители.', 'Грунтовая дорога.', 'Мощёная дорога.', 'Большая дорога для машин.'][t.grade] || 'Дорога между домами.')); if (t.town === 'yard') why.push(line('Двор', 'Земля у домов: её вытоптали или расчистили, поэтому здесь ничего не растёт.'));
   if (t.town === 'field') why.push(line('Поле', has(t.bears) ? 'Здесь растят еду. Земля даёт {x} полного урожая.' : 'Здесь растят еду.', 'model', { x: share(t.bears || 0) })); if (t.town === 'pit') why.push(line('Карьер', 'Отсюда берут материал для домов, рядом лежит отвал.')); if (/^(hard|lawn|park)$/.test(t.town)) why.push(line('Откуда известно', 'Улицы и дома взяты с карты OpenStreetMap.', 'known'));
   const mix = keys => parts.filter(k => /^(grass|trees)$/.test(k) === keys).map(k => T(LAND[k]) + ' ' + share(p[k])).join(', ').replace(/^./, c => c.toUpperCase());      // what grows stands on the ground: two sums, not one
-  if (!(t.town && t.town !== 'field')) for (const [topic, list] of [['Из чего', mix(false)], ['Что растёт', mix(true)]]) if (list && !(mats && topic === 'Что растёт')) why.push(line(topic, '{list}.', 'model', { list }));
+  if (!(t.town && t.town !== 'field')) for (const [topic, list] of [['Из чего', mix(false)], ['Что растёт', mix(true)]]) if (list && !((mats || t.town) && topic === 'Что растёт')) why.push(line(topic, '{list}.', 'model', { list }));
   if (!(t.town && t.town !== 'field')) {
     const year = has(p.year) ? p.year : NaN, rain = n && n.rainMm;
     if (t.white > .5 && !(p.snow > .5)) why.push(line('Почему', 'Сейчас холодное время года, и здесь лежит снег. К теплу он растает.'));
