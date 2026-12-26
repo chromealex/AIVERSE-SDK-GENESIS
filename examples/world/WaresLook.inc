@@ -29,7 +29,7 @@ void main(){
   vec2 q=v_uv; vec3 bent=vec3(0.), T=normalize(cross(side.z>.8?vec3(1,0,0):vec3(0,0,1),m)), B=cross(m,T);
   if(v_what==0){      // wood: rings cut along, darker late wood, a check here and there; where hands go it is smooth and dark
     float ring=q.x*95.+speck(vec3(q*vec2(9.,.9),2.))*7., late=smoothstep(.55,.95,fract(ring)), pore=speck(vec3(q*vec2(900.,26.),1.)), check=smoothstep(.965,.99,speck(vec3(q*vec2(120.,2.2),5.))); base*=(.78+.45*slow)*mix(1.,.62,late*.7*seen(.008,foot))*mix(1.,.8+.3*pore,seen(.0015,foot)); base=mix(base,vec3(dot(base,vec3(.33)))*1.15,age*.35*(1.-worn)); base*=1.-.7*check*seen(.006,foot); rough=.72-.18*pore; bent=T*(late-.5)*.10*seen(.008,foot); }
-  else if(v_what==1){ float stalk=fract(q.x*70.), round_=sin(stalk*3.1416); base*=(.55+.6*round_)*(.75+.5*speck(vec3(floor(q.x*70.),q.y*5.,1.))); bent=T*cos(stalk*3.1416)*.9*seen(.014,foot); rough=.62; }
+  else if(v_what==1){ float at=q.x*70.+.35*sin(q.x*23.+q.y*.8), stalk=fract(at), round_=sin(stalk*3.1416), s=seen(.014,foot), knot=smoothstep(.955,.985,fract(q.y*3.1+dice(vec3(floor(at),2.,1.)))); base*=mix(.95,.62+.42*sqrt(round_),s)*(.74+.5*dice(vec3(floor(at),7.,3.)))*(.8+.35*speck(vec3(at*3.,q.y*14.,1.)))*(1.-.35*knot*s); bent=T*cos(stalk*3.1416)*.45*s; rough=.66; }
   else if(v_what==2){ base*=.82+.3*mid; base=mix(base,base*vec3(.75,.62,.45),smoothstep(.6,.8,many(p*5.+3.))*.5); rough=.34+.25*mid; coat=.25; }
   else if(v_what==3){ float pore=speck(p*620.), fold=many(p*vec3(30.)); base*=.7+.5*slow; base*=mix(1.,.75+.4*pore,seen(.002,foot)); bent=slope(p,420.)*1.1*seen(.0025,foot)+slope(p,46.)*.35; rough=.58+.1*fold; coat=.12; }
   else if(v_what==4||v_what==5){ base*=.6+.7*mid; bent=slope(p,90.)*.9*seen(.01,foot); rough=.9; }

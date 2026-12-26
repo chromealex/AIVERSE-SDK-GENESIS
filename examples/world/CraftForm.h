@@ -16,9 +16,9 @@ constexpr double kTau=2*planet::kPi;
 
 /// The parts of all things that are made: each asks for its stuff.
 struct Shop {
-    Built& o; const goods::Then& t; bool clear(int make) const { return t.stuff[std::size_t(make)].clear; }
+    Built& o; const goods::Then& t; const Colour* paint=nullptr; bool clear(int make) const { return t.stuff[std::size_t(make)].clear; }
     Mesh& of(int make) { return clear(make) ? o.sheer : o.solid; }
-    void skin(int make, int nu, int nv, const std::function<V(double,double)>& at, double extra=0, const std::function<bool(int,int)>& gone={}) { auto c=hue(make); if (clear(make)) c.gloss=extra; of(make).sheet(nu,nv,at,c,ware::made(make),gone); }
+    void skin(int make, int nu, int nv, const std::function<V(double,double)>& at, double extra=0, const std::function<bool(int,int)>& gone={}) { auto c=hue(make); if (clear(make)) c.gloss=extra; else if (paint) { o.solid.sheet(nu,nv,at,*paint,ware::made(int(kPainted)),gone); return; } of(make).sheet(nu,nv,at,c,ware::made(make),gone); }
     /// A tube along points, round or an egg `broad` times as wide as high; r: half its height at the start and the end.
     void tube(int make, const std::vector<V>& way, double r0, double r1, double broad=1, int sides=16, bool shut=true) {
         if (way.size()<2) return; auto& m=o.solid; const int n=int(way.size())-1; const auto at=[&](double u) { const double q=std::clamp(u,0.,1.)*n; const int i=std::min(int(q),n-1); return way[std::size_t(i)]+(way[std::size_t(i)+1]-way[std::size_t(i)])*(q-i); }; const auto ahead=[&](double u) { return unit(at(std::min(u+.5/n,1.))-at(std::max(u-.5/n,0.))); };
