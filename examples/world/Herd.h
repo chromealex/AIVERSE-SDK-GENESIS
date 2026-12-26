@@ -257,6 +257,8 @@ public:
         for (const auto& b:all_) if (b.id==id) { const Kind& k=*kinds_[std::size_t(b.kind)]; at=middle(b,i->second.height); radius=.5*std::hypot(k.length,k.top)*b.size; return true; }
         return false;
     }
+    /// An animal from its side, as its model stands, metres; empty: it is not here.
+    void side(std::uint32_t id, Told& out) const { for (const auto& b:all_) if (b.id==id) { const auto& s=kinds_[std::size_t(b.kind)]->side; out=Told("side"); out.side(s,s.wide()*b.size,s.tall()*b.size); return; } }
     void casts(const Frame& f, Casts& out) override { if (f.body==body_ && trample) for (const auto& t:trample->told()) out.changed.push_back({t.at,t.radius}); if (f.body==body_ && rows_) out.moving.insert(out.moving.end(),stand_.begin(),stand_.end()); }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !rows_ || !f.column.moves()) return;
@@ -308,7 +310,7 @@ private:
     struct Kind {
         std::string name; std::unique_ptr<aiverse::render::Model> model; Jaw jaw; Room room;
         gfx::BufferHandle vb, ib, farVb, farIb; gfx::TextureHandle tex[3], small[3];      // the fine part comes and goes, the light one stays while anybody is near
-        bool light=false, close=false; double unseen=0, asked=0;
+        bool light=false, close=false; double unseen=0, asked=0; Outline side;
         int finest() const { return vb.valid() ? 0 : kFine; }
         Level levels[kCopies]; Tread::Rig rig; std::vector<Prints::Foot> feet; double leg=0; Crawl::Rig crawl; Moves moves; Guard guard; std::vector<int> neck, nose, tail, ears; Tail swing; std::vector<std::vector<int>> stalks; float3 across{0,0,1}; int head=-1, back=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1, curl=-1; int busy[5]{-1,-1,-1,-1,-1}; int trade(Deed d) const { return d>=Deed::Carry ? busy[int(d)-int(Deed::Carry)] : -1; }
         Rolling::As as=Rolling::As::None; std::vector<int> wheels; double wheel=0, base=0;      // bones that turn as it rolls, metres from their middle to the ground, half the way between the first and the last of them
@@ -459,6 +461,7 @@ private:
             const auto low=[&](float bend) { Pose p=k.rest; stoop(k,p,bend); std::vector<mat4> w; aiverse::render::worldMatrices(m,p,w); const quat r=aiverse::render::rotationOf(w[std::size_t(k.head)])*back(k.own[std::size_t(k.head)]); const float3 v=r.rotate(off); return w[std::size_t(k.head)].at(1,3)+v.y; };
             if (low(b)<k.top*.02) { for (int i=0;i<18;++i) { const float c=(a+b)/2; (low(c)>k.top*.012 ? a : b)=c; } k.bend=b; }
         }
+        if (!m.meshes.empty()) { std::vector<std::uint32_t> all; for (const auto& p:m.meshes[std::min<std::size_t>(kFine,m.meshes.size()-1)].primitives) all.insert(all.end(),m.indices.begin()+p.firstIndex,m.indices.begin()+p.firstIndex+p.indexCount); k.side=Outline::of(all.size(),[&](std::size_t i) { const auto& q=m.vertices[all[i]].pos; return std::array<double,2>{q.z,q.y}; }); }
         measure(k);
         // A model without far copies of its own stays whole.
         comb(m,k); lie(m,k); blades(m); k.light=m.meshes.size()>std::size_t(kFine); if (!cut(dev,m,0,kFine,k,k.vb,k.ib) || (k.light && !cut(dev,m,kFine,kCopies,k,k.farVb,k.farIb)) || !k.vb.valid()) return false;

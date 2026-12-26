@@ -68,6 +68,14 @@ public:
     }
     double nearest(int body, Vec eye, double) override { if (body!=body_) return 1e300; double d=1e300; for (const auto& l:list_) for (const auto& o:l) d=std::min(d,planet::length(o.at-eye)-o.size); return std::max(d,.25); }
 
+    /// What was drawn within `r` metres of a place in the last picture, from its side, `turn`: the way it goes, radians from the north to the east. For a press: the parts are made once more.
+    Outline side(Vec at, double r, double turn) const {
+        std::vector<std::array<double,2>> all; const Vec along=x_*std::sin(turn)+y_*std::cos(turn); const auto near=[&](const One& o) { return o.size<=r && planet::length(o.at-at)<=r; };
+        for (int p=0;p<wain::kParts;++p) { const auto& list=list_[std::size_t(p)]; if (std::none_of(list.begin(),list.end(),near)) continue; const auto m=wain::make(wain::Part(p),craft_,strong_); for (const auto& o:list) { if (!near(o)) continue;
+            for (const auto i:m.index) { const auto& q=m.points[i]; const V v=spun(o.turn,V{double(q.x)*o.scale,double(q.y)*o.scale,double(q.z)*o.stretch}); const Vec w=o.at-at+x_*v.x+y_*v.y+up_*v.z; all.push_back({planet::dot(w,along),planet::dot(w,up_)}); } } }
+        return Outline::of(all.size(),[&](std::size_t i) { return all[i]; });
+    }
+
 private:
     static constexpr int kBatch=96, kPlumes=48, kLevels=3; static constexpr double kCells[kLevels]{0,24,9};      // kCells: corners along half of a thing, from the finest level on; 0: as it was made
     struct Turn { double w=1, x=0, y=0, z=0; };

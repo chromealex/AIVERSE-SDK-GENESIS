@@ -1493,6 +1493,33 @@ public:
         if (!hit.id || fauna->rules.about(hit.id).kind<0) return 0;
         Vec at; double r=1; return herd->where(hit.id,at,r) && !behind(views[std::size_t(pose_.body)].frame,at+normalize(at)*(r*.4)) ? hit.id : 0;
     }
+    std::string beastSide(std::uint32_t id) const { Told o; if (herd) herd->side(id,o); return o.json(); }
+    double apart(int body) const { const int b=pose_.body; return b<0 || craftAt(b) || body<0 || std::size_t(body)>=space.bodies.size() ? 0 : length(space.place(body,jd)-space.place(b,jd)); }
+    /// What is under a point of the page, whatever it is but an animal: the numbers it was made from (Told.h), empty: only the sky, or nothing that can say so. The nearest thing counts;
+    /// one that hides what is behind it and cannot tell of itself is named by its layer.
+    std::string toldAt(double x, double y) const {
+        const int b=pose_.body; if (b<0 || course.flying() || housed() || views.empty() || !dev->framebufferHeight() || craftAt(b)) return {}; const auto i=std::size_t(b);
+        const Vec by=aim(x,y), eye=pose_.eye; const Axes& a=pose_.look; const Vec d=normalize(a.x*by.x+a.y*by.y-a.z*by.z); const double R=space.bodies[i].radius, high=length(eye)-R; Told out; double best=std::max(4000.,high*4), depth=0; bool wet=false;
+        const auto& look=space.bodies[i]; const bool hard=look.look==Body::Globe || look.look==Body::Rock;
+        if (hard) if (const double t=groundAlong(b,eye,d,wet,depth);t>0) { best=t; out=Told(wet ? "water" : "ground"); const Vec at=eye+d*t, up=normalize(at); double h=0, sea=0; if (ground.height(b,up,R,h,&sea)) out.number("height",wet ? h+std::max(sea,0.) : h);
+            out.number("deep",wet ? depth : NAN).number("mire",ground.mire(b,up)).number("white",ground.white(b,up)); Ground::Pool pool; const bool fresh=ground.pool(b,up,R,pool) && pool.deep()>0; out.yes("fresh",wet && fresh);
+            if (wet) { const auto w=ground.waters(b,up); if (w.sight>0) out.number("sight",w.sight).number("silt",w.silt).number("algae",w.algae).number("peat",w.peat); if (fresh) if (const double m=ground.murk(b,up);m>=0) out.number("murk",m); }
+            else { const double r=std::max(2.,t*.004); const Vec e=normalize(cross(std::fabs(up.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},up)), n=cross(up,e); const auto lies=[&](Vec q) { double v=h; ground.height(b,normalize(up+q*(r/R)),R,v); return v; }; out.number("slope",std::atan(std::hypot(lies(e)-lies(e*-1),lies(n)-lies(n*-1))/(2*r))*180/planet::kPi); }
+            settlers.ground(b,up,out); if (cities && b==earth) if (const int g=cities->ground(up)) out.text("town",g==1 ? "hard" : g==2 ? "lawn" : "park"); }
+        for (const auto& l:layers) { if (l.get()==herd) continue; Told own; if (const double t=l->told(b,eye,d,best,own);t>0 && t<best) { best=t; out=std::move(own); } if (l.get()==settlers.abodes) continue; if (const double t=l->solidHit(b,eye,d,best);t>0 && t<best-.05) { best=t; out=Told("made"); out.text("layer",l->name()); } }
+        if (Told own; true) if (const double t=settlers.told(b,eye,d,best,[&](Vec q) { double h=0; return ground.height(b,q,R,h) ? h : NAN; },own);t>0 && t<best) { best=t; out=std::move(own); }
+        if (out.empty()) {      // the sky, from under it
+            if (!hard || submerged || high>3e4 || dot(d,normalize(eye))<=0) return {}; const float3 sun=views[i].frame.sun; out=Told("sky"); const Vec to=views[i].frame.toBodyAxis(sun); out.number("body",b).number("star",std::asin(std::clamp(dot(to,normalize(eye)),-1.,1.))*180/planet::kPi).yes("air",extra[i].airy); return out.json(); }
+        const Vec at=normalize(eye+d*best); out.number("body",b).number("lat",planet::latitude(at)).number("lon",planet::longitude(at)).number("metres",best); return out.json();
+    }
+    /// Metres along a ray to the ground or the water that is drawn there, below zero: past the body. deep: of the water.
+    double groundAlong(int body, Vec eye, Vec dir, bool& wet, double& deep) const {
+        const double R=space.bodies[std::size_t(body)].radius; wet=false; deep=0; if (ground.folds(body)) { Ground::Hit hit; return ground.cast(body,eye,dir,length(eye)+R*2,hit) ? hit.way : -1; }
+        const bool sea=extra[std::size_t(body)].sea; const auto over=[&](double t, bool& w, double& dp) { const Vec p=eye+dir*t, u=normalize(p); double h=0, s=0; w=false; dp=0; if (!ground.height(body,u,R,h,&s)) h=0; else { if (sea && s>0) { h+=s; dp=s; w=true; } else if (Ground::Pool q; ground.pool(body,u,R,q) && q.deep()>.02) { h=q.level; dp=q.deep(); w=true; } } return length(p)-R-h; };
+        const double along=-dot(eye,dir), top=R*1.004+3e4, o=dot(eye,eye)-along*along; if (o>top*top) return -1; const double half=std::sqrt(top*top-o); double t=std::max(0.,along-half), was=t; const double end=along+half; if (end<0) return -1; bool w=false; double dp=0;
+        for (int k=0;k<600 && t<end;++k) { const double h=over(t,w,dp); if (h<=0) { double lo=was, hi=t; for (int j=0;j<30;++j) { const double m=(lo+hi)/2; (over(m,w,dp)>0 ? lo : hi)=m; } over(hi,w,dp); wet=w; deep=dp; return hi; } was=t; t+=std::max({h*.35,.05,t*.002}); }
+        return -1;
+    }
     Fauna::About beastOf(std::uint32_t id) const { return fauna ? fauna->rules.about(id) : Fauna::About{}; }
     double awayFrom(std::uint32_t id) const { Vec at; double r=0; return herd && herd->where(id,at,r) ? length(pose_.eye-at) : 0; }
     /// False: nobody of that number is in the picture, or the camera is somewhere animals are not followed.
@@ -3819,6 +3846,17 @@ EMSCRIPTEN_KEEPALIVE const float* world_cries(int* count) { static std::vector<f
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/6); return o.data(); }
 /// The animal under a point of the page (shares of it), 0: none; slack: how far beside it one may press, in shares of the height.
 EMSCRIPTEN_KEEPALIVE unsigned world_beast_at(double x, double y, double slack) { return app->beastAt(x,y,slack); }
+/// Metres from the body at hand to another one of the scene, 0: the camera is at none.
+EMSCRIPTEN_KEEPALIVE double world_apart(int body) { return app->apart(body); }
+/// The outline of an animal from its side (Outline.h) and its metres along the ground and up, as JSON; empty: its body is not here.
+EMSCRIPTEN_KEEPALIVE const char* world_beast_side(unsigned id) { static std::string s; s=app->beastSide(id); return s.c_str(); }
+/// The thing under a point of the page, whatever it is but an animal: a flat object of JSON (Told.h), empty: nothing that can say what it is.
+EMSCRIPTEN_KEEPALIVE const char* world_told(double x, double y) { static std::string s; s=app->toldAt(x,y); return s.c_str(); }
+/// A plant of the herbarium of a planet (planet/Herbs.h) by its number in the list: the name and the reason the model gave it and what it lives by; empty: there is none. `numbers`: of the planet, as the workers get them.
+EMSCRIPTEN_KEEPALIVE const char* world_species(const char* numbers, int which) {
+    static std::string s; s.clear(); const auto all=planet::herbs(planet::Json(numbers)); if (which<0 || std::size_t(which)>=all.size()) return s.c_str(); const auto& q=all[std::size_t(which)];
+    Told o; o.text("name",q.name).text("line",q.line).number("tall",q.tallM).number("wide",q.wideM).number("warmFrom",q.warmFrom).number("warmTo",q.warmTo).number("rainFrom",q.rainFrom).number("rainTo",q.rainTo).number("open",q.open).number("storey",int(q.storey)); s=o.json(); return s.c_str();
+}
 /// The camera goes along with an animal; 0 lets it go, the camera stays where it is. False: that animal is not there.
 EMSCRIPTEN_KEEPALIVE int world_follow(unsigned id) { app->tele_.free(); if (id) return app->followed(id); const bool was=app->follow.on(); if (was) app->hold(); return was; }
 /// Of an animal in sight, id 0: of the one that is followed: its number, kind, look (-1: none), what it does (Deed), 1: a calf, how many of its kind are with it, size against the

@@ -353,6 +353,7 @@ onmessage = async e => {
   // The finest places of an invented planet (planet/Vistas.h), and where to stand.
   if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g[m.deep ? '_world_deep' : '_world_shoal'](bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
   if (m.marsh !== undefined) { let place = ''; try { if (bodies[m.marsh] !== undefined) place = g.UTF8ToString(g._world_marsh(bodies[m.marsh], m.lat, m.lon)); } catch (x) { console.warn('marsh: ' + x.message); } postMessage({ marsh: m.marsh, place }); return; }
+  if (m.told !== undefined) { let place = ''; try { if (bodies[m.told] !== undefined) place = g.UTF8ToString(g._world_place(bodies[m.told], m.lat, m.lon, m.step)); } catch (x) { console.warn('place: ' + x.message); } postMessage({ told: m.told, place }); return; }
   if (m.vistas !== undefined) { let list = []; try { if (bodies[m.vistas] !== undefined) list = JSON.parse(g.UTF8ToString(g._world_vistas(bodies[m.vistas], m.count))); } catch (x) { console.warn('vistas: ' + x.message); } postMessage({ vistas: m.vistas, list }); return; }
   const dig = (body, works) => held([works], p => g._world_dig(bodies[body], p, works.length));
   if (m.dig !== undefined) { dug[m.dig] = m.works; if (bodies[m.dig] !== undefined) dig(m.dig, m.works); return; }
