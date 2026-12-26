@@ -255,7 +255,7 @@ function shaded(planet, star, wide) {
   const v = of(planet, star, wide), k = planet.gas && planet.gas.dark; if (!k) return v;
   const m = k ** (1 / 2.2), d = v.map.rgba; for (let i = 0; i < d.length; i++) if (i % 4 < 3) d[i] *= m; return { ...v, haze: v.haze.map(x => x * k), tones: v.tones.map(t => t.map(x => x * k)) };
 }
-/// Temperature at a depth of one bar, K: from there down it grows warmer as in any gas that rises and falls.
-const barK = (gas, id) => air(gas, id).rows.find(r => r[0] >= 1)[1];
-const api = { of: shaded, face, barK }; if (typeof window !== 'undefined') window.GenesisGas = api; if (typeof module !== 'undefined') module.exports = api;
+/// For who could live in it: the temperature at one bar, K, the pressure where water is as warm as 15 C (1e6: nowhere) and the mean weight of a molecule of its gas.
+const level = (gas, id) => { const a = air(gas, id), at = a.rows.find(r => r[1] >= 288); return { barK: a.rows.find(r => r[0] >= 1)[1], bar: at ? Math.max(at[0], .01) : 1e6, mu: a.mu }; };
+const api = { of: shaded, face, level }; if (typeof window !== 'undefined') window.GenesisGas = api; if (typeof module !== 'undefined') module.exports = api;
 })();

@@ -24,7 +24,7 @@ const rows = w => { const r = root(w), q = r && r.system && whole(r); if (!q) re
 /// The numbers of its ground; a planet of «Мои системы» has them with its globe. null: not drawn yet.
 const nums = b => b.numbers || b.globe && b.globe.info || null;
 /// Those whose towns no scene shows, by the place they live in (Abode of src/Craftwork.h).
-const AWAY = { floor: 'Их города стоят на дне моря, сверху их не видно.', springs: 'Их города стоят на дне подо льдом, сверху их не видно.', roof: 'Их города висят на нижней стороне льда, сверху их не видно.', clouds: 'Их города плывут глубоко в облаках, отсюда их не видно.' }, FAR = 'Народ и его годы вывела модель из тяжести, тепла и состава планеты. Его самого и его города сцена пока не показывает.';
+const AWAY = { floor: 'Их города стоят на дне моря, сверху их не видно.', springs: 'Их города стоят на дне подо льдом, сверху их не видно.', roof: 'Их города висят на нижней стороне льда, сверху их не видно.', clouds: 'Их посёлки плывут глубоко в облаках, отсюда их не видно.' }, FAR = 'Народ и его годы вывела модель из тяжести, тепла и состава планеты. Его самого и его города сцена пока не показывает.', SKY = 'Модель посчитала, хватает ли здесь света на пищу, мозг, мешки и дома. Допущено, что жизнь занесло сюда с соседней каменной планеты: как она могла бы зародиться в одном газе, наука не знает. Жизнь на газовых гигантах никто пока не находил.';
 /// Under ice or in clouds: nothing they do is to be seen on the ground.
 const hidden = n => ['springs', 'roof', 'clouds'].includes(n.abode);
 const home = w => !w ? null : w.nation ? w : w.years || null;
@@ -32,10 +32,10 @@ const home = w => !w ? null : w.nation ? w : w.years || null;
 // ---- who lives here ----
 /// The numbers of a body as this visitor meets it, and whether its people is his alone.
 const met = n => n && window.GenesisOwn ? window.GenesisOwn.numbers(n) : n;
-/// The numbers of an ice planet or a gas planet of the invented systems for those who live under its ice or in its clouds (far() of own.js); null: neither, or a moon. A gas planet waits for world/gas.js, which tells how warm its gas is.
+/// The numbers of an ice planet or a gas planet of the invented systems for those who live under its ice or in its clouds (far() of own.js); null: neither, or a moon. A gas planet waits for world/gas.js, which tells how warm and how heavy its gas is. Life has to come to it from a neighbour where it began.
 const deeps = new Map(), airs = () => !!window.GenesisGas, far = (w, r) => {
   if (w.set !== 'life' || !r || !window.GenesisOwn || !window.GenesisOwn.far) return null; const { star, planet, body: b } = r; if (b.gas && !airs()) return null; if (deeps.has(b.id)) return deeps.get(b.id);
-  const kin = whole(root(w)).planets.map(nums).find(n => n && n.make && n.make.ageGyr), f = window.GenesisOwn.far({ star: { ageGyr: kin && kin.make.ageGyr, ...star }, planet, body: b }, b.gas && window.GenesisGas.barK(b.gas, b.id)); deeps.set(b.id, f); return f;
+  const all = whole(root(w)).planets.flatMap(p => [p, ...p.moons || []]).map(nums).filter(Boolean), kin = all.find(n => n.make && n.make.ageGyr), seeds = all.some(n => n.stage && n.stage !== 'none'), f = window.GenesisOwn.far({ star: { ageGyr: kin && kin.make.ageGyr, ...star }, planet, body: b }, b.gas && { ...window.GenesisGas.level(b.gas, b.id), seeds }); deeps.set(b.id, f); return f;
 };
 const his = w => { if (w.set === 'mine') return true; if (w.set !== 'life') return false; const r = rows(w), n = r && nums(r.body); return !!r && (!!far(w, r) || !!n && met(n) !== n); };
 /// Can somebody live here whose history is reckoned on the page?
@@ -165,7 +165,7 @@ function mark(n, y) { const i = n.steps.reduce((k, s, j) => s.year <= y ? j : k,
 function line(w, y) {
   const h = home(w); if (!h) return null; const n = h.nation;
   if (h === w) { const m = mark(n, y || 0); if (!m) return null; const l = [], deep = AWAY[n.abode] ? T(AWAY[n.abode]) + ' ' : '';
-    if (hidden(n)) { const s = n.steps.reduce((a, b) => b.year <= (y || 0) ? b : a, n.steps[0]); return { title: '', text: [s.life && T(s.life.ru), s.largest >= 1000 && deep.trim()].filter(Boolean).join(' '), more: T(FAR) }; }
+    if (hidden(n)) { const s = n.steps.reduce((a, b) => b.year <= (y || 0) ? b : a, n.steps[0]); return { title: '', text: [s.life && T(s.life.ru), s.largest >= 1000 && deep.trim()].filter(Boolean).join(' '), more: T(n.abode === 'clouds' ? SKY : FAR) }; }
     if (m.woods < .985) l.push(T('лесов и трав меньше на {n} %', { n: num(100 * (1 - m.woods)) })); if (Math.abs(m.warmK) >= .1) l.push(T('теплее на {n} °C', { n: num(m.warmK, 1) })); if (m.seaM >= .3) l.push(T('море выше на {n} м', { n: num(m.seaM, 1) })); if (m.kinds < .97) l.push(T('диких видов осталось {n} %', { n: num(100 * m.kinds) }));
     return { title: '', text: deep + (l.length ? T('След на планете: {list}.', { list: l.join(', ') }) : T('Планета почти такая, какой была до них.')), more: T('Земля на одного жителя, износ почвы и забота о природе приняты нами, остальное посчитано. Где именно расчищена земля, показано условно, снег по временам года в другие годы не показан.') }; }
   if ((y || 0) < n.remakes) return { title: T('Сюда ещё никто не добрался'), text: T('Народ с планеты «{name}» сможет взяться за этот мир: {when}.', { name: h.title, when: T('Через {n} лет', { n: num(Math.round(n.remakes / 10) * 10) }) }) };
