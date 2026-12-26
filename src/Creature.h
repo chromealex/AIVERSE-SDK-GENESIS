@@ -670,7 +670,7 @@ struct Maker {
     void stride(const char* name, const paces::Pace& p) {
         const bool runs=name[0]=='R'; const auto grid=[](double x) { return std::round(x*kKeys)/kKeys; };
         double duty=g.legs<=1 ? .58 : g.plan==Plan::radial ? .66 : g.legs==2 ? .62 : g.legs==3 ? .58 : .70, reach=g.hip*.62; if (g.plan==Plan::walker && g.legs>2) reach=std::min(reach,g.trunk*(g.yoke>0 && g.legs==3 ? .315+.10*g.yoke : .67/(g.legs-1))*(g.legs==3 && g.yoke<=0 ? .66 : .85)); if (g.plan==Plan::radial) reach=g.hip*.5; reach*=mix(1,.66,g.pillar);
-        double seconds=reach/duty/g.speed; if (p.can) { duty=std::clamp(grid(p.duty),4./kKeys,18./kKeys); reach=p.way*duty/p.duty; seconds=p.seconds; } Clip c=clip(name,seconds);
+        double seconds=reach/duty/g.speed; if (p.can) { duty=std::clamp(grid(p.duty),4./kKeys,17./kKeys); reach=p.way*duty/p.duty; seconds=p.seconds; } Clip c=clip(name,seconds);
         const auto at=[&](int b) { return body.bones[std::size_t(b)].at; }; const double bob=g.roll==3 ? 0 : g.hip*(g.legs==1 ? .025 : .012);
         // When each foot comes down. Legs in a ring keep the order they are drawn in: it has no front and no rear.
         std::vector<double> lands; for (std::size_t i=0;i<legs.size();++i) lands.push_back(p.can && g.plan!=Plan::radial ? grid(p.phase[i]) : -legs[i].phase); std::vector<double> rise(kKeys);
