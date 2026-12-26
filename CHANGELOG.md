@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- The search for houses of any outline (`src/Hollows.h`) no longer reads memory given back when a hollow is put over another; the order of its throws is the same.
 - One sheet where every people takes the best house out of all ways of building (`tools/world/peoples_ways.cpp`, [docs/ways.md](docs/ways.md)): 22 of 31 take a shell in one piece, 7 rooms by a plan, 2 something bred. The earth and the leaves in the pictures have the colours of the planet.
 - Peoples choose only among houses that stand ([docs/liking.md](docs/liking.md), `src/Chosen.h`): shells of one skin, hollows and grown houses are weighed with one measure, what falls is never offered, and what is taken is asked again in finer cells. `ways::mend` lays a footing where the ground under a wall gives way.
 - Holes in a shell out of the body and the senses ([docs/openings.md](docs/openings.md), `src/Openings.h`): the way in, light, breath and hearing are outlines with any radius in any direction, with a throat, a rim and something in them or nothing, for domes, grown and cut walls. Nothing says door or window. Bodies on wings come in from above or through the floor, bodies on the belly through a low pipe, the blind get horns and no light.
