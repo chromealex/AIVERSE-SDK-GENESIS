@@ -46,13 +46,13 @@ out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; 
 void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at, n=a_n.xyz/127.5-1.; bool grown_=a_n.w>109.5; if(grown_){ risen_(gl_InstanceID); p=rp; n=rn; } else { if(p.z<0.) p.z*=abs(t.w); p*=o.w; if(t.w<0.) p.z+=dot(clamp(cThree[gl_InstanceID].yz,-.35,.35),p.xy); float wide=floor(cThree[gl_InstanceID].x*.125)*.00390625; p.y*=wide; if(a_n.w>41.5&&a_n.w<44.5){ vec4 e=cThree[gl_InstanceID]; p=a_at*o.w; p.y*=wide; p.z+=e.w+dot(e.yz,p.xy); if(a_n.w<42.5){ float k=max(a_uv.x-.45,0.)*1.82; p.z-=k*k*(.55+.9*length(e.yz)); } } } v_own=p; int s=grown_?rs:int(a_n.w+.5);
   if(s==20) p.xy+=.10*max(p.z,0.)*vec2(sin(cMore.z*5.+p.z*4.),cos(cMore.z*4.3+p.z*3.)); if(s==23||s==24||s==29) p.x+=.05*max(p.z,0.)*sin(cMore.z*1.7+o.x*.4+o.y*.3+p.z);
   float sunk=!grown_&&a_at.z<0.&&cJoin[0].w>.5&&abs(n.z)<.5?a_at.z*(abs(t.w)-1.):0.;      // what goes down to lower ground goes on in its courses
-  if(s==105){ float x=mod(a_uv.x+520.+cMore.z*36.1111,1040.)-520.; p.x=x+(p.x-a_uv.x)*smoothstep(520.,470.,abs(x)); }      // craft go along their lane, small at its ends, where the next lane takes over
+  if(s==105){ float pace=floor(a_uv.y*.25+.5), x=mod(a_uv.x+520.+cMore.z*pace*.2888889,1040.)-520.; p.x=x+(p.x-a_uv.x)*smoothstep(520.,470.,abs(x)); }      // craft go along their lane, small at its ends, where the next lane takes over
   p=vec3(p.x*t.x-p.y*t.y,p.x*t.y+p.y*t.x,p.z)+o.xyz; n=vec3(n.x*t.x-n.y*t.y,n.x*t.y+n.y*t.x,n.z); vec3 w=cAt.xyz+cRight.xyz*p.x+cAhead.xyz*p.y+cUp.xyz*p.z, up=normalize(cAt.xyz*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz);
 #ifdef SUNS
   airUp=up;
 #endif
   v_pos=w; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; if(a_at.z<0.&&t.w!=1.&&(a_n.w<41.5||a_n.w>44.5)&&!grown_) v_l=vec4(max(a_l.r,.85),a_l.g,1.,a_l.a);      // under its own floor a house on a slope is earth down to the ground, lit as what stands in the open
-  if(grown_){ v_c=rc; v_l=rl; } v_uv=((grown_?ru:a_uv)+vec2(0.,sunk))*(s==17?1.:o.w); v_stuff=vec3(grown_?float(rs):a_n.w,t.z,mod(cThree[gl_InstanceID].x,8.)); v_turn=t.xy;
+  if(grown_){ v_c=rc; v_l=rl; } v_uv=((grown_?ru:a_uv)+vec2(0.,sunk))*(s==17?1.:o.w); if(s==105) v_uv.y-=4.*floor(a_uv.y*.25+.5); v_stuff=vec3(grown_?float(rs):a_n.w,t.z,mod(cThree[gl_InstanceID].x,8.)); v_turn=t.xy;
   v_sun=airSun(max(length(w*cAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(w),length(w)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(w),1.); }
 )";
     static constexpr const char* kGrain=R"(

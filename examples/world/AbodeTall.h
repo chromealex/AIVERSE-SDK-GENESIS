@@ -7,7 +7,7 @@
 //   grownCoarse(c,rank)          sixteen of them from afar
 //   risen()                      every tower, grown for its own place (tools/world/tall_places.cpp); grownTower() the one mesh they all share: the shader bends it to the numbers of pack()
 //   grownHall(c,rank)            the hall of a node; grownWay(c): a way across, a hundred metres of it
-//   grownCity(far,seed,turns,put)      what stands where, kind by kind
+//   grownCity(far,seed,put)      what stands where, kind by kind
 // GIVEN(verna-nodes): a node every 1040 m, and that the four round one and the thirty-six round that look up to it. No part of the model knows yet how centres of ranks come to be.
 // GIVEN(verna-stores): one house in five holds what needs no day: stores, works, what is grown under lamps; one in twenty-five a hall. Every house is of its own year.
 #include "AbodeCarpet.h"
@@ -81,12 +81,11 @@ inline std::vector<Lot> lots(int rank, int own) {
 inline constexpr double kStoreys=grown::kStorey/10;
 /// How much of the sky is left so far under the rim; AbodesLook.inc reads the depth back out of it.
 inline double under(double depth) { return .12+.88/(1+std::max(depth,0.)/22); }
-/// One craft at rest, its nose towards `turn`; and the round place it stands on, held from below by a bowl.
-inline void parked(Mesh& m, V p, double turn, double l, Colour k, bool fine) { const V X{std::cos(turn),std::sin(turn),0}, Y{-X.y,X.x,0}; const double w=l*.40, h=l*.30; const V nose=p+X*l+V{0,0,h*.45}, tail=p-X*l*.9+V{0,0,h*.6}, a=p-Y*w+V{0,0,h*.45}, b=p+Y*w+V{0,0,h*.45}, top=p-X*l*.15+V{0,0,h*1.35}, low=p+V{0,0,.15}; const auto tri=[&](V q, V r, V s) { const V n=unit(cross(r-q,s-q)); const auto i=m.point(q,n,k,as(kPaint),0,0); m.point(r,n,k,as(kPaint),0,0); m.point(s,n,k,as(kPaint),0,0); m.index.insert(m.index.end(),{i,i+1,i+2}); }; tri(nose,b,top); tri(nose,top,a); tri(tail,top,b); tri(tail,a,top); if (fine) { tri(nose,low,b); tri(nose,a,low); tri(tail,b,low); tri(tail,low,a); } }
+/// The round place a craft stands on, held from below by a bowl, and more often than not a craft on it.
 inline void place(Mesh& m, V p, double r, const Tint& c, unsigned seed, bool fine, double bowl=5, V arm={}) {
     const auto q=[&](unsigned k) { return chance(seed*977ull+11,k); }; const int n=fine ? 18 : 6; const Colour top=tone(mix(c.dark,c.stone,.6),.3), rim=tone(c.stone,.4); m.lit(1,0,0,.3); const auto mid=m.point(p,{0,0,1},top,as(kPad),0,0);
     for (int i=0;i<=n;++i) { const double a=2*kPi*i/n; const V d{std::cos(a),std::sin(a),0}; m.lit(1,0,0,.3); const auto o=m.point(p+d*r,{0,0,1},top,as(kPad),d.x*r,d.y*r); m.point(p+d*r,d,rim,as(kTop),a*r,0); m.point(p+d*(r*.97)-V{0,0,.7},unit(d-V{0,0,.3}),rim,as(kTop),a*r,.7); m.lit(.55,0,0,.3); m.point(p+arm+d*(r*.22)-V{0,0,bowl},unit(d-V{0,0,1.5}),rim,as(kTop),a*r,3); if (i) { m.index.insert(m.index.end(),{mid,o-4,o}); m.face(o-3+1,o+2,o+1,o-3); m.face(o-3+2,o+3,o+2,o-3+1); } }
-    if (q(1)<.55) parked(m,p+V{0,0,.05},q(2)*2*kPi,3.6+1.4*q(3),tone(q(4)<.45 ? c.stone : q(4)<.75 ? times(c.dark,.8) : q(4)<.9 ? c.paint : c.second,.6),fine);
+    if (q(1)<.55) rested(m,p+V{0,0,.05},q(2)*2*kPi,seed,c,fine);
 }
 
 inline void tree(Mesh& m, V p, double s, unsigned luck) { const Colour lawn{.05,.05,.052,.3}; const auto tip=m.point(p+V{0,0,s*1.75},{0,0,1},lawn,as(kDeep),p.x,p.y); for (int k=0;k<=7;++k) { const double b=2*kPi*k/7; const V d{std::cos(b),std::sin(b),0}; const auto o=m.point(p+d*(s*(.8+.3*chance(luck*7+unsigned(k%7),80)))+V{0,0,s*.85},unit(d+V{0,0,.6}),lawn,as(kDeep),p.x+d.x*s,p.y+d.y*s); m.point(p+d*(s*.35)+V{0,0,s*.1},unit(d-V{0,0,.6}),lawn,as(kDeep),p.x+d.x*s,p.y+d.y*s); if (k) { m.index.insert(m.index.end(),{tip,o-2,o}); m.face(o-1,o+1,o,o-2); } } }
