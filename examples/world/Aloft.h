@@ -27,7 +27,7 @@ inline Hold hold(const mass::Mass& m, const mass::Raised* r) {
     for (const auto& p:r->poles) o.top=std::max({o.top,double(p.a[2])-h.floor,double(p.b[2])-h.floor}); if (o.half<=0) return o;
     const auto rim=[&](const double at[2], const double w[2]) { double d=1e9; for (int a=0;a<2;++a) if (std::fabs(w[a])>1e-6) d=std::min(d,((w[a]>0 ? o.half : -o.half)-at[a])/w[a]); return std::max(d,0.); };
     if (door) { double low=1e9, n=0; for (const auto& p:door->rim) low=std::min(low,double(p[2])); for (const auto& p:door->rim) if (p[2]<low+.1) { o.in[0]+=p[0]; o.in[1]+=p[1]; ++n; } o.in[0]/=n; o.in[1]/=n; const double l=std::hypot(door->out[0],door->out[1]); if (l>1e-3) { o.out[0]=door->out[0]/l; o.out[1]=door->out[1]/l; } else { const double k=std::max(std::hypot(o.in[0],o.in[1]),1e-6); o.out[0]=o.in[0]/k; o.out[1]=o.in[1]/k; } }
-    else for (const auto& w:r->skin.ways) if (!w.what) { o.in[0]=w.at[0]; o.in[1]=w.at[1]; const double l=std::hypot(w.out[0],w.out[1]); if (l>1e-3) { o.out[0]=w.out[0]/l; o.out[1]=w.out[1]/l; } door=r->leaves.data(); break; }
+    else for (const auto& w:r->skin.ways) if (!(w.what&1)) { o.in[0]=w.at[0]; o.in[1]=w.at[1]; const double l=std::hypot(w.out[0],w.out[1]); if (l>1e-3) { o.out[0]=w.out[0]/l; o.out[1]=w.out[1]/l; } door=r->leaves.data(); break; }
     if (!door && hi[0]>lo[0]) { double best=-1; for (int k=0;k<4;++k) { const std::size_t a=std::size_t(k&1); const double e=k&2 ? -1 : 1, wide=o.half-(e>0 ? hi[a] : -lo[a]); if (wide<=best) continue; best=wide; o.out[a]=e; o.out[1-a]=0; o.in[a]=e>0 ? hi[a] : lo[a]; o.in[1-a]=(lo[1-a]+hi[1-a])/2; } }      // nobody said where the door is: where the most room is before a wall
     o.free=rim(o.in,o.out); return o;
 }
