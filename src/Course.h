@@ -37,11 +37,12 @@ using Kept=std::vector<std::pair<double,double>>;
 inline double townOf(const choice::Year& y) { const double urban=std::max(y.people-y.away,0.)/24*std::max(1-.9/std::max(y.hand,.9),0.); return urban/(std::max(dmath::log(std::max(urban/1000,1.)),0.)+1); }
 /// Does it pay such a town to set its counts down in marks (Lore.h)?
 inline bool counts(const choice::Home& home, const choice::Year& y) {
-    lore::Desk d; for (std::size_t i=0;i<d.kg.size();++i) d.kg[i]=y.kg[i]; const auto& g=home.ground; d.wet=nation::Ground::ramp(150,700,g.rainMm); d.warmC=g.warmC; d.fine=y.skill[std::size_t(weigh::Skill::Fine)]; d.patience=home.folk.patience; return lore::pays(townOf(y),lore::marks(d),d.patience);
+    lore::Desk d; for (std::size_t i=0;i<d.kg.size();++i) d.kg[i]=y.kg[i]; const auto& g=home.ground; d.wet=nation::Ground::ramp(150,700,g.rainMm); d.warmC=g.warmC; d.fine=y.skill[std::size_t(weigh::Skill::Fine)]; d.patience=home.folk.patience; const double town=townOf(y); if (g.under) d.wet=1; return lore::pays(g.mostTown>0 ? std::min(town,double(g.mostTown)) : town,lore::marks(d),d.patience);
 }
 
 // GIVEN(course-words): a sentence for every answer; the order in which they are said is the people's own.
-inline constexpr std::array<Said,ph::kSources> kGives{{{"силу даёт солнце","their force comes from the sun"},{"силу даёт ветер","their force comes from the wind"},{"силу дают реки","their force comes from rivers"},{"силу даёт жар недр","their force comes from the heat of the depths"},{"силу даёт топливо","their force comes from fuel"},{"силу даёт пресная вода у солёной","their force comes from fresh water beside salt"},{"силу дают живые поля","their force comes from living fields"}}};
+inline constexpr int kCurrents=ph::kSources;      // where all about them is water, it is water that blows
+inline constexpr std::array<Said,ph::kSources+1> kGives{{{"силу даёт солнце","their force comes from the sun"},{"силу даёт ветер","their force comes from the wind"},{"силу дают реки","their force comes from rivers"},{"силу даёт жар недр","their force comes from the heat of the depths"},{"силу даёт топливо","their force comes from fuel"},{"силу даёт пресная вода у солёной","their force comes from fresh water beside salt"},{"силу дают живые поля","their force comes from living fields"},{"силу дают течения","their force comes from currents"}}};
 inline constexpr std::array<Said,ph::kForms> kLed{{{"её передают светом","it is led as light"},{"её передают жаром","it is led as great heat"},{"её передают теплом","it is led as warmth"},{"её передают движением","it is led as motion"},{"её передают давлением","it is led as pressure"},{"её передают током","it is led as current"},{"её передают звуком","it is led as sound"},{"её передают живым соком","it is led as living sap"},{"её передают горючим газом","it is led as burning gas"}}};
 /// One answer in words: one sentence, for a force two.
 inline std::vector<Said> said(Side side, int lead) {
@@ -72,7 +73,7 @@ inline Course of(const choice::Home& home, const choice::Story& story, const ph:
     for (const auto& y:story.years) {
         Leads q{}; const double here=std::max(y.people-y.away,1.); q[0]=y.eats;
         // Whose strength: their own is what they eat for a day of work. Below that it is asked who drives the devices of the year, by the joules of each work.
-        const auto* n=tale.at(y.year); const int led=n ? 16+int(n->net.source)*ph::kForms+int(n->net.carrier) : 0;
+        const auto* n=tale.at(y.year); const int led=n ? 16+(home.ground.under && n->net.source==ph::Source::Wind ? kCurrents : int(n->net.source))*ph::kForms+int(n->net.carrier) : 0;
         if (y.awayW>y.homeW && y.awayW>folk.foodW*y.people) q[1]=2;
         else if (led && y.homeW/here>folk.foodW) q[1]=led;
         else if (devices && !devices->years.empty()) {

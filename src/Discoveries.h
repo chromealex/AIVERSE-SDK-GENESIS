@@ -40,7 +40,7 @@ inline ph::Body bodyOf(weigh::Stuff s) { using B=ph::Body; constexpr std::array<
 /// In the order in which they came; what never came stands last, with the reason.
 inline std::vector<Found> of(const choice::Home& home, const choice::Story& story, std::uint64_t seed) {
     std::vector<Found> out; if (story.years.empty()) return out; const double from=story.years.front().year; ph::Life life; life.s=ph::stateOf(home,seed); detail::Had had; had.turn.fill(kNever); had.body.fill(kNever); std::map<int,bool> built; std::size_t met=0, next=0; ph::Lore knew=life.s.known;
-    const auto nature=[&](ph::Turn t, double year) { Found f; f.id=idOf(t); f.kind="nature"; f.year=year; f.ru=ph::kLaw[std::size_t(t)].name.ru; f.en=ph::kLaw[std::size_t(t)].name.en; return f; };
+    const auto nature=[&](ph::Turn t, double year) { Found f; f.id=idOf(t); f.kind="nature"; f.year=year; const auto name=ph::lawSaid(t,home.ground.under); f.ru=name.ru; f.en=name.en; return f; };
     const auto stuff=[&](ph::Body b, double year) { Found f; f.id=idOf(b); f.kind="stuff"; f.year=year; f.ru=ph::kBody[std::size_t(b)].name.ru; f.en=ph::kBody[std::size_t(b)].name.en; return f; };
     for (int i=0;i<ph::kTurns;++i) if (knew[std::size_t(i)]) { had.turn[std::size_t(i)]=from; out.push_back(nature(ph::Turn(i),from)); }       // what their forebears knew
     for (const auto& y:story.years) {

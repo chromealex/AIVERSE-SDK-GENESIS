@@ -461,6 +461,7 @@ GENESIS_LANG({
 "больше всего силы дают полотна у звезды":"l'essentiel de leur énergie vient de voiles autour de l'étoile",
 "силу даёт солнце":"leur énergie vient du soleil",
 "силу даёт ветер":"leur énergie vient du vent",
+"силу дают течения":"leur énergie vient des courants",
 "силу дают реки":"leur énergie vient des rivières",
 "силу даёт жар недр":"leur énergie vient de la chaleur des profondeurs",
 "силу даёт топливо":"leur énergie vient de combustibles",

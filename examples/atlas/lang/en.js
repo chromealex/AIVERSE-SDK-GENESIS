@@ -461,6 +461,7 @@ GENESIS_LANG({
 "больше всего силы дают полотна у звезды":"most of their force comes from sheets round the star",
 "силу даёт солнце":"their force comes from the sun",
 "силу даёт ветер":"their force comes from the wind",
+"силу дают течения":"their force comes from currents",
 "силу дают реки":"their force comes from rivers",
 "силу даёт жар недр":"their force comes from the heat of the depths",
 "силу даёт топливо":"their force comes from fuel",

@@ -284,7 +284,7 @@ struct Cover { double warm=15, soil=0, grass=0, trees=0, rock=0, sand=0, ice=0; 
 struct History;
 /// What the course of a people says (src/Course.h): from which year after the first camp each step is due, and what it did, stage by stage. A step it knows nothing of, or nobody can tell yet: kNever.
 struct Chapter { double year=0; std::vector<Said> say; Era asks=Era::Wander; };      // asks: the step without which there is no such stage
-struct Told { std::array<double,kEras> due{}; std::vector<Chapter> chapters; std::vector<Found> finds; };
+struct Told { std::array<double,kEras> due{}; std::vector<Chapter> chapters; std::vector<Found> finds; Stall ends=Stall::Time; };      // ends: what holds those who come no further than was told
 struct Land {
     Ground ground;                          // for Craftwork.h: cloud, light, soil, haze and star; the rest of it is taken from Land and the folk
     double mats=0;                          // 0..1: how much of the soil is under low mats of plants that are not told as grass
@@ -295,7 +295,7 @@ struct Land {
     double skinC=std::numeric_limits<double>::quiet_NaN();      // how warm the planet is to the sky, where that is not the warmth they live in
     std::function<bool(Craft)> rises;       // does the way of that craft lead off this planet (src/Ascent.h)? If not, only rockets do; none: it does
     Era last=Era::Whole; Stall ends=Stall::None;      // the last step that place can pay for, and why no further
-    std::function<Told(const History&)> course;      // asked once, when their ways and sites are known; only for Abode::Land; none: steps come by the heads that learn (people-numbers)
+    std::function<Told(const History&)> course;      // asked once, when their ways and sites are known; none: steps come by the heads that learn (people-numbers)
     double mostTown=0, mostWatts=0;         // how many can keep together, and all the power one of them can have there; 0: no bound but those of the steps
     int mostPlaces=0;                       // how many places can feed a town at all; 0: as many as are found
     int rocket=0;                           // rocketry::Reach: 0 easy, 1 hard, 2 barely, 3 never
@@ -419,7 +419,7 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
     // GIVEN(people-numbers): what has to be known for each era, the share of town people, growth and reach by era, set by the Earth; to come out of births, food, learning and carrying.
     static constexpr double ask[kEras]{0,1,2.2,3.6,3.95,4.35,4.45,4.6,4.95,7.4}, urban[kEras]{1,.7,.25,.2,.35,.45,.5,.5,.5,.5}, grow[kEras]{.006,.010,.011,.016,.018,.014,.012,.012,.012,.012}, reach[kEras]{1.4e5,2e5,6e5,3e6,1e8,1e8,1e8,1e8,1e8,1e8};
     // With a course told, what they know follows it: at the year a step is due they know what it asks. Past the last step that is told they learn by heads as before.
-    Told course; int sure=0; if (land.course && land.abode==Abode::Land) { course=land.course(h); auto& due=course.due; due[0]=0; while (sure+1<kEras && due[std::size_t(sure+1)]<kNever) ++sure; for (int i=sure-1;i>0;--i) due[std::size_t(i)]=std::min(due[std::size_t(i)],due[std::size_t(i+1)]-2*kStep); for (int i=1;i<=sure;++i) due[std::size_t(i)]=std::max(due[std::size_t(i)],due[std::size_t(i-1)]+2*kStep); h.chapters=course.chapters; h.finds=course.finds; }
+    Told course; int sure=0; if (land.course) { course=land.course(h); auto& due=course.due; due[0]=0; for (int i=1;i<kEras;++i) if (due[std::size_t(i)]<kNever) sure=i; for (int i=sure-1;i>0;--i) due[std::size_t(i)]=std::min(due[std::size_t(i)],due[std::size_t(i+1)]-2*kStep); for (int i=1;i<=sure;++i) due[std::size_t(i)]=std::max(due[std::size_t(i)],due[std::size_t(i-1)]+2*kStep); h.chapters=course.chapters; h.finds=course.finds; }
     const auto learnt=[&](double years) { int i=0; while (i+1<sure && course.due[std::size_t(i+1)]<=years) ++i; const double a=course.due[std::size_t(i)], b=course.due[std::size_t(i+1)]; return ask[i]+(ask[i+1]-ask[i])*std::clamp((years-a)/(b-a),0.,1.); };
     std::vector<signed char> walk(h.sites.size()*h.sites.size(),-1); const auto onFoot=[&](std::size_t a, std::size_t b) { auto& q=walk[a*h.sites.size()+b]; if (q<0) walk[b*h.sites.size()+a]=q=byLand(land,h.sites[a].dir,h.sites[b].dir); return q>0; };
     const double quick=16/std::clamp(folk.grownYears,4.,60.); double know=0, feeds=0; int e=0; for (const auto& q:h.sites) feeds=std::max(feeds,q.food);
@@ -428,7 +428,7 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
     for (double y=h.from;y<h.to;y+=kStep) {
         double people=0; int towns=0; for (const auto& l:h.lives) if (l.ended>y) { people+=l.people.back(); ++towns; }
         if (!towns) { h.ended=y; h.to=y; h.stalled=Stall::Gone; break; }
-        if (sure && y-h.from<=course.due[std::size_t(sure)]) know=learnt(y-h.from); else know+=kStep*6e-5*power(people/urban[e],.2); h.knowledge.push_back(float(know)); if (h.remakes==kNever && e>=int(Era::Ships) && know>=5.4) h.remakes=y; if (now==kNever && (know>=goal || y>=kLongest)) { now=y; h.to=now+kAhead; }
+        if (sure && y-h.from<=course.due[std::size_t(sure)]) know=learnt(y-h.from); else know+=kStep*6e-5*power(people/urban[e],.2); if (land.course && sure<int(Era::Leap)) know=std::min(know,ask[sure+1]-.01); /* the course has told that they come no further */ h.knowledge.push_back(float(know)); if (h.remakes==kNever && e>=int(Era::Ships) && know>=5.4) h.remakes=y; if (now==kNever && (know>=goal || y>=kLongest)) { now=y; h.to=now+kAhead; }
         if (e+1==kEras) h.stalled=Stall::None;
         else {
             // Each people finds some things sooner and others later; where weight is small the sky is near.
@@ -439,7 +439,7 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
                 case Era::Landed: return land.moons<=0 ? Stall::NoMoon : Stall::None;
                 case Era::Whole: return skin>28 ? Stall::Hot : h.landShare<.04 ? Stall::Narrow : Stall::None;
                 default: return Stall::None; } };
-            const Stall no=open(Era(e+1)); h.stalled=no==Stall::None ? Stall::Time : no; int to=0;
+            const Stall no=open(Era(e+1)); h.stalled=no!=Stall::None ? no : land.course && sure<int(Era::Leap) && e>=sure ? course.ends : Stall::Time; int to=0;
             if (no==Stall::None && know>=due(e+1)) to=e+1; else if (no==Stall::NoMoon && e+1==int(Era::Landed) && know>=due(int(Era::Ships))) to=int(Era::Ships);      // without a moon they go straight to the neighbours
             if (to) { e=to; h.since[std::size_t(e)]=y+kStep*chance(s0,40,std::uint64_t(e)); if (e==int(Era::Whole)) h.before=people; if (e+1==kEras) h.stalled=Stall::None; }
         }
