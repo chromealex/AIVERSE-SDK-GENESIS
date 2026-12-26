@@ -162,5 +162,14 @@ inline Form settle(const mass::Mass& m, const Land& l, const Style& s, const Fol
     if (m.z0<-d) { const int k=int(std::floor((-.02-m.z0)/d)); auto open=std::make_shared<std::vector<char>>(std::size_t(m.nx*m.ny),0); bool any=false; for (int j=0;j<m.ny;++j) for (int i=0;i<m.nx;++i) { const auto c=m.get(i,j,k); any|=(*open)[std::size_t(j*m.nx+i)]=!c.stuff && c.fill; } if (any) { f.bank=.35; f.pit=[open,x=m.x0,y=m.y0,d,nx=m.nx,ny=m.ny](double a, double b) { for (int e=0;e<5;++e) { const int i=int(std::floor((a+(e==1 ? d : e==2 ? -d : 0.)-x)/d)), j=int(std::floor((b+(e==3 ? d : e==4 ? -d : 0.)-y)/d)); if (i>=0 && j>=0 && i<nx && j<ny && (*open)[std::size_t(j*nx+i)]) return true; } return false; }; } }
     settleDown(f,u,.35,m.seed); sky(f,u); return f;
 }
+/// The trunk a house hangs on where no wood of the planet is drawn (Abodes::wooded): as thick at every height as its people reckoned, bare, with stubs of limbs over the roof; bare: metres up to which it has none.
+inline Form trunk(const Bole& t, double bare, const Land& l, const Style& s, unsigned seed) {
+    Form f; const double u=s.unit, top=t.high*.86, low=-.8; const Hues h=hues(l,s); const Colour bark=tone(times(mix(h.rind,{.20,.15,.11},.6),.8)); f.near.lit(1,0,.3,.5); f.far.lit(1,0,.3,.5);
+    const double lean=2*kPi*chance(seed,1), sway=.10*t.girth; const auto mid=[&](double z) { const double k=std::clamp(z/t.high,0.,1.); return V{std::cos(lean),std::sin(lean),0}*(sway*std::sin(k*9))+V{0,0,z}; };
+    for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; skin(m,far ? 7 : 20,far ? 6 : 44,[&](double e, double v) { const double z=low+(top-low)*v, up=std::max(z,0.), flare=.9*std::exp(-up/(1.1*t.girth+.2)); const double r=.5*t.across(up)*(1+flare*(.45+.55*std::pow(std::cos(e*2.5+lean),2.))+.05*std::sin(e*3+up*.7)+.03*std::sin(e*7-up*.4)); return mid(z)+V{r*std::cos(e),r*std::sin(e),0}; },kPi*t.girth,top-low,bark,kPole);
+        const V tip=mid(top); strand(m,tip-V{0,0,.05},tip+V{.1*t.girth,0,.5*t.girth},0,.5*t.across(top),.02,bark,kPole,far ? 1 : 3,far ? 5 : 10);
+        if (bare<top) for (int i=0;i<9;++i) { const double z=bare+(top-bare)*(i+.7*chance(seed,20u+unsigned(i)))/9, e=lean+i*2.4+chance(seed,40u+unsigned(i)), L=(.05+.10*chance(seed,60u+unsigned(i)))*t.high*(1-.5*z/t.high), r=.5*t.across(z)*(.32+.2*chance(seed,80u+unsigned(i))); const V a=mid(z); strand(m,a,a+V{L*std::cos(e),L*std::sin(e),L*(.35+.5*chance(seed,99u+unsigned(i)))},-.06*L,r,r*.35,bark,kPole,far ? 2 : 7,far ? 3 : 7); } }
+    f.high=std::max(double(f.near.high.z),1.); f.until=150; f.bank=.5; sky(f,u); return f;
+}
 
 } // namespace genesis::world::abode
