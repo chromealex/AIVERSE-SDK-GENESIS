@@ -12,6 +12,7 @@
 // A people knows a phenomenon only after it has met it: the more of them live where it happens, the sooner. What is built holds back what comes after it: a new net has
 // to pay for itself, the old one only for its mending. Efficiencies and strengths are physics to a factor of two or so; how soon a phenomenon is noticed is an
 // estimate set by the Earth (docs/phenomena.md). No engine, no files, no chance; the same on every machine.
+#include "Felt.h"
 #include "Upways.h"
 #include "Choice.h"
 #include "DetMath.h"
@@ -52,12 +53,12 @@ inline constexpr std::array<Known,kBodies> kBody{{
     {{"угольная нить","carbon thread"},1700,3e9,3e5,11000,500,750,1200,.03,8,40,false,false,false,false,false,Art::Spin},
     {{"чистый кристалл","pure crystal"},2400,1e8,0,8000,1e5,900,1700,1.5,9,30,false,true,false,false,false,Art::Fire}}};
 
-/// What nature does. from: a Form, or a Source as kForms+source. level: how fine a craft makes use of it; met: how many must have lived beside it, for how many years, until it is noticed.
+/// What nature does. from: a Form, or a Source as kForms+source. level: how fine a craft makes use of it, not when it is noticed; met: how many must have lived beside it, for how many years, until it is noticed.
 enum class Turn : std::uint8_t { Mirror, Drop, Absorb, Leaf, Blow, Fall, Depth, Burn, BurnGas, Rot, Osmosis, Swell, SwellHot, Push, Squeeze, Muscle, Glow, Alight, Pluck, Rock, Sing, Rub, Pull, Induce, Drive, Resist, Spark, Free, Eel, Seam, Split, Curl, Cool, count };
 inline constexpr int kTurns=int(Turn::count);
 struct Law { Said name; int from, to; double eff, kgW; int level; double met; };
 constexpr int at(Form f) { return int(f); } constexpr int at(Source s) { return kForms+int(s); }
-// GIVEN(law-level): the level of craft at which a phenomenon is noticed; to come out of how truly they measure (Devise.h, fineM).
+// GIVEN(law-level): the level of craft from which a turn is of use; to come out of how truly its parts must fit. When it is noticed says kMark.
 inline constexpr std::array<Law,kTurns> kLaw{{
     {{"блестящая чаша собирает свет","a bright bowl gathers light"},at(Source::Sun),at(Form::Light),.75,0,3,5e10},
     {{"прозрачная капля собирает свет","a clear drop gathers light"},at(Source::Sun),at(Form::Light),.5,0,3,8e10},
@@ -93,11 +94,25 @@ inline constexpr std::array<Law,kTurns> kLaw{{
     {{"нить скручивается от тепла","thread curls when warmed"},at(Form::Warm),at(Form::Motion),.01,.02,4,3e11},
     {{"жар остывает до тепла","great heat cools to warmth"},at(Form::Hot),at(Form::Warm),1,0,0,0}}};
 
+/// Under water it is water that pushes a cloth.
+inline constexpr Said kCurrent{"течения","currents"};
+inline constexpr Said lawSaid(Turn t, bool under) { return under && t==Turn::Blow ? Said{"течение давит на полотно","a current pushes a cloth"} : kLaw[std::size_t(t)].name; }
+
+/// The mark each leaves on a body beside it, before anybody has built anything for it: brightness, a share; kelvin; newtons; pascals of sound; volts; tesla (Felt.h).
+// GIVEN(marks-of): counted for the weakest common case, right to a factor of ten: a bright pan in the sun, a stone rubbed on fur, a lodestone moved past a loop of metal a hand wide, a seam of two metals in a fire.
+inline constexpr std::array<felt::Mark,kTurns> kMark{{
+    {.light=5,.warmK=5},{.light=5,.warmK=20},{.light=0,.warmK=10},{.light=.1},{.newton=1},{.newton=10},{.warmK=1},{.light=100,.warmK=100},{.light=10,.warmK=50},{.light=.1,.newton=.01},{.light=.1,.newton=.1},{.newton=1,.pascal=.01},{.newton=.1,.pascal=.01},
+    {.newton=10},{.warmK=1,.newton=10},{.newton=100},{.light=10,.warmK=10},{.light=1},{.pascal=.1},{.light=.1,.newton=.01,.pascal=.01},{.pascal=.1},
+    {.light=.1,.newton=1e-3,.pascal=.01,.volt=1000},{.newton=1e-4,.volt=100},      // sparks from fur in the dark; two charged things that lean apart
+    {.volt=1e-3},{.newton=1e-6,.tesla=1e-7},{.warmK=1e-3},{.light=.05},             // a loop and a lodestone; a needle beside the current of a rubbed stone; a wire it runs through; a rod that glows in a storm
+    {.volt=1e-2},{.volt=100},{.volt=5e-3},{.light=1e-4},{.light=.1,.newton=.01},{.warmK=10}}};
+
 using Lore=std::array<bool,kTurns>;
 struct State {
     nation::Ground ground; double landM2=1e14, ironWork=-1, lightWork=-1, copperWork=-1;      // years by hand for a kilogram, 0: none there, -1: not told
     Lore known{}; double craft=0;          // the finest craft they have (Choice.h: skills); what a chain asks is learnt up to that
     double people=1e6, watts=0, heads=2e4;  // of all; that serve one; of a town
+    felt::Senses senses{};
     double wattWork=.017, patience=23;      // what a useful watt gives, work a year
     /// How far they are in an art of their own. A level takes four times the work of the one before, so whoever gives most of his days to one art is ahead in it and behind in the rest.
     /// The days go where the planet sends them: to fire where it can be kept, to what grows, to thread where little weighs on it.
@@ -110,7 +125,7 @@ struct State {
 struct Step { std::int8_t turn=-1; std::int8_t body=-1; };             // turn -1: kept for a night
 /// One way of having force: where it is taken, what leads it, and the chains before and after. cost: work once for one useful watt, all served needs in their shares; use: what that watt gives, work a year.
 struct Net {
-    Source source=Source::Sun; Form carrier=Form::Motion; No no=No::Absent; double cost=0, use=0, eff=0, km=0, lineKgKm=0, lineLoss=0, reachKm=0, mostW=0, lasts=30; Body line=Body::Earth; int level=0;
+    Source source=Source::Sun; Form carrier=Form::Motion; No no=No::Absent; double cost=0, use=0, eff=0, km=0, lineKgKm=0, lineLoss=0, reachKm=0, mostW=0, lasts=30; Body line=Body::Earth; int level=0; bool under=false;      // under: water is what moves, not wind
     std::vector<Step> before; std::array<std::vector<Step>,kNeeds> after; std::array<bool,kNeeds> served{}; std::array<double,kNeeds> needCost{};
     int id() const { return 100+int(source)*10+int(carrier); }      // the same from year to year
 };
@@ -128,11 +143,13 @@ struct Shop {
     const State& s; std::array<double,kBodies> price{}; double hotK=0;      // price: work for a kilogram; 0: they cannot have it
     explicit Shop(const State& q) : s(q) {
         const auto& g=s.ground; const auto knows=[&](Turn t) { return s.known[std::size_t(t)]; }; const double c=s.craft;
-        if (knows(Turn::Burn) && g.lights) hotK=g.tame && g.fuel>.1 ? 1050+130*c : c>=5 ? 1300 : 0; if (g.heat>.9) hotK=std::max(hotK,1100.);
+        if (knows(Turn::Burn) && g.lights) hotK=g.tame && g.fuel>.1 ? 1050+130*c : c>=5 ? 1300 : 0; if (g.heat>.9 && g.abode==nation::Abode::Land) hotK=std::max(hotK,1100.); if (g.abode==nation::Abode::Springs) hotK=std::max(hotK,670.);      // water carries the heat of the depths off at four hundred degrees
+
         if ((knows(Turn::Drop) || knows(Turn::Mirror)) && g.clear>.3 && c>=3) hotK=std::max(hotK,c>=6 ? 2800. : 1500.);
         if (knows(Turn::Resist) && c>=6 && s.watts>200) hotK=std::max(hotK,3000.);
         for (int i=0;i<kBodies;++i) { const auto& b=kBody[std::size_t(i)]; double w=b.work, there=1; const Body k=Body(i);
             const double told=k==Body::Iron ? s.ironWork : k==Body::Light ? s.lightWork : k==Body::Copper ? s.copperWork : -1; if (told==0) continue; if (told>0) w=told;
+            if ((k==Body::Earth || k==Body::Glass || k==Body::Crystal) && (g.abode==nation::Abode::Roof || g.abode==nation::Abode::Clouds)) continue;      // no stone and no sand
             if (k==Body::Living) there=g.grow; if (k==Body::Thread || k==Body::Film || k==Body::Carbon) there=std::sqrt(g.grow);
             const double skill=s.art(b.art); if (there<.05 || skill<b.level || hotK<b.heatK) continue; if (k==Body::Light && !(s.watts>300 && (knows(Turn::Induce) || knows(Turn::Free) || knows(Turn::Eel)))) continue;      // only a strong current wins it from clay
             price[std::size_t(i)]=w*std::max(pow(.6,skill-b.level),.05)/there; }
@@ -152,14 +169,14 @@ inline Gear gear(const Shop& w, Turn t) {
     switch (t) {
         case Turn::Mirror: { const double W=sun*g.clear*(1-g.cloud*.5)*l.eff; if (g.clear<.15) { r.no=No::Source; return r; } take([&](const Known& b) { return b.shines ? b.dense*.0008*(1+4*std::sqrt(g.gravityG))/W : kNone; }); break; }
         case Turn::Drop: { const double W=sun*g.clear*(1-g.cloud*.5)*l.eff; if (g.clear<.15) { r.no=No::Source; return r; } take([&](const Known& b) { return b.clear ? b.dense*(b.hotK<500 ? .0004 : .004)*(1+4*std::sqrt(g.gravityG))/W : kNone; }); break; }      // a skin of film with water in it, or a pane
-        case Turn::Leaf: { if (g.grow<.05) { r.no=No::Absent; return r; } r.eff=l.eff*std::min(3.,1+.2*std::max(skill-4,0.)); const double W=sun*(1-.6*g.cloud)*r.eff*g.grow; take([&](const Known& b) { return b.alive ? .15/W : kNone; }); break; }
-        case Turn::Free: { const double W=sun*(1-.6*g.cloud)*l.eff; take([&](const Known& b) { return b.clear && b.heatK>1600 ? .4/W : kNone; }); break; }
-        case Turn::Blow: { if (g.air<.15) { r.no=No::Air; return r; } const double wind=.5*g.air*340*l.eff; take([&](const Known& b) { return b.pa<1e7 || b.clear ? kNone : 8*(30*g.gravityG+20)*(b.dense/7800)*std::sqrt(5e8/b.pa)/wind; }); break; }
-        case Turn::Fall: if (g.rainMm<200) { r.no=No::Source; return r; } take([&](const Known& b) { return b.pa<1e7 || b.clear ? kNone : kg/g.gravityG*b.dense/7800*3; }); break;
-        case Turn::Depth: if (g.heat<.1) { r.no=No::Source; return r; } take([&](const Known& b) { return b.pa>=4e8 && b.heatK>0 ? kg/g.heat : kNone; }); break;
+        case Turn::Leaf: { if (g.grow<.05) { r.no=No::Absent; return r; } r.eff=l.eff*std::min(3.,1+.2*std::max(skill-4,0.)); const double W=g.sunW()*r.eff*g.grow; if (W<=0) { r.no=No::Source; return r; } take([&](const Known& b) { return b.alive ? .15/W : kNone; }); break; }
+        case Turn::Free: { const double W=g.sunW()*l.eff; if (W<=0) { r.no=No::Source; return r; } take([&](const Known& b) { return b.clear && b.heatK>1600 ? .4/W : kNone; }); break; }
+        case Turn::Blow: { if (!g.under && g.air<.15) { r.no=No::Air; return r; } const double wind=g.blows()*l.eff; take([&](const Known& b) { return b.pa<1e7 || b.clear ? kNone : 8*(30*g.gravityG+20)*(b.dense/7800)*std::sqrt(5e8/b.pa)/wind; }); break; }
+        case Turn::Fall: if (g.rivers()<200) { r.no=No::Source; return r; } take([&](const Known& b) { return b.pa<1e7 || b.clear ? kNone : kg/g.gravityG*b.dense/7800*3; }); break;
+        case Turn::Depth: if (g.depths()<.1) { r.no=No::Source; return r; } take([&](const Known& b) { return (b.pa>=4e8 && b.heatK>0) || (g.abode==nation::Abode::Springs && b.hotK>=670) ? kg/g.depths() : kNone; }); break;
         case Turn::Burn: if (!g.lights) { r.no=No::Air; return r; } if (g.fuel<.1) { r.no=No::Source; return r; } if (!g.coal) r.eff*=.6; take([&](const Known& b) { return b.hotK>=1000 ? kg*5/(g.tame ? 1 : .05) : kNone; }); break;
         case Turn::BurnGas: if (!g.lights) { r.no=No::Air; return r; } take([&](const Known& b) { return b.hotK>=1000 ? kg*5 : kNone; }); break;
-        case Turn::Osmosis: if (g.rainMm<300 || g.shore<.05) { r.no=No::Source; return r; } take([&](const Known& b) { return b.clear && b.hotK<500 ? kg : kNone; }); break;
+        case Turn::Osmosis: if (g.rivers()<300 || g.shore<.05) { r.no=No::Source; return r; } take([&](const Known& b) { return b.clear && b.hotK<500 ? kg : kNone; }); break;
         case Turn::Swell: case Turn::SwellHot: r.eff*=std::min(1.5,.5+.1*s.craft); take([&](const Known& b) { return b.tight && b.hotK>(t==Turn::Swell ? 390 : 700) && b.pa>1e8 ? kg*(b.dense/7800)*(5e8/b.pa) : b.tight && b.hotK>1000 ? kg*12 : kNone; }); break;
         // First whole beasts, three kilograms for a watt all day long; later flesh that is grown to pull and nothing else.
         case Turn::Muscle: { const double beast=std::max(3*pow(.45,skill-2),.05); r.eff=std::min(.3,.06+.03*(skill-2)); take([&](const Known& b) { return b.alive ? beast*3 : kNone; }); break; }
@@ -167,8 +184,8 @@ inline Gear gear(const Shop& w, Turn t) {
         case Turn::Rot: take([&](const Known& b) { return b.tight ? kg*(b.alive ? 1 : 2) : kNone; }); break;
         case Turn::Pluck: case Turn::Rock: take([&](const Known& b) { return b.rings>=40 && b.pa>=1e8 ? kg*b.dense/1350 : kNone; }); break;
         case Turn::Sing: take([&](const Known& b) { return b.tight && b.hotK>=800 ? kg*b.dense/2500*(b.pa<1e7 ? 5 : 1) : kNone; }); break;
-        case Turn::Rub: if (dry<.3) { r.no=No::Air; return r; } r.eff*=dry; take([&](const Known& b) { return b.leads<=0 && b.pa>1e8 ? kg : kNone; }); break;
-        case Turn::Pull: if (dry<.3) { r.no=No::Air; return r; } take([&](const Known& b) { return b.leads>1e4 ? kg*b.dense/7800 : kNone; }); break;
+        case Turn::Rub: if (dry<.3 || g.under) { r.no=No::Air; return r; } r.eff*=dry; take([&](const Known& b) { return b.leads<=0 && b.pa>1e8 ? kg : kNone; }); break;
+        case Turn::Pull: if (dry<.3 || g.under) { r.no=No::Air; return r; } take([&](const Known& b) { return b.leads>1e4 ? kg*b.dense/7800 : kNone; }); break;
         case Turn::Induce: case Turn::Drive: { double iron=w.of(Body::Iron); take([&](const Known& b) { return b.leads>1e6 ? kg*(iron>0 ? 1 : 12)*(3.6e7/b.leads) : kNone; }); if (iron>0) r.cost+=kg*iron; break; }      // without iron the field is made by the current itself, twelve times the coil
         case Turn::Resist: take([&](const Known& b) { return b.leads>1e4 && b.hotK>700 ? kg : kNone; }); break;
         case Turn::Spark: take([&](const Known& b) { return b.leads>1e4 ? kg*.2 : kNone; }); if (w.of(Body::Glass)<=0 && w.of(Body::Film)<=0) r={}; break;
@@ -252,13 +269,13 @@ inline double wits(const Net& n, const State& s) { const auto f=follow(n,s); con
 /// Every source with every form that could lead its force to a town. What pays best first.
 inline std::vector<Net> nets(const State& s) {
     using namespace detail; const Shop w(s); Shelf shelf; for (int t=0;t<kTurns;++t) shelf.gear[std::size_t(t)]=gear(w,Turn(t)); for (int f=0;f<kForms;++f) shelf.keep[std::size_t(f)]=keep(w,Form(f));
-    const auto& g=s.ground; const double each=std::clamp(s.watts*.15,60.,900.), townW=each*s.heads, sun=1361*g.flux/4*(1-.6*g.cloud); std::vector<Net> out;
+    const auto& g=s.ground; const double each=std::clamp(s.watts*.15,60.,900.), townW=each*s.heads, sun=g.sunW(), balls=g.radius*g.radius/(6.371e6*6.371e6); const bool land=g.abode==nation::Abode::Land; std::vector<Net> out;
     for (int so=0;so<kSources;++so) {
-        Nodes n{}; const bool sunny=so==int(Source::Sun) || so==int(Source::Field); const double calm=so==int(Source::Wind) ? 5 : 1; spread(n,shelf,so,calm); double most=0, far=1;
-        switch (Source(so)) { case Source::Sun: case Source::Field: most=sun*s.landM2*.1; break; case Source::Wind: most=.06*4*3.14159*g.radius*g.radius*.5*g.air/1.2; far=3; break; case Source::River: most=1.2e12*(s.landM2/1.5e14)*std::max(g.rainMm-150,0.)/750*g.gravityG; far=12; break;
-            case Source::Deep: most=3e12*g.heat; far=4+16/std::max(g.heat,.1)*.5; break; case Source::Wood: most=(g.coal ? 6e12 : 0)+s.landM2*g.fuel*.004; far=g.coal ? 5 : 8; break; case Source::Brine: most=2e12*g.shore*std::max(g.rainMm-150,0.)/750; far=15; break; }
+        Nodes n{}; const bool sunny=so==int(Source::Sun) || so==int(Source::Field); const double calm=so==int(Source::Wind) && land ? 5 : 1; spread(n,shelf,so,calm); double most=0, far=1;
+        switch (Source(so)) { case Source::Sun: case Source::Field: most=sun*s.landM2*.1; break; case Source::Wind: most=.06*4*3.14159*g.radius*g.radius*.5*g.air/1.2; far=3; if (g.under) most=(g.abode==nation::Abode::Floor ? 1e11 : 1e10)*balls; else if (!land) most*=.08; break; case Source::River: most=1.2e12*(s.landM2/1.5e14)*std::max(g.rivers()-150,0.)/750*g.gravityG; far=12; break;
+            case Source::Deep: most=g.abode==nation::Abode::Land ? 3e12*g.heat : g.depths()>0 ? 3e10*g.heat*balls : 0; far=g.abode==nation::Abode::Springs ? .2 : 4+16/std::max(g.heat,.1)*.5; break; case Source::Wood: most=(g.coal ? 6e12 : 0)+s.landM2*g.fuel*.004; far=g.coal ? 5 : 8; break; case Source::Brine: most=2e12*g.shore*std::max(g.rivers()-150,0.)/750; far=15; break; }
         for (int c=0;c<kForms;++c) {
-            Net o; o.source=Source(so); o.carrier=Form(c); o.mostW=most; int start=-1; double low=1e30;
+            Net o; o.under=g.under; o.source=Source(so); o.carrier=Form(c); o.mostW=most; int start=-1; double low=1e30;
             for (int k=0;k<2;++k) if (n[std::size_t(c+k*kForms)].cost*(k ? 1 : 1.15)<low) { low=n[std::size_t(c+k*kForms)].cost*(k ? 1 : 1.15); start=c+k*kForms; }
             if (low>1e20) { o.no=No::Learn; out.push_back(o); continue; }
             const double tried=n[std::size_t(start)].eff, area=sunny ? townW/std::max(sun*tried,1e-6) : 0; o.km=far+.8+std::sqrt(area/3.14159)/1000*.7;      // fields of leaves lie farther off than a few bowls of light
@@ -276,8 +293,8 @@ inline std::vector<Net> nets(const State& s) {
 }
 
 inline std::string told(const Net& n, bool ru) {
-    const auto say=[&](const Said& q) { return std::string(ru ? q.ru : q.en); }; const auto steps=[&](const std::vector<Step>& v) { std::string o; for (const auto& s:v) { if (s.turn==int(Turn::Cool)) continue; if (!o.empty()) o+=" → "; o+=s.turn<0 ? (ru ? "запас на ночь" : "kept for the night") : say(kLaw[std::size_t(s.turn)].name); if (s.body>=0) o+=" ("+say(kBody[std::size_t(s.body)].name)+")"; } return o; };
-    std::string o=say(kSourceSaid[std::size_t(n.source)])+": "+steps(n.before)+(ru ? " → ведут " : " → led as ")+say(kFormSaid[std::size_t(n.carrier)])+" ("+say(kBody[std::size_t(n.line)].name)+")"; return o;
+    const auto say=[&](const Said& q) { return std::string(ru ? q.ru : q.en); }; const auto steps=[&](const std::vector<Step>& v) { std::string o; for (const auto& s:v) { if (s.turn==int(Turn::Cool)) continue; if (!o.empty()) o+=" → "; o+=s.turn<0 ? (ru ? "запас на ночь" : "kept for the night") : say(lawSaid(Turn(s.turn),n.under)); if (s.body>=0) o+=" ("+say(kBody[std::size_t(s.body)].name)+")"; } return o; };
+    std::string o=say(n.under && n.source==Source::Wind ? kCurrent : kSourceSaid[std::size_t(n.source)])+": "+steps(n.before)+(ru ? " → ведут " : " → led as ")+say(kFormSaid[std::size_t(n.carrier)])+" ("+say(kBody[std::size_t(n.line)].name)+")"; return o;
 }
 /// For Weigh.h, one useful watt. Its price is already at the prices of the year, so kg stays empty.
 inline weigh::Option option(const Net& n) {
@@ -303,46 +320,46 @@ inline std::vector<Offer> offers(const State& s) { std::vector<Offer> o; for (co
 inline double shows(const State& s, const detail::Shop& w, Turn t) {
     const auto& g=s.ground; const auto k=[&](Turn q) { return s.known[std::size_t(q)]; }; const bool metal=w.of(Body::Iron)>0 || w.of(Body::Copper)>0, current=k(Turn::Rub) || k(Turn::Eel) || k(Turn::Seam), hot=k(Turn::Burn) || k(Turn::Drop) || k(Turn::Mirror); const double hung=detail::airy(g);
     switch (t) {
-        case Turn::Mirror: return metal ? g.clear*2 : 0; case Turn::Drop: return (w.of(Body::Glass)>0 ? 1 : .4)*g.clear*2; case Turn::Blow: return std::min(2.,g.air); case Turn::Fall: return g.rainMm/900;
-        case Turn::Depth: return g.heat; case Turn::Burn: return g.lights && g.fuel>.1 ? (g.tame ? 1 : .05) : 0; case Turn::BurnGas: return k(Turn::Burn) && k(Turn::Rot) ? 1 : 0; case Turn::Rot: return g.grow*std::min(1.5,g.rainMm/900);
+        case Turn::Mirror: return metal ? g.clear*2 : 0; case Turn::Drop: return (w.of(Body::Glass)>0 ? 1 : .4)*g.clear*2; case Turn::Blow: return g.under ? g.blows()/64 : std::min(2.,g.air)*(g.abode==nation::Abode::Clouds ? .1 : 1); case Turn::Fall: return g.rivers()/900;
+        case Turn::Depth: return g.depths(); case Turn::Burn: return g.lights && g.fuel>.1 ? (g.tame ? 1 : .05) : 0; case Turn::BurnGas: return k(Turn::Burn) && k(Turn::Rot) ? 1 : 0; case Turn::Rot: return g.grow*(g.under ? 1 : std::min(1.5,g.rainMm/900));
         case Turn::Osmosis: return w.of(Body::Film)>0 ? g.shore : 0; case Turn::Swell: return k(Turn::Push) && (hot || k(Turn::Depth)) ? 1 : 0; case Turn::SwellHot: return k(Turn::Push) && hot ? 1 : 0; case Turn::Muscle: return g.grow;
         case Turn::Alight: return g.grow*(k(Turn::Burn) ? .3 : 2); case Turn::Pluck: return .4+4*hung; case Turn::Rock: return k(Turn::Pluck) ? .3+4*hung : 0; case Turn::Sing: return hot && k(Turn::Pluck) ? .5+2*hung : 0;
-        case Turn::Rub: return .4+2*g.dry; case Turn::Pull: return current ? .5+g.dry : 0; case Turn::Induce: return current && metal ? (w.of(Body::Iron)>0 ? 1 : .15) : 0; case Turn::Drive: return k(Turn::Induce) ? 2 : 0;
+        case Turn::Rub: return g.under ? 0 : .4+2*g.dry; case Turn::Pull: return current && !g.under ? .5+g.dry : 0; /* salt water leads every charge away */ case Turn::Induce: return current && metal ? (w.of(Body::Iron)>0 ? 1 : .15) : 0; case Turn::Drive: return k(Turn::Induce) ? 2 : 0;
         case Turn::Resist: case Turn::Spark: return current && (metal || w.of(Body::Carbon)>0) ? 1 : 0; case Turn::Free: return current && w.of(Body::Crystal)>0 ? 1 : 0; case Turn::Eel: return g.grow*(.3+g.shore); case Turn::Seam: return current && metal && w.of(Body::Copper)>0 ? 1 : 0;
         case Turn::Split: return current && k(Turn::Resist) ? 1 : 0; case Turn::Curl: return .3+3*hung; default: return 1;
     }
 }
 
 inline State stateOf(const choice::Home& home, std::uint64_t seed) {
-    State s; s.ground=home.ground; const auto& g=home.ground; s.landM2=4*3.14159*g.radius*g.radius*home.land; s.ironWork=home.ironWork; s.lightWork=home.lightWork; s.patience=home.folk.patience;
+    State s; s.ground=home.ground; const auto& g=home.ground; s.landM2=4*3.14159*g.radius*g.radius*home.land; s.ironWork=home.ironWork; s.lightWork=home.lightWork; s.patience=home.folk.patience; s.senses=home.folk.senses;
     metals::World m; m.seed=seed; m.gravityG=g.gravityG; m.radiusM=g.radius; m.ageGyr=g.ageGyr; m.iron=g.iron; m.rust=g.rust; m.heat=g.heat; m.rainMm=g.rainMm; m.warmC=g.warmC; m.seaShare=g.sea; m.oxygenPa=g.airPa*g.oxygenPermille/1000; m.flux=g.flux; m.fuel=std::max(g.tame ? g.fuel : 0.,g.clear*std::min(1.,g.flux));
-    const auto q=metals::lode(m)[std::size_t(metals::Metal::Copper)]; s.copperWork=q.lies && g.iron>.05 ? q.work*metals::kYear/3000 : 0;      // a planet that got no iron got hardly any of what goes with it
+    const auto q=metals::lode(m)[std::size_t(metals::Metal::Copper)]; s.copperWork=q.lies && g.iron>.05 && g.abode!=nation::Abode::Roof && g.abode!=nation::Abode::Clouds ? q.work*metals::kYear/3000 : 0;      // a planet that got no iron got hardly any of what goes with it
     for (Turn t:{Turn::Absorb,Turn::Leaf,Turn::Glow,Turn::Cool}) s.known[std::size_t(t)]=true; s.known[std::size_t(Turn::Burn)]=g.ember && g.tame; return s;
 }
 /// A people that lives on and meets one phenomenon after another. Who begins with force has come with it to a new world, and has met all of them at home. step(): so many of them, with so much force and craft, up to this year; what is new goes to met.
 struct Life {
-    State s; std::array<double,kTurns> beside{}; double last=0; bool begun=false; std::vector<Met> met;
-    void step(double year, double people, double watts, double craft, double wattWork) {
-        const double dt=begun ? year-last : 0; if (!begun && watts>100) s.known.fill(true); begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s);
-        for (int i=0;i<kTurns;++i) { const auto t=std::size_t(i); if (s.known[t] || craft+1<kLaw[t].level) continue; beside[t]+=shows(s,w,Turn(i))*people*dt*(1+craft*.3); if (beside[t]>=kLaw[t].met) { s.known[t]=true; met.push_back({year,Turn(i)}); } }
+    State s; std::array<double,kTurns> beside{}, asks{}; double last=0; bool begun=false, asked=false; std::vector<Met> met;
+    void step(double year, double people, double watts, double craft, double wattWork, double asks_=1) {
+        const double dt=begun ? year-last : 0; if (!begun && watts>100) s.known.fill(true); begun=true; last=year; s.people=people; s.watts=watts; s.craft=craft; s.wattWork=wattWork; const detail::Shop w(s); if (!asked) for (std::size_t t=0;t<std::size_t(kTurns);++t) asks[t]=felt::asks(s.senses,kMark[t]); asked=true;
+        for (int i=0;i<kTurns;++i) { const auto t=std::size_t(i); if (s.known[t] || craft<asks[t]) continue; beside[t]+=shows(s,w,Turn(i))*people*dt*(1+craft*.3)*asks_; if (beside[t]>=kLaw[t].met) { s.known[t]=true; met.push_back({year,Turn(i)}); } }
     }
 };
 /// Sources for choice::Home: with them Choice.h decides over chains of phenomena instead of over its own list. What would come with one or two levels more of craft is offered too, so that
 /// it can become a goal. The answer remembers whom it serves; live() asks a copy of it, so every life begins anew.
 inline choice::Sources sources(const choice::Home& home, std::uint64_t seed) {
     struct Memory { Life life; std::vector<choice::Source> had; int n=0; }; Memory first; first.life.s=stateOf(home,seed);
-    return [m=std::move(first)](const weigh::Purse& p) mutable { auto& s=m.life.s; double c=0; for (double v:p.skill) c=std::max(c,v); m.life.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS); if (m.n++%4) return m.had; m.had.clear(); std::array<bool,1024> seen{};
+    return [m=std::move(first)](const weigh::Purse& p) mutable { auto& s=m.life.s; double c=0; for (double v:p.skill) c=std::max(c,v); m.life.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS,p.asks); if (m.n++%4) return m.had; m.had.clear(); std::array<bool,1024> seen{};
         for (int ahead=0;ahead<3;++ahead) { State q=s; if (ahead) q.craft=std::floor(s.craft)+ahead; for (auto& o:offers(q)) { if (o.option.no!=No::None || seen[o.option.id]) continue; seen[o.option.id]=true; const double tools=kTools*detail::pow(.72,q.craft); o.option.cost=(o.option.cost-tools)*q.wattWork/std::max(o.option.use,1e-30)+tools;      // Choice.h asks for the price of one useful watt and does not read `use`: a net that only turns wheels must not look cheaper than one that lights and heats too
             if (ahead) o.option.asks[std::size_t(Skill::Fine)]=std::int8_t(std::min(q.craft,14.)); else o.option.asks={}; m.had.push_back({o.option,o.place,o.mostW,o.stock,o.serves}); } }
         return m.had; };
 }
 /// What of light they know to use in the void, for StarWork.h: the same life of phenomena, lived beside the one of sources().
 inline choice::Skies skies(const choice::Home& home, std::uint64_t seed) {
-    Life first; first.s=stateOf(home,seed); return [m=std::move(first)](const weigh::Purse& p) mutable { double c=0; for (double v:p.skill) c=std::max(c,v); m.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS); const auto k=[&](Turn t) { return m.s.known[std::size_t(t)]; };
+    Life first; first.s=stateOf(home,seed); return [m=std::move(first)](const weigh::Purse& p) mutable { double c=0; for (double v:p.skill) c=std::max(c,v); m.step(p.year,p.people,p.watts,c,p.jouleWork*choice::detail::kYearS,p.asks); const auto k=[&](Turn t) { return m.s.known[std::size_t(t)]; };
         starwork::Can o; o.mirrors=k(Turn::Mirror); o.drops=k(Turn::Drop); o.seams=k(Turn::Seam); o.frees=k(Turn::Free); o.leaves=k(Turn::Leaf); o.magnets=k(Turn::Induce) && k(Turn::Drive); return o; };
 }
-/// The home with chains of phenomena in place of the list of machines, roads off the planet out of Upways.h, and the pace of learning that goes with them (set on Earth, off its planet about 1950).
-inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.skies=skies(home,seed); home.ways=upways::ways(home,seed); home.pace=.0092; return home; }
+/// The home with chains of phenomena in place of the list of machines, roads off the planet out of Upways.h.
+inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.skies=skies(home,seed); home.ways=upways::ways(home,seed); return home; }
 /// Goes through the years of a story of Choice.h: people, craft and force are taken from there, and what leads it too if the story was lived with with(); else that is found here. Give the same home
 /// and seed: a story lived without with() has its people and years out of the list of machines in Choice.h.
 inline Tale unfold(const choice::Home& home, const choice::Story& story, std::uint64_t seed, double to=1e9) {
@@ -351,7 +368,7 @@ inline Tale unfold(const choice::Home& home, const choice::Story& story, std::ui
     const auto built=[&](std::size_t i) { const auto own=[&](std::size_t k) { const int f=story.years[k].force; return f>0 && (f>>12&1) ? f&1023 : 0; }; const int id=own(i); int all=0, same=0; for (std::size_t k=i;k<story.years.size() && story.years[k].year<story.years[i].year+100;++k) if (const int q=own(k)) { ++all; same+=q==id; } return id && same*5>=all*3 ? id : 0; };
     for (std::size_t i=0;i<story.years.size();++i) { const auto& y=story.years[i]; if (y.year>to) break;
         const double at=std::max(y.people-y.away,1.); double c=0; for (float v:y.skill) c=std::max(c,double(v)); choice::detail::Now use{home}; for (std::size_t k=0;k<std::size_t(weigh::kSkills);++k) use.skill[k]=y.skill[k];
-        life.step(y.year,at,y.homeW/at,c,choice::detail::handMore(home.folk,y.homeW/at,choice::detail::uses(use)));
+        life.step(y.year,at,y.homeW/at,c,choice::detail::handMore(home.folk,y.homeW/at,choice::detail::uses(use)),y.asks);
         if (n++%4) continue;
         auto all=nets(s); const Net* best=nullptr; const Net* second=nullptr; for (const auto& q:all) if (q.no==No::None) { if (!best) best=&q; else if (!second && q.carrier!=best->carrier) second=&q; } if (!best) { wished=-1; continue; }
         if (home.sources) {

@@ -23,9 +23,9 @@ public:
     const Field& field() const { return *field_; }
     void enter(const Spec& s) { ready(s); on_=true; since_=0; eye_=track(0); const auto [h,p]=toward(track(8)-eye_); heading_=h; look_=std::clamp(p,-1.2,1.); }
     void leave() { on_=false; }
-    void set(const Spec& s, Stop t) { ready(s); on_=true; at_=stopAt(t); eye_=track(at_); const auto [h,p]=gazeAt(t); heading_=h; look_=p; goal_=t; since_=9; }
+    void set(const Spec& s, Stop t) { ready(s); on_=true; at_=stopAt(t); eye_=track(at_); const auto [h,p]=gazeAt(t); heading_=h; look_=p; goal_=t; since_=9; settle(); }
     void put(const Spec& s, Vec eye, double heading, double look) { ready(s); on_=true; since_=9; eye_=eye; heading_=heading; look_=look; keep(); at_=nearest(eye_); }
-    void to(Stop s) { goal_=s; going_=true; gone_=pace_=0; own_=false; at_=nearest(eye_); off_=eye_-track(at_); push_={}; reach_.left=0; }
+    void to(Stop s) { goal_=s; going_=true; gone_=pace_=0; own_=round_=false; at_=nearest(eye_); off_=eye_-track(at_); push_={}; reach_.left=0; }
     bool going() const { return going_; }
     Stop goal() const { return goal_; }
     /// The stop one is nearest to.
@@ -35,11 +35,19 @@ public:
     double dark() const { return 1-ease(float(since_/1.1)); }
     bool flooded() const { return wet(spec().kind); }
 
-    void look(double dx, double dy) { heading_+=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.55,1.55); own_=true; }
-    void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,ahead/l,up/l}; fast_=fast; if (pushed()) { going_=false; reach_.left=0; } }
+    void look(double dx, double dy) { heading_+=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.55,1.55); own_=true; arm_=0; }
+    /// A drag. Whoever was led to a stop goes round what it shows, as round an animal the camera goes along with; the keys and a step past it let it go. Elsewhere one looks round.
+    void turn(double dx, double dy) {
+        if (going_ || !round_) return look(dx,dy); if (arm_<=0) { if (!place(planet::dot(middle_-eye_,ahead()))) { round_=false; return look(dx,dy); } }
+        // A wall behind brings it nearer, and it goes back by and by.
+        heading_-=dx*.0032; look_=std::clamp(look_-dy*.0032,-1.45,1.45); const Vec d=ahead(); const double most=std::min(arm_,planet::length(middle_-eye_)+.3); double l=std::min(most,kNear*.5); while (l<most && room(middle_-d*(l+.15))>=kBody) l=std::min(most,l+.15); eye_=middle_-d*l; keep(); reach_.left=0; way_={}; at_=nearest(eye_);
+    }
+    /// What it goes round, if it does.
+    const Vec* middle() const { return round_ && !going_ ? &middle_ : nullptr; }
+    void stroke(double ahead, double aside, double up, bool fast) { const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); push_={aside/l,ahead/l,up/l}; fast_=fast; if (pushed()) { going_=round_=false; reach_.left=0; } }
     bool pushed() const { return push_.x!=0 || push_.y!=0 || push_.z!=0; }
     /// by: the look through the pointer, right, up and ahead.
-    void wheel(double f, Vec by={0,0,1}) { going_=false; const Turn t=axes(); reach_.wheel(f,eye_,planet::normalize(t.right*by.x+t.up*by.y+t.back*-by.z),kBody,[this](Vec p) { return room(p); }); }
+    void wheel(double f, Vec by={0,0,1}) { going_=false; arm_=0; const Turn t=axes(); reach_.wheel(f,eye_,planet::normalize(t.right*by.x+t.up*by.y+t.back*-by.z),kBody,[this](Vec p) { return room(p); }); }
     bool moving() const { return on_ && (going_ || reach_.left!=0 || planet::length(way_)>1e-3); }
     void step(double dt) { if (!on_) return; dt=std::min(dt,.1); since_+=dt; const Vec was=eye_; if (going_) travel(dt); else { fly(dt); at_=nearest(eye_); } speed_=dt>0 ? planet::length(eye_-was)/dt : 0; }
 
@@ -54,10 +62,16 @@ public:
     double length() const { return stopAt(Nook); }
 
 private:
-    bool on_=false, going_=false, fast_=false, own_=false; Stop goal_=Hall; double since_=9; Reach reach_; std::shared_ptr<const Field> field_; std::vector<Vec> nodes_; Vec eye_{}, way_{}, push_{}, off_{}; double heading_=0, look_=0, gone_=0, speed_=0, pace_=0, at_=0;
+    bool on_=false, going_=false, fast_=false, own_=false, round_=false; Stop goal_=Hall; double since_=9; Reach reach_; std::shared_ptr<const Field> field_; std::vector<Vec> nodes_; Vec eye_{}, way_{}, push_{}, off_{}; double heading_=0, look_=0, gone_=0, speed_=0, pace_=0, at_=0, arm_=0; Vec middle_{};
     void ready(const Spec& s) { auto f=field_ && field_->spec()==s ? field_ : std::make_shared<const Field>(s); *this=Way{}; field_=std::move(f); for (const P3& p:field_->way()) nodes_.push_back({p.x,p.y,p.z}); }
     Vec corner(double s) const { for (std::size_t i=0;i+1<nodes_.size();++i) { const Vec a=nodes_[i], d=nodes_[i+1]-a; const double l=planet::length(d); if (s<=l || i+2==nodes_.size()) return a+d*std::clamp(s/l,0.,1.); s-=l; } return {}; }
     double nearest(Vec p) const { double best=0, far=1e18, l=0; for (std::size_t i=0;i+1<nodes_.size();++i) { const Vec a=nodes_[i], d=nodes_[i+1]-a; const double n=planet::length(d), t=std::clamp(planet::dot(p-a,d)/(n*n),0.,1.), q=planet::length(p-a-d*t); if (q<far) { far=q; best=l+t*n; } l+=n; } return best; }
+    static constexpr double kNear=1.6, kFar=16;
+    Vec ahead() const { return axes().back*-1.; }
+    /// The middle to go round: two thirds of the way to the wall one looks at, in the free.
+    void settle() { const Vec d=ahead(); double l=0; while (l<kFar*1.5 && room(eye_+d*(l+.2))>=kBody) l+=.2; round_=place(std::min(l*.67,kFar)); }
+    /// With so much free about it that the camera has a place beside it on every side.
+    bool place(double l) { const Vec d=ahead(); while (l>=kNear && room(eye_+d*l)<kNear*.5+kBody) l-=.2; middle_=eye_+d*l; arm_=l; return l>=kNear; }
     static std::pair<double,double> toward(Vec d) { return {std::atan2(d.x,d.y),std::atan2(d.z,std::hypot(d.x,d.y))}; }
     /// What each stop looks at: the beam over the water, the beam from below, the nook from its door.
     std::pair<double,double> gazeAt(Stop s) const {
@@ -77,7 +91,7 @@ private:
             const double near=std::exp(-left/8); Vec d=track(at_+side*std::clamp(v*.9,2.5,7.))-track(at_); if (planet::length(d)<1e-6) d={0,side,0}; const auto [h0,p0]=toward(d); const auto [h1,p1]=gazeAt(goal_); const double flat=std::hypot(d.x,d.y)>.3*std::fabs(d.z) ? 1 : 0;      // straight up or down there is no heading to turn to
             const double h=heading_+turnTo(heading_,h0)*(1-near)*flat+turnTo(heading_,h1)*near, p=std::max(p0,-1.1)*(1-near)*.6+p1*near, k=1-std::exp(-dt*1.6); heading_+=std::clamp(turnTo(heading_,h)*k,-.9*dt,.9*dt); look_=std::clamp(look_+std::clamp((p-look_)*k,-.7*dt,.7*dt),-1.55,1.55);
         }
-        if (left-go<.02 && goal_!=Away) { going_=false; way_={}; pace_=0; }
+        if (left-go<.02 && goal_!=Away) { going_=false; way_={}; pace_=0; settle(); }
     }
     void fly(double dt) {
         const double full=std::clamp(std::max(room(eye_),.6)*(fast_ ? 3.2 : 1.3),fast_ ? 4. : 1.6,fast_ ? 16. : 6.); const Turn t=axes(); const Vec want=t.right*(push_.x*full)+t.back*(-push_.y*full)+Vec{0,0,1}*(push_.z*full); way_=way_+(want-way_)*(1-std::exp(-dt*(flooded() ? 1.8 : 4))); if (!pushed() && planet::length(way_)<1e-3) way_={};

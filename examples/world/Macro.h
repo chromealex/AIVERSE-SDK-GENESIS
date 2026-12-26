@@ -174,6 +174,14 @@ public:
     /// For a moving picture on a card that is behind; a still one gets everything.
     /// 0: all that there is, 1 and 2: less that nobody misses in motion, 3: no single grains at all, only the pictures of the ground.
     void thrift(int level) { thrift_=level; }
+    /// How many populations of single grains a level lays; none: only the pictures are left.
+    static int populations(int level) { return level>2 ? 0 : level>1 ? 1 : level>0 ? 2 : 3; }
+    /// Nearer than this the ground is looked at for its grains, m: there they stay whatever the card can do. Without them the last centimetres are one sheet of 512 texels, drawn out over the whole picture.
+    static constexpr double kClose=1.5, kCloseReach=6;
+    /// The level of thrift() for a computer whose ground should be `cheaper` (Tempo::thrift, 0..2) and whose eye stands `high` metres over it.
+    static int spared(int cheaper, double high) { return cheaper<1 ? 0 : cheaper<2 || high<kClose ? 2 : 3; }
+    /// How far single grains are drawn then, m, out of far(). Never nothing: the shader with grains is asked for on the way down, so that it is there when the eye is.
+    static double reach(double far, int cheaper, double high) { return cheaper<2 ? far : high<kClose ? std::min(far,kCloseReach) : std::min(far,.001); }
     /// Of a body that hangs over itself the ground does not lie across the way to its middle: `stands` is the upright of the ground by the eye, `chart` the
     /// side of the cube along which the tile in hand lies. There are at most six such charts in a picture, so neighbours of one side join.
     void bind(gfx::Device& dev, const Frame& f, int texture, int block, Vec stands={}, int chart=-1) {
@@ -192,7 +200,7 @@ public:
             const auto a=f.toSceneAxis(axis[k]); const double at=planet::dot(f.eye,axis[k]), n=std::floor(at/macro::kBlock);
             set(u.axis[k],a.x,a.y,a.z,at-n*macro::kBlock); u.block[k]=std::int32_t(n);
         }
-        u.block[3]=1; u.thrift[0]=thrift_>2 ? 0 : thrift_>1 ? 1 : thrift_>0 ? 2 : 3; u.thrift[1]=thrift_>1 ? 0 : 1; u.thrift[2]=thrift_>1 ? 0 : 1;
+        u.block[3]=1; u.thrift[0]=populations(thrift_); u.thrift[1]=thrift_>1 ? 0 : 1; u.thrift[2]=thrift_>1 ? 0 : 1;
         // Metres of the level ground against metres of the cube's face, as x = u/A, y = (v - x B)/C.
         const Vec t1=planet::normalize(F.across-up*planet::dot(up,F.across)), t2=planet::cross(up,t1);
         const auto s1=f.toSceneAxis(t1), s2=f.toSceneAxis(t2), s3=f.toSceneAxis(up);
@@ -472,11 +480,12 @@ R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*
   alb=mix(alb,ci,cover); rough=mix(rough,L.a,cover); sky=mix(1.,F.w,cover); N1-=n*dot(N1,n); n=normalize(n-N1*cover);
 #ifdef MC_GRAINS
   // Single grains, on the plane that faces them most.
-  if(mcThrift.x>0&&(px<(MC_LEAN==1?.0011:.005)||leafy&&px<(MC_LEAN==1?.002:.03))){ mat3 U=mat3(mcNear[0].xyz,mcNear[1].xyz,mcNear[2].xyz); at=d*U+vec3(mcNear[0].w,mcNear[1].w,mcNear[2].w); gx=gx3*U; gy=gy3*U; whole=floor(at/8.); at-=whole*8.; b=mcNearBlock.xyz+ivec3(whole); // The plane it lies on is one of 34 round the place, the nearest to the slope: a grain is never drawn out along a hillside. The turns are whole
+  float bold=mcThrift.x==1?.5:1.;      // a card that is behind draws a grain only where it is wider than a pixel
+  if(mcThrift.x>0&&(px<(MC_LEAN==1?.0011:.005*bold)||leafy&&px<(MC_LEAN==1?.002:.03))){ mat3 U=mat3(mcNear[0].xyz,mcNear[1].xyz,mcNear[2].xyz); at=d*U+vec3(mcNear[0].w,mcNear[1].w,mcNear[2].w); gx=gx3*U; gy=gy3*U; whole=floor(at/8.); at-=whole*8.; b=mcNearBlock.xyz+ivec3(whole); // The plane it lies on is one of 34 round the place, the nearest to the slope: a grain is never drawn out along a hillside. The turns are whole
     // numbers, so the way from the middle of the chart keeps its hundredths of a millimetre.
     vec3 m=normalize((dot(mcSlope,mcSlope)>0.?mcSlope:seen)*U),Z=vec3(0,0,1),X=vec3(1,0,0); int ring=int(acos(clamp(m.z,-1.,1.))/.62831853+.5),side=0; if(ring>0){ side=int(floor(atan(m.y,m.x)/.78539816+.5)); float s=float(side)*.78539816,t=float(ring)*.62831853; X=vec3(-sin(s),cos(s),0.); Z=vec3(cos(s)*sin(t),sin(s)*sin(t),cos(t)); }
     vec3 Y=cross(Z,X); ivec3 xi=ivec3(round(X*8192.)),yi=ivec3(round(Y*8192.)); ivec2 far=ivec2(b.x*xi.x+b.y*xi.y+b.z*xi.z,b.x*yi.x+b.y*yi.y+b.z*yi.z); vec2 g=vec2(far&8191)/1024.+vec2(dot(at,vec3(xi)),dot(at,vec3(yi)))/8192.,over=floor(g/8.),hx=vec2(dot(gx,X),dot(gx,Y)),hy=vec2(dot(gy,X),dot(gy,Y)); g-=over*8.; ivec2 c=(far>>13)+ivec2(over)+ivec2(ring*4099,side*2053);
-    mat3 R=U*mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(MC_LEAN==1?1.-smoothstep(.0006,.0011,px):1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
+    mat3 R=U*mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(MC_LEAN==1?1.-smoothstep(.0006,.0011,px):1.-smoothstep(.0025*bold,.005*bold,px))*cover; h.z=max(h.z,.05); h=normalize(h);
     bool lying=leafy&&mcLeafA[fell].x>2.5&&ring<2; float bare=lying&&fell==i?mcSwept(mcLeafA[i],px):0.; if(bare>0.){ a=alb=mix(alb,mix(base,mcOwn[i].rgb,mcMean[i].w*own)*.62,bare); h=normalize(mix(h,seen*R,bare*.85)); sky=mix(sky,1.,bare); n=R*h; } int under=mcLeafA[i].x<4.5?i:mcBedA[1].x>0.?1:mcBedA[0].x>0.?0:i; bool bed=mcBedA[under].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); macroMost=mcThrift.x; macroShade=mcSunny>.004?float(mcThrift.y):0.; float open_=1.;
 #ifndef MC_PLAIN     // Direct3D's compiler works half a minute on the finest skin of solid rock and turf: world.js leaves it out there, loose ground keeps its grains
     if(much>0.&&!bed&&!(lying&&fell==i)&&mcLeafA[i].x<4.5) macroSkin(i,c,g,hx,hy,1.,V,L,a,h,r,l);

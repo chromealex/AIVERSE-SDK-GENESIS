@@ -90,11 +90,25 @@ const WALL = ['Ограда', 'Она закрывает поселение, п�
 // Houses that fill a quarter have no plot of their own in the plan of the town: their form says what they are for.
 const ROLE = { block: 'home', stall: 'market', works: 'factory', watch: 'tower', quay: 'dock', tower: 'none' };
 const ERA = ['кочевье', 'первые деревни', 'ремесло', 'машины', 'связь', 'первые полёты', 'жизнь на орбите', 'высадка на луну', 'межпланетные корабли', 'единый город'];
+// What a place of all gives, and what the town is short of (nation::Needs: 0 enough, 1 the worst).
+const LACK = { well: ['Нужда в воде', 'Воды сейчас хватает.', 'Воды сейчас мало: нехватка {x} из 100.'], store: ['Нужда в еде', 'Еды сейчас хватает.', 'Еды сейчас мало: нехватка {x} из 100.'], tower: ['Нужда в защите', 'Сейчас вокруг спокойно.', 'Сейчас вокруг опасно: угроза {x} из 100.'] };
+LACK.pen = LACK.mill = LACK.dock = LACK.store;
+const FIGURES = ['Встают спиралью, лицом к середине.', 'Встают кругами, лицом к середине.', 'Встают рядами, лицом к звезде.', 'Встают полукругом, открытым к звезде.'];
+const ROOM = /^(pen|factory|power|smithy)$/;      // free() of src/Nation.h: these take a place behind the houses
+function served(t) {
+  const why = [], l = LACK[t.what];
+  if (l && has(t.lack)) why.push(line(l[0], t.lack < .05 ? l[1] : l[2], 'model', { x: whole(t.lack * 100) }));
+  if (t.what === 'hearth' && has(t.figure)) why.push(line('Общий сход', t.relay ? 'Общей ночи здесь нет, кто-то всегда спит. На сход приходят те, кто проснулся.' : t.rounds > 1 ? 'День здесь длинный, и на сход собираются несколько раз за день.' : 'Раз в день сюда приходят все, кто не спит.'), line('Как стоят', FIGURES[t.figure]), line('Речь', SPEECH[t.speech]));
+  if (t.alike === 1) why.push(line('Сколько таких', 'Это единственное такое место в поселении.')); else if (t.alike > 1) why.push(line('Сколько таких', t.before === 0 ? 'Таких мест в поселении {n}, это самое старое.' : 'Таких мест в поселении {n}.', 'model', { n: whole(t.alike) }));
+  if (has(t.off) && t.off > 1) why.push(line('Место', ROOM.test(t.what) ? 'До очага в середине {x}. Такое место модель ставит за жилыми домами.' : 'До очага в середине {x}. Общее место занимает ближний к середине свободный участок.', 'model', { x: metres(t.off) }));
+  return why;
+}
 const town = t => has(t.people) ? T('поселение, жителей: {n}', { n: whole(t.people) }) : '';
 function building(t) {
-  const why = [], piece = PIECE[t.form], b = piece && !(t.form === 'heart' && t.what) ? piece : BUILT[t.what] || BUILT[ROLE[t.form] || t.form] || (/^(city|whole|hive)/.test(t.form) ? ['Часть города', 'Город один на всю сушу: он вырос из всех прежних.'] : ['Постройка', '']), age = t.year - t.built, inside = t.what && !piece;
+  const why = [], piece = PIECE[t.form], b = piece && !(t.form === 'heart' && t.what) ? piece : BUILT[t.what] || BUILT[ROLE[t.form] || t.form] || (/^(city|whole|hive)/.test(t.form) ? ['Часть города', 'Город один на всю сушу: он вырос из всех прежних.'] : ['Постройка', '']), age = t.year - t.built, inside = t.what && (!piece || t.form === 'heart');
   if (b[1]) why.push(line('Зачем', b[1]));
   if (inside && has(t.least)) why.push(line('Почему здесь', 'Такую постройку ставят, когда в поселении не меньше {a} жителей. Одна служит примерно {b} жителям.', 'model', { a: whole(t.least), b: whole(t.each) }));
+  if (inside && t.what !== 'home') why.push(...served(t));
   if (inside && t.what === 'home' && t.beds) why.push(line('Жители', 'Мест для сна {a}, живут здесь {b}.', 'model', { a: whole(t.beds), b: whole(t.sleepers || 0) }));
   if (inside && t.jobs) why.push(line('Работа', 'Мест для работы {a}, работают здесь {b}.', 'model', { a: whole(t.jobs), b: whole(t.workers || 0) }));
   if (has(t.hangs)) why.push(line('Висит', 'Пол поднят на {x} над землёй: дом держится на стволе.', 'model', { x: metres(t.hangs) }));
@@ -116,8 +130,60 @@ function carrier(t, w) {
   if (BUILT[t.from] && BUILT[t.to] && t.from !== t.to) why.push(line('Откуда и куда', 'Откуда: {a}. Куда: {b}.', 'model', { a: T(BUILT[t.from][0]), b: T(BUILT[t.to][0]) }));
   return { name: T(c[0]), sub: town(t), facts: [['Груз', t.load > .02 ? T('загружено на {x}', { x: share(t.load) }) : T('пусто')], ['Скорость сейчас', has(t.pace) ? T('{x} км/ч', { x: num(t.pace * 3.6) }) : ''], ['Высота полёта', t.lift > 1 ? metres(t.lift) : '']], why };
 }
-const HELD = { jar: ['Кувшин', 'В нём несут воду или припасы.'], bundle: ['Связка', 'Груз связан, чтобы нести его одному.'], basket: ['Корзина', 'В ней несут собранную еду.'], poles: ['Жерди', 'Их несут на стройку или для огня.'] };
+// What is borne by hand (src/Borne.h): in what, how, and what it is.
+const VESSEL = ['Ноша', 'Связка', 'Сосуд', 'Мешок', 'Плетёная корзина'], LOAD = { water: 'вода', food: 'еда', fuel: 'топливо', earth: 'земля для стен', build: 'материал для дома' };
+const BEARS = ['Несут в руках.', 'Несут на спине.', 'Несут на голове.', 'Несут на плече.', 'Несут на двух концах жерди.', 'Несут под собой, в полёте.', 'Тянут за собой по воде.', 'Везут на своей спине.'];
+function held(t) {
+  const why = [line('Груз', t.full ? 'Внутри: {x}.' : 'Сейчас пусто, за грузом ещё идут. Сюда положат: {x}.', 'model', { x: T(LOAD[t.load] || 'еда') })];
+  if (BEARS[t.by]) why.push(line('Как несут', BEARS[t.by]), line('Почему так', 'Модель сравнила все способы, которые позволяет это тело, и взяла тот, где на килограмм груза уходит меньше всего времени.'));
+  return { name: T(VESSEL[t.in] || 'Ноша'), sub: town(t), facts: [['Груз', has(t.kg) ? mass(t.kg) : '']], why };
+}
 const small = (name, text, t, facts = []) => ({ name: T(name), sub: town(t), facts, why: [line('Что это', text)] });
+
+// ---- who lives there
+// By the trade Dwellers.h gave them: a workplace takes so many hands, the others go where the town is short of something.
+const TRADES = {
+  child: ['Ребёнок', 'Ещё растёт. Взрослыми здесь становятся примерно в {g}.'], elder: ['Пожилой житель', 'Тяжёлой работы уже не делает. Обычный срок жизни у этого народа {l}.'],
+  gather: ['Собиратель', 'Приносит в поселение еду и топливо из округи.'], hunt: ['Охотник', 'Уходит за дичью. Если к поселению подойдёт хищник, охотники выйдут ему навстречу.'], farm: ['Земледелец', 'Растит еду на поле.'], herd: ['Пастух', 'Смотрит за животными в загоне.'],
+  craft: ['Мастер', 'Делает вещи и инструменты.'], smith: ['Мастер', 'Делает главный материал этого народа.'], build: ['Строитель', 'Строит новые дома и чинит старые.'], trade: ['Торговец', 'Меняет на рынке одни вещи на другие.'], study: ['Хранитель знаний', 'Занят общими делами поселения и тем, что нужно помнить.'],
+  fish: ['Рыбак', 'Ловит рыбу у причала.'], digger: ['Землекоп', 'Добывает в карьере землю для стен.'], driver: ['Возчик', 'Идёт рядом с грузом и ведёт его.'],
+};
+const CASTES = [['Строитель', 'Строит город и чинит его.'], ['Говорящий', 'Передаёт другим, что нужно делать.'], ['Хранитель', 'Следит за порядком внутри города.'], ['Носильщик', 'Разносит грузы.']];
+const ACTS = ['стоит', 'идёт', 'ест', 'смотрит вокруг', 'летит', 'парит', 'бежит', 'ищет еду', 'прислушивается', 'отряхивается', 'чистится', 'меряется силой', 'лежит', 'работает', 'защищается', 'несёт груз', 'копает', 'строит', 'сидит', 'разговаривает', 'приветствует', 'угрожает', 'боится', 'играет', 'отдыхает'];
+const AIMS = ['Пора спать, идёт домой.', '', 'Время еды.', 'Идёт на общий сход у очага.', 'Работа на сегодня закончена.', 'Погода плохая, ищет укрытие.', 'Рядом хищник, спасается.', 'Рядом хищник, защищает остальных.'];
+const WORN = ['рубаха', 'штаны', 'юбка', 'накидка', 'капюшон', 'сапоги'], OF = ['растительная ткань', 'шерстяная ткань', 'войлок', 'кожа', 'мех', 'листья', 'плёнка из сока растений', 'ткань на пуху', 'нить коконов', 'древесная кора', 'стебли травы'];
+const SPEECH = ['Говорят они светом под кожей.', 'Говорят они через живую землю, касаясь её.', 'Говорят они низким гулом, который чувствуют телом.', 'Говорят они стуком.', 'Говорят они голосом.'];
+const on = t => (t.kind_ && t.kind_.wear || []).filter(([role], i, all) => !(t.off >> role & 1) && all.findIndex(q => q[0] === role) === i);
+function clad(t) {
+  const row = t.kind_, why = []; if (!row) return why; const has_ = on(t), all = (row.wear || []).length, reasons = window.GenesisWhy.clothes(row), dressed = has(t.off);
+  if (has_.length) why.push(line(dressed ? 'Одежда сейчас' : 'Одежда', '{list}.', 'model', { list: has_.map(([role, of]) => T(WORN[role]) + ' (' + T(OF[of]) + ')').join(', ').replace(/^./, c => c.toUpperCase()) }));
+  else if (all && dressed) why.push(line('Одежда сейчас', 'Верхние вещи остались дома.'));
+  const left = dressed ? (row.wear || []).filter(([role]) => t.off >> role & 1).length : 0;
+  if (left) why.push(line('Что не надето', t.lasts > 2.4 ? 'Не хватает части вещей: у этого дома мало времени, чтобы шить новое.' : t.airC > 12 ? 'Часть вещей осталась дома: на улице {t}, и в них было бы жарко.' : 'Часть вещей осталась дома: для этой работы и погоды хватает остального.', 'model', { t: degrees(t.airC) }));
+  if (t.lasts > 1.35 && has_.length) why.push(line('Износ', 'Вещи носят в {x} раза дольше обычного: ткань стоит многих часов труда, а этот дом может потратить меньше других.', 'model', { x: num(t.lasts) }));
+  return why.concat(reasons.slice(0, 5));
+}
+function person(t) {
+  const why = [], caste = CASTES[t.caste], d = caste || TRADES[t.does] || ['Житель', ''], row = t.kind_, G = window.GenesisWhy;
+  if (d[1]) why.push(line('Чем занимается', d[1], 'model', { g: years(t.grown || 0), l: years(t.life || 0) }));
+  if (caste) why.push(line('Почему эта работа', 'Город живёт как одно тело: каждое тело с рождения устроено для своего дела.'));
+  else if (t.work && BUILT[t.work] && t.hands) why.push(line('Почему эта работа', '{place}: там нужно рук {n}, и часть жителей работает там.', 'model', { place: T(BUILT[t.work][0]), n: whole(t.hands) }));
+  else if (t.work === 'field') why.push(line('Почему эта работа', 'Полю нужны руки, пока на нём растёт еда.'));
+  else if (/^(gather|hunt|build)$/.test(t.does)) why.push(line('Почему эта работа', 'Собирателей, охотников и строителей столько, сколько поселению сейчас нужно еды, топлива и домов. Кому что досталось, решил жребий модели.'));
+  const aim = t.meets ? 'Сейчас на общем сходе: раз в день собираются все, кто не спит.' : t.talks ? 'Разговаривает с другими жителями.' : t.aim === 3 ? AIMS[3] : AIMS[t.aim]; if (aim && !caste) why.push(line('Сейчас', aim)); if (t.meets || t.talks) if (SPEECH[t.speech]) why.push(line('Речь', SPEECH[t.speech]));
+  if (LOAD[t.load] && t.does !== 'driver') why.push(line('Ноша', t.full ? 'Несёт: {x}.' : 'Идёт за грузом: {x}.', 'model', { x: T(LOAD[t.load]) }));
+  if (t.home === 'home' && t.kin > 0) why.push(line('Дом', t.kin === 1 ? 'В доме живёт один житель.' : t.young > 0 ? 'Жителей в доме {n}, из них детей {k}. Родные похожи друг на друга, и ткань у них из одного котла с краской.' : 'Жителей в доме {n}. Родные похожи друг на друга, и ткань у них из одного котла с краской.', 'model', { n: whole(t.kin), k: whole(t.young) }));
+  why.push(...clad(t));
+  if (row && G) why.push(...(row.mind ? G.body(row).slice(0, 5) : row.line ? [line('Почему такое тело', row.line)] : []));
+  if (t.grey > .25) why.push(line('Возраст', 'Волосы седеют с возрастом.')); if (t.scars > 0) why.push(line('Шрамы', 'Шрамов: {n}. Раны приходят случайно, чаще к охотникам и к тем, кто прожил дольше.', 'model', { n: whole(t.scars) }));
+  const tall = has(t.up) ? t.up : t.tall; if (has(t.mean) && has(t.tall) && !/^child$/.test(t.does) && Math.abs(t.tall / t.mean - 1) > .06) why.push(line('Рост', t.tall > t.mean ? 'Выше среднего: у народа обычный рост {x}. Рост зависит от родителей и от того, как прошла жизнь.' : 'Ниже среднего: у народа обычный рост {x}. Рост зависит от родителей и от того, как прошла жизнь.', 'model', { x: metres(t.mean) }));
+  return { name: T(d[0]), sub: [row && T(row.name), town(t)].filter(Boolean).join(', '), facts: [['Рост', has(tall) ? metres(tall) : ''], ['Возраст', has(t.age) ? years(t.age) : ''], ['Сейчас', T(ACTS[t.act] || 'стоит')]], why };
+}
+function tame(t) {
+  const row = t.kind_, G = window.GenesisWhy, why = [line('Зачем его держат', has(t.carry) ? 'Помогает возить груз.' : 'Живёт в загоне. Жители выбрали вид, который кормится травой и не намного тяжелее их самих.')];
+  if (t.led) why.push(line('Сейчас', 'Его ведёт житель.')); if (row && G) why.push(...G.of(row).why.slice(0, 5));
+  return { name: row ? T(row.name) : T('Домашнее животное'), sub: town(t), facts: [['Вес', row && row.massKg ? mass(row.massKg) : ''], ['Сейчас', has(t.act) ? T(ACTS[t.act] || 'стоит') : '']], why };
+}
 
 // ---- ground and water
 function ground(t, w) {
@@ -173,9 +239,9 @@ const made = t => { const m = MADE[t.layer]; return m ? { name: T(m[0]), sub: ''
 
 window.GenesisThings = {
   of(t, world) {
-    if (!t) return null; const w = world || {}, q = { ...t, built_: t.fabric }, r = { plant, stone, building, carrier, ground, water, sky, disc, made, mast: t => small('Мачта с нитью', 'Она держит нить, по которой ходят грузы. Дороги по земле не нужны.', t, [['Высота', metres(t.high)]]), mouth: t => small('Вход в подземную дорогу', 'Отсюда грузы уходят под землю и выходят в другом месте поселения.', t), held: t => HELD[t.what] ? small(...HELD[t.what], t) : null }[t.kind];
-    const c = r && r(q, w); if (!c) return null; return { ...c, side: t.outline ? { outline: t.outline, along: t.along, up: t.up, wide: t.kind !== 'carrier' } : null, facts: c.facts.filter(f => f[1]).map(([a, b]) => [T(a), b]), why: c.why.filter(q => q.text) };
-  }, TREES, FORMS, BUILT, CARRY, MADE,
+    if (!t) return null; const w = world || {}, q = { ...t, built_: t.fabric }, r = { plant, stone, building, carrier, ground, water, sky, disc, made, mast: t => small('Мачта с нитью', 'Она держит нить, по которой ходят грузы. Дороги по земле не нужны.', t, [['Высота', metres(t.high)]]), mouth: t => small('Вход в подземную дорогу', 'Отсюда грузы уходят под землю и выходят в другом месте поселения.', t), held, person, tame, clinker: () => ({ name: T('Сборщик лома'), sub: '', facts: [], why: [line('Кто это', 'Маленький народ в плащах с капюшоном. Они собирают лом и чинят его.', 'made')] }) }[t.kind];
+    const c = r && r(q, w); if (!c) return null; return { ...c, side: t.outline ? { outline: t.outline, along: t.along, up: t.up, wide: !/^(carrier|person|tame)$/.test(t.kind) } : null, facts: c.facts.filter(f => f[1]).map(([a, b]) => [T(a), b]), why: c.why.filter(q => q.text) };
+  }, TREES, FORMS, BUILT, CARRY, MADE, TRADES, CASTES, ROOM, VESSEL, LOAD,
 };
 
 // The card. The camera stays where it is; the place of the press is marked by the words alone.
@@ -197,10 +263,13 @@ window.GenesisCards = (canvas, { view, world }) => {
     const soon = new Promise(ok => setTimeout(ok, 350, null)), first = await Promise.race([more, soon]); if (me !== asked) return; shown = { thing: first || t, world: w, body: id }; card(); if (!shown) return; box.classList.add('crafts'); if (innerWidth <= 820) scrollTo(0, 0);
     if (!first) { const all = await more; if (me === asked && shown) { shown.thing = all; card(true); } }
   }
+  /// Who lives there goes on with their day: the card says what they do now, until they are out of sight.
+  function follow_() { const t = shown.thing; if (t.kind !== 'person' || t.gone_ || !view.personOf) return; const now = view.personOf(t.id); if (!now) { t.gone_ = true; return; } const news = ['act', 'aim', 'talks', 'meets', 'load', 'full'].some(k => now[k] !== t[k]); if (!news) return; for (const k of ['act', 'aim', 'talks', 'meets', 'load', 'full']) t[k] = now[k]; card(true); }
+  let last = 0;
   function close() { asked++; if (!shown) return; shown = null; panel.hidden = true; if (!others().length) box.classList.remove('crafts'); }
   panel.onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.do === 'close') close(); };
   const esc = e => { if (e.key !== 'Escape' || !shown || document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) return; e.preventDefault(); e.stopImmediatePropagation(); close(); }; addEventListener('keydown', esc, true);
   T.onchange(() => setTimeout(() => { if (shown && !panel.hidden) card(true); }, 0));
-  return { open, close, get shown() { return shown; }, tick() { if (shown) { const s = view.state(); if (s.flying || s.body !== shown.body) close(); } }, dispose() { close(); removeEventListener('keydown', esc, true); panel.remove(); } };
+  return { open, close, get shown() { return shown; }, tick() { if (shown) { const s = view.state(); if (s.flying || s.body !== shown.body) close(); else if (performance.now() - last > 700) { last = performance.now(); follow_(); } } }, dispose() { close(); removeEventListener('keydown', esc, true); panel.remove(); } };
 };
 })();

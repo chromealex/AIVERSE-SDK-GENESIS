@@ -37,6 +37,8 @@ public:
     /// For the page: who is near, how far its skin is, where in the picture; calls counts the times it has raised its voice.
     struct Seen { bool on=false; int plan=0; double length=0, metres=0; Vec at; int calls=0; double wait=0; int state=0; };
     const Seen& seen() const { return seen_; }
+    /// The middle of the one that is here and half its length.
+    bool where(Vec& at, double& radius) const { if (!shown_) return false; at=middle_; radius=way_.kind().length*.5; return true; }
 
     bool init(gfx::Device&) override { return true; }
     void prepare(gfx::Device& dev, const Frame& f) override {

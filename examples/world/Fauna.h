@@ -27,7 +27,7 @@ public:
         bool made=false;                                        // given by the numbers of an invented planet or by a film, see Fauna::shore
         double low=0, top=0;                                    // metres over the ground between which it flies; 0: it walks
         double speed=1, length=1, tall=1, stride=1;             // of the grown animal; metres a second, metres
-        double run=0, runStride=0; bool lies=false, guards=false;             // of its model: metres a second, 0: it only walks; metres; whether it can lie down
+        double run=0, runStride=0; bool lies=false, guards=false, crawls=false;             // of its model: metres a second, 0: it only walks; metres; whether it can lie down
         float tone=1;
         double sight=2600;                                      // metres, by the picture's pixels
         bool flaps=false;                                       // a flyer that never glides: pairs and small flocks in straight lines with wide turns, not circles
@@ -45,7 +45,7 @@ public:
             float tint[3]{1,1,1};
             int least=0, most=1000;                             // in one herd; `least` come before all others
             bool young=false, own=false;                        // a calf; a model of its own
-            int beast=-1; double speed=1, stride=1, run=0, runStride=0; bool lies=false, guards=false; Room room;       // of that model
+            int beast=-1; double speed=1, stride=1, run=0, runStride=0; bool lies=false, guards=false, crawls=false; Room room;       // of that model
         };
         bool roosts=false; double roost[2]{}, above[2]{};       // one flock more, always about this place (latitude, longitude), metres over its ground: between cliffs, at rocks in the air
         std::vector<Form> forms;                                // none: all look alike
@@ -76,6 +76,8 @@ public:
     std::function<void(Vec, double, double, std::vector<Boulder>&)> boulders;
     /// How much light falls on a place, of a clear noon; without it nobody of the dark comes out.
     std::function<double(Vec)> light;
+    /// How much of the months of courting it is there, 0 .. 1; without it as on the mean of a year.
+    std::function<double(Vec)> courts;
     bool any() const { return !kinds_.empty(); }
     Kind& kind(int i) { return kinds_[std::size_t(i)]; }
     int kinds() const { return int(kinds_.size()); }
@@ -98,6 +100,7 @@ public:
             const Kind& k=kinds_[std::size_t(h->kind)]; if (k.wheel.as==Rolling::As::Ball && h->far>k.sight+Habits::kDrift+100) for (auto& m:h->all) if (std::hypot(m.x,m.y)>Habits::kDrift*.6) { m.x*=.1; m.y*=.1; }      // blown away and out of sight: the next one comes with the wind from the other side
             if (h->far>shown(*h)) continue;       // only made ready
             h->owed+=std::min(dt,.1); if (!k.flies() && h->far>kNear && (frame_+h->turn)%6) dt=0; else dt=std::exchange(h->owed,0.0);
+            if (courts && (frame_+h->turn)%300==0) h->courts=courts(h->dir);
             if (dt>0) { if (k.flies()) soar(*h,k,dt); else if (!k.rooted()) live(*h,dt,height); }
             if (k.dark) { const double open=light && light(h->dir)<.03 ? 1 : 0; h->out=h->out<0 ? open : std::clamp(h->out+(open>.5 ? pace/8 : -pace/5),0.0,1.0); if (h->out<=0) continue; }
             // A flock keeps its height over one place. What is loaded of the ground changes with the camera, so it comes to a new measure of that place slowly.
@@ -105,7 +108,7 @@ public:
             if (k.flies()) rise(*h,k,std::min(pace,.1),height);
             for (const One& m:h->all) {
                 const int model=modelOf(m); if (model<0) continue;
-                Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.gape=float(m.own.gape); b.curl=float(smooth(m.own.ride.curl)); b.rolled=m.own.ride.rolled/std::max(.01f,m.size); b.butts=float(m.own.butts); b.cry=m.own.cry; b.force=m.own.force; b.voice=float(m.own.voice); b.rooted=k.rooted(); b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
+                Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.gape=float(m.own.gape); b.curl=float(smooth(m.own.ride.curl)); b.rolled=m.own.ride.rolled/std::max(.01f,m.size); b.butts=float(m.own.butts); b.cry=m.own.cry; b.force=m.own.force; b.why=std::uint8_t(m.own.why); b.voice=float(m.own.voice); b.rooted=k.rooted(); b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
                 if (k.rooted()) {       // a grove is seen less far than its height would let it: there each body grows out of the ground at its own distance, none springs up
                     const double far=h->small ? std::min(k.sight,kFew) : k.sight, end=far*(.62+.38*double(m.id*2654435761u>>8&1023)/1023), w=std::clamp((end-h->far)/(far*.3),0.0,1.0); if (w<.02) continue; b.size*=float(w*w*(3-2*w)); }
                 if (k.flies()) { b.flies=true; b.high=m.high; if (h->out>=0 && h->out<1) { double under=h->base; height(b.dir,under); b.high=under+(m.high-under)*h->out*h->out-k.tall*(1-h->out); } b.lift=std::max(1.5,b.high-h->base); }
@@ -174,7 +177,7 @@ public:
 
 private:
     struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30, high=-1e30, climb=0, over=0, pass=0; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; Habits::Own own; };
-    struct Flock { bool awake=false, tight=false; Habits::Band bands[2]; bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all; std::vector<Stand> others; double extent=1e4; Rocks rocks; mutable std::vector<Rocks::One> seen; std::uint64_t laid=0;
+    struct Flock { bool awake=false, tight=false, warned=false; double hush=8, ear=0, courts=.4; Habits::Band bands[2]; bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all; std::vector<Stand> others; double extent=1e4; Rocks rocks; mutable std::vector<Rocks::One> seen; std::uint64_t laid=0;
         double roll() { dice^=dice<<13; dice^=dice>>17; dice^=dice<<5; return double(dice>>8)/16777216.0; } };
     struct Host { Vec place; bool set=false; std::unique_ptr<Flock> flock; };
     struct Cell { Site site; bool here=false; std::uint64_t seen=0; std::unique_ptr<Flock> flocks[3]; };
@@ -384,7 +387,9 @@ private:
 
     static void go(One& m, Deed d, double left) { if (d!=m.act) { m.was=m.act; m.act=d; m.blend=0; } m.left=left; }
     void soar(Flock& h, const Kind& k, double dt) {     // circles to the left on a rising stream of air, now and then a few beats back towards its middle
-        h.calm=std::max(0.0,h.calm-dt);
+        h.calm=std::max(0.0,h.calm-dt); for (auto& m:h.all) Habits::voice(m,dt); h.hush-=dt;
+        // Who flies in a flock keeps in touch, seldom; one that flies alone calls at dawn and at dusk only.
+        if (h.hush<0 && !h.all.empty() && (h.ear-=dt)<0) { h.ear=4; const double now=light ? light(h.dir) : .5; const bool dim=now>.004 && now<.12; if (h.roll()<(dim ? .03+.06*h.courts : h.all.size()>1 ? .012 : 0)) Habits::call(h,h.all[std::size_t(h.roll()*double(h.all.size()))%h.all.size()],Habits::Ways{.length=k.length},1,Habits::Why::Kin); }
         for (auto& m:h.all) { m.left-=dt; m.blend=std::min(1.0,m.blend+dt/.7); const double off=std::hypot(m.x-h.goalX,m.y-h.goalY); const bool glides=m.act==Deed::Glide, calm=h.calm>0;
             if (!k.flaps && (m.left<0 || (glides && off>130*h.wide))) go(m,glides ? Deed::Fly : Deed::Glide,glides ? 2+3*h.roll()+off/90 : 14+30*h.roll());
             if (calm || m.act==Deed::Glide) m.yaw-=dt*k.speed/m.round*(calm ? 1 : .3+.7*m.blend); else if (off>(k.flaps ? 110 : 60)*h.wide) m.yaw+=std::clamp(turned(std::atan2(h.goalX-m.x,h.goalY-m.y)-m.yaw),-.7*dt,.7*dt);
@@ -431,7 +436,7 @@ private:
     void live(Flock& h, double dt, const Height& height) { neighbours(h); around(h);
         const auto ways=[&](const One& m) { const Kind& k=kinds_[std::size_t(m.kind)]; const Kind::Form* f=m.form>=0 && k.forms[std::size_t(m.form)].own ? &k.forms[std::size_t(m.form)] : nullptr;
             auto wheel=k.wheel; if (roomOf(m).wheel>0) wheel.radius=roomOf(m).wheel; if (wheel.as==Rolling::As::Ball && wind>=0) wheel.wind=wind;
-            return f ? Habits::Ways{f->speed,f->run,f->stride,f->runStride>0 ? f->runStride : f->stride,k.length,k.hunts,f->lies,k.folk,&f->room,f->guards,wheel,k.tall} : Habits::Ways{k.speed,k.run,k.stride,k.runStride>0 ? k.runStride : k.stride,k.length,k.hunts,k.lies,k.folk,&k.room,k.guards,wheel,k.tall}; };
+            return f ? Habits::Ways{f->speed,f->run,f->stride,f->runStride>0 ? f->runStride : f->stride,k.length,k.hunts,f->lies,k.folk,&f->room,f->guards,wheel,k.tall,f->crawls} : Habits::Ways{k.speed,k.run,k.stride,k.runStride>0 ? k.runStride : k.stride,k.length,k.hunts,k.lies,k.folk,&k.room,k.guards,wheel,k.tall,k.crawls}; };
         const auto dry=[&](double x0, double y0, double x, double y) { double a, b, c; if (!height(at(h,x0,y0),a) || !height(at(h,(x0+x)/2,(y0+y)/2),b) || !height(at(h,x,y),c)) return false; const double l=std::max(1.,std::hypot(x-x0,y-y0)); return std::min(b,c)>shore+.3 && std::fabs(b-a)<.3*l && std::fabs(c-b)<.3*l; };
         const auto slope=[&](double x, double y) { constexpr double e=.6; double a, b, c, d; if (!height(at(h,x-e,y),a) || !height(at(h,x+e,y),b) || !height(at(h,x,y-e),c) || !height(at(h,x,y+e),d)) return Rolling::Slope{}; return Rolling::Slope{(b-a)/(2*e),(d-c)/(2*e)}; };
         Habits::live(h,dt,ways,dry,light ? light(h.dir) : .5,slope);

@@ -24,6 +24,9 @@ inline Tree tree(const biome::Planet& planet, const evolution::History& h, const
         const double long_=.45*std::cbrt(k.mass/1000)*1.6; if (l.form.form==Form::tentacled) for (int i=0;i<8;++i) k.limbs.push_back({i,i<4,long_*2,long_*2,0,1,true}); else if (l.niche!=Niche::swimmer && l.form.form!=Form::radial) { for (int i=0;i<2*l.form.legPairs;++i) k.limbs.push_back({i,true,long_,long_,0,bone ? 5 : 2,false}); if (l.niche==Niche::flyer) k.limbs.push_back({99,false,long_,long_,0,2,false}); } t.kinds.push_back(k); }
     return t; }
 
+/// The tree of the bodies a planet chose (descent::tree of Flesh.h) with its years drawn to those that animals have had there: it counts tries, not years.
+inline Tree aged(Tree t, double ageGyr=4.6) { const double all=540*std::clamp(ageGyr-3.6,.05,2.), by=t.ageMy>0 ? all/t.ageMy : 1; t.ageMy=all; for (auto& k:t.kinds) { k.bornMy*=by; if (k.goneMy>=0) k.goneMy*=by; } return t; }
+
 /// Who came to think here, in the words the bodies are built from: like us (Upright.h) or not (Minds.h). alike and life for the one, forebear for the other.
 struct Descent { Mind mind; Place place; double massKg=0; bool alike=false; upright::Life life; minds::Forebear forebear; };
 /// The tree belongs to the planet, so all who visit it meet the kin of one branch.

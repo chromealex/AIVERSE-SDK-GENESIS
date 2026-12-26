@@ -22,6 +22,18 @@ c = sane(of({ kind: 'building', form: 'mass', high: 3, wide: 4 }, there)); asser
 CARRY.forEach((_, carry) => sane(of({ kind: 'carrier', carry, load: .4, pace: 2, lift: 0, driven: carry > 2, led: true, from: 'store', to: 'market', people: 90 }, there), 'carrier ' + carry)); c = of({ kind: 'carrier', carry: 3, load: 0 }, { id: 'x' }); assert(!/undefined|NaN/.test(words(c)), 'numbers of the planet may be missing');
 for (const layer of Object.keys(MADE)) sane(of({ kind: 'made', layer }, there), layer); assert.equal(of({ kind: 'made', layer: 'nothing we know' }, there), null); assert.equal(of(null, there), null); assert.equal(of({ kind: 'other' }, there), null);
 
+// Who lives there: by what the town gave them to do, what they have on, and the reasons the model gave their body and their clothes.
+const row = { file: 'gen:x:3', name: 'Житель', massKg: 40, line: 'Строка.', mind: [['Одна пара ног', 'на двух ногах руки свободны'], ['Сапоги', 'земля холодная большую часть года', 1]], wear: [[0, 0], [1, 1], [3, 4], [5, 3]] }, lives = { kind: 'person', kind_: row, age: 31, life: 70, grown: 16, tall: 1.5, mean: 1.7, act: 1, aim: 1, speech: 2, home: 'home', kin: 5, young: 2, people: 300, along: .5, up: 1.5, off: 8, lasts: 1, airC: 21, scars: 2, grey: .4 };
+for (const does of Object.keys(box.GenesisThings.TRADES)) for (const work of [undefined, 'field', 'smithy', 'hall']) sane(of({ ...lives, does, work, hands: 6 }, there), does);
+box.GenesisThings.CASTES.forEach((_, caste) => assert(/одно тело/.test(words(sane(of({ kind: 'person', caste, act: 5 }, there)))))); for (let aim = 0; aim < 8; aim++) for (let act = 0; act < 25; act++) sane(of({ ...lives, does: 'farm', aim, act }, there)); sane(of({ kind: 'person', does: 'driver', act: 1 }, there));
+c = of({ ...lives, does: 'hunt' }, there); assert(/рубаха/i.test(words(c)) && !/накидка/i.test(words(c)), 'what is left at home is not on them'); assert(/земля холодная/i.test(words(c)) && /руки свободны/i.test(words(c)), 'clothes and body have their reasons'); assert(/21 °C/.test(words(c))); assert(!/Одежда сейчас/.test(words(of({ ...lives, does: 'hunt', off: undefined }, there))));
+for (const talk of [0, 1, 2, 3, 4]) sane(of({ ...lives, does: 'elder', talks: true, speech: talk }, there)); sane(of({ kind: 'tame', kind_: row, led: true, act: 1 }, there)); sane(of({ kind: 'tame', carry: 2, load: .5 }, there)); sane(of({ kind: 'clinker' }, there));
+for (const load of Object.keys(box.GenesisThings.LOAD)) for (let i = 0; i < 40; i++) sane(of({ kind: 'held', load, full: !!(i & 1), by: i >> 2 & 7, in: i % 5, kg: 7 }, there));
+
+// What the places of a town are there for, and what it is short of.
+c = sane(of({ kind: 'building', form: 'mass', what: 'well', high: 2, wide: 2, width: 2, alike: 1, before: 0, off: 60, lack: .4 }, there)); assert(/нехватка 40/.test(words(c)) && /единственное/.test(words(c))); assert(/хватает/.test(words(of({ kind: 'building', form: 'mass', what: 'store', high: 2, wide: 2, lack: 0, alike: 3, before: 0 }, there))));
+for (let figure = 0; figure < 4; figure++) for (const more of [{}, { relay: true }, { rounds: 3 }]) assert(/сход/i.test(words(sane(of({ kind: 'building', form: 'heart', what: 'hearth', high: 1, wide: 3, figure, speech: figure, alike: 1, ...more }, there)))));
+
 // Ground, water and the sky.
 for (const town of [undefined, 'road', 'yard', 'field', 'pit', 'hard', 'lawn', 'park']) sane(of({ kind: 'ground', height: 120, slope: 4, town, grade: 1, bears: .7, place }, there), String(town));
 for (const top of ['sand', 'soil', 'rock', 'snow', 'grass', 'trees', 'ice', 'lava']) sane(of({ kind: 'ground', height: -3, slope: 30, place: { ...Object.fromEntries(Object.keys(place).map(k => [k, 0])), warmth: -5, [top]: .9 } }, there), top);

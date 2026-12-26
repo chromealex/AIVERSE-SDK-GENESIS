@@ -2,7 +2,7 @@
 // What the animals of a herd do with their time. A herd has a mood: it feeds step by step, moves on, takes fright and runs, rests; some hunt.
 // Meanwhile the young chase one another and the grown ones try their strength. Nobody is told about the camera, and no kind is known by name:
 // everything follows from what a kind can do (its run, whether it lies down, whether it hunts, whether it is armed and need not run), from the light of the hour and from the dice.
-// No body ever gets into another: every step and every turn is asked of the room both take (Room.h). Who fights roars in turn, mouth open.
+// No body ever gets into another: every step and every turn is asked of the room both take (Room.h). Who fights roars, mouth open; who calls has a reason for it, and seldom (speaks, call).
 // No renderer: Fauna.h keeps the herds, fauna_check.cpp runs these rules without a window.
 #include "Beast.h"
 #include "Rolling.h"
@@ -19,19 +19,21 @@ struct Habits {
     enum class Mood : std::uint8_t { Feed, March, Alarm, Flee, Rest, Stalk, Chase };
     enum class Role : std::uint8_t { None, Leads, Chases, Spars, Hunts };
     /// What a kind can do. run: metres a second, 0: it only walks.
-    struct Ways { double speed=1, run=0, stride=1, runStride=1, length=1; bool hunts=false, lies=false, folk=false; const Room* room=nullptr; bool guards=false; Rolling::Ways wheel{}; double tall=1; };
+    struct Ways { double speed=1, run=0, stride=1, runStride=1, length=1; bool hunts=false, lies=false, folk=false; const Room* room=nullptr; bool guards=false; Rolling::Ways wheel{}; double tall=1; bool crawls=false; };
     /// What is lower it steps over, metres; stones and trunks that are higher it goes round (Rocks.h).
     static double step(double tall) { return std::min(.13*tall,.4); }
+    /// What a call is for, in the order of src/Call.h.
+    enum class Why : std::uint8_t { Kin, Alarm, Threat, Child };
     /// Of one animal, beside its place and pose.
     struct Own { int band=0, mate=-1; Role role=Role::None; bool task=false, fast=false, calf=false, placed=false; double wait=0, haste=1, spent=0, pace=1;
-        double calls=-1, voice=1, gape=0, butts=1; std::uint32_t cry=0; float force=1; Rolling::Ride ride; int side=0; double around=0, wide=0; double spin=0, veers=0, still=0; int veer=0, stops=0; };       // spin: radians a second it turns; veer, veers: the way round it has taken because the other is shut, and for how many seconds more; still: seconds it does not try to turn; stops: how often somebody halted it on its way; side: on which it goes round what stands before it; calls: seconds since it began to call, below 0: it is still; voice: seconds the call lasts; around, wide: metres beyond which nothing of its body lies, and no less than its length
+        double calls=-1, voice=1, gape=0, butts=1; std::uint32_t cry=0; float force=1; Why why=Why::Kin; Rolling::Ride ride; int side=0; double around=0, wide=0; double spin=0, veers=0, still=0; int veer=0, stops=0; };       // spin: radians a second it turns; veer, veers: the way round it has taken because the other is shut, and for how many seconds more; still: seconds it does not try to turn; stops: how often somebody halted it on its way; side: on which it goes round what stands before it; calls: seconds since it began to call, below 0: it is still; voice: seconds the call lasts; around, wide: metres beyond which nothing of its body lies, and no less than its length
     /// Animals that keep together: a herd is one, the game a pack is after is another.
     struct Band { double goalX=0, goalY=0, room=0, face=0, left=20, spark=8, fear=0; Mood mood=Mood::Feed; int count=0; };
 
     /// One herd (Flock of Fauna.h) for dt seconds. ways(m): of an animal; dry(x,y,x,y): whether one may go from there to there; light: of a clear noon;
     /// slope(x,y): of the ground, asked for those that roll only.
     template<class Flock, class Can, class Dry, class Slopes> static void live(Flock& h, double dt, const Can& ways, const Dry& dry, double light, const Slopes& slope) {
-        part(h,ways);
+        part(h,ways); speaks(h,ways,dt,light);
         for (auto& m:h.all) { const Ways k=ways(m); m.own.around=k.room ? std::max(k.room->calm.around,k.room->swung.around)*double(m.size) : 0; m.own.wide=std::max(k.length,m.own.around); }
         if (!h.awake) { h.awake=true; for (auto& b:h.bands) { b.left=6+9*h.roll(); b.spark=3+6*h.roll(); } }       // something goes on soon after one comes
         for (int b=0;b<2;++b) { auto& g=h.bands[b]; if (!g.count) continue; g.left-=dt; if (g.left<0) next(h,b,ways,dry,light); if ((g.spark-=dt)<0) spark(h,b,ways,dry); }
@@ -66,6 +68,7 @@ struct Habits {
         }
     }
 
+    friend class Fauna;      // who flies calls too
 private:
     // ---- those that roll (Rolling.h)
     /// Closed to a wheel: Deed::Run of a hoop. It rolls from fright, or because its way leads down.
@@ -168,6 +171,7 @@ private:
     template<class Flock, class One, class Can> static void halts(Flock& h, One& m, double left, const Can& ways) { eases(h,m,Deed::Look,left,ways); if (m.own.task) waits(h,m); }
     /// Comes to rest at something; the neck is thrown about only where there is room for it.
     template<class Flock, class One, class Can> static void eases(Flock& h, One& m, Deed d, double left, const Can& ways) {
+        if (ways(m).crawls && (d==Deed::Groom || d==Deed::Shake)) d=Deed::Look;      // no paws and no coat: a body on its belly neither combs nor shakes itself
         if (swings(d) && !swings(m.act)) { const Stand wide=stands(ways,m,true); const double hand=kHand*.5*ways(m).length; const auto shut=[&](const Stand& p) { return apart(wide,p,hand)<hand; };
             bool any=std::any_of(h.others.begin(),h.others.end(),shut); for (const auto& p:h.all) any=any || (&p!=&m && shut(stands(ways,p))); const Ways k=ways(m); any=any || deep(h,wide,k)>0; if (any) d=Deed::Alert; }
         go(m,d,left);
@@ -177,8 +181,14 @@ private:
         auto& o=m.own; double want=0; if (o.calls>=0) { o.calls+=dt; const double t=o.calls/o.voice; if (t>=1) o.calls=-1; else want=std::min({1.,t*7,(1-t)*3.5})*(.9+.1*std::sin(o.calls*23))*(.35+.65*o.force); }
         o.gape+=std::clamp(want-o.gape,-7*dt,9*dt); if (m.act!=Deed::Spar) o.butts=1;
     }
-    /// It calls; the larger, the longer.
-    template<class One> static void call(One& m, const Ways& k, float force) { auto& o=m.own; o.calls=0; o.voice=std::clamp(.45+.42*std::sqrt(k.length*m.size),.45,2.2)*(.45+.55*force); o.force=force; ++o.cry; }
+    /// It calls; the larger, the longer. A call tells every hunter where one is, so there is a reason for each, one of a herd speaks for all, and then the herd is still for minutes.
+    /// GIVEN(hush): how many seconds it is still afterwards; by what a call brings in and how many hunters hear it.
+    template<class Flock, class One> static bool call(Flock& h, One& m, const Ways& k, float force, Why why) { if (h.hush>0 && !(why==Why::Alarm && !h.warned)) return false; h.warned=why==Why::Alarm; h.hush=(why==Why::Kin ? 90 : why==Why::Child ? 70 : 45)*(1+h.roll()); auto& o=m.own; o.why=why; o.calls=0; o.voice=std::clamp(.45+.42*std::sqrt(k.length*m.size),.45,2.2)*(.45+.55*force); o.force=force; ++o.cry; return true; }
+    /// Calls that nobody is seen to cause: at dawn and at dusk, when the air is still and it is too dark to be seen and to feed, they tell their own where they are, more of them in the months of courting; and a young one that has lost the herd.
+    template<class Flock, class Can> static void speaks(Flock& h, const Can& ways, double dt, double light) {
+        h.hush-=dt; if (h.hush>0 || h.all.empty() || (h.ear-=dt)>0) return; h.ear=4; auto& m=h.all[std::size_t(h.roll()*double(h.all.size()))%h.all.size()]; const Ways k=ways(m); const Band& g=h.bands[m.own.band]; if (k.folk || m.own.calls>=0 || m.act==Deed::Lie || g.mood==Mood::Stalk || g.mood==Mood::Chase || g.mood==Mood::Flee) return;
+        if (m.own.calf && h.all.size()>1 && std::hypot(m.x-g.goalX,m.y-g.goalY)>g.room*1.5) { call(h,m,k,1,Why::Child); return; }
+        if (!m.own.calf && light>.004 && light<.12 && h.roll()<.02+.06*h.courts) call(h,m,k,1,Why::Kin); }
     /// Those with a shell or quills stay where they are when somebody hungry comes.
     template<class Flock> static void brace(Flock& h, int band) { for (auto& m:h.all) if (m.own.band==band && m.own.role==Role::None) { m.own.task=false; if (m.blend<1 && !strides(m.act)) m.blend=1; go(m,Deed::Guard,8+8*h.roll()); } }
     template<class One> static void set(One& m, const Ways& k) { go(m,m.own.fast && k.run>0 ? Deed::Run : Deed::Walk,m.own.fast ? 30 : 70); }
@@ -238,7 +248,7 @@ private:
         if (band==0 && k.hunts && h.bands[1].count && h.roll()<.75) { of(Mood::Stalk,40); int n=0; for (auto& m:h.all) if (m.own.band==0 && !m.own.calf && m.own.role==Role::None && n<3) { ++n; m.own.role=Role::Hunts; m.own.spent=0; m.own.mate=quarry(h,m); m.own.task=true; m.own.fast=false; m.own.wait=h.roll()*3; m.own.haste=1; } if (n) return; }
         const double idle=k.folk ? 0 : light<.03 ? .45 : light>.85 ? .28 : k.hunts ? .22 : .08, frightened=(k.run>0 || k.guards) && !k.hunts && !k.folk && band==0 && (!h.tight || most(h,g)>16) ? .30 : 0; const double r=h.roll();
         if (r<idle) { of(Mood::Rest,45+40*h.roll()); for (auto& m:h.all) if (m.own.band==band && m.own.role==Role::None) m.left=std::min(m.left,12*h.roll()); return; }
-        if (r<idle+frightened) { of(Mood::Alarm,2+1.4*h.roll()); g.fear=h.roll()*2*planet::kPi; for (auto& m:h.all) if (m.own.band==band && m.own.role==Role::None && m.blend>=1 && m.act!=Deed::Lie && !m.own.task) go(m,Deed::Alert,4); return; }
+        if (r<idle+frightened) { of(Mood::Alarm,2+1.4*h.roll()); g.fear=h.roll()*2*planet::kPi; if (h.all.size()>1 && h.roll()<.35) for (auto& m:h.all) if (m.own.band==band && !m.own.calf && m.act!=Deed::Lie) { call(h,m,ways(m),1,Why::Alarm); break; } for (auto& m:h.all) if (m.own.band==band && m.own.role==Role::None && m.blend>=1 && m.act!=Deed::Lie && !m.own.task) go(m,Deed::Alert,4); return; }
         const double far=std::clamp(most(h,g)*1.2,8.,k.hunts ? 60. : 48.); if (lead(h,band,far*(.6+.4*h.roll()),g.face,2.4,false,ways,dry)) { of(Mood::March,18+far/std::max(.3,k.speed)*.8); return; }
         of(Mood::Feed,12+18*h.roll());
     }
@@ -282,14 +292,14 @@ private:
         if (m.act==Deed::Spar && p.act==Deed::Spar && &m<&p && std::min(m.blend,p.blend)>=1) {
             // One round: the first roars, they push, the second roars, they push.
             const double roars=std::clamp(.45+.42*std::sqrt(k.length),.45,2.2)+.25, meets=.8+.25*std::sqrt(k.length), round=2*(roars+meets), t=std::fmod(o.spent+round*100,round), before=std::fmod(o.spent-dt+round*100,round); const bool second=t>=roars+meets; const double u=second ? t-roars-meets : t, v=before>=roars+meets ? before-roars-meets : before;
-            One &loud=second ? p : m, &still=second ? m : p; const bool begins=v>u || o.cry+p.own.cry==0; if (begins && o.spent<-1) call(loud,ways(loud),1); if (v<roars && u>=roars && !begins && o.spent<-1) { call(m,ways(m),.35f); call(p,ways(p),.3f); }
+            One &loud=second ? p : m, &still=second ? m : p; const bool begins=v>u || o.cry+p.own.cry==0; if (begins && o.spent<-1) call(h,loud,ways(loud),1,Why::Threat);
             const double near=gap(ways,m,p,true), spare=std::clamp((off-near)/std::max(full-near,1e-6),0.,1.); const auto to=[&](One& q, double low) { low=std::max(low,1-spare); q.own.butts=std::max(1-spare,q.own.butts+std::clamp(low-q.own.butts,-3*dt,3*dt)); }; to(loud,u<roars-.3 ? 0 : 1); to(still,u<roars-.3 ? .45 : 1);
             // Their heads never meet nearer than the longest reach of both: back a little for the roar, close for the push.
             const double close=u<roars-.2 || o.spent>-1 ? full+k.length*.05 : near+k.length*.004, move=std::clamp(close-off,-.16*k.length*dt,.16*k.length*dt)*.5, push=std::cos(-o.spent*1.4)*k.length*.09*dt*(u>=roars ? 1 : .3), nx=dx/off, ny=dy/off;
             const double ax=m.x-nx*move+nx*push, ay=m.y-ny*move+ny*push, bx=p.x+nx*move+nx*push, by=p.y+ny*move+ny*push; if (others(h,m,p,ax,ay,ways) && others(h,p,m,bx,by,ways)) { m.x=ax; m.y=ay; p.x=bx; p.y=by; }
         }
         if (o.spent<0 || (o.spent<4 && m.act==Deed::Spar && p.act==Deed::Spar && off<full)) return;       // they part before one turns away
-        const bool fought=m.act==Deed::Spar && p.act==Deed::Spar; over(); auto &lost=h.roll()<.5 ? m : p, &won=&lost==&m ? p : m; go(won,Deed::Alert,2+3*h.roll()); if (fought) call(won,ways(won),1); if (!fought) { eases(h,lost,Deed::Look,2+2*h.roll(),ways); return; }
+        const bool fought=m.act==Deed::Spar && p.act==Deed::Spar; over(); auto &lost=h.roll()<.5 ? m : p, &won=&lost==&m ? p : m; go(won,Deed::Alert,2+3*h.roll()); if (!fought) { eases(h,lost,Deed::Look,2+2*h.roll(),ways); return; }
         const double a=lost.yaw+planet::kPi+(h.roll()-.5), l=k.length*(3+2*h.roll()), x=lost.x+std::sin(a)*l, y=lost.y+std::cos(a)*l; if (std::hypot(x,y)<h.reach+k.length*3 && dry(lost.x,lost.y,x,y)) send(lost,x,y,h.roll()<.6,0); else eases(h,lost,Deed::Look,2,ways);
     }
 
@@ -305,7 +315,8 @@ private:
             if (near>begins && g.left>1) return;
             if (near>begins*2.5) { over(); return; }
             // The game has seen them.
-            hx/=n; hy/=n; g.mood=Mood::Chase; g.left=6+3*h.roll(); const double away=std::atan2(r.goalX-hx,r.goalY-hy); for (auto& m:h.all) if (m.own.role==Role::Hunts) { m.own.fast=true; m.own.haste=1.08; call(m,ways(m),1); if (m.blend>=1) set(m,ways(m)); }
+            hx/=n; hy/=n; g.mood=Mood::Chase; g.left=6+3*h.roll(); const double away=std::atan2(r.goalX-hx,r.goalY-hy); for (auto& m:h.all) if (m.own.role==Role::Hunts) { m.own.fast=true; m.own.haste=1.08; if (m.blend>=1) set(m,ways(m)); }
+            for (auto& m:h.all) if (m.own.band==1 && !m.own.calf && call(h,m,ways(m),1,Why::Alarm)) break;      // hunters are silent; one of the game warns the others
             if (std::any_of(h.all.begin(),h.all.end(),[&](const auto& m) { return m.own.band==1 && ways(m).guards; })) { brace(h,1); r.mood=Mood::Feed; r.left=22; return; }
             if (lead(h,1,75,away,1.2,true,ways,dry) || lead(h,1,55,away,4,true,ways,dry)) { r.mood=Mood::Flee; r.left=16; for (auto& m:h.all) if (m.own.band==1) { const double own=std::max(.1,ways(m).run); m.own.wait*=.6; m.own.haste=std::clamp(fast*1.14/own,1.05,1.7); } } else over();
             return;

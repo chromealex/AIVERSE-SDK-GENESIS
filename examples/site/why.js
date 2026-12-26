@@ -32,6 +32,7 @@ const REAL = {
   vulture: [['Голова', 'Голую голову легче держать в чистоте, когда ешь падаль.'], ['Нюх', 'Он находит падаль по запаху. Среди птиц это редкость.']],
 };
 const num = (x, d = 1) => T.num(x, d), mass = kg => kg >= 1000 ? T('{x} т', { x: num(kg / 1000) }) : T('{x} кг', { x: num(kg, kg < 10 ? 1 : 0) }), metres = m => m < 1 ? T('{x} см', { x: num(Math.round(m * 100), 0) }) : T('{x} м', { x: num(m) });
+const round = x => { const k = Math.pow(10, Math.floor(Math.log10(Math.max(x, 1e-3))) - 1); return Math.round(x / k) * k; };      // two figures: no model of an ear knows more
 const percent = x => num(Math.round(Math.abs(x) * 100), 0);
 
 // The rules of Bestiary.h, each only where it has changed this body by so much that one can see it.
@@ -44,12 +45,20 @@ function rules(k) {
   if (walks && G > 1.8 && b.legs > 2) put('legs', K('Опора'), T('При тяжести больше 1,8 g модель даёт зверям не меньше трёх пар ног. У этого их {n}.', { n: num(b.legs, 0) }));
   if (b.cold && walks) put('cold', K('Холод'), T('Он живёт в холодных землях: тело плотнее, а шея и хвост короче, и тепло уходит медленнее.'));
   if (b.hot && b.ears && walks) put('hot', K('Уши'), T('Он живёт в жарких землях, поэтому уши больше: через них уходит лишнее тепло.'));
+  // What it notices the world with (src/Senses.h).
+  if (b.echo) put('echo', K('Эхо'), T('Он кричит и слушает эхо. Так он находит мелкую добычу за {d} даже в полной темноте.', { d: metres(b.echo) }));
+  if (b.trunk && walks) put('trunk', K('Хобот'), T('Голова тяжёлая, и держать её на длинной шее слишком дорого. До земли он достаёт хоботом.'));
+  if (b.sees >= 1 && b.sharp >= .1) put('eyes', K('Глаза'), T('Днём он различает врага или корм за {d}, в темноте за {n}. Глаз крупнее стоил бы больше сил, чем приносил бы пользы.', { d: metres(round(b.sees)), n: metres(round(b.sharp)) }));
+  if (b.hears >= 1 && !(b.hot && b.ears && walks)) put('ears', K('Уши'), T('Такие уши собирают слабый звук: чужие шаги он слышит за {d}.', { d: metres(round(b.hears)) }));
+  if (b.sees && walks && b.eyes > 2) put('more', K('Глаза'), T('Лишние глаза следят за небом и за спиной, и пока они окупаются. Сколько их было у предков, решил жребий.'));
+  const HOW = [K('Воздух заставляет дрожать складки в горле. Чем тяжелее тело, тем они длиннее и тем ниже голос.'), K('Горло раздваивается у груди, и складки есть в обеих ветвях: он может петь двумя голосами сразу.'), K('Он водит зубчиками по краю панциря, и тонкая пластина звенит. Чем она больше, тем ниже звук.'), K('Складок в горле у него нет. Он шипит: воздух выходит через узкую щель.'), K('Мышцы бьют по мешку с газом, и он гудит, как барабан.')], how = HOW[b.how - 1] ? ' ' + T(HOW[b.how - 1]) : '';      // src/Call.h, in the order of How
+  if (b.called >= 1) put('voice', K('Голос'), T(b.call < 20 ? 'Голос около {h} Гц, ниже того, что слышит человек. Он уходит за {d}.' : 'Голос около {h} Гц. Его слышно за {d}: этого хватает, чтобы дозваться своих.', { h: num(round(b.call), 0), d: metres(round(b.called)) }) + how);
   if (b.star > 6200) put('star', K('Свет'), T('Звезда горячее Солнца, {t} К, и свет её жёстче. Поэтому шкура светлая.', { t: num(b.star, 0) }));
-  if (b.star < 3900) put('star', K('Свет'), T(walks ? 'Звезда красная, {t} К, и света от неё мало. Поэтому шкура тёмная, а глаза крупные.' : 'Звезда красная, {t} К, и света от неё мало. Поэтому шкура тёмная.', { t: num(b.star, 0) }));
+  if (b.star < 3900) put('star', K('Свет'), T('Звезда красная, {t} К, и света от неё мало. Поэтому шкура тёмная.', { t: num(b.star, 0) }));
   if (b.cover === 'chitin' && b.small && b.o2) put('breath', K('Дыхание'), T('Костей у него нет, тело держит панцирь. Величину таких зверей в модели задаёт кислород, здесь его {o} бар.', { o: num(b.o2, 2) }));
   if (k.massKg && b.plan !== 'floater') put('food', K('Вес'), T(b.kin ? 'Весит {m}. Модель посчитала вес по тому, сколько здесь растёт корма, и по тяжести.' : 'Весит {m}. Модель посчитала вес по тому, сколько корма растёт в его краях.', { m: mass(k.massKg) }));
   put('colour', K('Цвет'), T('Цвет взят от почвы, песка и листвы его краёв, поэтому зверь на них похож.'));
-  const free = [b.marks && T('узор'), b.horns && T('рога и гребни'), walks && b.eyes > 2 && T('число глаз'), walks && G <= 1.8 && b.legs !== 2 && T('число ног')].filter(Boolean); if (free.length) put('luck', K('Случай'), T('Не из чисел планеты, а по жребию: {list}.', { list: free.join(', ') }), 'made');
+  const free = [b.marks && T('узор'), b.horns && T('рога и гребни'), walks && b.eyes > 2 && !b.sees && T('число глаз'), walks && G <= 1.8 && b.legs !== 2 && T('число ног')].filter(Boolean); if (free.length) put('luck', K('Случай'), T('Не из чисел планеты, а по жребию: {list}.', { list: free.join(', ') }), 'made');
   return out;
 }
 // A line of Made.h that says in general what one of the rules says with numbers gives way to it.
@@ -62,6 +71,8 @@ const FIGURE = /(\u2212?\d+(?:,\d+)?)/g, MEASURE = /(\u2212?\d+(?:,\d+)?)(?: (д
 const taken = (s, what) => { const v = {}; let n = 0; const key = s.replace(what, (all, figure, unit) => { const name = String.fromCharCode(97 + n++), x = figure && +figure.replace('\u2212', '-').replace(',', '.'), u = UNIT[unit]; v[name] = !figure ? T(all) : !u ? T.num(x, 2) : T('{x} ' + u[x === 1 ? 0 : 1], { x: T.num(x, 2) }); return '{' + name + '}'; }); return [key, v]; };
 const spoken = s => { const [key, v] = taken(s, FIGURE); if (T.code === 'ru' || T(key) !== key) return T(key, v); return s.split('. ').map(q => T(...taken(q, MEASURE))).join(/^(ja|zh)/.test(T.code) ? '。' : '. '); };
 const thought = ([part, text]) => ({ topic: spoken(part), text: spoken(text).replace(/^./, c => c.toUpperCase()).replace(/([^.!?。])$/, '$1' + (/^(ja|zh)/.test(T.code) ? '。' : '.')), from: 'model' });
+/// What one of a people wears and why (src/Attire.h): the reasons the model gave its clothes.
+const clothes = k => (k && k.mind || []).filter(q => q[2]).map(thought);
 function reasons(k) {
   const own = life(k.file), one = (topic, text, from) => ({ topic: T(topic), text: T(text), from });
   if (k.known) return [one('Что нашли', k.known, 'found'), ...k.guess ? [one('Чего не знаем', k.guess, 'guess')] : []].map(q => ({ ...q, text: q.text.replace(/^./, c => c.toUpperCase()).replace(/([^.!?。])$/, '$1' + (/[\u3040-\u30ff\u4e00-\u9fff]$/.test(q.text) ? '。' : '.')) }));
@@ -75,12 +86,15 @@ function reasons(k) {
   }
   return [one('Главное', k.line || 'Таких животных никто не видел. Их тело рассчитала модель по тяжести, климату и корму этой планеты.', k.folk ? 'made' : 'model')];
 }
+// Of those of the water the scene gives one line with the kind (SeaMade.h, World::swimmers): why it is so, or whose it is. Of a fish of the Earth nothing is written here yet, so nothing is said.
+const swims = k => k.line ? [{ topic: T('Главное'), text: T(k.line).replace(/([^.!?。])$/, '$1' + (/^(ja|zh)/.test(T.code) ? '。' : '.')), from: k.film ? 'film' : 'model' }] : [];
 window.GenesisWhy = {
   of(file, kinds) {
-    const all = Array.isArray(kinds) ? kinds : kinds && kinds.kinds || (window.GENESIS_HERDS && window.GENESIS_HERDS.herds || { kinds: [] }).kinds, k = file && typeof file === 'object' ? file : all.find(q => (q.id || q.file) === file || q.file === file); if (!k) return null;
+    const all = Array.isArray(kinds) ? kinds : kinds && kinds.kinds || (window.GENESIS_HERDS && window.GENESIS_HERDS.herds || { kinds: [] }).kinds, k = file && typeof file === 'object' ? file : all.find(q => (q.id || q.file) === file || q.file === file); if (!k) return null; if (k.sea) return { file: k.file, name: T(k.name), latin: k.latin || null, facts: k.long ? [[T('Размер'), metres(k.long)]] : [], why: swims(k) };
     const long = k.length > k.tall * 1.15, facts = [[T(long ? 'Длина' : 'Рост'), metres(long ? k.length : k.tall)], ...k.massKg ? [[T('Вес'), mass(k.massKg)]] : []];
     return { file: k.id || k.file, name: T(k.name), latin: k.latin || null, facts, why: reasons(k) };
   },
+  body: k => (k.mind || []).filter(q => !q[2]).map(thought), clothes, thought,
   label: from => T(LABEL[from] || ''), LABEL, REAL,
 };
 })();
