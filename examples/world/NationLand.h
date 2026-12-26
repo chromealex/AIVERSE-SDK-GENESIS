@@ -24,7 +24,7 @@ inline nation::Land nationLand(const planet::Surface& s, const made::B::Input& i
     { const auto& b=in.soil; l.ground.red=b.x>0 && b.z>0 ? b.x/b.z : 2; l.ground.flux=double(e.light_permille)/1000; l.ground.molar=double(e.molar_mg)*1e-6; }
     namespace r=aiverse::genesis::rocketry; const r::World world{l.gravityG*9.80665,l.radius,double(e.pressure_Pa),double(e.temperature_C)+273.15,double(e.molar_mg)*1e-6,double(in.planet.dayHours)*3600}; l.rocket=int(r::launch(world,7).reach);
     // The craft is chosen by the history and the way up goes with it: threads, a river of iron or a bladder and a beam.
-    l.rises=[world](nation::Craft c) { namespace a=aiverse::genesis::ascent; return (c==nation::Craft::Spun ? a::thread(world) : c==nation::Craft::Cast || c==nation::Craft::Carved ? a::river(world) : a::beam(world)).can; };
+    l.rises=[world](nation::Craft c) { namespace a=aiverse::genesis::ascent; return (c==nation::Craft::Spun ? a::thread(world) : c==nation::Craft::Cast || c==nation::Craft::Built || c==nation::Craft::Carved ? a::river(world) : a::beam(world)).can; };
     l.high=[&s](nation::V d, double step) { return s.height(vec(d),step); }; l.water=[&s](nation::V d, double step) { return s.water(vec(d),step); };
     l.cover=[&s](nation::V v, double step) { const auto d=vec(v); double a, b; const int face=planet::faceOf(d,a,b), level=std::clamp(int(std::floor(std::log2(s.radius()*planet::kPi/2/(step*8)))),1,24); const double m=std::ldexp(1.,level); const auto at=[&](double q) { return std::int32_t(std::clamp((q+1)/2*m,0.,m-1)); };
         constexpr int n=8, W=n+3;      // fill() works in eights and leaves a smaller mesh empty

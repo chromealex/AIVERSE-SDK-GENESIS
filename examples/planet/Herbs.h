@@ -44,6 +44,7 @@ inline std::vector<herbal::Species> herbs(const Json& j) {
     in.seed=std::strtoull(j.word("seed").c_str(),nullptr,10); in.starK=j.number("star.temperatureK",5772); in.airKg=1.2*j.number("air.densityPermille",1000)/1000;
     const auto colour=[&](const std::string& at, auto& o) { if (j.has(at+".2")) o={j.number(at+".0"),j.number(at+".1"),j.number(at+".2")}; };
     colour("ground.soil",in.soil); colour("ground.sand",in.sand); colour("plants.canopy.leafColor",in.cover);
+    if (j.word("plants.ground.habit")=="mat") in.own=.92;      // whoever invented the planet chose the colour of its life: under a red mat of the ground no wood is green like ours
     auto all=herbal::make(in,kHerbs); if (all.size()>std::size_t(kHerbs)) all.resize(std::size_t(kHerbs));
     // Its shares are those within a storey; a wood has one giant to a dozen trees of the roof.
     using S=herbal::Storey; for (auto& s:all) s.share*=[&] { switch (s.storey) { case S::emergent: return .10; case S::middle: return .55; case S::understorey: return .65; case S::shore: return .15; case S::climber: return .35; case S::guest: return .25; default: return 1.; } }();

@@ -68,7 +68,11 @@ inline Canvas painted(const Genome& g, int what, int kind, int w, int h) {
         // Pegs that hold the planks.
         for (int n=0;n<4;++n) for (float y:{.10f,.14f,1.55f,1.59f,3.06f,3.10f}) { const float x=n*P+(int(y*100)%2 ? .30f : .72f)*P+in(-.01,.01), Y=y+in(-.01,.01); o.lay(.016f,.35f,[&](float t, float& X, float& Yy, float& Z, float& R) { X=x; Yy=Y+.016f*(t-.5f); Z=.0095f; R=.0085f*std::sqrt(std::max(.05f,1-(2*t-1)*(2*t-1))); },[&](float, float d) { return s.wood*(.55-.2*std::fabs(d)); },.7f); }
       } break;
-    case Weave: {
+    case Weave: if (g.guise>=10) {
+        // Cloth: threads over and under, thicker here and there, and a band of another colour along each hem.
+        const int across=int(W/.0016f)/2*2, along=int(H/.0016f)/2*2; const V line{.60,.53,.41}; o.each([&](int x, int y, std::size_t i) { const float u=U(y), v=Vv(x), a=v*float(across), b=u*float(along); const int p=int(a), q=int(b); const float da=2*(a-float(p))-1, db=2*(b-float(q))-1, one=part(mixed(p,1,own)), two=part(mixed(q,2,own)); const bool over=(p+q)%2; const float top=over ? 1-.75f*da*da : 1-.75f*db*db, wide=fuzz(u,v,.10f,.14f,75), hand=fuzz(u,v,.020f,.026f,76), crease=fuzz(u,v+.02f*wide,.045f,.20f,77);
+            const float edge=std::min(u,1-u)*H, band=std::max(soft01(.012f,.013f,edge)*soft01(.027f,.026f,edge),soft01(.032f,.033f,edge)*soft01(.037f,.036f,edge)); V c=line*(.80+.16*(over ? one : two)+.12*wide+.07*hand)*(.62+.38*top); c=mix(c,V{c.x*.30,c.y*.24,c.z*.20},.85*band); c=c*(1-.25*soft01(.010f,.0f,edge)); o.z[i]=.0004f*top+.0022f*crease+.0007f*hand; o.c[i]=c; o.rough[i]=.88f; });
+      } else {
         // Wattle: rods in and out between stakes over a daub of clay.
         o.each([&](int x, int y, std::size_t i) { const float u=U(y), v=Vv(x), n=fuzz(u,v,.03f,.03f,70); o.z[i]=-.020f+.004f*n; o.c[i]=mix(s.furrow,V{.085,.058,.036},.5)*(.8+.35*n); o.rough[i]=.95f; });
         const int stakes=6; const float gap=W/stakes; for (int i=0;i<stakes;++i) { const float x=gap*(i+.5f)+in(-.012,.012), r=in(.013,.018); const V c=mix(s.wood,s.grey,in(.2,.8))*in(.7,1.); o.lay(H,1,[&](float t, float& X, float& Y, float& Z, float& R) { X=x; Y=H*t; Z=-.002f; R=r; },[&](float t, float d) { return c*(1+.15*std::sin(d*9+t*7)); }); }

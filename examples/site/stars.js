@@ -28,13 +28,16 @@ for(let i=0;i<doc.count;i++){if(wait=rest())await wait;const p={};for(const k of
 const KIND={giant:'Газовый гигант',neptune:'Планета типа Нептуна',mini:'Мини-нептун',ocean:'Планета-океан',rock:'Каменная планета',none:'Размер неизвестен'};
 // The archive writes "bet Pic" and "KOI-351"; people look for "beta Pic" and "Kepler-90".
 const GREEK={alf:'alpha',bet:'beta',gam:'gamma',gam1:'gamma',del:'delta',eps:'epsilon',zet:'zeta',tet:'theta',iot:'iota',kap:'kappa',lam:'lambda',ksi:'xi',omi:'omicron',sig:'sigma',ups:'upsilon',ome:'omega'};
-const ALSO={'KOI-351':'Kepler-90','Proxima Cen':'Proxima Centauri','HD 160691':'mu Arae','51 Peg':'51 Pegasi','HD 39091':'pi Mensae','bet Pic':'beta Pictoris','eps Eri':'epsilon Eridani','tau Cet':'tau Ceti','GJ 273':"Luyten's Star",'GJ 887':'Lacaille 9352'};
+const ALSO={'KOI-351':'Kepler-90','Proxima Cen':'Proxima Centauri','HD 160691':'mu Arae','51 Peg':'51 Pegasi','55 Cnc':'55 Cancri','55 Cnc B':'55 Cancri B','HD 39091':'pi Mensae','bet Pic':'beta Pictoris','eps Eri':'epsilon Eridani','tau Cet':'tau Ceti','GJ 273':"Luyten's Star",'GJ 887':'Lacaille 9352'};
+// What people call a planet, for the search alone; what is told of it in the list in place of the common line; where its story (stories/<language>.json) comes from.
+const NICK={'55-cnc-e':'Янссен, алмазная планета'},TOLD={'55-cnc-e':'На дневной стороне море лавы. Говорят, что планета из алмаза, но это расчёт 2012 года, и новые замеры его не поддержали.'};
+const READ={'55-cnc-e':[['Yale, 2012','https://news.yale.edu/2012/10/11/nearby-super-earth-likely-diamond-planet'],['Teske et al. 2013','https://arxiv.org/abs/1309.6032'],['Hu et al. 2024','https://arxiv.org/abs/2405.04744']]};
 for(const p of all){
   if(wait=rest())await wait;
-  p.type=!p.radius?'none':p.surface==='rocky'?'rock':p.surface==='water-world'?'ocean':p.surface==null&&p.radius<1.64?'rock':p.radius>=8?'giant':p.radius>=4?'neptune':'mini';
+  p.told=TOLD[p.id];p.type=!p.radius?'none':p.surface==='rocky'?'rock':p.surface==='water-world'?'ocean':p.surface==null&&p.radius<1.64?'rock':p.radius>=8?'giant':p.radius>=4?'neptune':'mini';
   p.solid=p.type==='rock'||p.type==='ocean';p.t=p.solid?p.ground||p.teq||p.model:p.teq||p.model;
   const g=GREEK[p.host.split(' ')[0]],more=ALSO[p.host];p.ly=p.pc?p.pc*LY:null;
-  p.find=[p.name,p.host,g&&p.name.replace(/^\S+/,g),more&&p.name.replace(p.host,more)].filter(Boolean).join(' ').toLowerCase();
+  p.find=[p.name,p.host,g&&p.name.replace(/^\S+/,g),more&&p.name.replace(p.host,more),NICK[p.id],NICK[p.id]&&T(NICK[p.id])].filter(Boolean).join(' ').toLowerCase();
 }
 const METHOD={'Transit':'Транзит','Radial Velocity':'Качание звезды','Microlensing':'Микролинзирование','Imaging':'Прямой снимок','Astrometry':'Астрометрия','Transit Timing Variations':'Сбои транзитов','Eclipse Timing Variations':'Сбои затмений',
   'Orbital Brightness Modulation':'Яркость по орбите','Pulsar Timing':'Сигналы пульсара','Pulsation Timing Variations':'Пульсации звезды','Disk Kinematics':'Движение диска'};
@@ -78,8 +81,8 @@ for(const p of all){
 
 const skies=window.GenesisSkies&&window.GenesisSkies({T});       // skies.js
 // ---- the stars: one for each host, with its planets inside --------------------------------------------
-const FIRST=['alpha-centauri-a','trappist-1','koi-351','toi-700','51-peg','crab','betelgeuse','sirius','pleiades','omega-centauri'],suns=[],lunar=[],hosts=new Map(),hostOf=new Map(),SUN=695700,DEAD=/^(PSR|MXB|M62H)/;
-const NAMES={'Proxima Cen':'Проксима Центавра','51 Peg':'51 Пегаса'},titleOf=h=>whole_(NAMES[h]?T(NAMES[h]):ALSO[h]||h.replace(/^\S+(?= )/,g=>GREEK[g]?GREEK[g][0].toUpperCase()+GREEK[g].slice(1):g)),whole_=s=>s.replace(/-(?=\w)/g,'-\u2060');      // a name never breaks after its hyphen
+const FIRST=['alpha-centauri-a','trappist-1','55-cnc','koi-351','toi-700','51-peg','crab','betelgeuse','sirius','pleiades','omega-centauri'],suns=[],lunar=[],hosts=new Map(),hostOf=new Map(),SUN=695700,DEAD=/^(PSR|MXB|M62H)/;
+const NAMES={'Proxima Cen':'Проксима Центавра','51 Peg':'51 Пегаса','55 Cnc':'55 Рака','55 Cnc B':'55 Рака B'},titleOf=h=>whole_(NAMES[h]?T(NAMES[h]):ALSO[h]||h.replace(/^\S+(?= )/,g=>GREEK[g]?GREEK[g][0].toUpperCase()+GREEK[g].slice(1):g)),whole_=s=>s.replace(/-(?=\w)/g,'-\u2060');      // a name never breaks after its hyphen
 function told(w){if(w.deep){w.deep.words(w);return;}if(w.sun){odd.words(w);(function walk(p){for(const k of p.kids||[])if(k.sun){odd.words(k);walk(k);}})(w);return;}if(w.neutron||w.beside){dead.words(w);if(!w.cats)return;for(const p of w.cats)byId.get(p.id).title=p.name.replace(/ (?=\S+$)/,'\u00a0');return;}const c=w.cls=GenesisStar.klass(w.starK,w.starR,w.spectrum,w.dead),n=w.kids.filter(k=>!k.moonlet).length;w.type=T(c.name);w.badge=c.letter;w.title=w.host?titleOf(w.host):T('Звезда класса {k}',{k:c.letter});w.sub=w.host?T.n(n,'планета'):T('гипотетическая');w.line=(w.dead?'':T('Класс {k}, {name}.',{k:c.text,name:w.type})+' ')+T(c.line)+(w.cats&&w.cats[0]&&skies?skies.line(w.cats[0].ra,w.cats[0].dec):'');
   for(const p of w.cats||[]){const k=byId.get(p.id);k.title=p.name.startsWith(w.host)?w.title+p.name.slice(w.host.length).replace(/^ /,'\u00a0'):whole_(p.name).replace(/ (?=\S+$)/,'\u00a0');}
   w.caption=w.host?w.ly?T('Звезда и расстояния измерены, поворот орбит условный'):T('Расстояние до звезды не измерено, её место условное'):T('Звезда смоделирована');
@@ -239,10 +242,11 @@ function dress(el){
 function paper(el,w){
   if(w.kids||w.sun)return sheet(el,w);const p=w.cat,page=((window.SITE||{}).pages||{})[p.id],link=p.link&&(Array.isArray(p.link)?doc.links[p.link[0]]+'/'+p.link[1]:''),zone={conservative:'Планета в зоне обитаемости: с подходящей атмосферой вода на ней могла бы быть жидкой.',optimistic:'Планета у края зоны обитаемости.'}[p.zone];
   el.innerHTML=`<section class="far-paper"><p class="kind">${T(KIND[p.type])}</p><h2>${esc(w.title)}</h2><p>${esc(say(p))}${zone?' '+T(zone):''}</p>${p.stageNo?`<p class="fine">${T(STAGE[p.stageNo])}. ${T('Есть ли там жизнь на самом деле, никто не знает.')}</p>`:''}
-<dl>${rows(p)}</dl>${family(p)}<p class="fine">${T('Данные: архив экзопланет NASA, выгрузка {d}. «Измерено» значит взято из научной статьи; «оценка» получена из других величин, а не наблюдением.',{d:new Date(doc.retrieved+'T12:00:00Z').toLocaleDateString(T.locale,{day:'numeric',month:'long',year:'numeric'})})}</p>
-<p class="ways">${page?`<a href="${page}">${T('Подробная страница')}</a>`:''}${link?`<a href="${esc(link)}">${T('Статья')}: ${esc(p.ref)}</a>`:''}<a href="https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(p.name)}">${T('Страница NASA')}</a><a href="catalog/archive.csv" download>${T('Скачать таблицу CSV')}</a></p>
+<div class="tale"></div><dl>${rows(p)}</dl>${family(p)}<p class="fine">${T('Данные: архив экзопланет NASA, выгрузка {d}. «Измерено» значит взято из научной статьи; «оценка» получена из других величин, а не наблюдением.',{d:new Date(doc.retrieved+'T12:00:00Z').toLocaleDateString(T.locale,{day:'numeric',month:'long',year:'numeric'})})}</p>
+<p class="ways">${page?`<a href="${page}">${T('Подробная страница')}</a>`:''}${link?`<a href="${esc(link)}">${T('Статья')}: ${esc(p.ref)}</a>`:''}${(READ[p.id]||[]).map(([t,u])=>`<a href="${esc(u)}">${esc(t)}</a>`).join('')}<a href="https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(p.name)}">${T('Страница NASA')}</a><a href="catalog/archive.csv" download>${T('Скачать таблицу CSV')}</a></p>
 <p class="fine" lang="en">This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.</p></section>`;
-  dress(el);
+  dress(el);const slot=el.querySelector('.tale');
+  if(READ[p.id])fetch(`stories/${T.code}.json${window.GENESIS_V||''}`).then(r=>r.ok?r.json():{}).then(all=>{slot.innerHTML=(all[p.id]||[]).map(([h,...t])=>`<h3>${esc(h)}</h3>${t.map(x=>`<p>${esc(x)}</p>`).join('')}`).join('');}).catch(e=>console.warn(e));
 }
 return {view,paper,reset,get list(){return list;},get lead(){return suns.length?FIRST[0]:null;},has:w=>list.includes(w),find:id=>hosts.get(id)||byId.get(id)||null,take,seek(e,f){form=e;tell=f;draw();},speak(){for(const w of worlds)words(w);for(const w of lunar)GenesisInvented.words(w);for(const w of suns)told(w);if(w)view.caption=w.caption;draw();}};
 };
