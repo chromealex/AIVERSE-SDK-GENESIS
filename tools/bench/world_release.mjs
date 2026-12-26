@@ -73,6 +73,8 @@ const PLACES = {
   'река': { system: 'films#0', go: { body: 'film-edmunds', lat: -14.5254, lon: 62.0339, distance: 60, tilt: 75 } },
   'фильм: паутина галактик': { at: 100 }, 'фильм: рождение планет': { born: 9 },
   // Only when --only names them.
+  // A storm of dust, called where the eye stands first: its wall from six kilometres, and three kilometres behind its edge.
+  'буря издали': { extra: true, system: 'films#2', go: { body: 'film-tatooine', lat: -1.3822, lon: -47.1415, distance: 400, tilt: 84, heading: 152 }, sun: [13, -90], storm: true }, 'буря внутри': { extra: true, system: 'films#2', go: { body: 'film-tatooine', lat: -1.3822, lon: -47.1415, distance: 400, tilt: 84, heading: 152 }, sun: [13, -90], storm: { lat: -1.4632, lon: -47.0984, distance: 22, tilt: 82, heading: 212 } },
   // Where one plant close to the camera, moved by a change of the groves, must not decide: from higher up, and a few kilometres aside.
   'Аэра с 400 м': { extra: true, system: 'alien#0', go: { body: 'life-aera', lat: -13.4607, lon: 120.8816, distance: 400, tilt: 65 } }, 'Аэра в стороне': { extra: true, system: 'alien#0', go: { body: 'life-aera', lat: -13.41, lon: 120.84, distance: 80, tilt: 80 } },
   'лес Мороси': { extra: true, system: 'alien#6', go: { body: 'life-moros', lat: 13.406139, lon: -.565266, distance: 80, tilt: 80 } },
@@ -180,7 +182,8 @@ const arrive = async (side, p, limit) => side.do(async ([p, limit]) => {
     // The animals of an invented planet are counted on the page, half a minute or more after its ground.
     if (p.herd && i) { B.free = true; let h = null; for (const from = Date.now(); !h && Date.now() - from < 240000; await new Promise(r => setTimeout(r, 1000))) { if (v.settled) await v.settled(); const w = v.living, all = w && w.table.planets[body]; if (all && all.kinds.some(k => (k.id || k.file) === p.herd)) h = await v.find(p.herd, { lat, lon }); } if (!h) throw new Error(`nobody by the name of ${p.herd} among ${((v.living || { table: { planets: {} } }).table.planets[body] || { kinds: [] }).kinds.map(k => k.id || k.file).join(' ').slice(0, 150)}`); place.lat = h.lat; place.lon = h.lon; }
     v.go({ ...place, fly: false }); await new Promise(r => setTimeout(r, 500)); if (!i) { v.sunOver(sunLat, sunLon); v.fair(p.clear ? { body, lat, lon, km: 60 } : null); }
-    r = await B.settle(limit, () => v.state().body === body); load += r.load; s = v.state(); if (i && Math.abs(s.distance / p.go.distance - 1) < .1 && Math.abs(s.tilt - (p.go.tilt || 0)) < 3) return { ...r, load, stands: [s.lat, s.lon, s.altitude] };
+    r = await B.settle(limit, () => v.state().body === body); load += r.load; s = v.state(); if (i && Math.abs(s.distance / p.go.distance - 1) < .1 && Math.abs(s.tilt - (p.go.tilt || 0)) < 3 && p.storm) { v.sky('dust'); if (p.storm !== true) v.go({ ...place, ...p.storm, fly: false }); r = await B.settle(limit, () => v.weather && (p.storm === true || v.weather.dust > .98)); s = v.state(); return { ...r, load: load + r.load, stands: [s.lat, s.lon, s.altitude] }; }
+    if (i && Math.abs(s.distance / p.go.distance - 1) < .1 && Math.abs(s.tilt - (p.go.tilt || 0)) < 3) return { ...r, load, stands: [s.lat, s.lon, s.altitude] };
   } throw new Error(`the camera does not stand where it was sent: ${s.distance.toFixed(2)} m from the ground instead of ${p.go.distance}`);
 }, [p, limit]);
 const measure = (side, n) => side.do(async n => { const v = window.view, B = window.__bench; B.free = false; v.sharp(B.sharp); const f = await B.frames(n, i => v.turn(i < n / 2 ? 3 : -3, 0)); return { f, size: v.canvas.width + 'x' + v.canvas.height, draws: Math.round(B.draws / n), kTris: Math.round(B.corners / n / 3000) }; }, n);

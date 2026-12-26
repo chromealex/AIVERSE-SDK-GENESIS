@@ -112,7 +112,7 @@ vec3 thrown(vec3 base,vec3 n,vec3 up,vec3 to,vec3 light){ float mu=dot(up,to),lo
 // back: 1 where dust without air throws the light back the way it came. v: towards the eye.
 vec3 moreLight(vec3 p,vec3 n,vec3 up,vec3 v,float back,float off,float grain){ vec3 sum=vec3(0.),here=p*UNIT+aEye.xyz; float r=max(length(here),aSize.x),nv=max(dot(n,v),0.);
   for(int i=0;i<SUNS;i++){ if(aMoreSun[i].w<=0.) continue; float mu=dot(normalize(here),aMore[i].xyz),nl=max(dot(n,aMore[i].xyz),0.),k=mix(nl,2.*nl/(nl+nv+.05),back)*smoothstep(-.02,.05,mu)*grain; if(k<=0.) continue;
-    sum+=moreSun(i,r,mu)*.31830989*k*SHADES; }
+    sum+=moreSun(i,r,mu)*.31830989*k*mix(SHADES,1.,.72*aCave.z); }
 #ifdef AIR_ROOF
   if(aRoofMap.x>0.){ vec2 o=cloudOpen(p*aRoof.w); sum*=o.x+o.y; }
 #endif

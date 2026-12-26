@@ -106,7 +106,7 @@ TATOO = {"star": {"id": "film-tatoo-1", "name": "Tatoo I", "kelvin": 5650, "radi
 TATOOINE = {"id": "film-tatooine", "name": "Tatooine", "sites": {"lat": 5.941, "lon": 3.282},      # the farm; the gorges and the town lie round it (examples/planet/Sites.h)
             "year": 304, "e": .02, "phase": .6, "mass": .8, "radius": .93, "day": 23, "tilt": 12, "color": "#c79a68", "bright": .3, "cloud": .05,
             "kept": [{"kind": "buttes", "place": [-1.3779565243, -47.1453512517, -0.7442528844, 1317670162]}, {"kind": "buttes", "place": [34.6263941217, -131.5046430392, 2.2326185465, 3574849981]}, {"kind": "playa", "place": [-0.5942598816, 128.7270283613, -0.7402016385, 1336158406]}],      # the buttons lead there, whatever new kinds of places the generator gets (Vistas.h)
-            "vistas": "playa,gorges,buttes,hoodoos", "sandSea": .34, "veil": .14,          # a storm through which rocks a kilometre away still show
+            "vistas": "playa,gorges,buttes,hoodoos", "sandSea": .34, "veil": .5,           # one sees 800 m between the gusts: rocks fade one behind the other
             "clear": {"miePermille": 750, "hazeMicroPerM": 78, "dustPermille": 400, "mieTint": [1000, 800, 620]},  # a calm day: the model gives the dust of a year with its storms
             "soil": [.43, .275, .155], "sand": [.56, .385, .225], "rock": [.33, .205, .125],
             "air": {"pressurePa": 90000, "oxygenPpm": 205000, "carbonDioxidePpm": 3000, "oceanPermille": 2}}

@@ -167,7 +167,8 @@ vec2 cloudOpen(vec3 p){ if(aRoofMap.x<=0.) return vec2(1.,0.); vec2 g=vec2(dot(p
   vec4 m=textureLod(AIR_SKY,vec2((g.x*.5+.5+k)/aRoofMap.z,(4.+(g.y*.5+.5)*aRoofMap.y)/(4.+aRoofMap.y)),0.); float h=(length(p+aEye.xyz)-aSize.x-aRoof.y)*aRoof.z;      // over the cloud that shades this ray there is no shade
   return mix(vec2(1.,0.),m.rg,(1.-smoothstep(m.b-m.a,m.b+m.a,h))*aRoofMap.x*(1.-smoothstep(.80,.96,e*(k>0.||aRoofMap.z<1.5?1.:0.)))); }
 // What comes scattered from the clouds has no direction: it reaches into the shadow of a tree too, half of it past what stands around.
-float cloudLit(vec3 p,float lit){ if(aRoofMap.x<=0.) return lit; vec2 o=cloudOpen(p*aRoof.w); return lit*o.x+o.y*(.5+.5*lit); }
+// Under a storm of dust the rays come from all sides (aCave.z, Rain::soft()): its shadows are pale and have no edge.
+float cloudLit(vec3 p,float lit){ lit=mix(lit,1.,.72*aCave.z); if(aRoofMap.x<=0.) return lit; vec2 o=cloudOpen(p*aRoof.w); return lit*o.x+o.y*(.5+.5*lit); }
 #define AIR_ROOF
 void airWalk(vec3 p,vec3 d,vec3 s,float a,float b,int n,out vec3 L,out vec3 T){ float c=dot(d,s), e=b-a; L=vec3(0.); T=vec3(1.); if(e<=0.) return;
   vec3 pm=aSun.w>0.?airPhD(c):vec3(airPhM(c)); float pr=airPhR(c);
@@ -178,10 +179,12 @@ void airWalk(vec3 p,vec3 d,vec3 s,float a,float b,int n,out vec3 L,out vec3 T){ 
   L*=aSun.rgb; }
 void airCrystals(vec3 d,float t,inout vec3 L,inout vec3 T);      // of Crystals.h
 // Fog or dust that thins out with the height, and the rain near the eye, over the haze behind them. Below the level of the ground there the fog is as thick as on it.
-void airMist(vec3 d,float t,inout vec3 L,inout vec3 T){ if(aDust.x>0.) airCrystals(d,t,L,T); if(aMist.x+aFall.x<=0.) return; float r=length(aEye.xyz), up=dot(aEye.xyz,d)/r, mu=dot(aEye.xyz,aTo.xyz)/r, s=min(t,3e4), od=0.;
+// airMistLight(): what a thick piece of it shines with towards the eye.
+vec3 airMistLight(vec3 d){ float r=length(aEye.xyz), mu=dot(aEye.xyz,aTo.xyz)/r; vec3 sun=airSun(max(r,aSize.x),mu)*max(mu+.02,0.)*aMist.w; return aTint.rgb*((sun+airSky(mu)*(.45+.55*aMist.w))*.25+airSun(max(r,aSize.x),mu)*aMist.w*aMist.w*airPhM(dot(d,aTo.xyz))*.35*exp(-aFall.x*5e3)); }
+void airMist(vec3 d,float t,inout vec3 L,inout vec3 T){ if(aDust.x>0.) airCrystals(d,t,L,T); if(aMist.x+aFall.x<=0.) return; float up=dot(aEye.xyz,d)/length(aEye.xyz), s=min(t,3e4), od=0.;
   if(aMist.x>0.){ float a=max(aMist.y,0.), b=max(aMist.y+up*s,0.), e=exp(-a/aMist.z), k=b-a; od=aMist.x*s*(abs(k)<.02*aMist.z?e:aMist.z*(e-exp(-b/aMist.z))/k); }
   if(aFall.x>0.) od+=aFall.x*min(up>1e-3?min(s,aFall.w/up):s,1200.);
-  float k=exp(-od); vec3 sun=airSun(max(r,aSize.x),mu)*max(mu+.02,0.)*aMist.w; L=mix(aTint.rgb*((sun+airSky(mu)*(.45+.55*aMist.w))*.25+airSun(max(r,aSize.x),mu)*aMist.w*aMist.w*airPhM(dot(d,aTo.xyz))*.35*exp(-aFall.x*5e3)),L,k); T*=k; }
+  float k=exp(-od); L=mix(airMistLight(d),L,k); T*=k; }
 void airHaze(vec3 d,float t,out vec3 L,out vec3 T){ vec2 h=hit(aEye.xyz,d,aSize.y); if(h.y<=0.||h.x>=t){ L=vec3(0.); T=vec3(1.); return; } float a=max(h.x,0.), b=min(h.y,t); airWalk(aEye.xyz,d,aTo.xyz,a,b,aRay.w>0.?(b-a<500.?3:14):b-a<aSize.w?2:b-a<aSize.w*8.?3:AIR_FAR,L,T); L*=aOzone.w; airMist(d,t,L,T); }
 )";
     static constexpr const char* kTrans=R"(

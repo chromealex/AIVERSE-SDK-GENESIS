@@ -249,8 +249,8 @@ class World {
         if (!dev->beginRenderTargets(p)) return;
         const Patient patient(frames>20);      // drawn anew in every picture: a program that is not built yet is missing for a moment instead of holding it
         const mat4 clip=camera.proj(float(w)/h,dev->info().clipDepthZeroToOne)*camera.view();
-        // Only water, clouds, lava and what grows out of them read it: where there are none in the picture it stays clear.
-        const bool read=submerged || std::any_of(bodies.begin(),bodies.end(),[&](int i) { const auto k=std::size_t(i); return (extra[k].sea || extra[k].cloudy || extra[k].melt || (eruptions && eruptions->host()==i && eruptions->shown()>=0)) && extra[k].seen && views[k].frame.pixels>6; });
+        // Only water, clouds, lava, what grows out of them and a storm of dust read it: where there are none in the picture it stays clear.
+        const bool read=submerged || std::any_of(bodies.begin(),bodies.end(),[&](int i) { const auto k=std::size_t(i); return (extra[k].sea || extra[k].cloudy || extra[k].melt || (eruptions && eruptions->host()==i && eruptions->shown()>=0) || (haboob && haboob->on(i))) && extra[k].seen && views[k].frame.pixels>6; });
         if (read) for (int i:bodies) if (!views[std::size_t(i)].tiles.empty()) {
             const auto& f=views[std::size_t(i)].frame; const bool few=lean && !submerged && !(sea && seaOf==i && !sea->dry) && !(cities && cities->taken(planet::normalize(f.eye)));
             ground.sheet(*dev,views[std::size_t(i)],clip,submerged && i==dive.body(),few,!submerged && !extra[std::size_t(i)].sea && !(cities && cities->taken(planet::normalize(f.eye))));
@@ -629,7 +629,7 @@ public:
         if (x.bands.known) groundC+=x.bands.hour(dir,space.axes(near,jd).in(starward(near,sunOf(near))),rain->now.cover,x.sea && p.high-altitude<=0);      // snow lies by the mean of these weeks, what falls and the thermometer go by the hour
         p.groundC=groundC; if (c.kind==planet::Clime::Methane) groundC=p.groundC=-179;
         if (c.kind==planet::Clime::Water && altitude<2e4) { const Vec s=space.axes(near,jd).in(starward(near,sunOf(near))); p.fogged=planet::WeatherRules::fog(c,dir,jd,dot(s,dir),std::remainder(planet::longitude(s)-planet::longitude(dir),360.)>0,rain->now.cover,groundC); }
-        const bool nears=haboob && haboob->step(dt,near,altitude); if (front) haboob->place(dir,altitude,space.axes(near,jd).in(starward(near,sunOf(near))),p.front,p.within,p.lit,p.wall);
+        const bool nears=haboob && haboob->step(dt,near,altitude); if (front) haboob->place(dir,altitude,space.axes(near,jd).in(starward(near,sunOf(near))),p.front,p.within,p.lit,p.wall), p.way=haboob->front.way;
         for (;skip>0;skip-=.1) { rain->known(); if (haboob) haboob->step(.1,near,altitude); rain->step(p,c,.1); }
         // Between slopes the fog gathers in banks and rags: at dawn, under a low sky after rain, or when somebody wants it.
         if (mist) {
@@ -1042,7 +1042,7 @@ public:
         if (mist=low.get(); !add(std::move(low))) mist=nullptr;
         co_yield 0;
         // A storm of dust one can stand before, in front of the clouds.
-        auto brown=std::make_unique<DustWall>(DustWall::Hooks{[this](int i) { return i>=0 && extra[std::size_t(i)].airy ? extra[std::size_t(i)].sheets.get() : nullptr; },[this](int body, Vec dir, double& h) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h); }},lean ? DustQuality::phone() : DustQuality{});
+        auto brown=std::make_unique<DustWall>(DustWall::Hooks{[this](int i) { return i>=0 && extra[std::size_t(i)].airy ? extra[std::size_t(i)].sheets.get() : nullptr; },[this](int body, Vec dir, double& h) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h); },lean ? nullptr : &stood},lean ? DustQuality::phone() : DustQuality{});
         if (haboob=brown.get(); !add(std::move(brown))) haboob=nullptr;
         co_yield 0;
         // Steam, a jet of water and the trail of a meteor, after the clouds: the trail hangs far over them.
@@ -3165,7 +3165,7 @@ public:
             const Eclipsed left=int(i)==near || px>30 ? eclipsed(int(i),lamp,to[i]) : Eclipsed{}; const float open=float(left.share), red=float(left.red);
             f.sunColor={power*shine[0]*(open+red),power*.985f*shine[1]*(open+red*.25f),power*.96f*shine[2]*(open+red*.08f)};
             if (int(i)!=lamp && int(i)!=litBack_) f.sunColor=f.sunColor*float(letsBy(lamp,light));      // what a people has hung about its star takes light from its planets as well; to its own it sends it back with mirrors
-            if (int(i)==near && rain && rain->host()==near && rain->gloom()>0) f.sunColor=f.sunColor*float(1-.6*rain->gloom());      // deep in a storm of dust its light hardly comes to the ground
+            if (int(i)==near && rain && rain->host()==near && rain->gloom()>0) f.sunColor=f.sunColor*float(1-.25*rain->gloom());      // deep in a storm of dust its light hardly comes to the ground
             if (omen && omen->now.body==int(i)) { f.sunColor=omen->light(f.sunColor); if (grass) grass->breeze=std::max(grass->breeze,omen->gust()); }
             f.moreCount=0; if (!also.empty() && b.look!=Body::Star && space.root(int(i))==space.root(lit)) {
                 f.sunColor=f.sunColor*float(1/all);
@@ -3175,6 +3175,7 @@ public:
                     const double gives=beside_(int(i),k), raised=int(i)==near && b.look==Body::Globe && gives>1e-4 ? clampd(std::log(std::max(altitude,1.)/4e4)/std::log(25.),0,1) : 0, rise=raised*raised*(3-2*raised);
                     const float p=float(clampd(std::max(gives,std::lerp(gives,kFarSun,rise)),0,30)*exposure*.85/all);
                     f.more[f.moreCount++]={toScene(starwardOther(int(i),k,lamp)),{p*s.light[0],p*.985f*s.light[1],p*.96f*s.light[2]},std::asin(std::min(s.radius/off,1.)),int(i)==near || px>30 ? eclipsed(int(i),k,to[i]).share : 1,k}; }
+                if (int(i)==near && rain && rain->host()==near && rain->gloom()>0) for (int k=0;k<f.moreCount;++k) f.more[k].colour=f.more[k].colour*float(1-.25*rain->gloom());      // the other suns too
             }
             double wide=std::asin(clampd(space.bodies[std::size_t(lamp)].radius/far,0,1)), sunLeft=0; if (int(i)==near) { led=1; opens=0; planetLeads=false; }
             if (int(i)==near && b.look==Body::Globe && int(i)!=lamp && !lonely(near)) wide=nightLight(f,int(i),lamp,power/float(all),wide,altitude,sunLeft);
@@ -3232,7 +3233,7 @@ public:
             if (x.glows>0) {      // the glow of a wood is lost in some 300 lux; a day has a hundred thousand
                 double lux=0; for (int k=0;k<f.moreCount;++k) { const auto& m=f.more[k]; lux+=1.1e5*m.power*std::max(m.way.y,0.f)*(m.colour.x+m.colour.y+m.colour.z)/(3*power/all); }
                 const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) { herd->life=a.block.life; herd->bounce=x.soil && std::min({x.soil->x,x.soil->y,x.soil->z})>.5f ? *x.soil : float3{.30f,.24f,.15f}; }      // the glow of a wood is lost in some 300 lux
-            a.block.cave=settlers.hive() && int(i)==settlers.body() && int(i)==near ? float4{float(settlers.abodes->cave(f.eye)),1/420.f,0,0} : float4{};
+            a.block.cave=settlers.hive() && int(i)==settlers.body() && int(i)==near ? float4{float(settlers.abodes->cave(f.eye)),1/420.f,0,0} : float4{}; if (wetter) a.block.cave.z=float(rain->soft());
             if (wetter) a.block.season.x=std::max({a.block.season.x,float(rain->soaked.white),rain->soaked.wet>0 ? 1e-4f : 0.f});      // fresh snow lies as the old one does; shaders look at what is on a thing only when this is over zero
             if (b.look==Body::Hole || b.look==Body::Place) { x.seen=false; continue; }
             if (craft) { const auto& c=x.soil ? *x.soil : float3{b.color[0],b.color[1],b.color[2]}; craft->under(int(i),a.block,x.airy,c); if (int(i)==near && x.airy) craft->foot(near,f,a.block.foot); }

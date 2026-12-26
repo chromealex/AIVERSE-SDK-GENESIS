@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
     const Vec sun=up*std::sin(high)+(east*std::sin(side)+north*std::cos(side))*std::cos(high); f.sun=f.toSceneAxis(sun); if (mars) f.sunColor={.43f,.43f,.43f};
 
     dev->beginFrame(f.width,f.height); gw::CloudAir air; air.init(*dev); air.set(m,R);
-    gw::DustWall wall(gw::DustWall::Hooks{[&](int) { return &air; },[](int, Vec, double& h) { h=0; return true; }},lean ? gw::DustQuality::phone() : gw::DustQuality{}); wall.instant(true);
+    gw::DustWall wall(gw::DustWall::Hooks{[&](int) { return &air; },[](int, Vec, double& h) { h=0; return true; },nullptr},lean ? gw::DustQuality::phone() : gw::DustQuality{}); wall.instant(true);
     const auto lens=gw::Lens::of(f); wall.call(0,gravity,tall,mars ? 24 : world=="arrakis" ? 28 : 17,mars ? gw::kDustMars : gw::kDustSand);
     wall.front=genesis::planet::DustFront::before(up,north,ahead!=0 ? ahead : gw::DustWall::ahead(tall,alt),R,tall,20); wall.front.grown=1; wall.front.age=1234; wall.settled();
     double share=0, lit=1, within=0, high_=0; wall.place(up,alt,sun,share,within,lit,high_);
@@ -64,11 +64,11 @@ int main(int argc, char** argv) {
     const auto z=depth(f.width,f.height), zSmall=depth(hw,hh); f.groundDepth=zSmall; f.groundWidth=hw; f.groundHeight=hh;
     // The air round an eye in the storm and the light there, as Rain.h and World.cpp have them.
     const double gloom=share*genesis::planet::WeatherRules::ramp(0,1000,within); const auto c=mars ? gw::kDustMars : gw::kDustSand; const float g=float(.75*gloom);
-    const gw::float4 mist{float(genesis::planet::WeatherRules::thickDust(share)*(mars ? .35 : 1)*share),float(alt),float(.6*tall),float((1-.6*gloom)*lit)}; air.weather(mist,{},{c.x,c.y*(1-g+g*c.y/c.x),c.z*(1-g+g*c.z/c.x),0});
+    const gw::float4 mist{float(genesis::planet::WeatherRules::thickDust(share)*(mars ? .35 : world=="tatooine" ? .5 : 1)),float(alt),float(.6*tall),float((1-.22*gloom)*lit)}; air.weather(mist,{},{c.x,c.y*(1-g+g*c.y/c.x),c.z*(1-g+g*c.z/c.x),0});
     const auto bare=[&](gfx::TextureHandle c, gfx::TextureHandle d) { gfx::PassDesc p; p.colorTarget=c; p.depthTarget=d; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); dev->setPipeline(pipe); air.bind(*dev,0); dev->setUniforms(0,&v,sizeof v); dev->draw(3); };
     air.prepare(*dev,f,lens); bare(small,zSmall); dev->endPass(); std::vector<std::uint8_t> one; const auto finish=[&] { dev->captureTexture(small,[&](int,int,std::vector<std::uint8_t> o) { one=std::move(o); }); dev->endFrame(); }; finish(); dev->beginFrame(f.width,f.height);
     const auto t0=std::chrono::steady_clock::now(); wall.prepare(*dev,f); finish(); const double took=std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count(); dev->beginFrame(f.width,f.height);
-    bare(color,z); wall.blend(*dev,f); dev->endPass(); gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float e[4]={float((1-.35*gloom)*(1-.6*gloom)*(mars ? 5.2 : 2.3)*(std::getenv("LIGHT") ? std::atof(std::getenv("LIGHT")) : 1)),0,0,0}; dev->setUniforms(0,e,sizeof e); dev->draw(3); dev->endPass();
+    bare(color,z); wall.blend(*dev,f); dev->endPass(); gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float e[4]={float((1-.2*gloom)*(1-.25*gloom)*(mars ? 5.2 : 2.3)*(std::getenv("LIGHT") ? std::atof(std::getenv("LIGHT")) : 1)),0,0,0}; dev->setUniforms(0,e,sizeof e); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w, int h, std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[1],w,h,4,out.data(),92); }); dev->endFrame();
     std::printf("%s share %.2f lit %.2f shown %d, 14 marches %.1f s %s%s\n",argv[1],share,lit,int(wall.shown()),took,wall.error().c_str(),dev->lastError().c_str()); return saved ? 0 : 1;
 }

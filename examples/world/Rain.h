@@ -33,7 +33,7 @@ public:
     struct Place {
         int body=-1; Vec dir{0,1,0}; double high=0, ground=0;           // of the eye over the radius and over the ground, m
         double groundC=15, fogged=0, ls=0, radius=1; bool out=false;    // out: under water, inside a moon, in another age: no weather
-        double front=1, within=0, lit=1, wall=0;                        // a storm with a place of its own (DustWall.h): share of its dust here, metres behind its edge, what it leaves of the sun, its height
+        double front=1, within=0, lit=1, wall=0; Vec way;                        // a storm with a place of its own (DustWall.h): share of its dust here, metres behind its edge, what it leaves of the sun, its height
     };
     Rain(Hooks h, RainQuality q={}) : hooks_(std::move(h)), quality_(q) {}
     const char* name() const override { return "weather"; }
@@ -81,14 +81,16 @@ public:
     bool still() const { return now.fall<.01 && strike_.age>1 && now.dust<.01 && !vortex_.on(); }
 
     /// The eye does not make up for all of it: under a storm it is darker than before.
-    double dull() const { return clime.mars ? std::lerp(1.,.45,now.dust) : (1-.22*std::max(now.fall,now.storm)-.12*now.dust)*(1-.35*gloom()); }
+    double dull() const { return clime.mars ? std::lerp(1.,.45,now.dust) : (1-.22*std::max(now.fall,now.storm)-.12*now.dust)*(1-.2*gloom()); }
     /// 0..1: how dark it is under the dust of a storm, a kilometre behind its edge.
     double gloom() const { return place_.wall>0 ? now.dust*planet::WeatherRules::ramp(0,1000,place_.within) : 0; }
+    /// 0..1: how little of the light in a storm of dust still comes straight from the star; its shadows are as pale. A few hundred metres of dust are enough.
+    double soft() const { return now.dust*(place_.wall>0 ? planet::WeatherRules::ramp(0,500,place_.within) : .8); }
     /// For the block of the air of the body at hand.
     float4 mist() const {
         using R=planet::WeatherRules; if (veiled_) return {float(clime.showers.loss(place_.high)),0,1e7f,1}; const bool dusty=now.dust>0, foggy=now.fog>now.dust;
         const double loss=foggy ? R::thickFog(now.fog)*(1-gathered) : dusty ? R::thickDust(now.dust)*(clime.mars ? .35 : clime.veil) : 0, tall=foggy ? 45 : place_.wall>0 ? std::max(.6*place_.wall,700.) : 700;
-        return {float(loss),float(place_.ground),float(tall),float((1-.84*std::max(std::min(now.fall*2.,1.),now.fall>0 ? .7*now.cover : 0.))*(1-.6*gloom())*(place_.wall>0 ? place_.lit : 1.))};
+        return {float(loss),float(place_.ground),float(tall),float((1-.84*std::max(std::min(now.fall*2.,1.),now.fall>0 ? .7*now.cover : 0.))*(1-.22*gloom())*(place_.wall>0 ? place_.lit : 1.))};
     }
     float4 falls() const {
         using R=planet::WeatherRules; if (veiled_) return {0,float(soaked.wet),float(soaked.white),30}; const double k=clime.kind==planet::Clime::Methane ? .5 : 1;
@@ -240,7 +242,8 @@ private:
         const bool blown=now.dust>.05 && place_.ground<60; const double much=blown ? now.dust*.8 : now.fall; const double dt=std::max<double>(f.dt,1e-3);
         const double gust=1+.35*std::sin(time_*.7)*std::sin(time_*.23+1), fine=veiled_ && now.sizeMm<.25 ? 1 : 0;       // drops too small to be seen are drawn larger and faster than they are, or there would be nothing to see but haze
         const double wind=now.wind*gust*(blown ? 1 : fine>0 ? .15 : .8), speed=blown ? .4 : fine>0 ? .8 : now.speed;
-        const Vec v{wind*.8,-speed,wind*.6}, step{dot(f.turn[0],went),dot(f.turn[1],went),dot(f.turn[2],went)};      // east, up, south
+        const bool led=blown && planet::length(place_.way)>.5;      // grains fly the way of their storm
+        const Vec v{wind*(led ? dot(f.turn[0],place_.way) : .8),-speed,wind*(led ? dot(f.turn[2],place_.way) : .6)}, step{dot(f.turn[0],went),dot(f.turn[1],went),dot(f.turn[2],went)};      // east, up, south
         for (int i=0;i<2;++i) { auto& o=off_[i]; const double side=kSide[i]*(now.snow>.5 ? .62 : 1); const auto on=[&](double& x, double by) { x+=by/side; x-=std::floor(x); }; on(o.x,v.x*dt-step.x); on(o.y,v.y*dt-step.y); on(o.z,v.z*dt-step.z); }
         if (much<.004 || !make(dev,drop_,"what falls",std::string(kPlaceGlsl)+airGlsl(0)+kDropVs,kDropFs,3,3)) return;
         const Vec rate=step*(1/dt); const double quick=planet::length(rate);
