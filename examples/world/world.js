@@ -725,6 +725,7 @@ async function mount(canvas, o) {
       if (m.marsh !== undefined) { const f = sought.get('marsh'); sought.delete('marsh'); if (f) f(m.place); return; }
       if (m.shoal !== undefined) { const f = sought.get('shoal'); sought.delete('shoal'); if (f) f(m.place); return; }
       if (m.housed !== undefined) { const f = sought.get('form ' + m.housed); sought.delete('form ' + m.housed); if (f) f(m); return; }
+      if (m.village !== undefined) { const f = sought.get('village'); sought.delete('village'); if (f) f(m); return; }
       if (m.township !== undefined) { const f = sought.get('township'); sought.delete('township'); if (f) f(m); return; }
       if (m.census !== undefined) { const f = sought.get('census ' + m.census); sought.delete('census ' + m.census); if (f) f(m.text); return; }
       if (m.vistas !== undefined) { const f = sought.get(m.vistas); sought.delete(m.vistas); if (f) f(m.list); return; }
@@ -771,7 +772,8 @@ async function mount(canvas, o) {
         const all = pool.filter(w => !w.dead), w = o.lean ? all.at(-1) : all.reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (w) form = await new Promise(ok => { const no = ++growNo, late = setTimeout(() => sought.get('form ' + no)?.({}), 90000); w.jobs++; sought.set('form ' + no, m => { sought.delete('form ' + no); clearTimeout(late); w.jobs--; ok(m.form); }); w.postMessage({ house: no, seed }); });
         if (form && key) formKeep(key, form);
       }
-      if (!still() || form && heap(form, a => M._world_settle_form(k, a, form.length))) return; failed.set(k, (failed.get(k) || 0) + 1); if (failed.get(k) < 3) M._world_settle_form(k, 0, 0); else console.warn('form of a house: none');
+      if (!still()) return void M._world_settle_form(k, 0, 0);      // the same town may have been put again meanwhile: nobody would ask for this form any more
+      if (form && heap(form, a => M._world_settle_form(k, a, form.length))) return; failed.set(k, (failed.get(k) || 0) + 1); if (failed.get(k) < 3) M._world_settle_form(k, 0, 0); else console.warn('form of a house: none');
     };
     // Pictures send the forms to the card: with the page hidden there are none, and what is grown would pile up in memory, 40 MB of a city.
     while (still()) { const k = going < (o.lean ? 1 : 2) && !document.hidden ? M._world_settle_wants() : -1; if (k >= 0 && seeds[k] && seeds[k].length) { going++; one(k).catch(e => console.warn('form of a house: ' + e.message)).finally(() => { going--; }); } else await new Promise(ok => setTimeout(ok, going ? 60 : 500)); }
@@ -1488,21 +1490,28 @@ async function mount(canvas, o) {
     },
     /// A settlement of the people of an invented planet in a year of their history, below zero the past; index: 0 the most peopled of that year. It stands in the scene until another is
     /// asked for or folktown(null). Answers {people, carriers, lat, lon, radius}, null where nobody lives then. The first of a planet takes seconds.
-    /// who: a visitor, by the word the page keeps for them (src/Own.h), '' for nobody in particular: their people build what they have come to by themselves. It is looked for in the background,
-    /// ground marked out stands for a house until one is found, and a better one takes its place while nobody is near. homes: told of every step, {stage: 'plot', 'early', 'some', 'done' or 'none'}.
-    async folktown(id, { year = 0, index = 0, way = -1, found = null, who = null, homes = null } = {}) {      // way: houses in the manner of another people (Manner of AbodePlan.h), of what lies here; found: a file of houses they came to by themselves (Found.h), as bytes
-      const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (this.seeker) { this.seeker.leave(); this.seeker = null; } if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null;
+    /// who: a visitor, by the word the page keeps for them (src/Own.h), '' for nobody in particular: their people build what they have come to by themselves, and those who live up in the trees
+    /// have a village of their own (Village.h). Left out: whoever the numbers of the planet speak of (site/own.js), null: nobody, houses of the plan. It is looked for in the background,
+    /// ground marked out stands for a house until one is found, and a better one takes its place while nobody is near. homes: told of every step, {stage: 'plot', 'early', 'some', 'done' or 'none', town: as answered, a village may lie a little off}.
+    async folktown(id, { year = 0, index = 0, way = -1, found = null, who, homes = null } = {}) {      // way: houses in the manner of another people (Manner of AbodePlan.h), of what lies here; found: a file of houses they came to by themselves (Found.h), as bytes
+      const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (this.seeker) { this.seeker.leave(); this.seeker = null; } if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null; const met = window.GenesisOwn ? window.GenesisOwn.numbers(p.numbers) : p.numbers, theirs = JSON.stringify(met); if (who === undefined) who = met.who || null;      // the history and the bodies are this visitor's own too (own.js)
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 600 || this.towning !== turn) return null; await new Promise(ok => setTimeout(ok, 100)); }
       const settle = async found => {      // counted among the jobs of its worker, or a quiet page would let it go in the middle
         const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('township'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }      // always the same one: it keeps the history
-        const { bytes, works, seeds = [], rules } = await new Promise(ok => { w.jobs++; sought.set('township', m => { w.jobs--; ok(m); }); w.postMessage({ township: body, numbers: JSON.stringify(p.numbers), moons: (p.moons || []).length, index, year, way, found, lean: o.lean }); }); if (this.towning !== turn) return null;
+        const { bytes, works, seeds = [], rules } = await new Promise(ok => { w.jobs++; sought.set('township', m => { w.jobs--; ok(m); }); w.postMessage({ township: body, numbers: theirs, moons: (p.moons || []).length, index, year, way, found, lean: o.lean }); }); if (this.towning !== turn) return null;
         whole(body); if (works) tell({ dig: body, works });      // the workers have the pits before the scene asks for the ground anew
         if (!bytes || !heap(bytes, a => M._world_settle(body, a, bytes.length))) return null; this.walled ||= walls(); const mine = this.growing = {}; grow(seeds, rules, () => this.towning === turn && this.growing === mine); return this.townState();
       };
       if (who === null || found) return settle(found);
-      let stands = null, next = null, first; const say = stage => { if (homes) homes({ stage }); }, begun = new Promise(ok => { first = ok; setTimeout(ok, 30000); }), cores = await homesPool().catch(e => { console.warn('homes: ' + e.message); return null; }); if (this.towning !== turn) return null; if (!cores) return settle(null);
-      const w = this.seeker = cores.ask(manner(p, who, year), m => { if (m.why) console.warn('homes: ' + m.why); if (m.plot || m.houses) next = { bytes: m.plot || m.houses, stage: m.plot ? 'plot' : m.stage }; else say(m.stage); first(); });
-      await begun; if (this.towning !== turn) return null; const put = async () => { const n = next; next = null; const town = await settle(n && n.bytes); if (town && n) say(stands = n.stage); return town; }, town = await put(); if (!town) return null;
+      let stands = null, next = null, town = null, first; const say = stage => { if (homes) homes({ stage, town }); }, begun = new Promise(ok => { first = ok; setTimeout(ok, 30000); }), cores = await homesPool().catch(e => { console.warn('homes: ' + e.message); return null; }); if (this.towning !== turn) return null; if (!cores) return settle(null);
+      // Whether they live up in the trees nobody tells the page: their village is reckoned, and where there is none their houses go to the plots of the plan.
+      const village = async () => {
+        const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('village'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }
+        return (await new Promise(ok => { w.jobs++; sought.set('village', m => { w.jobs--; ok(m); }); w.postMessage({ village: body, numbers: theirs, moons: (p.moons || []).length, index, year: manner(p, who, year).year }); })).land;
+      };
+      let w = null; const hears = m => { if (m.why) console.warn('homes: ' + m.why); if (m.plot || m.houses) next = { bytes: m.plot || m.houses, stage: m.plot ? 'plot' : m.stage }; else say(m.stage); first(); };
+      if (index) w = this.seeker = cores.ask(manner(p, who, year), hears); else w = this.seeker = cores.ask({ ...manner(p, who, year), village }, m => { if (m.stage !== 'nobody' && m.stage !== 'none') return hears(m); if (this.towning === turn && this.seeker === w) w = this.seeker = cores.ask(manner(p, who, year), hears); });
+      await begun; if (this.towning !== turn) return null; const put = async () => { const n = next; next = null; town = await settle(n && n.bytes) || town; if (town && n) say(stands = n.stage); else if (town) stands = 'plot'; return town; }; await put(); if (!town) return null;
       const away = () => { const s = this.state(); if (s.body !== id) return true; const k = Math.PI / 180, c = Math.sin(s.lat * k) * Math.sin(town.lat * k) + Math.cos(s.lat * k) * Math.cos(town.lat * k) * Math.cos((s.lon - town.lon) * k); return s.distance > 4000 || Math.acos(Math.min(1, c)) * scene.bodies[body].radius > 4000; };
       (async () => { while (this.towning === turn && this.seeker === w) { await new Promise(ok => setTimeout(ok, 1000)); if (this.towning === turn && next && (away() || stands === 'plot' && next.stage !== 'early')) await put(); if (!next && stands === 'done' && this.seeker === w) this.seeker = null; } })();
       return town;

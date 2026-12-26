@@ -31,6 +31,8 @@ inline gm::Raised raised(const bred::Found& f, double cell=.07) {
     const auto& h=f.house; const auto stuff=std::uint8_t(int(f.way.kind)+1); auto o=raised([&](double x, double y, double z, std::uint8_t& s) { s=stuff; return h.at(x,y,std::max(z,0.)); },[&](double x, double y, double z) { return h.hull(x,y,z)+h.s.thick; },box(h),h.s.thick,cell);
     for (const auto& q:h.s.holes) { const double r=h.reach(q.way); o.skin.ways.push_back({{float(r*dmath::cos(q.way)),float(r*dmath::sin(q.way)),float(q.foot ? 0 : q.z)},{float(dmath::cos(q.way)),float(dmath::sin(q.way)),0},float(q.wide),std::uint8_t(!q.foot),{float(r*dmath::cos(q.way)),float(r*dmath::sin(q.way)),float(q.z)},{float(dmath::cos(q.way)),float(dmath::sin(q.way)),0},float(q.high*.5)}); } return o;
 }
+/// What its walls are laid of, for a scene to draw: of every kind the first piece the plan has.
+inline void laid(gm::Mass& m, const shells::Form& f) { for (const auto& q:f.plan.shoots) for (int k:{q.stuff,q.upper}) if (k>0 && k<=int(f.site->have.size())) { const auto& s=f.site->have[std::size_t(k-1)]; const auto of=std::uint8_t(int(s.kind)+1); if (!(s.piece[0]>0) || m.of(of).along>0) continue; m.pieces.push_back({of,s.piece[0],s.piece[1],s.piece[2],s.piece[3],s.piece[4],std::uint8_t(s.shaped[0]),s.shaped[1],s.shaped[2],s.shaped[3]}); } }
 /// Nothing is dug for them.
 inline gm::Mass ground(const std::array<double,6>& b, std::uint32_t seed) { gm::Mass m; m.seed=seed; const double e=.5, x=(b[3]-b[0])/2, y=(b[4]-b[1])/2; m.make(e,-x,-y,-e,int(2*x/e)+1,int(2*y/e)+1,int(b[5]/e)+3); return m; }
 } // namespace aiverse::genesis::skins

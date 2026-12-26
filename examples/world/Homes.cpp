@@ -1,5 +1,6 @@
 // The houses of a people, looked for on the computer of whoever flies there: the searches of src/Shells.h and, where no skin stands, of src/Frames.h in a worker of the page (homes-worker.js), a few trials at a time.
 // A module of its own, so that the workers of the ground stay free. Nothing here knows the scene: a house goes out as the bytes of src/Mass.h, and behind them those of src/Raised.h where it was raised out of poles and sheets.
+#include "DwellBody.h"
 #include "ShelterSite.h"
 #include "AbodeMass.h"
 #include "Cells.h"
@@ -13,10 +14,10 @@
 
 using namespace aiverse::genesis; namespace gw=genesis::world;
 namespace {
-struct People { std::string text; double to=0; gw::ShelterSite at; std::unique_ptr<means::People> all; }; std::unique_ptr<People> people; std::string name;
+struct People { std::string text, who; double to=0; std::uint64_t fate=0; gw::ShelterSite at; std::unique_ptr<means::People> all; }; std::unique_ptr<People> people; std::string name;
 cells::Site site; cells::Hands hands; int asked=0; std::unique_ptr<frames::Life> raising; std::vector<std::uint8_t> bytes; std::uint64_t luck=0; bool over=false;
 /// A house of one skin: looked for in rough cells, then what has no reason goes, then it is asked again in cells half as wide. Of all that look different one is taken by luck, so that a settlement is not five times the best of them.
-struct Skin { std::unique_ptr<shells::Finder> find; std::vector<shells::Kept> all; std::size_t next=0; shells::Fine fine; bool stands=false; double torn=2, kept=0; std::vector<std::uint8_t> file; } skin;
+struct Skin { std::unique_ptr<shells::Finder> find; bool spares=false; int most=0; std::vector<shells::Kept> all; std::size_t next=0; shells::Fine fine; bool stands=false; double torn=2, kept=0; std::vector<std::uint8_t> file; } skin;
 constexpr int kTrials=700;
 constexpr std::size_t kTries=6; constexpr double kTorn=.01;      // so many of what was found are looked at again, until one has a whole skin
 constexpr double kNet=8e5;      // points of the net its skin is caught in
@@ -24,11 +25,16 @@ constexpr double kWorth=.5, kLeast=.15;      // shares of the best: good enough 
 void drop() { skin={}; raising.reset(); }
 /// A rim like that of a plate, wider than the net can show whole: such a house is taken only where there is no other.
 bool keen(const shells::Plan& p) { for (const auto& q:p.shoots) { const double step=q.longM/(shells::kRings-1); for (std::size_t i=1;i+1<shells::kRings;++i) if (const double w=q.wide[i], a=w-std::max(q.wide[i-1],0.), b=w-std::max(q.wide[i+1],0.); a>0 && b>0 && a+b>4.5*step) return true; } return false; }
+/// What the house looked for so far has its walls of, is what everybody there builds of. One try in two goes on without it: there is a house of what else the place gives, if that pays at all. true: it looks anew.
+bool other() {
+    if (!skin.spares) return false; skin.spares=false; if (skin.all.empty()) return false; const auto& s=skin.find->site; const int m=skin.all.front().plan.shoots.front().stuff; if (!m) return false; std::vector<int> without; for (int i=1;i<=cells::plain(s.have);++i) if (shells::alike(s,i,m)) without.push_back(i); if (shells::limits(s,without).solid.empty()) return false;
+    skin.all.clear(); const shells::Site own_=s; skin.find=std::make_unique<shells::Finder>(own_,shells::block(own_),own::seed(luck,"else",own::Of::houses),skin.most,without); return true;
+}
 /// So many trials more, or one of the long steps after them; true at the end, with or without a house.
 bool shaped(int n) {
-    if (skin.stands) return true; if (skin.find && skin.all.empty()) { if (!skin.find->step(n)) return false; skin.all=skin.find->found(kLeast); if (skin.all.empty()) return true; auto& all=skin.all; const double best=all.front().worth; const auto good=std::stable_partition(all.begin(),all.end(),[&](const shells::Kept& k) { return !keen(k.plan) && k.worth>=kWorth*best; }); std::stable_partition(good,all.end(),[](const shells::Kept& k) { return !keen(k.plan); }); if (good!=all.begin()) std::rotate(all.begin(),all.begin()+std::ptrdiff_t((luck>>7)%std::uint64_t(good-all.begin())),good); return false; }
+    if (skin.stands) return true; if (skin.find && skin.all.empty()) { if (!skin.find->step(n)) return false; skin.all=skin.find->found(kLeast); if (other()) return false; if (skin.all.empty()) return true; auto& all=skin.all; const double best=all.front().worth; const auto good=std::stable_partition(all.begin(),all.end(),[&](const shells::Kept& k) { return !keen(k.plan) && k.worth>=kWorth*best; }); std::stable_partition(good,all.end(),[](const shells::Kept& k) { return !keen(k.plan); }); if (good!=all.begin()) std::rotate(all.begin(),all.begin()+std::ptrdiff_t((luck>>7)%std::uint64_t(good-all.begin())),good); return false; }
     if (skin.next>=std::min(skin.all.size(),kTries)) { skin.stands=skin.torn<=1; return true; } const auto k=shells::plain(*skin.find,std::move(skin.all[skin.next++])); if (k.verdict.over>0 || k.verdict.loose>0 || k.worth<=0 || !shells::closer(skin.find->site,k,skin.fine)) return false;
-    const shells::Form f(skin.fine.site,skin.fine.kept.plan); const auto& b=f.box; const double room=(b[3]-b[0]+.4)*(b[4]-b[1]+.4)*(b[5]+.8); const double cell=std::max(std::clamp(.045*site.body.heightM,.045,.1),std::cbrt(room/kNet)); auto up=skins::raised(f,cell); const double torn=skins::torn(f,up,cell); if (torn<skin.torn) { skin.torn=torn; skin.kept=skin.fine.kept.worth; skin.file.clear(); up.skin=gw::abode::slim(up.skin,28000,.008); skins::ground(b,std::uint32_t(luck)).write(skin.file); up.write(skin.file); }
+    const shells::Form f(skin.fine.site,skin.fine.kept.plan); const auto& b=f.box; const double room=(b[3]-b[0]+.4)*(b[4]-b[1]+.4)*(b[5]+.8); const double cell=std::max(std::clamp(.045*site.body.heightM,.045,.1),std::cbrt(room/kNet)); auto up=skins::raised(f,cell); const double torn=skins::torn(f,up,cell); if (torn<skin.torn) { skin.torn=torn; skin.kept=skin.fine.kept.worth; skin.file.clear(); up.skin=gw::abode::slim(up.skin,28000,.008); auto earth=skins::ground(b,std::uint32_t(luck)); skins::laid(earth,f); earth.write(skin.file); up.write(skin.file); }
     return skin.stands=torn<kTorn || skin.next>=std::min(skin.all.size(),kTries);
 }
 }
@@ -37,15 +43,16 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE const char* homes_name(const char* numbers, const char* who) {
     static std::string o; const std::string text(numbers); const auto of=[&](const gw::ShelterSite& at) { o=at.present ? own::key(at.seed,who) : ""; }; if (people && people->text==text) of(people->at); else of(gw::shelterSite(genesis::planet::Json(text))); return o.c_str();
 }
-/// numbers: the JSON of the planet; who: a visitor (Own.h). Under what name a page keeps the houses of their people; empty: nobody lives there.
+/// numbers: the JSON of the planet; who: a visitor (Own.h), whose people have bodies and a history of their own: the houses are for these. Under what name a page keeps the houses of their people; empty: nobody lives there.
 EMSCRIPTEN_KEEPALIVE const char* homes_people(const char* numbers, const char* who) {
-    const std::string text(numbers); drop(); if (!people || people->text!=text) { people.reset(); auto p=std::make_unique<People>(); p->text=text; p->at=gw::shelterSite(genesis::planet::Json(text)); people=std::move(p); } name=people->at.present ? own::key(people->at.seed,who) : ""; return name.c_str();
+    const std::string text(numbers); drop(); if (!people || people->text!=text || people->who!=who) { people.reset(); auto p=std::make_unique<People>(); p->text=text; p->who=who; auto& at=p->at=gw::shelterSite(genesis::planet::Json(text)); p->fate=p->who.empty() ? at.seed : own::seed(at.seed,p->who,own::Of::history); if (at.present && !p->who.empty()) if (const auto b=gw::dwellWho(at,p->who); b.present) gw::dwellBody(at,b.kg,b.heightM); people=std::move(p); } name=people->at.present ? own::key(people->at.seed,who) : ""; return name.c_str();
 }
 /// A try of their own at a house of that year, after homes_people(). Each has luck of its own, stirred: seek::Race steps its dozen beginnings evenly, and tries set apart by the same step would share eleven of them and come to one house. Skins and poles are both weighed by cells::judge() in hours a year. trials: 0 as many as it takes. Seconds for the first year of a people, then none. Returns for how many a house is.
 EMSCRIPTEN_KEEPALIVE int homes_begin(const char* who, double year, int attempt, int trials) {
-    if (!people || !people->at.present) return 0; const auto& at=people->at; if (!people->all || people->to<year) { people->to=std::max(year,300.); people->all=std::make_unique<means::People>(gw::shelterHome(at),at.seed,at.folk,people->to); }
+    if (!people || !people->at.present) return 0; const auto& at=people->at; if (!people->all || people->to<year) { people->to=std::max(year,300.); people->all=std::make_unique<means::People>(gw::shelterHome(at),people->fate,at.folk,people->to); }
     const auto m=people->all->at(year); site=cells::Site{}; site.place=at.place; site.body=at.body; site.time=m.time; site.light=at.work.ground.flux; site.eyes=at.folk.bigEyes*(at.folk.day ? 1 : 3); site.people=std::min(at.folk.band,30); site.have=cells::stuffs(m.hands,site.body.heightM/4.5,site.time.fuelHours,site.soil,site.place.rainMm); pieces::lay(site,m.hands,site.body.heightM/4.5);
-    over=false; luck=own::seed(own::seed(at.seed,who,own::Of::houses),std::to_string(attempt),own::Of::houses); drop(); hands=m.hands; asked=trials; const auto s=shells::site(site); skin.find=std::make_unique<shells::Finder>(s,shells::block(s),luck,trials>0 ? trials : kTrials); return site.people;
+    // Skins are also made of what comes about there by itself: grown, bound, frozen, laid down in the sea, spun.
+    over=false; luck=own::seed(own::seed(at.seed,who,own::Of::houses),std::to_string(attempt),own::Of::houses); drop(); hands=m.hands; asked=trials; const auto s=shells::site(site,bred::Nature::of(site,at.work.ground,m.hands)); skin.most=trials>0 ? trials : kTrials; skin.spares=attempt%2==1; skin.find=std::make_unique<shells::Finder>(s,shells::block(s),luck,skin.most); return site.people;
 }
 /// So many trials more; 1 when nothing better will come.
 EMSCRIPTEN_KEEPALIVE int homes_step(int n) {
