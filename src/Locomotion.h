@@ -75,7 +75,9 @@ inline int trunkOf(const Body& b, int r) { while (r>0 && b.rods[std::size_t(r)].
 inline double outlasts(const soma::Rod& r, V foot, double pull) {
     if (r.hardR<=0 || r.hardT<=0 || r.strong<=0) return 1e30;
     const double in=std::max(0.,r.hardR-r.hardT), A=kPi*(r.hardR*r.hardR-in*in), Z=kPi*(std::pow(r.hardR,4)-std::pow(in,4))/(4*r.hardR); const V d=r.b-r.a; const double l=soma::len(d), across=std::sqrt(d.x*d.x+d.z*d.z), out=std::hypot(foot.x-r.a.x,foot.z-r.a.z);
-    return r.strong/((1+pull)/A+(r.order>1 ? std::min(across,out) : across)*.5/Z);      // the muscles that run beside a bone take half of its bending; a toe that lies on the ground is bent only as far out as the ground presses on it
+    // The wall of a thin tube dents before it breaks, at half of what theory gives a flawless one [Taylor & Dirks 2012: J R Soc Interface 9, 677], as Skeleton.h has it.
+    const double strong=r.stiff>0 && in>0 ? std::min(r.strong,.5*.605*r.stiff*r.hardT/r.hardR) : r.strong;
+    return strong/((1+pull)/A+(r.order>1 ? std::min(across,out) : across)*.5/Z);      // the muscles that run beside a bone take half of its bending; a toe that lies on the ground is bent only as far out as the ground presses on it
 }
 }
 
