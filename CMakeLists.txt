@@ -445,6 +445,9 @@ foreach(mode IN ITEMS 0 1)
     # Places of the Earth nothing was set by: do they rob one another, by the reckoning, and did they? It tells, it does not judge.
     add_executable(raids tests/Raids.cpp)
     add_test(NAME raids COMMAND raids)
+    # How many are killed in a year where nobody rules, against peoples who were counted.
+    add_executable(feuds tests/Feuds.cpp)
+    add_test(NAME feuds COMMAND feuds)
     add_executable(planet_great_whirl tests/GreatWhirl.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_great_whirl PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_great_whirl PRIVATE Threads::Threads)
