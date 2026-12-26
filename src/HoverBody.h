@@ -47,7 +47,7 @@ inline void Maker::hover() {
 
     // The trunk: its first rows lie on the face, then rings of skin, thick above and finer below, and a cup at the tip with two nostrils.
     {
-        Thin t; t.what=0; t.kind=234; const int n=36*fine, m=14*fine; const double rings=u.rings; const auto ringed=[&](double q, double a) { const double k=std::fabs(std::sin(kPi*(std::pow(q,.88)*rings+.10*std::sin(a*2+q*9)+.07*std::sin(a*5+q*23)))); return std::pow(k,.55); };
+        Thin t; t.what=0; t.kind=234; const int n=36*fine, m=14*fine; const double rings=u.hoops; const auto ringed=[&](double q, double a) { const double k=std::fabs(std::sin(kPi*(std::pow(q,.88)*rings+.10*std::sin(a*2+q*9)+.07*std::sin(a*5+q*23)))); return std::pow(k,.55); };
         for (int i=0;i<=n+5;++i) { const double q=i<=n ? mix(.12,1.,double(i)/n) : 1; const V c=world(trunkAt(u,q)), way=unit(trunkAt(u,std::min(1.,q+.01))-trunkAt(u,q-.01)), x{1,0,0}, y=cross(way,x); std::vector<V> o;
             for (int j=0;j<=m;++j) { const double a=-2*kPi*(j%m)/m, under=std::max(0.,std::sin(a)); double r=trunkWide(u,q); if (i<=n) r*=1+(.060-.030*under)*(ringed(q,a)-.75)*smooth(.12,.24,q)*smooth(1.,.93,q); else { static constexpr double in[]{.93,.74,.62,.40,.10}; r*=in[i-n-1]; }
                 V p=c+(x*(std::cos(a)*r)+y*(std::sin(a)*r*.94))*s; if (i>n) { static constexpr double back[]{-.006,.004,.030,.050,.055}; p=p-way*(back[i-n-1]*s); }
@@ -118,7 +118,7 @@ inline Dot hoverSkin(const Body& b, V P, V N, const Sheet& s, double u, double v
     double t=-1, near=9, eye=9; V E; for (const V& e:b.eyes) if (const double d=len(P-e)/g.eye;d<eye) { eye=d; E=e; }
     if (on>0) {
         for (int i=0;i<=24;++i) { const double k=i/24.; const double d=len(q-trunkAt(w,k))-trunkWide(w,k); if (d<near) { near=d; t=k; } } { double step=1/48.; for (int i=0;i<5;++i,step*=.5) for (double k:{t-step,t+step}) { k=std::clamp(k,0.,1.); const double d=len(q-trunkAt(w,k))-trunkWide(w,k); if (d<near) { near=d; t=k; } } }
-        const double rooted=trunk ? 1 : on*smooth(.115,.015,near), side=std::atan2(q.x,q.y-trunkAt(w,t).y+1e-9); fold(std::pow(t,.88)*w.rings+.10*std::sin(-side*2+t*9)+.10*n(M,S*.13,19),.017,rooted*mix(.60,1.,smooth(.05,.30,t))*smooth(1.0,.95,t)); if (trunk) { fold(std::pow(t,.88)*w.rings*2.7+.6*n(M,S*.11,31),.0055,.45); fold(std::atan2(q.x,.2)*30+3*n(M,S*.10,32),.004,.30); }
+        const double rooted=trunk ? 1 : on*smooth(.115,.015,near), side=std::atan2(q.x,q.y-trunkAt(w,t).y+1e-9); fold(std::pow(t,.88)*w.hoops+.10*std::sin(-side*2+t*9)+.10*n(M,S*.13,19),.017,rooted*mix(.60,1.,smooth(.05,.30,t))*smooth(1.0,.95,t)); if (trunk) { fold(std::pow(t,.88)*w.hoops*2.7+.6*n(M,S*.11,31),.0055,.45); fold(std::atan2(q.x,.2)*30+3*n(M,S*.10,32),.004,.30); }
         const double clear=(1-rooted)*(trunk ? 0 : 1), ey=y-w.eye.y, B=w.ball, dx=(P.x-E.x)*(E.x>0 ? 1 : -1)/g.eye, dy=(P.y-E.y)/g.eye, ang=std::atan2(dy,dx);
         fold(eye*3.3+.35*n(M,S*.09,21),.013,clear*front*smooth(1.25,1.50,eye)*smooth(3.4,2.2,eye)*(ang<.3 ? 1 : .55)*w.folds*1.1);      // round the eyes, most below them
         fold(ang*6.4+.4*mid,.010,clear*std::exp(-ang*ang/.35)*smooth(1.5,1.9,eye)*smooth(4.0,2.6,eye)*w.folds);

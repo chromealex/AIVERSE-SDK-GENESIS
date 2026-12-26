@@ -73,7 +73,7 @@ struct Stand {
     double throat=1, neck=0, shoulder=1, hip=1, belly=0, stoop=0, toe=1, tail=0;
     int ear=0; double point=.6, web=0, mane=0, horns=0, curl=0, gills=0, hood=0, knobs=0;            // ear: 1 a leaf, 2 round, 3 a fin; horns, gills: their length, of the head
     double spots=0, spot=.02, core=0, bands=0, coat=0, veins=0, plates=0, gloss=0, saddle=0, strokes=0, stripe=0, eyeband=0, bib=0, pale=.5, shade=.46;      // the skin
-    double sip=0, gape=0, sneer=0, tusk=0, tuskUp=1, jowl=0, bristle=0, bend=0, flare=0, rings=14, span=0, vane=1, ribs=9; int tusks=0;      // one that sips on the wing (HoverBody.h): the mouth, how far it stands open and on which side more; tusks in pairs, the length of the first, whether it stands in the lower jaw; how the trunk bends, widens at its tip and is ringed; a wing: its length in heights, its breadth against the usual, its ribs
+    double sip=0, gape=0, sneer=0, tusk=0, tuskUp=1, jowl=0, bristle=0, bend=0, flare=0, hoops=14, span=0, vane=1, ribs=9; int tusks=0;      // one that sips on the wing (HoverBody.h): the mouth, how far it stands open and on which side more; tusks in pairs, the length of the first, whether it stands in the lower jaw; how the trunk bends, widens at its tip and is ringed; a wing: its length in heights, its breadth against the usual, its ribs
     Clothes wear;
 };
 /// The body of one that thinks and does not look like us at all (MindBody.h); reckoned in Minds.h. Lengths are shares of the whole height, angles in radians from straight ahead.

@@ -34,7 +34,7 @@ struct Shape {
     int ear=0; double ears=0, point=.6;                                                                                                         // 1 a leaf, 2 round, 3 a fin
     double mane=0, horns=0, curl=0, gills=0, hood=0, knobs=0;
     double spots=0, spot=.02, core=0, bands=0, coat=0, veins=0, plates=0, gloss=0, saddle=0, strokes=0, stripe=0, eyeband=0, bib=0, pale=.5, dark=.5; bool blueBlood=false;      // the skin
-    double sip=0, gape=0, sneer=0, tusk=0, tuskUp=1, jowl=0, bristle=0, bend=0, flare=0, rings=14, span=0, vane=1, ribs=9; int tusks=0;      // who sips on the wing: as in Stand (Creature.h); span: the length of a wing in heights of the body
+    double sip=0, gape=0, sneer=0, tusk=0, tuskUp=1, jowl=0, bristle=0, bend=0, flare=0, hoops=14, span=0, vane=1, ribs=9; int tusks=0;      // who sips on the wing: as in Stand (Creature.h); span: the length of a wing in heights of the body
     std::vector<Reason> why;
 };
 
