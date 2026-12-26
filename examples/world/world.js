@@ -724,6 +724,7 @@ async function mount(canvas, o) {
       if (m.verdant !== undefined) { const f = turning.get(m.verdant); if (f) f(w); return; }
       if (m.marsh !== undefined) { const f = sought.get('marsh'); sought.delete('marsh'); if (f) f(m.place); return; }
       if (m.shoal !== undefined) { const f = sought.get('shoal'); sought.delete('shoal'); if (f) f(m.place); return; }
+      if (m.heap && (m.housed !== undefined || m.township !== undefined)) { w.heap = m.heap; w.fresh = w.fresh || 1; }      // swollen before its first piece of ground: that is no measure of a fresh one
       if (m.housed !== undefined) { const f = sought.get('form ' + m.housed); sought.delete('form ' + m.housed); if (f) f(m); return; }
       if (m.township !== undefined) { const f = sought.get('township'); sought.delete('township'); if (f) f(m); return; }
       if (m.census !== undefined) { const f = sought.get('census ' + m.census); sought.delete('census ' + m.census); if (f) f(m.text); return; }

@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A ground worker that laid out a town before its first piece of ground is let go in a quiet minute as well (`world.js`): on a phone it kept 298 MB after the city of Nox, now 21 MB.
 - Bodies of animals and residents leave nothing of their meshes in the heap of the engine once the card has them (`Herd.h`), and on a phone the next one waits until the pictures of the last are packed: a city of Vihor with twenty kinds takes the heap to 134 MB instead of 193.
 - Whole cities have streets and people: squares where the houses leave the most room, a path from every door, and up to 4200 residents who live by them (`examples/world/CityStreets.h`, `Dwellers.h` with a fire on each square). The markets of a city have stalls. On a phone the errands of the residents take a third of the memory, half as many are drawn at once and the near meshes of the houses keep to what the rest leaves; a skin full of holes gets one more far mesh there. Towers of a city keep more of their shape from afar on a computer. See docs/folk-houses.md.
 - The shade of a low thing stays whole where the soft shade of something high above crosses it (`sunSoft` in `examples/world/Shade.h`); before, the crossing let the sun through in stripes.

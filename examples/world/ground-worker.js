@@ -363,7 +363,7 @@ onmessage = async e => {
   }
   if (m.township !== undefined) {
     let bytes = null, works = null, seeds = []; try { if (bodies[m.township] !== undefined) { const text = new TextEncoder().encode(m.numbers), found = m.found || new Uint8Array(0), n = held([text, found], (p, q) => g._world_township(bodies[m.township], p, text.length, m.moons, m.index, m.year, m.way ?? -1, q, found.length, m.lean ? 1 : 0)); if (n) bytes = g.HEAPU8.slice(g._world_township_bytes(), g._world_township_bytes() + n), works = g.HEAPU8.slice(g._world_township_works_bytes(), g._world_township_works_bytes() + g._world_township_works()), seeds = Array.from({ length: g._world_seeds() }, (_, i) => g.HEAPU8.slice(g._world_seed(i), g._world_seed(i) + g._world_seed_size(i))); g._world_seeds_clear(); } } catch (x) { console.warn('township: ' + x.message); }
-    postMessage({ township: m.township, bytes, works, seeds, rules: g.UTF8ToString(g._world_form_rules()) }, bytes ? [bytes.buffer, ...seeds.map(s => s.buffer)] : []); return;
+    postMessage({ township: m.township, bytes, works, seeds, rules: g.UTF8ToString(g._world_form_rules()), heap: g.HEAPU8.length }, bytes ? [bytes.buffer, ...seeds.map(s => s.buffer)] : []); return;
   }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
