@@ -33,8 +33,13 @@ inline std::vector<const char*> names(const Lineage::Kind& k) {
     if (!k.legs) say({"Ползун"}); else if (k.legs==2) say({"Двуног"}); else if (k.legs>4) say({"Многоног"}); if (k.body.mass<2) say({"Мелкоход"}); if (k.body.mass>1500) say({"Исполин","Громада"}); say({"Степняк","Бродяга","Скиталец","Тихоход"}); return n;
 }
 
-inline Lineage lineage(const B::Input& in) {
-    Lineage o; o.in=in; const auto w=D::world(in.planet.env); o.world.g=w.g; o.world.air=w.air; if (w.places.empty()) return o;
+/// The number of a planet as a page has it: JSON gives JavaScript only doubles, and what it writes back has the fewest digits that tell one, the rest zeros. Rounded so everywhere, a planet has the same animals in a browser and in the tests.
+inline std::uint64_t paged(std::uint64_t seed) {
+    char t[40]; const double d=double(seed); int n=1; for (;n<=17;++n) { std::snprintf(t,sizeof t,"%.*e",n-1,d); if (std::strtod(t,nullptr)==d) break; }
+    std::string digits; const char* c=t; for (;*c && *c!='e';++c) if (*c!='.') digits+=*c; const int power=*c ? std::atoi(c+1) : 0; digits.resize(std::size_t(std::max(power,0))+1,'0'); return std::strtoull(digits.c_str(),nullptr,10);
+}
+inline Lineage lineage(const B::Input& numbers) {
+    auto in=numbers; in.seed=paged(in.seed); Lineage o; o.in=in; const auto w=D::world(in.planet.env); o.world.g=w.g; o.world.air=w.air; if (w.places.empty()) return o;
     D::Descent d(w,in.seed); d.run(kTried); std::vector<const D::Kin*> all, wet; for (const auto& k:d.living) { const bool sea=D::wet(w.places[std::size_t(k.place)].realm); if (k.trait.length>=(sea ? kSeenWet : kSeen)) (sea ? wet : all).push_back(&k); }
     for (auto* list:{&all,&wet}) std::sort(list->begin(),list->end(),[&](const auto* a, const auto* b) { const double x=a->many*a->trait.kg*w.places[std::size_t(a->place)].share, y=b->many*b->trait.kg*w.places[std::size_t(b->place)].share; return x!=y ? x>y : a->number<b->number; });
     auto sky=aiverse::genesis::cloak::sky(in.planet.env); sky.soil={in.soil.x,in.soil.y,in.soil.z}; sky.sand={in.sand.x,in.sand.y,in.sand.z}; aiverse::genesis::cloak::Wardrobe cloaks(d,sky);      // fur, slime, scales and colours: src/Cloak.h

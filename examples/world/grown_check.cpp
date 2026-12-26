@@ -45,7 +45,7 @@ bool swims(const std::string& who, const aiverse::genesis::waters::Model& m) {
 }
 std::string home="examples/";      // where the examples lie, from the path of systems.json
 void planet_(const std::string& id, const std::string& numbers) {
-    made::B::Input in; check(made::read(planet::Json(numbers),in),id+": numbers"); const auto l=made::lineage(in); made::Lineage again; const std::string file=made::keep(l); { const std::string path=home+"world/descended/"+id+".bin"; check(slurp(path.c_str())==file,id+": examples/world/descended is older than the choosing, world_grown --keep makes it anew"); } check(made::recall(file,in,again),id+": what was kept does not open"); check(made::keep(again)==file,id+": kept another way the second time"); { auto other=in; ++other.seed; made::Lineage none; check(!made::recall(file,other,none) && !made::recall(std::string_view(file).substr(0,file.size()/2),in,none),id+": taken for another planet"); }
+    made::B::Input in; check(made::read(planet::Json(numbers),in),id+": numbers"); const auto l=made::lineage(in); made::Lineage again; const std::string file=made::keep(l); { const std::string path=home+"world/descended/"+id+".bin"; check(slurp(path.c_str())==file,id+": examples/world/descended is older than the choosing, world_grown --keep makes it anew"); } check(made::recall(file,in,again),id+": what was kept does not open"); check(made::keep(again)==file,id+": kept another way the second time"); { auto other=in; other.seed/=2; made::Lineage none; check(!made::recall(file,other,none) && !made::recall(std::string_view(file).substr(0,file.size()/2),in,none),id+": taken for another planet"); }
     for (std::size_t i=0;i<again.kinds.size() && i<l.kinds.size();i+=9) check(made::whole(again,int(i),256).glb==made::whole(l,int(i),256).glb,id+": "+l.kinds[i].name+" comes back with another body");
     const std::string text=made::table(id,l); check(text==made::table(id,again),id+": another list the second time"); const int n=int(l.kinds.size()); check(n>=15,id+": "+std::to_string(n)+" kinds");
     const std::string all="{\"grounds\":"+object(text,text.find("{",1))+",\"planets\":{\""+id+"\":{\"kinds\":"+text.substr(text.find("\"kinds\":")+8)+"}}"; const planet::Json j(all); check(int(faunaKinds(j,id).size())==n,id+": the scene reads another number of kinds");
@@ -63,6 +63,7 @@ void planet_(const std::string& id, const std::string& numbers) {
 }
 
 int main(int argc, char** argv) {
+    check(made::paged(12618040203273705617ull)==12618040203273705000ull && made::paged(12618040203273705000ull)==12618040203273705000ull && made::paged(9007199254740993ull)==9007199254740992ull && made::paged(700)==700 && made::paged(0)==0,"the number of a planet is not that of a page");
     if (argc>2 && std::string(argv[1])=="--bodies") { std::filesystem::create_directories(argv[2]); std::ofstream out(std::string(argv[2])+"/table.json");
         for (const auto& t:made::G::trial::kAll) { const auto m=made::G::make(t.make()); const std::string name=t.name; std::ofstream(std::string(argv[2])+"/"+name+".glb.gz",std::ios::binary)<<made::C::glb(m.body); out<<"{\"file\":\""+name+"\",\"speed\":"+std::to_string(m.body.speed)+"}\n"; } return 0; }
     // The files of DescendedKept.h: --keep DIR [systems.json] makes them, --kept DIR [systems.json] tells whether they are those of the planets.
