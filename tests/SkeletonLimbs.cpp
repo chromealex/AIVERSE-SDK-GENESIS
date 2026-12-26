@@ -1,6 +1,6 @@
 // Joints for limbs that grew straight (src/SkeletonLimbs.h), tried on kinds that came out of the selection and on one body built by hand.
-#include "Flesh.h"
-#include "SkeletonLimbs.h"
+#include "../src/Flesh.h"
+#include "../src/SkeletonLimbs.h"
 #include <iostream>
 #include <map>
 #include <string>
