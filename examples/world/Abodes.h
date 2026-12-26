@@ -145,7 +145,7 @@ public:
     Struck struck(int body, Vec eye, Vec dir, double far) const {
         Struck out; if (body!=body_) return out; double best=far; const auto dot=[](Vec a, Vec b) { return planet::dot(a,b); };
         for (const auto& s:sites_) { if (!s.shown) continue; const Vec q=eye-s.at, o{planet::dot(q,s.x),planet::dot(q,s.y),planet::dot(q,s.up)}, v{planet::dot(dir,s.x),planet::dot(dir,s.y),planet::dot(dir,s.up)}; const double d[3]{v.x,v.y,v.z}; if (std::hypot(o.x,o.y)>s.half+far) continue;
-            for (const auto& m:s.forms) for (const auto& p:m.all) { if (!p.stands) continue; double t=-1; const double r=std::max({p.rx,p.ry,.15}), high=m.high*p.scale, x=o.x-p.x, y=o.y-p.y, along=-(x*d[0]+y*d[1]); if (along<-m.size*p.scale || along>best+m.size*p.scale) continue;
+            for (const auto& m:s.forms) for (const auto& p:m.all) { if (!p.stands) continue; double t=-1; const double r=std::max<double>({p.rx,p.ry,.15}), high=m.high*p.scale, x=o.x-p.x, y=o.y-p.y, along=-(x*d[0]+y*d[1]); if (along<-m.size*p.scale || along>best+m.size*p.scale) continue;
                 for (const auto& w:m.walls) if (const double k=hit(w,p,x,y,o.z-p.z,d); k>0 && (t<0 || k<t)) t=k;
                 if (t<0 && !(s.town.whole>0)) t=balloon(o,v,Vec{p.x,p.y,p.z},Vec{0,0,1},r,std::max(high,.3),dot);
                 if (t>0 && t<best) { best=t; out.way=t; out.x=p.x; out.y=p.y; out.high=high; out.wide=2*r; out.state=p.state; out.mass=m.mass; out.side=&m.side; out.scale=p.scale; out.what=m.key.substr(0,m.key.find_first_of("0123456789")); } } }

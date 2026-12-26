@@ -119,7 +119,7 @@ public:
         }
         if (laid_) for (const auto& m:haul_.masts()) if (const double t=post(eye,dir,at(m.x,m.z,m.foot),up_,.22*haul_.body(),m.high,dot);t>0 && t<most) { best=most=t; out=Told("mast"); out.number("high",m.high); people(out); }
         if (laid_) for (const auto& m:haul_.mouths()) if (const double t=balloon(eye,dir,at(m.x,m.z,floor(m.x,m.z)),up_,1.5*haul_.body(),1.1*haul_.body(),dot);t>0 && t<most) { best=most=t; out=Told("mouth"); people(out); }
-        if (bustle) for (const auto& h:bustle->held) if (const double t=balloon(eye,dir,at(h.x,h.z,floor(h.x,h.z)+h.lift),up_,.3*h.size,.3*h.size,dot);t>0 && t<most) { static constexpr const char* of[]{"jar","bundle","basket","poles"}; best=most=t; out=Told("held"); out.text("what",of[h.what]); people(out); }
+        if (bustle) for (const auto& h:bustle->held) if (const double t=balloon(eye,dir,at(h.x,h.z,floor(h.x,h.z)+h.lift),up_,.3*h.size,.3*h.size,dot);t>0 && t<most) { static constexpr const char* of[borne::kLoads]{"jar","basket","poles","bundle","poles"}; best=most=t; out=Told("held"); out.text("what",of[std::size_t(h.what)]); people(out); }
         return best;
     }
     /// What the ground of the town is at a place, for the same: a road, a field and what it bears, a pit that is worked.
