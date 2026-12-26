@@ -11,6 +11,7 @@
 //      a father who must win a place, for a father who must find a mother, for a digger and for a nurse; so neither is the best weight.
 // GIVEN marks a number that was set by us and not reckoned. The planet gives the rest; the dice are the people's own past: how many young, how much care.
 #include "Biome.h"
+#include "Society.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -25,7 +26,7 @@ inline constexpr int kPlaces=5;
 struct Reason { std::string what, why; };
 
 /// What has to be known of the grown body.
-struct Grown { double massKg=60; Place place=Place::ground; bool still=false, many=false, shore=false; };      // still: does not walk; shore: its kin never left the water for good; many: one mind in several bodies, they are not weighed here
+struct Grown { double massKg=60; Place place=Place::ground; bool still=false, many=false, shore=false; society::Eats eats=society::Eats::mixed; bool warm=true, digs=false; };      // still: does not walk; shore: its kin never left the water for good; many: one mind in several bodies, they are not weighed here
 struct Stage { Place place=Place::ground; double fromKg=0, toKg=0, years=0, left=1; };              // left: share of the young that live to its end
 enum class Lean { none, cold, dark, dry };
 struct Winter { Lean why=Lean::none; double days=0, yearDays=365, soilC=10, airC=0; bool sleep=false, turns=false, leaves=false; double wayKm=0; double fat=0, bodyC=37, storeKg=0, sleepKg=0, effort=0; int wakes=0; };       // days of ours; storeKg: what one would eat awake; sleepKg: what one eats who sleeps; effort: work of the good season it would take, 1 is all of it
@@ -35,6 +36,7 @@ struct Life {
     std::vector<Stage> stages; double restDays=0;                 // restDays: closed in, while the body is made anew
     double eggKg=0, young=2, care=1, grownYears=0, spanYears=0;     // young: born to one mother in her life, to leave two
     Winter winter; std::vector<Rank> ranks; double ratio=1; bool castes=false;      // ratio: father to mother, by weight
+    society::Found folk;                                            // how many keep together and how (Society.h), of those with one body to a mind
     double landT=0, nppLand=0, nppWater=0; bool twoBodies() const { return stages.size()>1; } std::vector<Reason> why;
 };
 
@@ -98,9 +100,13 @@ inline Life look(const biome::Planet& planet, const biome::Atlas& map, std::uint
         say("Тело строится заново, когда весит "+kilos(a.toKg),"крупному "+std::string(in(a.place))+" уже не прокормиться. "+num(o.restDays)+" "+word(std::lround(o.restDays),"день","дня","дней")+" оно лежит закрытое"+(o.care>.3 ? ", и его сторожат взрослые" : a.place==Place::soil ? " в глухой норе" : ", спрятанное под камнем")); if (o.stages.size()>2) say("Потом ещё одно тело","среднюю часть детства проводят "+std::string(in(b.place))); }
 
     // ---- 3. size: a weight pays while the gain, b for each part more, is worth the longer way; the best is as b to the fourth
-    if (!body.many) { constexpr double kLeast=8;      // GIVEN: a smaller one does not carry a brain that thinks (as in Minds.h)
+    if (!body.many) { constexpr double kHands=16;      // GIVEN: fewer cannot spare one for the door and one for the young all day long
+        constexpr double kLeast=8;      // GIVEN: a smaller one does not carry a brain that thinks (as in Minds.h)
         const double patchy=std::clamp(1-double(home->nppGm2)/std::max(best,1.),0.,1.)*.45+.40*dry+.35*ramp(.1,.6,w.days/w.yearDays), sparse=ramp(420,60,double(home->nppGm2)*(wet ? 1.6 : 1.)); const double luck=d.in(0,1), kin=d.in(0,1);
-        const double hard=std::clamp(.55*dry+.65*ramp(0,.9,w.effort)+.30*sparse,0.,1.), hold=ramp(.95,1.35,hard*.75+kin*.80); o.castes=hold>.5 && !body.still && body.place!=Place::air;
+        // How they keep together comes of the land and of these bodies; of their past only how many fathers the young of one mother have. Whoever sleeps through the winter or leaves it has no lean season.
+        { society::Ground g; g.nppGm2=double(home->nppGm2)*(wet ? 1.6 : 1.); g.rainMm=wet ? 1200 : double(home->rainYearMm); g.meanC=T; g.yearDays=w.yearDays; g.leanDays=w.sleep || w.leaves ? 0 : w.days; g.cold=w.why==Lean::cold; g.elsewhereKm=g.cold ? std::max(w.wayKm*.4,500.) : 300;
+            society::Who q; q.kg=M; q.eggKg=egg; q.care=o.care; q.grown=o.grownYears; q.lives=o.spanYears; q.kin=.25+.25*kin; q.eats=body.eats; q.warm=body.warm; q.digs=body.digs; q.wings=body.place==Place::air; q.still=body.still; o.folk=society::best(society::land(g,q),society::body(q)); }
+        o.castes=o.folk.lives && o.folk.way.one && o.folk.way.n>=kHands && !body.still;
         if (o.castes) { const double threat=std::clamp(.35+.5*patchy,0.,1.); const auto best_=[](double b) { return std::pow(b/.75,4.); }; const double queen=std::min(5.,best_(1.02)*1.15), soldier=best_(.75+.22*threat), nurse=best_(.60); o.ranks={{Role::breeder,M*queen,.01},{Role::worker,M,.62},{Role::guard,M*soldier,.07+.10*threat},{Role::nurse,std::max(std::min(kLeast,M),M*nurse),0}}; o.ranks[3].share=1-.01-.62-o.ranks[2].share;
             say("Один дом, и рожает в нём одна",(w.effort>.4 ? "одной паре не собрать запас на "+span(w.days) : dry>.5 ? "еда лежит глубоко в сухой земле, редко и помногу: одна пара не находит её никогда, а сто копателей находят" : "еды мало, и одной паре не прокормить детей")+". Дети остаются дома и растят сестёр"); say("Тело по работе","мать весит "+kilos(o.ranks[0].massKg)+", сторож "+kilos(o.ranks[2].massKg)+", копатель "+kilos(M)+", нянька "+kilos(o.ranks[3].massKg)+": матери вес даёт больше детей, сторожу силу, а няньке хватает узкого хода"); }
         else { const double many=1-o.care, find=std::clamp((body.still ? .75 : 0)+.75*sparse*many+(wet && double(e.light_permille)<350 ? .3 : 0),0.,1.)*(.55+.45*luck), win=std::clamp(patchy*1.25,0.,1.)*(.25+.95*luck)*(1-find)*(1-.35*o.care); const double mother=.75+.30*many, father=.75+.40*win-.40*find; double r=std::pow(father/mother,4.);
