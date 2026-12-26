@@ -4,6 +4,7 @@
 //   Found f; if (f.read(bytes, size) && f.at(year)) f.into(town);        then these stand instead of all that is planned on the plots
 //   f.place={-2.99, 148.40, 27288};        a whole city with a place of its own on the planet: it does not ask where the history of the people has a town
 #include "AbodePlan.h"
+#include <optional>
 #include <functional>
 #include <cstring>
 #include "Lots.h"
