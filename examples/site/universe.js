@@ -332,8 +332,8 @@ function flight(v, t) {
   if (t < C.TREADS + 2.4) { const k = even(D - .3, C.TREADS + 2.2, t); return { body: GLADE.body, ...across(hangs_, low, even(D - .3, D + 4, t)), distance: Math.exp(Math.log(hangs_.distance) * (1 - k) + Math.log(low.distance) * k), tilt: low.tilt * even(D + 3.2, C.TREADS + 2, t), heading: round_(hangs_.heading + hand.turn, low.heading, even(D - .3, C.TREADS + 1, t)) }; }
   const q = mixed(low, herd_, even(C.TREADS + 5.2, C.TROD + 1.6, t)); if (b > .4) { q.distance *= Math.exp(8 * even(.4, 5.4, b)); q.tilt *= 1 - .5 * even(.6, 5, b); } return q;
 }
-/// The dust the blast brings: it closes round the camera as it rises, and thins out over the burning Earth.
-function dusty(v, t) { const w = $('.mist'), o = v && v.goes && !v.late && (v.seen || t > C.EYED - .5) ? even(C.BLAST + .5, C.BLAST + 2.5, t) * (1 - even(C.EYED + .8, C.EYED + 3.4, t)) : 0, was = +w.style.opacity || 0; if (o > 0 && !w.classList.contains('dust')) w.classList.add('dust'); if (was !== o) w.style.opacity = o; }
+/// The dust the blast brings: it runs down past the camera, closes round the camera as it rises, and thins out over the burning Earth.
+function dusty(v, t) { const w = $('.mist'), o = v && v.goes && !v.late && (v.seen || t > C.EYED - .5) ? even(C.BLAST + .5, C.BLAST + 2.5, t) * (1 - even(C.EYED + .8, C.EYED + 3.4, t)) : 0, was = +w.style.opacity || 0; if (o > 0 && !w.classList.contains('dust')) w.classList.add('dust'); if (was !== o) w.style.opacity = o; if (o > 0) { const run = t - C.BLAST, place = (n, high) => Array(n).fill(`0 ${(run * high * el.clientHeight).toFixed(0)}px`).join(','); w.style.backgroundPosition = [place(9, .9), place(9, .55), place(8, 1.5)].join(','); } }
 /// The stone: a minute and a half of its way go by in the first nine.
 function omen(t) {
   const T = -145 + (145 - 43) * t / FLARE, q = C.sighted(Math.min(T, -1)); return view.omen({ body: 'earth', toward: q.toward, ago: t - FLARE, azimuth: q.azimuth, high: q.high, wide: T < -38 ? 1.5 + 1.2 * clamp(t / FLARE, 0, 1) : 0, clock: t });
@@ -376,7 +376,7 @@ function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !
 /// Before that the flight slows down (eased): NEARS seconds before a place that is not ready it begins to, so it gets some fifteen seconds more and nobody sees it stand.
 const PATIENCE = () => view.lean ? 8 : 30, STAYS = () => [[C.DIVE, C.LONG], [C.EYES, C.CATCHES], ...Object.values(C.GIANTS).map(g => [g.at, g.long]), ...Object.values(TOURS).map(q => [q.at, q.long]), ...Object.values(C.TODAY)];
 let speed = 1; const NEARS = 9; function eased(dt) {
-  const v = visit, off = !calm && !(v && (v.ready || v.goes || v.never || v.late)) ? STAYS().reduce((d, [a]) => a > s && a - s < d ? a - s : d, NEARS) : NEARS; speed += (clamp(off / NEARS, .2, 1) - speed) * Math.min(1, dt * 2.5); return speed;
+  const v = visit, off = !calm && !(v && (v.ready || v.goes || v.never || v.late) && !(v.kind === 'near' && v.goes && !v.seen && v.at && v.rest[v.at] && v.rest[v.at].length)) ? STAYS().reduce((d, [a]) => a > s && a - s < d ? a - s : d, NEARS) : NEARS; speed += (clamp(off / NEARS, .2, 1) - speed) * Math.min(1, dt * 2.5); return speed;
 }
 function holds(now, dt) {
   const due = playing && !calm && STAYS().some(([a, long]) => s >= a - .05 - dt && s < a + long - 3), v = visit, wait_ = due && v && !v.goes && !v.ready && !v.never && !v.late, w = $('.wait');
@@ -451,7 +451,7 @@ function tour(k) {
 const NIGH = 30, NEAR = {
   mars: { R: 3389.5, sun: [8, -98], way: [[0, 8, -58, null, 0, 0], [5.5, 25, -62, 2600, 20, -30], [11.5, 22, -66, 900, 55, -60], [17.5, -8, -70, 1100, 62, -78], [22.5, -11, -76, 620, 70, -76], [27, 12, -124, 1700, 48, -70], [30.5, 18.6, -133.8, 1250, 55, -62], [34.5, 8, -122, null, 0, 0]] },
   mercury: { R: 2439.7, sun: [0, -70], way: [[0, 10, -28, null, 0, 0], [7, 30, -8, 2900, 35, 10], [14, 56, -2, 1500, 50, 10], [19, 64, 2, 1350, 52, 6], [24.5, 80, 6, 1700, 45, 0], [29.5, 30, -28, null, 0, 0]] },
-  venus: { R: 6051.8, sun: [20, 270], way: [[0, 5, 312, null, 0, 0], [6, -4, 306, 5000, 30, 20], [11, -7.5, 303, 300, 68, 60], [15, -7.5, 303, 25, 76, 110], [18.5, -7.5, 303, .4, 78, 150], [22.5, -7.5, 303, .013, 74, 185], [28.5, -7.5, 303, .011, 74, 212], [34.5, -7.5, 303, null, 0, 360]] } };
+  venus: { R: 6051.8, sun: [20, 270], way: [[0, 5, 312, null, 0, 0], [6, -4, 306, 5000, 30, 20], [10, -7.5, 303, 220, 66, 60], [13.2, -7.5, 303, 9, 66, 105], [16.8, -7.5, 303, .35, 74, 145], [21, -7.5, 303, .013, 74, 182], [28.5, -7.5, 303, .011, 74, 212], [34.5, -7.5, 303, null, 0, 360]] } };
 /// The way between the rows: even, never past a row, logarithms for the distance.
 function flown(id, t) {
   const { R, way } = NEAR[id], [at, long] = C.TODAY[id], far = k => level(R * 1e3, C.seems(id, k ? at + long : at, tall())) / 1e3, v = n => i => n === 3 ? Math.log(way[i][3] ?? far(i)) : way[i][n]; t = clamp(t, 0, long);      // the lenses of the film and of the scene differ
@@ -481,9 +481,9 @@ function neighbours() {
   if (v && v.ready && (t < .1 || !playing)) v.goes = true;
   if (t > 0 && playing && lost(v)) { leap(at + long); return false; }
   const wants = !!v && !!v.goes && t >= .15 && t < long - .75; if (!v) return false;
-  const rest = !v.seen && !v.melts && t < -1.2 && v.rest[id] || []; if (rest.length && v.at === id && (there() && now_() - v.since > 250 || now_() - v.since > 1200)) { rest.shift(); v.since = now_(); }
-  if (v.goes && !v.melts && (v.seen ? t >= 0 : t > -5)) { if (v.at !== id) v.since = now_(); over(id, rest.length ? rest[0] : t); } else if (v.seen && t < 0) { v.seen = false; view.aside(1); el.classList.remove('ground'); }      // the next one waits at its first place behind the film
-  if (v.goes && !v.seen && !v.melts) { const k = t > -5 ? 1 : 0; if (v.wakes !== k) { v.wakes = k; view.aside(k); } }
+  const rest = !v.seen && !v.melts && t < -.6 && v.rest[id] || []; if (rest.length && v.at === id && (there() && now_() - v.since > 250 || now_() - v.since > (view.lean ? 4000 : 1200))) { rest.shift(); v.since = now_(); }
+  if (v.goes && !v.melts && (v.seen ? t >= 0 : t > -7)) { if (v.at !== id) v.since = now_(); over(id, rest.length ? rest[0] : t); } else if (v.seen && t < 0) { v.seen = false; view.aside(1); el.classList.remove('ground'); }      // the next one waits at its first place behind the film
+  if (v.goes && !v.seen && !v.melts) { const k = t > -7 ? 1 : 0; if (v.wakes !== k) { v.wakes = k; view.aside(k); } }
   if (!!v.seen !== wants) melt(v, () => { v.seen = wants; v.wakes = null; if (wants) over(id, s - at); view.aside(wants ? 2 : 0); el.classList.toggle('ground', wants); });
   return !!v.seen;
 }
