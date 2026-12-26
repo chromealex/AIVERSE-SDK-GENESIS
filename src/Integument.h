@@ -97,7 +97,11 @@ public:
     static constexpr int kChains=256;
     static double blend(double a, double b, double k) { const double h=std::max(k-std::fabs(a-b),0.)/k; return h*h*k*.25; }
     /// of: numbers of the pieces that may matter there, in the order of the list. Below 0 inside.
-    double at(V p, const std::vector<int>& of) const {
+    double at(V p, const std::vector<int>& of) const { const double f=body(p,of); return ring.wide>0 ? f-lips(p) : f; }
+    /// A round mouth in the skin: the ring of muscle stands up around it as lips, and the middle goes in. How much the skin rises there, metres.
+    struct Ring { V at, out; double wide=0; } ring;
+    double lips(V p) const { const V d=p-ring.at; const double up=dot(d,ring.out)/ring.wide; if (std::fabs(up)>1) return 0; const double r=len(d-ring.out*dot(d,ring.out))/ring.wide; if (r>.9) return 0; return ring.wide*(.13*std::exp(-std::pow((r-.36)/.14,2.))-.36*smooth(.24,.03,r))*smooth(1.,.6,std::fabs(up)); }
+    double body(V p, const std::vector<int>& of) const {
         double own[kChains], sum[kChains]; int here[kChains], n=0;      // here: the chains that have a piece in the list
         const auto known=[&](int c) { for (int i=0;i<n;++i) if (here[i]==c) return true; return false; };
         for (int i:of) { const Piece& q=pieces[std::size_t(i)]; const int c=q.chain; if (!n || here[n-1]!=c) { here[n++]=c; own[c]=1e9; sum[c]=0; } double& o=own[c]; const V m=p-q.mid; const double far=o+q.reach+q.melt; if (o<1e8 && far>0 && dot(m,m)>=far*far) continue; const double d=toCone(q.cone,p); o=o>1e8 ? d : std::min(o,d)-blend(o,d,q.melt); }      // the pieces of a chain lie side by side in the list
@@ -346,7 +350,7 @@ struct Maker {
     const Form& f; Flesh flesh; Made made; Body& body; creature::Genome g; creature::detail::Maker tools; std::vector<int> limbOf, legs; std::vector<char> trunk; std::vector<creature::detail::Maker::Ball> eyes; double S=1; int head=-1; Mouth mouth;      // limbOf: of a chain, 1 if it is a limb
     explicit Maker(const Form& form) : f(form), flesh(form), body(made.body), g(measured(form,flesh)), tools(g) { S=std::cbrt(g.trunk*g.wide*g.deep); if (!f.mouth.ring && f.mouth.bone>=0) head=f.mouth.bone;
         // A mouth all round opens where the skin is, not where the bone ends: a rod is round at its end, and muscles lie over it.
-        mouth=f.mouth; if (mouth.ring && mouth.bone>=0) { const V d=unit(mouth.look); const double far=3*std::max(f.bones[std::size_t(mouth.bone)].ra,f.bones[std::size_t(mouth.bone)].rb); double in=0, out=0; while (out<far && flesh.at(mouth.at+d*out)<0) { in=out; out+=far*.05; } if (out<far) { for (int i=0;i<20;++i) { const double m=.5*(in+out); (flesh.at(mouth.at+d*m)<0 ? in : out)=m; } mouth.at=mouth.at+d*in; } } }
+        mouth=f.mouth; if (mouth.ring && mouth.bone>=0) { const V d=unit(mouth.look); const double far=3*std::max(f.bones[std::size_t(mouth.bone)].ra,f.bones[std::size_t(mouth.bone)].rb); double in=0, out=0; while (out<far && flesh.at(mouth.at+d*out)<0) { in=out; out+=far*.05; } if (out<far) { for (int i=0;i<20;++i) { const double m=.5*(in+out); (flesh.at(mouth.at+d*m)<0 ? in : out)=m; } mouth.at=mouth.at+d*in; mouth.look=flesh.slope(mouth.at,mouth.wide*.5); flesh.ring={mouth.at,mouth.look,mouth.wide}; } } }
 
     static creature::Genome measured(const Form& f, const Flesh& flesh) {
         creature::Genome g=f.look; double bulk=0, wide=0, hip=0, thick=0; int n=0; for (const auto& p:flesh.pieces) if (!p.chain) wide=std::max(wide,2*std::max(p.cone.ra,p.cone.rb)); for (const auto& b:f.bones) { bulk+=kPi*len(b.b-b.a)*b.flat*(b.ra*b.ra+b.ra*b.rb+b.rb*b.rb)/3; if (!b.stands) continue; const int c=flesh.chainOf[std::size_t(&b-f.bones.data())]; const Bone& top=f.bones[std::size_t(flesh.chain[std::size_t(c)].bones[0])]; hip+=top.a.y; thick+=.5*(top.ra+top.rb); ++n; }
@@ -530,7 +534,7 @@ struct Maker {
     // ---- all together
     static constexpr int kNear=21000, kAll=29500;      // faces close by: of the skin, and of it with sheets, claws, eyes and lids
     Made make(double detail_) {
-        joints(); gaze(); std::vector<Focus> focus; for (const auto& e:eyes) focus.push_back({e.at,e.r*2.2,e.r*.42}); if (f.mouth.ring) focus.push_back({mouth.at,f.mouth.wide*1.2,f.mouth.wide*.16});
+        joints(); gaze(); std::vector<Focus> focus; for (const auto& e:eyes) focus.push_back({e.at,e.r*2.2,e.r*.42}); if (f.mouth.ring) focus.push_back({mouth.at,f.mouth.wide*.75,f.mouth.wide*.085});
         // What does not belong to the skin comes to it, and all of it together stays within what the scene draws of an animal.
         double more=0; for (const auto& w:f.sails) more+=48*std::clamp(4.*double(w.edge.size()),12.,28.)*std::min(1.,6./double(f.sails.size())); more+=1100.*double(eyes.size())+120.*double(f.horns.size()); const int most=int(std::clamp(kAll-more,.5*kNear,double(kNear))*std::min(1.,detail_/1.5)); const auto lone=alone(most); Mesh sleeves; double guess=0; std::vector<int> cubes; std::size_t limbs=0; for (std::size_t c=0;c<lone.size();++c) if (lone[c]) sleeve(c,sleeves); else { guess+=asks(c); ++limbs; } for (int i:flesh.all) if (!lone[std::size_t(flesh.pieces[std::size_t(i)].chain)]) cubes.push_back(i);
         const int left=std::max(most/3,most-int(sleeves.faces.size())); const double much=std::max(smooth(8.,20.,double(limbs)),smooth(1.,4.,guess/(left*3.2))), cell=.44*std::max(1.,std::sqrt(guess/(left*mix(3.2,.8,much))));

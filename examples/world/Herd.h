@@ -60,6 +60,8 @@ public:
     /// Stones and trunks round a place, metres from the middle of the body: Layer::stands. Feet come down on the small ones.
     std::function<void(int, Vec, double, double, std::vector<Boulder>&)> stones;
     float3 bounce{.30f,.24f,.15f};                               // the light of the ground on bellies and legs: grass and dry earth; snow is white (World.cpp)
+    /// Locks of fur on bodies of no plan (src/Integument.h); those of beasts that have a name always grow. Off until a real card has said what they cost: close by they cost much more than the skin. Once asked for they grow on what is loaded after that.
+    void shag(bool on) { shaggy_=on; if (on) shags_=true; }
     double breeze=1;                                            // how much the wind takes hair along against that of a usual day, as in Grass.h
     float4 life{};                                              // the light living things of this body give at night, as in the air's block (Layer.h aLife)
 
@@ -87,7 +89,7 @@ public:
         if (!alive(kind)) return false; Kind& k=*kinds_[std::size_t(kind)]; if (k.vb.valid()) return true;
         try {
             std::vector<std::string> warnings; auto m=aiverse::render::loadGltf("again.glb",glb,[](const std::string&, std::string&) { return false; },&warnings);
-            join(*m); Jaw::make(*m,k.name); comb(*m,k); lie(*m,k); blades(*m); return cut(dev,*m,0,kFine,k,k.vb,k.ib) && pictures(dev,*m,k,kind);
+            join(*m); Jaw::make(*m,k.name); comb(*m,k,shags_); lie(*m,k); blades(*m); return cut(dev,*m,0,kFine,k,k.vb,k.ib) && pictures(dev,*m,k,kind);
         } catch (const std::exception& e) { error_=e.what(); return false; }
     }
     /// Kinds that are in the picture at a size where the light form no longer does: the page brings the fine part again.
@@ -218,6 +220,8 @@ public:
         // Too many for the texture, or for a phone: the smallest fade, a little sooner every frame.
         const std::size_t most=std::size_t(air_.phone ? kMost/2 : kMost);
         least_=std::clamp(least_*(seen.size()>most*9/10 ? 1.03f : seen.size()<most*7/10 ? .99f : 1.f),kFaint,12.f);
+        // Locks close by cost by what they cover: where a picture takes too long there are fewer, and they come back when it has time again.
+        if (shaggy_ && f.dt>0) thrift_=std::clamp(thrift_*(f.dt>.036 ? .98f : f.dt<.022 ? 1.01f : 1.f),.25f,1.f);
         std::sort(seen.begin(),seen.end(),[](const Seen& a, const Seen& b) { return a.far<b.far; });
         if (seen.size()>most) seen.resize(most);
         // One draw takes neighbouring rows: sorted by kind and copy.
@@ -409,8 +413,8 @@ private:
         return bones;
     }
     /// The skin and the bones a coat grows on. After join() and before the model is given back.
-    static void comb(const aiverse::render::Model& m, Kind& k) {
-        if (k.style.locks<=0 || m.meshes.empty() || (k.head<0 && !k.grown)) return;
+    static void comb(const aiverse::render::Model& m, Kind& k, bool shags) {
+        if (k.style.locks<=0 || m.meshes.empty() || (k.head<0 && !k.grown)) return; if (k.grown && !shags) { k.style.locks=0; return; }
         std::vector<Pelt::Vertex> skin; std::vector<std::uint32_t> faces; struct Box { float3 lo, hi; }; std::vector<Box> eyes;
         for (const auto& p:m.meshes[0].primitives) { const auto& what=m.materials[std::size_t(p.material)].name;
             if (what=="eye") {      // every eye by itself, there may be a row of small ones down the flank: what hangs together by its faces, then what lies in one place
@@ -493,7 +497,7 @@ private:
         }
         measure(k);
         // A model without far copies of its own stays whole.
-        comb(m,k); lie(m,k); blades(m); k.light=m.meshes.size()>std::size_t(kFine); if (!cut(dev,m,0,kFine,k,k.vb,k.ib) || (k.light && !cut(dev,m,kFine,kCopies,k,k.farVb,k.farIb)) || !k.vb.valid()) return false;
+        comb(m,k,shags_); lie(m,k); blades(m); k.light=m.meshes.size()>std::size_t(kFine); if (!cut(dev,m,0,kFine,k,k.vb,k.ib) || (k.light && !cut(dev,m,kFine,kCopies,k,k.farVb,k.farIb)) || !k.vb.valid()) return false;
         for (int l=1;l<kCopies;++l) if (k.levels[l].parts.empty()) k.levels[l]=k.levels[l-1];
         if (!pictures(dev,m,k,int(kinds_.size()))) return false;      // the number this model is about to get
         drain(m.images); drain(m.vertices); drain(m.indices);      // ={} would keep the room they took
@@ -702,8 +706,8 @@ private:
     }
     /// Locks every animal of this copy wears: beside the eye the whole coat, a herd shares what one coat costs.
     int worn(const Kind& k, int level) const {
-        const int n=k.levels[level].count; if (level>=kFine || !n || k.fur.empty()) return 0; const bool hangs=k.style.hang>kShaggy;      // a coat this long hides broad locks that have to be made up for: a herd keeps more of it
-        const int whole=k.grown && !hangs ? std::min(k.furred,int(k.levels[level].large*(air_.phone ? 4 : 8))) : k.furred;      // the coat of a grown body is even all over, and locks finer than the picture can tell are not worth drawing
+        const int n=k.levels[level].count; if (level>=kFine || !n || k.fur.empty() || (k.grown && !shaggy_)) return 0; const bool hangs=k.style.hang>kShaggy;      // a coat this long hides broad locks that have to be made up for: a herd keeps more of it
+        const int whole=k.grown && !hangs ? std::min(k.furred,int(k.levels[level].large*(air_.phone ? 4 : 8)*thrift_)) : k.furred;      // the coat of a grown body is even all over, and locks finer than the picture can tell are not worth drawing
         return level ? air_.phone ? hangs ? std::min(k.furred/2,kHerdLocks/5/n) : 0 : std::min(k.furred/(hangs ? 4 : 6),kHerdLocks/n) : std::min(whole,(air_.phone ? kNearLocks/4 : kNearLocks)/n);
     }
     bool dressedInFur(const Kind& k, int level) const { return k.style.hang>0 && !k.pelt && k.furred>=k.locks() && worn(k,level)>0; }
@@ -834,6 +838,7 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y
     else { vec3 s=airSky(mu); float shut=max(1.0-open.x,0.6*(1.0-smoothstep(0.05,0.35,mu))); o=vec4((mix(s,vec3(dot(s,vec3(0.2126,0.7152,0.0722))),0.35+0.4*clamp(shut,0.0,1.0))+sun*open.y*0.5*max(mu,0.0))*0.31830989,clamp(max(aFall.z,aSeason.x*0.45),0.0,1.0)); } } }
 )";
     Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_, error_; std::function<bool(int,Vec,double&)> height_; std::function<bool(Vec,double&,Vec*)> drawn_;
+    bool shaggy_=false, shags_=false; float thrift_=1;      // shag(); what part of the locks is drawn
     std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; double radius_=1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;
     std::unordered_map<std::uint32_t,Place> places_; Pose now_, then_; std::vector<mat4> world_; std::vector<float> rowsData_;
     std::deque<Job> jobs_; std::vector<std::uint8_t> square_;
