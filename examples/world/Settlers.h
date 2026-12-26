@@ -40,6 +40,14 @@ public:
     bool dug(Vec d) const {
         if (planet::dot(d,up_)<.5) return false; for (const auto& q:town_.digs) for (const int i:{q.pit,q.heap}) if (i>=0 && std::size_t(i)<town_.works.size()) { const auto& w=town_.works[std::size_t(i)]; if (w.old>=.5) continue; const auto p=place(d); const double x=p.x-(i==q.pit ? q.x : q.heapX), z=p.z-(i==q.pit ? q.z : q.heapZ), far=std::max(w.along,w.across)*1.4+4; if (std::fabs(x)>far || std::fabs(z)>far) continue; const double s=std::sin(w.heading), c=std::cos(w.heading), u=s*x+c*z, v=s*z-c*x; if (planet::Delve::inside(w,u,v)>-1.5 || std::fabs(planet::Delve::shape(w,u,v,0))>.15) return true; } return false;
     }
+    /// Its houses are trees, or hang in them: they are seen from farther off, and from the side.
+    bool tall() const { const auto m=abode::manner(town_.land,town_.build); return m==abode::Manner::Canopy || m==abode::Manner::Grown; }
+    /// Degrees from the north: the way to look at its middle from `back` metres off so that nothing big stands close before the eye. The usual one where all are as good.
+    double outlook(double back=66) const {
+        const auto& t=town_.homes; double best=-1e9, at=335; for (int k=0;k<24;++k) { const double way=335+15*k, a=way*planet::kPi/180; double clear=30; for (double u:{1.,.85,.7,.55}) { const double x=-std::sin(a)*back*u, y=-std::cos(a)*back*u; const auto by=[&](double px, double py, double wide, double from, double to) { if (town_.year>=from && town_.year<to) clear=std::min(clear,(std::hypot(px-x,py-y)-wide/2)/u); }; for (const auto& p:t.plots) if (p.kind!=abode::Kind::Field && p.kind!=abode::Kind::Yard) by(p.x,p.y,std::max(p.width,p.depth),p.built,p.gone); for (const auto& w:t.works) by(w.x,w.y,8,w.from,w.to); }
+            if (clear>best+.5) { best=clear; at=way; } }
+        return std::fmod(at,360);
+    }
     Vec over(double x, double z) const { return planet::normalize(up_*radius_+x_*x+y_*z); }
 
     /// One frame. look: the bodies as the herd knows them, -1 while they are not here; stride(kind): metres of one cycle of its walk. The list holds until the next call.
