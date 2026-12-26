@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,7 @@ struct Shape {
     int ear=0; double ears=0, point=.6;                                                                                                         // 1 a leaf, 2 round, 3 a fin
     double mane=0, horns=0, curl=0, gills=0, hood=0, knobs=0;
     double spots=0, spot=.02, core=0, bands=0, coat=0, veins=0, plates=0, gloss=0, saddle=0, strokes=0, stripe=0, eyeband=0, bib=0, pale=.5, dark=.5; bool blueBlood=false;      // the skin
+    double sip=0, gape=0, sneer=0, tusk=0, tuskUp=1, jowl=0, bristle=0, bend=0, flare=0, hoops=14, span=0, vane=1, ribs=9; int tusks=0;      // who sips on the wing: as in Stand (Creature.h); span: the length of a wing in heights of the body
     // the finish of the head (Tresses.h): tresses of flesh, a great bare skull, pleats of loose skin, the marks of a face
     int locks=0, ringKind=0, pleats=0; bool nape=false, lockAhead=true; double lock=0, lockFat=.1, rise=0, lockCurl=0, rings=4, ringDark=1, bulb=0, bulbs[4]{1,1,1,1}, veil=0, veils[6]{};
     std::vector<Reason> why;
@@ -42,6 +44,21 @@ struct Shape {
 inline Hover hover(double gravityG, double airKg, double massKg=12) { const double g=gravityG*9.80665, area=2*std::pow(massKg/12,2./3), v=std::sqrt(massKg*g/(2*std::max(airKg,.01)*area)); Hover o; o.downMps=v; o.wattKg=g*v/.55; o.pays=v<2.75 && o.wattKg<32 && airKg>1.6; return o; }
 
 /// other: they live by something else than oxygen, and whether that is enough is reckoned elsewhere (Adrift.h).
+/// Who drinks from flowers on the wing need not be slight: what holds a body up is the air thrown down, and the thicker the air, the shorter the wing that throws enough of it.
+/// So the weight is what the planet lets hang in the air (Hover), and the wings are as long as that weight asks for. All its throws come from a stream of its own.
+inline void burly(Shape& o, double G, double airKg) {
+    std::uint64_t y=o.seed^0xb0121ull; const auto own=[&](double a, double b) { y+=0x9e3779b97f4a7c15ull; std::uint64_t z=y; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; };
+    const auto drop=[&](std::initializer_list<const char*> all) { std::erase_if(o.why,[&](const Reason& k) { for (const char* a:all) if (k.trait==a) return true; return false; }); }; const auto say=[&](std::string a, std::string b) { o.why.push_back({std::move(a),std::move(b)}); };
+    const double g=G*9.80665, down=std::min(2.75,17.6/g), area=o.massKg*g/(2*airKg*down*down);      // m2 of air to be thrown down at the speed the muscles can keep up
+    o.sip=1; o.girth=own(1.20,1.50); o.heightM=1.72*std::cbrt(o.massKg/(66*o.girth*o.girth)); const double thick=std::clamp((airKg/1.2-2)/14,0.,1.); o.wings=own(0,1)<.15+.55*thick ? 1 : 2; o.span=std::clamp(std::sqrt(area/(3.14159265*o.wings))/o.heightM,.24,1.05); o.vane=own(.80,1.35); o.ribs=std::floor(own(6,13));
+    o.hip=own(.345,.410); o.head=own(.222,.262); o.throat=own(1.45,1.95); o.belly=own(1.15,1.75); o.shoulder=own(.92,1.10); o.pelvis=own(.90,1.05); o.arm=own(.420,.475); o.thick=own(.046,.056); o.foot=own(1.45,1.85); o.toe=own(1.70,2.15); o.hand=own(1.25,1.50); o.stoop=own(.10,.55); o.neck=0;
+    o.face=own(.94,1.12); o.jaw=own(.85,1.20); o.chin=own(.2,1.); o.dome=own(0,.65); o.back=own(0,.45); o.brow=own(.25,1.); o.eye=own(.062,.084); o.eyeX=own(.186,.212); o.eyeY=own(.095,.150); o.aside=own(.18,.36); o.lid=own(.29,.46); o.stern=own(-.25,.62); o.folds=own(.55,1.); o.muzzle=0; o.nose=0;
+    o.trunk=own(.45,1.05); o.broad=own(.84,1.16); o.bend=own(-.75,.85); o.flare=own(-.25,1.); o.hoops=std::floor(own(9,19)); o.mouth=own(.158,.215); o.low=own(-.245,-.205); o.smile=own(-1.9,.7); o.gape=own(.030,.074); o.sneer=own(-1,1); o.lips=own(.75,1.20); o.jowl=own(.15,1.);
+    o.tusks=own(0,1)<.38 ? 2 : 1; o.tusk=own(.115,.245); o.tuskUp=own(0,1)<.62 ? 1 : -1; o.bristle=own(0,1)<.68 ? own(.45,1.15) : 0; o.ears*=own(0,1)<.5 ? 0 : .7; if (o.ears<.14) o.ears=o.ear=0; o.coat=0; if (o.pupil!=2 && o.pupil!=3) o.pupil=0; o.pale=own(.35,.85); if (!o.spots) o.spots=own(.2,.5);
+    char wing[16]; std::snprintf(wing,sizeof wing,"%d",int(std::lround(o.span*o.heightM*100))); char held[16]; std::snprintf(held,sizeof held,"%d",int(std::lround(o.massKg)));
+    drop({"Короткая шерсть","Короткие рога","Крупный нос"}); o.horns=0; say(o.span<.6 ? "Крылья короче роста" : "Широкие крылья",std::string("воздух плотный: чтобы держать ")+held+" кг, хватает крыла в "+wing+" см"); say("Коренастое тело","вес держит воздух, а не ноги, и тонким быть незачем"); say("Бивни","нектар прячется в твёрдых чашках, ими вскрывают стенку"); say("Перепончатые ступни","хвоста нет, и в полёте правят ступнями"); if (o.bristle>0) say("Щетина на подбородке","ею чуют цветок, когда хобот уже внутри");
+}
+
 /// kin: how the forebears lived, where the tree of life says it (Thought.h); reckoned from the planet else.
 inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK, double ageGyr, double airKg, const Life* kin=nullptr, bool other=false) {
     Shape o; o.seed=seed^0x8c77f54504d60ff4ull; const auto& e=planet.env; const double G=std::max(.05,double(e.gravity_mg)/1000), T=double(e.temperature_C), rain=double(e.rain_mm), o2=double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000, sea=double(e.ocean_permille)/1000;
@@ -134,7 +151,8 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     o.dark=unit(.12+.80*uv+.10*wet-.25*dim); o.gloss=swim>.5 ? 1 : 0; o.plates=unit(std::max(dry,heavy)*(1-swim)+(cold>.5 ? .2 : 0)); if (o.black>.3) { o.gloss=std::max(o.gloss,1.1*o.black); o.plates*=1-.85*o.black; say("Блестящий гладкий покров",dense>.4 ? "в плотном воздухе шорох слышно далеко, а гладкая твёрдая кожа не шуршит" : "ни шерсти, ни складок: ничто не шуршит и не цепляется"); } o.veins=(dim>.5 || o.ridge>0 ? 1 : 0)*(1-.6*o.black); o.saddle=unit(.85*dry*uv+.25*uv*(1-wet)); o.pale=std::clamp(.28+.35*climb+.45*swim+.45*dry+.45*heavy+.45*fly-.05*browse,.2,.85);
     const double cover=std::max({climb,swim,fly,.8*heavy}); { const double k=roll(0,1); if (k<.35+.45*cover) { o.spots=roll(.55,.85); o.spot=roll(.016,.022)+.012*std::max(heavy,fly)+.008*swim; o.core=fly || heavy>.5 || roll(0,1)<.25 ? roll(.35,.55) : 0; } else if (k<.62+.3*browse) { o.bands=roll(.6,.85); say("Полосы на коже",browse>.5 ? "в роще высоких стволов они прячут силуэт" : "издали по ним узнают своих"); } if (browse>.7 && !o.bands) { o.bands=roll(.6,.8); o.spots=0; say("Полосы на коже","в роще высоких стволов они прячут силуэт"); } }
     if (run>.5 && !o.plates) o.strokes=roll(.6,1); if (o.bands && roll(0,1)<.7) o.stripe=1; if (dry>.5 || roll(0,1)<.12) o.eyeband=roll(.7,1); if (swim>.5 || roll(0,1)<.2) o.bib=roll(.6,1); if (o.veil>0) o.strokes=o.stripe=o.eyeband=o.bib=0; if (o.bulb>0) { o.strokes=o.stripe=o.bands=0; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Полосы на коже"; }); } if (o.saddle>.4) say("Тёмная спина и светлый живот","солнце бьёт сверху"); if (o.black>.3) {} else if (dim>.5) say("Светлая кожа","ультрафиолета почти нет, прятаться от него незачем"); else if (o.gloss) say("Влажная гладкая кожа","дождя выпадает "+num(rain,0)+" мм в год");
-    o.blueBlood=(cold>.5 || (o2<.13 && !other)) && roll(0,1)<.7; if (o.blueBlood) say("Голубая кровь",cold>.5 ? "медь носит кислород на холоде лучше железа" : "медь удерживает кислород там, где его мало"); return o;
+    o.blueBlood=(cold>.5 || (o2<.13 && !other)) && roll(0,1)<.7; if (o.blueBlood) say("Голубая кровь",cold>.5 ? "медь носит кислород на холоде лучше железа" : "медь удерживает кислород там, где его мало");
+    if (fly && o.trunk>0) burly(o,G,airKg); return o;
 }
 
 } // namespace aiverse::genesis::upright
