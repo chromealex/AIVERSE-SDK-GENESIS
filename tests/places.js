@@ -8,7 +8,7 @@ const tick=()=>new Promise(ok=>setTimeout(ok));
 function page(){
   const st={soil:'a',asked:0,pins:[],hold:null,fire:true};
   const wonders=new Function('st','w',`const VISTAS={cone:['cone','']},volcano=v=>[v.fire?'Действующий вулкан':'Потухший вулкан',''],ground=x=>x,now=w,landed=w,$=()=>null,places=()=>{},say=()=>{},
-    pins=w=>st.pins.push((w.highlights||[]).map(h=>h.title+' '+h.lat).join()),scene={view:{soil:()=>st.soil,vistas:async()=>{st.asked++;const s=st.soil,fire=st.fire;if(st.hold)await st.hold;return s==='none'?[]:[{kind:'cone',fire:+fire,heat:fire?96:9,lat:s==='a'?1:2,lon:0,...(fire?{lake:[s==='a'?1:2,0,90]}:{})}];}}};
+    pins=w=>st.pins.push((w.highlights||[]).map(h=>h.title+' '+h.lat).join()),addEventListener=()=>{},scene={view:{soil:()=>st.soil,vistas:async()=>{st.asked++;const s=st.soil,fire=st.fire;if(st.hold)await st.hold;return s==='none'?[]:[{kind:'cone',fire:+fire,heat:fire?96:9,lat:s==='a'?1:2,lon:0,...(fire?{lake:[s==='a'?1:2,0,90]}:{})}];}}};
     ${src.slice(from,to)}
     return wonders;`);
   return st.make=w=>wonders(st,w),st;
