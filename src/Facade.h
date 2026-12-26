@@ -19,6 +19,8 @@
 #include <vector>
 
 namespace aiverse::genesis::facade {
+/// How far water is carried on in one set of pipes, m of height: above that a storey of tanks and pumps starts anew, and the lifts and the air with it.
+inline double tier(double gravity) { return 6e5/(1000*std::max(gravity,.5)); }      // GIVEN(facade-taps): taps and joints that hands can open bear six bar
 using Rgb=std::array<double,3>;
 inline constexpr double kPi=3.14159265358979323846;
 
