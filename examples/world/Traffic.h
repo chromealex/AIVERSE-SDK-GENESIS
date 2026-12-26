@@ -164,9 +164,10 @@ public:
         if (f.body!=body_ || !count_.models || !f.column.moves()) return;
         Block u=block_; std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); dev.setPipeline(castPipe_); draw(dev,u,true);
     }
-    void casts(const Frame& f, Casts& out) override {
+    void casts(const Frame& f, Casts& out) override { movers(f,out.moving); }
+    void movers(const Frame& f, std::vector<Casts::Ball>& out) const override {
         if (f.body==body_ && count_.models) for (std::size_t i=0;i<lists_.size();++i) for (const auto& q:lists_[i]) {
-            const float3 at{q.at[0],q.at[1],q.at[2]}; const double r=models_[i/kLevels].length*.75; if (length(at)*f.unit<SunShade::kReach) out.moving.push_back({f.eye+f.toBodyAxis(at)*f.unit,r});
+            const float3 at{q.at[0],q.at[1],q.at[2]}; const double r=models_[i/kLevels].length*.75; if (length(at)*f.unit<SunShade::kReach) out.push_back({f.eye+f.toBodyAxis(at)*f.unit,r});
         }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
