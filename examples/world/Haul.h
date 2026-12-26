@@ -97,12 +97,12 @@ private:
     void common(Wain& w) const { w.size=body_*(.92+.2*dice(w.id,1)); w.hue=int(dice(w.id,4)*4); w.load=dice(w.id,6)<.8 ? .5+.5*dice(w.id,7) : 0; w.walked=20*dice(w.id,8); }
     double high(double x, double z) const { return ground_.height ? ground_.height(x,z) : 0; }
     double n_() const { return double(std::max<std::ptrdiff_t>(1,std::count_if(all_.begin(),all_.end(),[](const Wain& w) { return w.kind!=Carry::Floats; }))); }
-    /// Times the form of WainForm.h, by what it holds as it was made: a beast bears its baskets, a sled a metre wide, a pod 900 kg, the drop under a wing 260, a capsule 1000. A bed on wheels is made in its own size.
-    double sized() const { switch (cart_.carry) { case Carry::Skids: return cart_.wideM; case Carry::Threadway: return std::cbrt(cart_.loadKg/900); case Carry::Gliders: return std::cbrt(cart_.loadKg/260); case Carry::Burrows: return std::cbrt(cart_.loadKg/1000); case Carry::Wheels: return 1; default: return body_; } }
+    /// Times the form of WainForm.h, by what it holds as it was made: a beast bears its baskets, a sled a metre wide, the drop under a wing 260, a capsule 1000. A bed on wheels and a cabin on a thread are made in their own size.
+    double sized() const { switch (cart_.carry) { case Carry::Skids: return cart_.wideM; case Carry::Gliders: return std::cbrt(cart_.loadKg/260); case Carry::Burrows: return std::cbrt(cart_.loadKg/1000); case Carry::Threadway: case Carry::Wheels: return 1; default: return body_; } }
     /// Metres it takes of the road ahead of its middle, and half of its width.
     double nose(const Wain& w) const { return cart_.known && w.kind!=Carry::Floats ? cart_.longM/2+(w.led && w.kind!=Carry::Striders ? 2.2*body_ : .4) : 1.6*w.size; }
     double half(const Wain& w) const { return cart_.known && w.kind!=Carry::Floats ? cart_.wideM/2+.1 : .6*w.size; }
-    double hang() const { return std::max((strong() ? 6.4 : 5.2)*body_,cart_.known ? 2.7*sized()+2.2*body_ : 0.); }        // of the thread over the road
+    double hang() const { return std::max((strong() ? 6.4 : 5.2)*body_,cart_.known ? .8+cart_.highM+2.2*body_ : 0.); }        // of the thread over the road
 
     static void measure(std::vector<Knot>& w) { double s=0; for (std::size_t i=0;i<w.size();++i) { if (i) s+=std::hypot(w[i].x-w[i-1].x,w[i].z-w[i-1].z); w[i].at=s; } }
     /// The same line with a knot every `gap` metres.

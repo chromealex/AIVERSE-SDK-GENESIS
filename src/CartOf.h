@@ -14,6 +14,9 @@ inline constexpr double kWorked=3600, kFull=.5;
 // GIVEN(cart-stop): what goes among those who walk stops within twice the width of the street, braking with three tenths of its weight.
 inline constexpr double kBrakes=.3;
 
+// GIVEN(cart-form): what bears only a pull (thread, film, hide) bellies out, what grows is round, what is sawn lies flat, what is bent of a sheet lies between; a skin as strong as bone spans .45 m from rib to rib, a stronger one by the fourth root of its strength; to come out of the search of forms (src/Fabric.h).
+inline double flatOf(goods::Make m) { using goods::Make; switch (m) { case Make::Thread: case Make::Film: return 0; case Make::Hide: return .1; case Make::Living: return .15; case Make::Reed: case Make::Glass: return .3; case Make::Bone: case Make::Carbon: return .4; case Make::Timber: return .9; case Make::Earth: return .8; default: return .6; } }
+
 /// by: what Carriage.h says of it, for carriage::told().
 inline Cart cartOf(const goods::Then& t, const goods::Frame& f, const Streets& s, carriage::Carrier* by=nullptr) {
     using namespace carriage; Cart o; o.known=true; const double g=std::max(t.state.ground.gravityG,.05)*9.80665;
@@ -24,7 +27,7 @@ inline Cart cartOf(const goods::Then& t, const goods::Frame& f, const Streets& s
     if (c.bear==Bear::Back && c.push==Push::Walk) return o;
     using nation::Carry; o.on=On::Ground; switch (c.bear) { case Bear::Back: o.carry=Carry::Striders; break; case Bear::Slide: o.carry=Carry::Skids; break; case Bear::Swim: o.carry=Carry::Floats; o.on=On::Water; break; case Bear::Hang: o.carry=Carry::Threadway; o.on=On::Thread; break; case Bear::Lift: case Bear::Wing: o.carry=Carry::Gliders; o.on=On::Air; break; default: o.carry=Carry::Wheels; }
     if (c.way==Way::Tube) { o.carry=Carry::Burrows; o.on=On::Below; } else if (c.way==Way::Rail || c.way==Way::Coils) o.on=On::Rail;
-    o.wideM=std::max(c.bear==Bear::Back ? .5 : .3,std::cbrt(c.loadKg/(kStacked*kLong*kHigh))); o.longM=o.wideM*kLong; o.highM=o.wideM*kHigh; o.driven=c.push!=Push::Walk && c.push!=Push::Beasts;
+    o.wideM=std::max(c.bear==Bear::Back ? .5 : .3,std::cbrt(c.loadKg/(kStacked*kLong*kHigh))); o.longM=o.wideM*kLong; o.highM=o.wideM*kHigh; o.driven=c.push!=Push::Walk && c.push!=Push::Beasts; if (c.bear!=Bear::Back) { o.hull=int(c.hull); o.flat=flatOf(c.hull); o.span=std::clamp(.45*std::sqrt(std::sqrt(std::max(t.of(c.hull).pa,1e6)/1e8)),.15,.9); } if (c.way!=Way::Open && c.way!=Way::Air && c.way!=Way::Water && c.way!=Way::Sea) o.way=int(c.road);
     if (c.push==Push::Beasts) { o.beasts=c.bear==Bear::Back ? 1 : int(std::clamp(std::ceil(c.watts/(500*std::min(1.3,1/std::sqrt(g/9.80665)))),1.,4.)); o.crew=1; } else if (c.push==Push::Walk) o.crew=int(std::max(1.,std::ceil(c.crew)));
     // A wheel is the larger the softer the ground: it has to climb out of its own rut. On a laid way a small one does.
     if (c.bear==Bear::Roll) { const double soft=std::clamp(.25+.5*nation::Ground::ramp(200,1400,t.state.ground.rainMm)+.3*t.state.ground.mats-.3*t.state.ground.rock,.1,1.); o.wheelM=o.wideM*(c.way==Way::Open ? .3+.35*soft : c.way==Way::Road ? .34 : .2); o.wheels=!o.driven && c.loadKg<=1000 ? 2 : 4; }

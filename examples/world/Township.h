@@ -28,7 +28,7 @@ struct Quarry { int node=-1, crew=0; double x=0, z=0, rim=0, gateX=0, gateZ=0, h
 struct Township {
     /// The pit that is worked now, for those who go there.
     Quarry pit() const { for (const auto& d:digs) if (d.crew>0 && d.node>=0 && d.spots>0) return {d.node,d.crew,d.x,d.z,d.rim,d.gateX,d.gateZ,d.heapX,d.heapZ,works[std::size_t(d.heap)].along,d.dug>0 ? d.set/d.dug : 0,d.spots,d.spot}; return {}; }
-    static constexpr std::uint32_t kMark=0x47535754u;      // "TWSG": another one with every change of what is written
+    static constexpr std::uint32_t kMark=0x48535754u;      // "TWSH": another one with every change of what is written
     enum Who { Man, Woman, Elder, Child, Tame, kWho };
     nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false;
     abode::Town homes; abode::Land land; abode::Folk build;
