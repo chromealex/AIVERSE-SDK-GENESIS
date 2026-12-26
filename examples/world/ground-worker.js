@@ -254,14 +254,22 @@ const breathe = () => new Promise(ok => { air.push(ok); breath.port2.postMessage
 // Who came of the choosing of a planet (DescendedKept.h). For a planet of the site there is a file; for one of a visitor's own the choosing runs here, in pieces, so that trees and plants
 // get their turn, and the browser keeps what came of it: at the next visit, or after the worker's rest, it is there at once.
 const SHELF = 'genesis-lives', SHELVES = 24, lives = { turn: Promise.resolve() };
+const slot = async numbers => {
+  const g = ground, text = new TextEncoder().encode(JSON.stringify(numbers)), key = held([text], p => g.UTF8ToString(g._world_descended_key(p, text.length))), at = 'https://kept.invalid/' + key;      // no key: a planet whose people grow out of its tree, no file has them
+  const shelf = !key || key[0] === '-' ? null : await caches.open(SHELF).catch(() => null); return { text, key, at, shelf, old: shelf && await shelf.match(at).catch(() => null) };
+};
+/// Puts what world_descended_file() holds on the shelf; the oldest goes when there are too many.
+const shelve = async ({ shelf, at }) => {
+  const g = ground, p = g._world_descended_file(), b = g.HEAPU8.slice(p, p + g._world_descended_size()); if (!shelf) return false;
+  try { await shelf.put(at, new Response(b)); const all = await shelf.keys(); for (const q of all.slice(0, Math.max(0, all.length - SHELVES))) await shelf.delete(q); return true; } catch (x) { return false; /* a full or closed store: reckoned again next time */ }
+};
 async function chosen(numbers, file) {
-  const g = ground, json = JSON.stringify(numbers); if (lives.json === json) return; const text = new TextEncoder().encode(json), key = held([text], p => g.UTF8ToString(g._world_descended_key(p, text.length))); // no key: a planet whose people grow out of its tree, no file has them
-  const take = b => held([text, b], (p, q) => g._world_descended(p, text.length, q, b.length)), done = () => { lives.json = json; };
-  const shelf = !key || key[0] === '-' ? null : await caches.open(SHELF).catch(() => null), at = 'https://kept.invalid/' + key, old = shelf && await shelf.match(at).catch(() => null);
-  if (old && take(new Uint8Array(await old.arrayBuffer()))) return done();
-  if (key && file) try { if (take((await load(file))[0])) return done(); } catch (x) { /* none for this planet */ }
+  const g = ground, json = JSON.stringify(numbers); if (lives.json === json) return; const own = await slot(numbers), { text } = own, done = () => { lives.json = json; };
+  const take = b => held([text, b], (p, q) => g._world_descended(p, text.length, q, b.length));
+  if (own.old && take(new Uint8Array(await own.old.arrayBuffer()))) return done();
+  if (own.key && file) try { if (take((await load(file))[0])) return done(); } catch (x) { /* none for this planet */ }
   while (!held([text], p => g._world_descended_try(p, text.length, 2000))) await breathe(); done();
-  if (shelf) try { const p = g._world_descended_file(), b = g.HEAPU8.slice(p, p + g._world_descended_size()); await shelf.put(at, new Response(b)); const all = await shelf.keys(); for (const q of all.slice(0, Math.max(0, all.length - SHELVES))) await shelf.delete(q); } catch (x) { /* a full or closed store: reckoned again next time */ }
+  if (own.shelf) { g._world_descended_keep(); await shelve(own); }
 }
 function next() {
   while (!halt) {
@@ -300,6 +308,9 @@ onmessage = async e => {
     const part = k => { const at = g._world_imagined(o, k); return g.HEAPU8.slice(at, at + g._world_imagined_size(o, k)); }, picture = k => ({ width: width / 2, height: width / 4, blob: new Blob([part(k)]), hue: null });
     const clouds = part(4); postMessage({ info: JSON.parse(new TextDecoder().decode(part(0))), relief: new Blob([part(1)]), pictures: [picture(2), picture(3), null], clouds: clouds.length ? { width, height: width / 2, data: clouds } : null }); return;
   }
+  // Animals of a visitor's own (world.js, `mine`): may they be shown at once? Yes when the browser has kept them or when there is no file (m.kept) to show in the meantime. Then the choosing for the next visit.
+  if (m.ask) { let ready = !!(await slot(m.ask)).old; if (!ready) try { const [b] = await load(m.kept), text = new TextEncoder().encode(JSON.stringify(m.stock)); ready = !held([text, b], (p, q) => g._world_descended_fits(p, text.length, q, b.length)); } catch (x) { ready = true; } postMessage({ job: m.job, ready }); return; }
+  if (m.ahead) { const own = await slot(m.ahead); let ready = !!own.old; if (own.shelf && !ready) { while (!held([own.text], p => g._world_descended_ahead(p, own.text.length, 2000))) await breathe(); ready = await shelve(own); } postMessage({ job: m.job, ready }); return; }
   // Animals that grew (Descended.h): who came of the choosing is brought first, one planet after another.
   if ((m.breed || m.waters || {}).grown) await (lives.turn = lives.turn.then(() => chosen(m.breed || m.waters, m.kept)).catch(x => console.warn('lives: ' + x)));
   // Animals by the numbers of a planet (Made.h): the list of kinds, or one of them whole.

@@ -953,7 +953,7 @@ async function mount(canvas, o) {
       const q = await pack(body, mesh, [null, null, picture]); tell({ open: body, rock: true, json: JSON.stringify(entry), ...q });
     } else {
       const u = globes[body]; if (!u) return; if (peaksOf(id)) fetch(peaksOf(id) + 'heights.json', { cache: 'force-cache' }).then(r => r.arrayBuffer()).catch(() => {});      // the workers ask for it once the maps are here: then it lies in the browser
-      if (u.ready) { tell({ open: body, deeps: null, json: JSON.stringify(b.info), relief: u.ready.relief, pictures: u.ready.pictures, tracks: null, lola: null, heights: null, cities: null }); open[body] = open[body] || 0; again(body); settled(names[body]); return; } const first = id === o.start && !shown && lighter(u), k = first ? 'first-' : ''; const file = async (n, must) => { const r = await get(u, n); if (r.ok) return r; if (must) throw new Error(n + ': ' + r.status); return null; };
+      if (u.ready) { tell({ open: body, deeps: null, json: JSON.stringify(b.info), relief: u.ready.relief, pictures: u.ready.pictures, tracks: null, lola: null, heights: null, cities: null }); open[body] = open[body] || 0; again(body); visited_(names[body]); return; } const first = id === o.start && !shown && lighter(u), k = first ? 'first-' : ''; const file = async (n, must) => { const r = await get(u, n); if (r.ok) return r; if (must) throw new Error(n + ': ' + r.status); return null; };
       const all = await Promise.all([file(k + 'height.bin', true), file(k + 'life.jpg'), file(k + 'ground.jpg'), b.info.color === 'measured' ? file('color.jpg') : null]), [relief, ...pictures] = await Promise.all(all.map(p => p && p.blob())), q = await pack(body, relief, pictures, true);
       // The depths of the wrecks need the engine, the workers open the maps without waiting for it; no tile is asked for before they have both.
       if (id === 'earth') { deepen = body; engine.then(wrecks).then(({ deeps }) => { const m = opens.get(body); if (deeps && m) { m.deeps = deeps; tell({ sink: body, deeps }); } }).finally(() => { deepen = null; }); }
@@ -961,7 +961,7 @@ async function mount(canvas, o) {
       tell({ open: body, deeps: null, json: JSON.stringify(first ? { ...b.info, width: b.info.width / 2 } : b.info), ...q, rough: first, tracks: o.tracks[id] ? new URL(o.craft + o.tracks[id], location.href).href : null, lola: peaksOf(id), heights: o.heights && id === 'earth' ? new URL(o.heights, location.href).href : null, cities: new URL(o.cities, location.href).href });
     }
     open[body] = open[body] || 0;
-    again(body); settled(names[body]);
+    again(body); visited_(names[body]);
   })().finally(() => { delete coming_[body]; });
   /// The first picture stands: the whole maps come behind it, each worker changes its own, and the tiles made from the lighter ones are made anew one by one.
   const refine = async () => {
@@ -1355,12 +1355,21 @@ async function mount(canvas, o) {
     const nest = m.plant ? nests.reduce((a, b) => b.jobs.size < a.jobs.size ? b : a) : nests[0];
     if (!nest.w) { nest.w = digger(); nest.w.onmessage = e => { const j = nest.jobs.get(e.data.job); if (!j) return; nest.jobs.delete(e.data.job); e.data.why ? j.no(new Error(e.data.why)) : j.ok(e.data); clearTimeout(nest.late); if (!nest.jobs.size) nest.late = setTimeout(() => { nest.w.terminate(); nest.w = null; }, 20000); };
       nest.w.onerror = e => { for (const j of nest.jobs.values()) j.no(new Error(e.message)); nest.jobs.clear(); nest.w.terminate(); nest.w = null; }; }
-    clearTimeout(nest.late); const job = ++nest.n; nest.jobs.set(job, { ok, no }); const n = m.breed || m.waters; nest.w.postMessage({ ...m, job, ...(n && n.grown && n.name && o.descended ? { kept: whole(o.descended + encodeURIComponent(n.name) + '.bin') } : {}) });
+    clearTimeout(nest.late); const job = ++nest.n; nest.jobs.set(job, { ok, no }); const n = m.breed || m.waters || m.ask; nest.w.postMessage({ ...m, job, ...(n && n.grown && (m.ask || !n.ownbeasts) && n.name && o.descended ? { kept: whole(o.descended + encodeURIComponent(n.name) + '.bin') } : {}) });
   });
+  // Behind the option `mine`: animals of a visitor's own on every invented planet, by the choosing with their word (src/Own.h). It takes a while, so the first visit shows those that lie ready for all, and
+  // their own from the next visit on: nobody turns into another before one's eyes. mine: planet: a promise of true when their own are shown.
+  const mine = {}, word = q => q.who || (window.GenesisOwn ? GenesisOwn.who : '') || o.who || '', owned = q => ({ ...q, who: word(q), ownbeasts: true });
+  const theirs = async (id, q) => { if (!o.mine || !word(q)) return q; const yes = await (mine[id] = mine[id] || breed({ ask: owned(q), stock: q }).then(r => r.ready).catch(() => false)); return yes ? owned(q) : q; };
+  /// The ground of a planet has opened: the moment to change over, and to begin with their own if they are still to come.
+  const visited_ = async id => {
+    if (o.mine && o.grown && mine[id] && !await mine[id]) delete mine[id]; await settled(id); if (!o.mine || !o.grown || !mine[id] || await mine[id]) return;
+    const q = await numbersOf(id); if (q && q.grown && !q.ownbeasts) breed({ ahead: owned(q) }).catch(e => console.warn('world: own animals of ' + id + ': ' + e.message));
+  };
   /// The numbers of a planet that may have animals made by them, else nothing.
   const numbersOf = async id => {
     const had = view.wild && view.wild.table.planets[id]; if (had && !had.invented) return;
-    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (numbers && (numbers.stage === 'animals' || numbers.cast) && numbers.make) return ((q) => o.grown && !q.cast ? { ...q, grown: true } : q)(window.GenesisOwn ? GenesisOwn.numbers(numbers) : numbers);      // whoever thinks there is this visitor's own (own.js); o.grown: bodies chosen by the planet (Descended.h) in place of those of the bestiary
+    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (numbers && (numbers.stage === 'animals' || numbers.cast) && numbers.make) return ((q) => o.grown && !q.cast ? theirs(id, { ...q, grown: true }) : q)(window.GenesisOwn ? GenesisOwn.numbers(numbers) : numbers);      // whoever thinks there is this visitor's own (own.js); o.grown: bodies chosen by the planet (Descended.h) in place of those of the bestiary
   };
   /// Who of them all finds a place on the maps of the planet (Census.h): {land: numbers, sea: numbers, plants: how many kinds}; null: nobody could count. Waits for the maps.
   const tally = async (id, table = '', waters = '') => {
@@ -1392,7 +1401,7 @@ async function mount(canvas, o) {
   };
   /// The kinds of a planet are in the table of the page; a planet whose numbers were changed gets others, under other names.
   const lands = (id, numbers) => {
-    const sign = JSON.stringify([numbers.who, numbers.cast, numbers.seed, numbers.radiusKm, numbers.make.ageGyr, numbers.make.env, numbers.star, numbers.air, numbers.grown]), f = folk[id]; if (f && f.sign === sign) return f;
+    const sign = JSON.stringify([numbers.who, numbers.cast, numbers.seed, numbers.radiusKm, numbers.make.ageGyr, numbers.make.env, numbers.star, numbers.air, numbers.grown, numbers.ownbeasts]), f = folk[id]; if (f && f.sign === sign) return f;
     const own = folk[id] = { sign, numbers, turn: f ? f.turn + 1 : 1 }; own.name = id + (own.turn > 1 ? '~' + own.turn : ''); folk[own.name] = own;
     own.raw = breed({ breed: numbers, id: own.name }).then(({ text }) => text); own.raw.catch(() => { if (folk[id] === own) delete folk[id]; }); return own;
   };
@@ -1973,7 +1982,7 @@ async function mount(canvas, o) {
     layout(a) { const n = this.anchor = { x: .5, y: .5, radius: .37, ...this.anchor, ...a }; M._world_layout(n.x, n.y, n.radius); return this; },
     /// Animals that live on the planets by fauna.json; models from base. Below three kilometres they appear by themselves.
     async animals(table, base = '') {
-      const t = typeof table === 'string' ? await json(table) : table; this.wild = { table: t, base }; herdsOf(names); for (const i of Object.keys(open)) settled(names[i]); return this;
+      const t = typeof table === 'string' ? await json(table) : table; this.wild = { table: t, base }; herdsOf(names); for (const i of Object.keys(open)) visited_(names[i]); return this;
     },
     /// Who lives on the body in the middle of the picture at the moment shown: {table, base} as animals() takes them, null: nobody that is known.
     get living() { const id = this.state().body; if (this.aged !== id) return !this.past && this.wild && this.wild.table.planets[id] ? this.wild : null; const w = ages.twin; return folk_(w && w.id === id ? w.maps : ages.now); },

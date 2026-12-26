@@ -10,7 +10,7 @@
 namespace aiverse::genesis::own {
 
 /// What is reckoned of it; each has its own throw of the dice, so that a change in one leaves the others as they are.
-enum class Of : std::uint64_t { people, history, houses, towns, goods, sounds };
+enum class Of : std::uint64_t { people, history, houses, towns, goods, sounds, beasts };
 
 /// The visitor every test and every comparison speaks of.
 inline constexpr std::string_view kTest="test";
