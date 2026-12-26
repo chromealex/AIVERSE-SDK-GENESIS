@@ -54,7 +54,7 @@ public:
     /// Told of every foot that stands and every trunk near the eye, so that grass and flowers give way.
     Trample* trample=nullptr;
     /// Told of every foot in the snow; snow(direction): how much of it lies there, 0..1. On deep snow a body stands as deep as its prints are.
-    Prints* prints=nullptr; std::function<double(Vec)> snow;
+    Prints* prints=nullptr; std::function<double(Vec)> snow; double pull=9.81;      // pull: of the planet, m/s2
     /// The ground under the animals, metres over the radius.
     bool level(int body, Vec d, double& h) const { return height_(body,d,h); }
     /// Stones and trunks round a place, metres from the middle of the body: Layer::stands. Feet come down on the small ones.
@@ -318,7 +318,7 @@ private:
         gfx::BufferHandle vb, ib, farVb, farIb; gfx::TextureHandle tex[3], small[3];      // the fine part comes and goes, the light one stays while anybody is near
         bool light=false, close=false; double unseen=0, asked=0;
         int finest() const { return vb.valid() ? 0 : kFine; }
-        Level levels[kCopies]; Tread::Rig rig; std::vector<Prints::Foot> feet; double leg=0; Crawl::Rig crawl; Moves moves; Guard guard; std::vector<int> neck, nose, tail, ears; Tail swing; std::vector<std::vector<int>> stalks; float3 across{0,0,1}; int head=-1, back=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1, curl=-1; int busy[10]{-1,-1,-1,-1,-1,-1,-1,-1,-1,-1}; int trade(Deed d) const { return d>=Deed::Carry ? busy[int(d)-int(Deed::Carry)] : -1; }
+        Level levels[kCopies]; Tread::Rig rig; std::vector<Prints::Foot> feet; double leg=0, heft=0; Crawl::Rig crawl; Moves moves; Guard guard; std::vector<int> neck, nose, tail, ears; Tail swing; std::vector<std::vector<int>> stalks; float3 across{0,0,1}; int head=-1, back=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1, curl=-1; int busy[10]{-1,-1,-1,-1,-1,-1,-1,-1,-1,-1}; int trade(Deed d) const { return d>=Deed::Carry ? busy[int(d)-int(Deed::Carry)] : -1; }
         Rolling::As as=Rolling::As::None; std::vector<int> wheels; double wheel=0, base=0;      // bones that turn as it rolls, metres from their middle to the ground, half the way between the first and the last of them
         std::vector<mat4> beats[kDeeds][kBeats];     // bones of the smallest copy, made once for every deed
         bool dressed() const { return small[0].valid() && small[1].valid() && small[2].valid(); }
@@ -466,6 +466,8 @@ private:
         const auto skin=[&](const auto& take) {
             for (const auto& p:m.meshes[0].primitives) for (std::uint32_t v=p.firstVertex;v<p.firstVertex+p.vertexCount;++v) for (int j=0;j<4;++j) if (const auto& x=m.vertices[v];x.weights[j]) take(x.pos,x.joints[j],x.weights[j]/255.); };
         Tread::measure(m,k.rest,k.walk>=0 ? &m.clips[std::size_t(k.walk)] : nullptr,speed,k.top,skin,k.rig); if (k.as==Rolling::As::None) { k.moves=Moves::make(m,k.rest,k.own,k.rig,k.walk,speed,skin); k.guard=Guard::find(m,k.rest); k.crawl=Crawl::make(m,k.rest,k.walk>=0 ? &m.clips[std::size_t(k.walk)] : nullptr,k.stride,k.rig,skin); } soles(k,world);
+        // Its weight: the room its skin holds, as heavy as water.
+        k.heft=0; for (const auto& p:m.meshes[0].primitives) for (std::uint32_t i=0;i+2<p.indexCount;i+=3) { const auto on=[&](std::uint32_t q) { return m.vertices[m.indices[p.firstIndex+i+q]].pos; }; k.heft+=1000*double(aiverse::render::dot(on(0),aiverse::render::cross(on(1),on(2))))/6; } k.heft=std::fabs(k.heft);
         // How far the neck bends for the muzzle to touch the grass. A trunk does the work instead of a neck.
         if (k.head>=0 && !k.neck.empty() && k.nose.empty() && muzzle.z>-1e8f) {
             const float3 off=muzzle-at(k.head); float a=0, b=2.2f;
@@ -576,16 +578,18 @@ private:
         act(k,q,d,at,then_); std::vector<mat4> w; aiverse::render::worldMatrices(*k.model,then_,w);
         const auto& skin=k.model->skins[0]; for (std::size_t j=0;j<skin.joints.size();++j) out.push_back(aiverse::render::modelSkinJointMatrix(skin,j,w)); return out;
     }
+    /// How deep this foot of it goes into snow, by its own weight and that of the planet.
+    double sinks(const Kind& k, const Prints::Foot& t, double size) const { return Prints::depth(planet::Soil::load(k.heft*size*size*size,pull,int(k.feet.size()),t.down),t.wide*size,t.length*size,k.leg*size); }
     /// Metres that it sinks into the snow where it is. Where little lies the shader shows patches: there it stands on the ground.
     double soft(const Beast& b, const Frame& f) const {
         if (!prints || !snow || b.rooted || b.flies || length(b.dir*(f.radius)-f.eye*(f.radius/length(f.eye)))>Prints::kFar*1.3) return 0;
-        const Kind& k=*kinds_[std::size_t(b.kind)]; if (k.feet.empty()) return 0; double wide=1e9; for (const auto& t:k.feet) wide=std::min(wide,std::min(t.wide,t.length)); return std::clamp((snow(b.dir)-.45)/.4,0.,1.)*Prints::depth(wide*b.size,k.leg*b.size);
+        const Kind& k=*kinds_[std::size_t(b.kind)]; if (k.feet.empty()) return 0; double least=1e9; for (const auto& t:k.feet) least=std::min(least,sinks(k,t,b.size)); return std::clamp((snow(b.dir)-.45)/.4,0.,1.)*least;
     }
     /// What it leaves in the snow: under feet that are drawn one by one exactly where they stand, otherwise along its way by the times of its walk.
     void printed(const Beast& b, const Frame& f) {
         if (b.rooted || b.flies || b.lift>0 || b.act==Deed::Fly || b.act==Deed::Glide || length(b.dir*f.radius-f.eye*(f.radius/length(f.eye)))>Prints::kFar) return;
         const auto i=places_.find(b.id); const Kind& k=*kinds_[std::size_t(b.kind)]; if (i==places_.end() || k.feet.empty()) return; const Place& p=i->second;
-        const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading), side=cross(b.dir,way); const double size=b.size, legs=k.leg*size; const auto deep=[&](const Prints::Foot& t) { return Prints::depth(std::min(t.wide,t.length)*size,legs); };
+        const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading), side=cross(b.dir,way); const double size=b.size; const auto deep=[&](const Prints::Foot& t) { return sinks(k,t,size); };
         const bool told=k.rig.any() && p.tread.at==f.seconds && p.tread.legs.size()==k.rig.legs.size(); double most=0; for (const auto& t:k.feet) most=std::max(most,deep(t));
         const double white=snow ? snow(b.dir) : 0; if (white<=.25) most=0;
         if (told && most>0) for (std::size_t j=0;j<k.feet.size();++j) if (const auto& s=p.tread.legs[j]; s.down) { const auto& t=k.feet[j]; const auto& at=k.rig.legs[j].at; prints->add(normalize(s.hold+(side*(t.aside-double(at.x))+way*(t.ahead-double(at.z)))*size),way,f.radius,t.length*size*Prints::kLoose,t.wide*size*Prints::kLoose,deep(t)); }
@@ -598,7 +602,7 @@ private:
             double x0=1e9, x1=-1e9, z0=1e9, z1=-1e9; for (const auto& e:l.edge) { const float3 q=still[std::size_t(l.foot)].transformPoint(e); x0=std::min(x0,double(q.x)); x1=std::max(x1,double(q.x)); z0=std::min(z0,double(q.z)); z1=std::max(z1,double(q.z)); }
             if (l.edge.empty()) { x0=double(l.at.x)-l.wide; x1=double(l.at.x)+l.wide; z0=double(l.at.z)-l.wide; z1=double(l.at.z)+l.wide; }
             Prints::Foot t; t.aside=(x0+x1)/2; t.ahead=(z0+z1)/2; t.wide=std::max(.004,(x1-x0)/2); t.length=std::max(.004,(z1-z0)/2);
-            double c=0, s=0; for (int i=0;i<32;++i) if (l.stands[std::size_t(i)]) { const double a=(i+.5)*planet::kPi/16; c+=std::cos(a); s+=std::sin(a); } t.phase=std::atan2(s,c)/(2*planet::kPi); k.feet.push_back(t); k.leg+=l.reach/double(k.rig.legs.size());
+            double c=0, s=0; for (int i=0;i<32;++i) if (l.stands[std::size_t(i)]) { const double a=(i+.5)*planet::kPi/16; c+=std::cos(a); s+=std::sin(a); } t.phase=std::atan2(s,c)/(2*planet::kPi); t.down=std::count(l.stands.begin(),l.stands.end(),true)/32.; k.feet.push_back(t); k.leg+=l.reach/double(k.rig.legs.size());
         }
         if (k.feet.empty() && k.walk>=0) { const double r=.4*std::min(k.top,k.length), n=std::clamp(std::ceil(k.stride/(r*.9)),1.,24.); k.leg=r*2; for (int i=0;i<int(n);++i) k.feet.push_back({0,0,r,r*1.5,i/n}); }
     }
