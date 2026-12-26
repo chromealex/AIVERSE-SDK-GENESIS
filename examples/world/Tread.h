@@ -111,7 +111,7 @@ public:
         const auto ahead=[&](std::size_t i) { if (std::fabs(st.turns)<.02) return 0.; return std::clamp(st.turns*spanOf(i)*.6,-.3,.3)*(1-std::clamp(going,0.,1.)); };      // who walks has the clip for that
         ax=stilts(ax,st,size); const auto want=[&](std::size_t i) { const Leg& l=rig.legs[i]; Vec p=sole(world,l);
             // A leg that cannot bend comes down where its length meets the ground, on the side the clip has it.
-            if (const Step& s=st.legs[i]; l.stiff() && s.asked>=0) { const Vec hip=point(world[std::size_t(l.a)]); p=planted(l,p,hip,hip.y-(planet::dot(ax.root+ax.up*((hip.y-base-l.heel-rolls(world,l,within(ax,s.lies)))*size),body.up)-body.radius-s.high)/size+(s.down || s.seeks ? 0 : std::max(0.,p.y-l.base))); }
+            if (const Step& s=st.legs[i]; l.stiff() && s.asked>=0) { const Vec hip=point(world[std::size_t(l.a)]); p=planted(l,p,hip,hip.y-(planet::dot(ax.root+ax.up*((hip.y-base-l.heel-rolls(world,l,within(ax,s.lies)))*size),body.up)-body.radius-s.high)/size+(s.down || s.seeks ? 0 : std::max(0.,p.y-l.base)),n>2 ? kWide+(kOut-kWide)*std::clamp(going,0.,1.) : kOut); }
             const double on=ahead(i); const Vec at=ax.side*(p.x*size)+ax.fore*(p.z*size), aside=planet::cross(body.up,at)*on; return ax.root+at+aside; };
         const auto ask=[&](Step& s) { double h=0; Vec k=body.up; if (!ground(planet::normalize(s.hold),h,&k)) return false; s.high=h; s.normal=k; s.asked=now; s.hold=planet::normalize(s.hold)*(body.radius+h); return true; };
         const auto flat=[&](Vec v) { return v-body.up*planet::dot(v,body.up); };
@@ -215,8 +215,10 @@ public:
             const Vec from=point(world[std::size_t(l.b)]); swing(m,pose,world,l.b,sole(world,l)-from,goal-from,l.below); }
     }
     struct Goal { Vec to; quat shank, foot; };
+    // GIVEN(stilt-out): a straight leg that finds the ground low is set out by .06 of its length at most in the walk, the trunk comes down for the rest; one of several legs that stand still by .3. Near upright a hand's breadth of ground would send the foot a third of the leg aside, and it leapt there within a picture; by the joint of the hip.
+    static constexpr double kOut=.06, kWide=.3;
     /// Where a leg of one bone meets the ground that lies at this height: farther out or in, on the side it has it.
-    static Vec planted(const Leg& l, Vec p, Vec hip, double ground) { const double x=p.x-hip.x, z=p.z-hip.z, far=std::hypot(x,z), fall=hip.y-ground, out=std::sqrt(std::max(0.,l.reach*l.reach-fall*fall)); if (far>1e-9) { const double k=std::clamp(out,far*.5,far+.3*l.reach)/far; p.x=hip.x+x*k; p.z=hip.z+z*k; } return p; }
+    static Vec planted(const Leg& l, Vec p, Vec hip, double ground, double most) { const double x=p.x-hip.x, z=p.z-hip.z, far=std::hypot(x,z), fall=hip.y-ground, out=std::sqrt(std::max(0.,l.reach*l.reach-fall*fall)); if (far>1e-9) { const double k=std::clamp(out,far*.5,far+most*l.reach)/far; p.x=hip.x+x*k; p.z=hip.z+z*k; } return p; }
     /// How far the place a round end turns about is over its lowest edge; below 0: that place is the middle of a hollow sole and the edge does not reach down to it.
     static double rolls(const std::vector<mat4>& world, const Leg& l, Vec up) { const mat4& foot=world[std::size_t(l.foot)]; const Vec tip=sole(world,l); double deep=l.edge.empty() ? 0 : -1e9; for (const auto& e:l.edge) { const float3 p=foot.transformPoint(e); deep=std::max(deep,planet::dot(tip-Vec{p.x,p.y,p.z},up)); } return deep/std::max(up.y,.5); }
     static Vec within(const Axes& a, Vec v) { return {planet::dot(v,a.side),planet::dot(v,a.up),planet::dot(v,a.fore)}; }
@@ -242,7 +244,7 @@ public:
         for (std::size_t i=0;i<rig.legs.size();++i) { const auto& at=rig.legs[i].at; if ((at.x>0)==left && (o.leg<0 || (hind ? at.z<far : at.z>far))) { o.leg=int(i); far=at.z; } }
         if (o.leg<0) return o; const Leg& l=rig.legs[std::size_t(o.leg)];
         for (int i=0;i<32;++i) if (l.stands[std::size_t(i)] && !l.stands[std::size_t((i+31)%32)]) o.phase=i/32.;
-        aiverse::render::worldMatrices(m,act(o.phase),w); Vec p=sole(w,l); if (l.stiff()) { double base=0; for (const auto& k:rig.legs) base+=(k.base-k.heel)/double(rig.legs.size()); p=planted(l,p,point(w[std::size_t(l.a)]),base+l.heel+rolls(w,l,{0,1,0})); } o.left=p.x; o.fore=p.z;
+        aiverse::render::worldMatrices(m,act(o.phase),w); Vec p=sole(w,l); if (l.stiff()) { double base=0; for (const auto& k:rig.legs) base+=(k.base-k.heel)/double(rig.legs.size()); p=planted(l,p,point(w[std::size_t(l.a)]),base+l.heel+rolls(w,l,{0,1,0}),kOut); } o.left=p.x; o.fore=p.z;
         aiverse::render::worldMatrices(m,act(o.phase+.2),w); const Vec q=sole(w,l); double x0=1e9, x1=-1e9, z0=1e9, z1=-1e9; for (const auto& e:l.edge) { const float3 k=w[std::size_t(l.foot)].transformPoint(e); x0=std::min(x0,double(k.x)); x1=std::max(x1,double(k.x)); z0=std::min(z0,double(k.z)); z1=std::max(z1,double(k.z)); }
         if (!l.edge.empty()) { o.aside=(x0+x1)/2-q.x; o.ahead=(z0+z1)/2-q.z; } return o;
     }

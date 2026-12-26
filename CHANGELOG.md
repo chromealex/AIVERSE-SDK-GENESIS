@@ -6,6 +6,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Beasts no longer patter. Drawn ones walk with the steps a second counted on living animals of their weight (`paces::leisure`), grown ones swing their legs no quicker than pendulums of that length (`locomotion::stroll`), so short steps make a slow walk. Feet lift and land with the ground, knees do not snap, the head keeps still ([docs/locomotion.md](docs/locomotion.md)).
+- Who stands shifts its weight and breathes as often as its weight asks for (`src/Standing.h`), feet stay where they are. The hungry feed, the full look about, groom and lie down (`examples/world/Habits.h`); all of it goes quicker in small bodies.
+- Peoples of grown bodies leap for play if their legs carry it (`locomotion::leap`). Straight legs no longer throw a foot aside on uneven ground (`examples/world/Tread.h`).
 - Whoever walks or rolls leaves prints on sand, soil, clay and bog too, not on snow alone ([docs/world-viewer.md](docs/world-viewer.md#животные), `examples/world/Prints.h`, `examples/planet/Soil.h`): as deep as weight, sole and strength of the ground make them. Wind, rain, snow and time wear them away; carts leave ruts.
 - A leap from standing is reckoned from the work of muscle and tendon (`locomotion::leaps`, [docs/locomotion.md](docs/locomotion.md)), against five measured animals; what takes off by its legs uses the same. A body on one leg hops if that leg bears it.
 - Feet of grown bodies slide and sink less: the skin a foot lies on goes with the foot alone, and a leg that does not reach the ground takes no part in the step (`src/Integument.h`, `examples/world/Tread.h`).
