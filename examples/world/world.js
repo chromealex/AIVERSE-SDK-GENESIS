@@ -1999,17 +1999,17 @@ async function mount(canvas, o) {
       const n = M._malloc(4), a = M._world_herds(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n);
       for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 6, a + i * 6 + 6), k = p.kinds[r[0]]; out.push({ id: r[5], file: k.file, name: k.name, latin: k.latin || null, real: p.real, past: !!p.past, count: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
     },
-    /// Where the ear is and what stands round it (Hearing.h, site/space.js): {body, right, up, back: axes of the camera in those of the body, eye: metres, over: the ground, under: water, woods, snow: 0..1, roof: metres or -1, brink: metres down to the nearest water,
+    /// Where the ear is and what stands round it (Hearing.h, site/space.js): {body, right, up, back: axes of the camera in those of the body, eye: metres, over: the ground, under: water, woods, snow: 0..1, roof: metres or -1, brink: metres down to the nearest water, wind: m/s along those axes,
     /// ways: eight from north to east, {wall, hill, high, water} in metres, -1 none}; null far from every ground.
     ear() {
-      if (!M._world_ear) return null; const n = M._malloc(4), a = M._world_ear(n) >> 3, c = M.HEAP32[n >> 2]; M._free(n); if (c < 19) return null; const v = [...M.HEAPF64.subarray(a, a + c)], ways = [];
-      for (let i = 19; i + 3 < c; i += 4) ways.push({ wall: v[i], hill: v[i + 1], high: v[i + 2], water: v[i + 3] });
-      return { body: v[0], right: v.slice(1, 4), up: v.slice(4, 7), back: v.slice(7, 10), eye: v.slice(10, 13), over: v[13], under: v[14], woods: v[15], snow: v[16], roof: v[17], brink: v[18], ways };
+      if (!M._world_ear) return null; const n = M._malloc(4), a = M._world_ear(n) >> 3, c = M.HEAP32[n >> 2]; M._free(n); if (c < 22) return null; const v = [...M.HEAPF64.subarray(a, a + c)], ways = [];
+      for (let i = 22; i + 3 < c; i += 4) ways.push({ wall: v[i], hill: v[i + 1], high: v[i + 2], water: v[i + 3] });
+      return { body: v[0], right: v.slice(1, 4), up: v.slice(4, 7), back: v.slice(7, 10), eye: v.slice(10, 13), over: v[13], under: v[14], woods: v[15], snow: v[16], roof: v[17], brink: v[18], wind: v.slice(19, 22), ways };
     },
-    /// Great things that go on sounding: {what: 'plane' | 'train' | 'strike' | 'tornado' | 'rocket', id, at: as in cries(), size, speed, burns}.
+    /// Great things that go on sounding: {what: 'plane' | 'train' | 'strike' | 'tornado' | 'rocket' | 'car' | 'streets', id, at: as in cries(), size, speed, burns}.
     sources() {
       if (!M._world_sources) return []; const n = M._malloc(4), a = M._world_sources(n) >> 3, c = M.HEAP32[n >> 2], out = []; M._free(n);
-      for (let i = 0; i + 7 < c; i += 8) { const [what, id, x, y, z, size, speed, burns] = M.HEAPF64.subarray(a + i, a + i + 8); out.push({ what: ['', 'plane', 'train', 'strike', 'tornado', 'rocket'][what], id, at: [x, y, z], size, speed, burns }); } return out;
+      for (let i = 0; i + 7 < c; i += 8) { const [what, id, x, y, z, size, speed, burns] = M.HEAPF64.subarray(a + i, a + i + 8); out.push({ what: ['', 'plane', 'train', 'strike', 'tornado', 'rocket', 'car', 'streets'][what], id, at: [x, y, z], size, speed, burns }); } return out;
     },
     /// What is between the ear and a place, `at` as in cries(): {over: metres the way over the hills is longer, wall: metres to a house in the way or -1}.
     muffled(at) { const p = M._world_muffled(at[0], at[1], at[2]) >> 3; return { over: M.HEAPF64[p], wall: M.HEAPF64[p + 1] }; },
