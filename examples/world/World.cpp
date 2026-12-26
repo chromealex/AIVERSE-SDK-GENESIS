@@ -1174,7 +1174,7 @@ public:
     bool settle(int body, const std::uint8_t* bytes, std::size_t size) {
         dirty=true; const auto turned=[this] { for (const auto& w:settlers.town().works) if (settlers.body()>=0) delved(settlers.body(),w); }; if (!size) { turned(); settlers.clear(); townsmen_.fill(-1); return true; } Township t; if (body<0 || body>=int(space.bodies.size()) || !t.unpack(bytes,size)) return false;
         if (!settlers.abodes) {      // roads and yards lie on the bare ground, so their layer stands right after the cities; carriers and smoke come after what stands
-            const auto sunny=[this] { bindSun(renderer); }; const auto airOf=[this](int i) -> const Air* { return i>=0 ? &views[std::size_t(i)].air : nullptr; }; const auto high=[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; };
+            const auto sunny=[this] { bindSun(renderer); }; const auto airOf=[this](int i) -> const Air* { return i>=0 ? &views[std::size_t(i)].air : nullptr; }; const auto high=[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? settlers.hive() && extra[std::size_t(i)].sea ? std::max(h,2.) : h : NAN; };
             auto a=std::make_unique<Abodes>(sunny,airOf,high,lean,true); Abodes* own=a.get(); if (!add(std::move(a))) return false; settlers.abodes=own; own->wooded=[this](int i) { return forest && i>=0 && extra[std::size_t(i)].wood.has_value(); }; std::size_t at=0; for (std::size_t i=0;i+1<layers.size();++i) if (layers[i].get()==cities) at=i+1; std::rotate(layers.begin()+std::ptrdiff_t(at),layers.end()-1,layers.end());
             auto b=std::make_unique<Bustle>(sunny,airOf,high,lean,true); if (settlers.bustle=b.get(); !add(std::move(b))) settlers.bustle=nullptr;
         }
@@ -1992,6 +1992,7 @@ public:
         if (ship(body)) return destroyer->heightAt(dir);
         if (x.globe) ground.lie(body,dir,space.bodies[std::size_t(body)].radius,h,from);
         if (eruptions) h=eruptions->skin(body,dir,h);
+        if (double f=0;settlers.hive() && settlers.abodes && settlers.abodes->floor(body,dir,f)) h=std::max(h,f);
         if (stoneworks && body==earth && !(era.on && !era.today)) if (const double top=stoneworks->floor(body,dir); top>h) h=top;      // one walks on the Great Wall, not in it
         if (!x.sea || (h<0 && sunken(body,dir))) return h;
         if (surge && body==surge->body()) h=std::max(h,surge->heightAt(dir,jd)-surge->deep());      // within a wave the water carries the eye up and down with it
@@ -3227,6 +3228,7 @@ public:
             if (x.glows>0) {      // the glow of a wood is lost in some 300 lux; a day has a hundred thousand
                 double lux=0; for (int k=0;k<f.moreCount;++k) { const auto& m=f.more[k]; lux+=1.1e5*m.power*std::max(m.way.y,0.f)*(m.colour.x+m.colour.y+m.colour.z)/(3*power/all); }
                 const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) { herd->life=a.block.life; herd->bounce=x.soil && std::min({x.soil->x,x.soil->y,x.soil->z})>.5f ? *x.soil : float3{.30f,.24f,.15f}; }      // the glow of a wood is lost in some 300 lux
+            a.block.cave=settlers.hive() && int(i)==settlers.body() && int(i)==near ? float4{float(settlers.abodes->cave(f.eye)),1/420.f,0,0} : float4{};
             if (wetter) a.block.season.x=std::max({a.block.season.x,float(rain->soaked.white),rain->soaked.wet>0 ? 1e-4f : 0.f});      // fresh snow lies as the old one does; shaders look at what is on a thing only when this is over zero
             if (b.look==Body::Hole || b.look==Body::Place) { x.seen=false; continue; }
             if (craft) { const auto& c=x.soil ? *x.soil : float3{b.color[0],b.color[1],b.color[2]}; craft->under(int(i),a.block,x.airy,c); if (int(i)==near && x.airy) craft->foot(near,f,a.block.foot); }
@@ -3771,7 +3773,7 @@ EMSCRIPTEN_KEEPALIVE int world_settle(int body, const std::uint8_t* bytes, int s
 EMSCRIPTEN_KEEPALIVE void world_townsman(int who, int beast) { app->townsman(who,beast); }
 /// {residents, of them outside and near the camera, carriers, share of the houses that stand ready, latitude, longitude, radius, triangles of houses, of carriers, how many of the kinds of those who live there have their bodies here}
 EMSCRIPTEN_KEEPALIVE const double* world_settled() {
-    static double s[10]; std::fill(s,s+10,0.); const auto& t=app->settlers; if (t.body()<0) return s; const auto up=t.over(0,0); s[0]=t.town().homes.whole>0 ? double(t.town().plan.population) : double(t.life().all().size()); s[1]=double(t.life().open().size()); s[2]=double(t.haul().all().size()); s[3]=t.abodes->ready(); s[4]=planet::latitude(up); s[5]=planet::longitude(up); s[6]=t.town().homes.radius; s[7]=double(t.abodes->triangles()); s[8]=t.bustle ? double(t.bustle->triangles()) : 0; for (int i=0;i<Township::kWho;++i) s[9]+=t.town().kinds[std::size_t(i)]<0 || app->townsman(i); return s;
+    static double s[10]; std::fill(s,s+10,0.); const auto& t=app->settlers; if (t.body()<0) return s; const auto up=t.over(0,0); s[0]=t.hive() ? t.town().homes.population : t.town().homes.whole>0 ? double(t.town().plan.population) : double(t.life().all().size()); s[1]=double(t.life().open().size()); s[2]=double(t.haul().all().size()); s[3]=t.abodes->ready(); s[4]=planet::latitude(up); s[5]=planet::longitude(up); s[6]=t.town().homes.radius; s[7]=double(t.abodes->triangles()); s[8]=t.bustle ? double(t.bustle->triangles()) : 0; for (int i=0;i<Township::kWho;++i) s[9]+=t.town().kinds[std::size_t(i)]<0 || app->townsman(i); return s;
 }
 /// What the walls of its houses are made of: names of examples/world/materials, one a line; the pictures of each go to world_settle_sheet(), 512 x 1024, four bytes a pixel.
 EMSCRIPTEN_KEEPALIVE const char* world_settle_sheets() { static std::string s; s.clear(); for (const auto& n:app->settlers.abodes->wants()) s+=n+'\n'; return s.c_str(); }

@@ -325,7 +325,8 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
     { const V c=std::max_element(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score<b.score; })->asked; for (int i=1;i<48;++i) { const double r=14000*std::sqrt(double(i)), a=i*2.399963229728653; look(over(c,R,r*dmath::cos(a),r*dmath::sin(a))); }
       std::stable_sort(all.begin(),all.end(),[](const Site& a, const Site& b) { return a.score>b.score; }); if (all.size()>220) all.resize(220); }
     std::vector<V> dry; { constexpr int n=1200; for (int i=0;i<n;++i) { const double y=1-(2*i+1.)/n, q=std::sqrt(1-y*y), a=i*2.399963229728653; const V d{q*dmath::cos(a),y,q*dmath::sin(a)}; if (land.high(d,kRough)>land.sea) dry.push_back(d); } h.landShare=double(dry.size())/n; }
-    h.work=choose(land,folk,all,h.landShare); h.ways=h.work.ways; h.rises=!land.rises || land.rises(h.ways.craft); h.sites=std::move(all); h.any=true; h.radius=R; 
+    h.work=choose(land,folk,all,h.landShare); if (folk.hive) h.work.ways={Craft::Grown,Force::Sap,Carry::Gliders,Talk::Flash,Glow::Living,Shape::Cells};      // all it has is grown, and it speaks with its crests
+    h.ways=h.work.ways; h.rises=!land.rises || land.rises(h.ways.craft); h.sites=std::move(all); h.any=true; h.radius=R;
 
     // The clock runs from the first camp. Unless told how old they are, today is when they know enough for a city or for more, as the seed has it: a people
     // that is few learns slower and is older. At the end the clock is set back so that today is year 0.

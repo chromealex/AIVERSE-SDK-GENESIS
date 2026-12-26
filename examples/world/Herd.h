@@ -761,7 +761,7 @@ void main(){
   // What glows of itself on a body: the blue of the third picture says how much, its own colour whether it is nearer to the sea's blue or to the green of fungi.
   if(aLife.x>0.0 && look==0){ float dark=aLife.x*(1.0-smoothstep(-0.16,0.05,dot(v_up,L))*aLife.y)*(1.0-aLife.w); c+=dark*(lifeTone(clamp(0.42+1.6*(base.g-base.b)/max(base.g+base.b,1e-3),0.0,1.0))*own*own*(2.6+0.4*sin(aLife.z*0.7+v_side))+base*vec3(0.05,0.35,0.42)*0.8*ao); }
   if(aLife.x<=0.0 && look==0 && own>0.0){ float dusk=1.0-smoothstep(-0.10,0.16,dot(v_up,L)); c+=base*vec3(1.25,0.95,0.55)*own*own*dusk*(3.2+0.25*sin(v_pos.x*3.0)); }      // lamps and windows of a village
-  if(v_lamp.r+v_lamp.g+v_lamp.b>0.0){ vec3 to=(vec3(v_left.w,v_sun.w,v_sky.w)-v_pos)*h_misc.w; float far=dot(to,to); to*=inversesqrt(max(far,1e-6)); c+=base*v_lamp.rgb*(max(dot(N,to)*0.88+0.12,0.0)*mix(1.0,ao,0.4)/max(far,0.25)+0.055*ao); }      // the lamp of a room, and what its walls give back
+  if(v_lamp.r+v_lamp.g+v_lamp.b>0.0){ vec3 to=(vec3(v_left.w,v_sun.w,v_sky.w)-v_pos)*h_misc.w; float far=dot(to,to); to*=inversesqrt(max(far,1e-6)); c+=base*v_lamp.rgb*(max(dot(N,to)*0.88+0.12,0.0)*mix(1.0,ao,0.4)/max(far,0.25)+0.055*ao); float wetly=1.0-smoothstep(0.12,0.55,rough); if(wetly>0.0) c+=v_lamp.rgb*wetly*ao*0.9*pow(max(dot(N,normalize(to+V)),0.0),mix(24.0,160.0,wetly))/max(far,0.25); }      // the lamp of a room, and what its walls give back
   if(aTorch.x>0.0) c+=base*torchOn(v_pos,N,flatN,h_misc.w)*ao;
   o_color=vec4(rtsEncodeScene(c*v_left.rgb+v_haze.rgb),1.0);
 }

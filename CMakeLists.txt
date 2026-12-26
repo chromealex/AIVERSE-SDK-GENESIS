@@ -814,6 +814,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(sapience${mode} tests/Sapience.cpp)
   target_link_libraries(sapience${mode} PRIVATE genesis_package${mode})
   add_test(NAME sapience_${mode} COMMAND sapience${mode} "${CMAKE_BINARY_DIR}/sapience-${mode}.txt")
+  # A people of many bodies that decide as one (src/Hive.h, docs/hive.md).
+  add_executable(hive${mode} tests/Hive.cpp)
+  target_link_libraries(hive${mode} PRIVATE genesis_package${mode})
+  add_test(NAME hive_${mode} COMMAND hive${mode})
   # Game kit (src/Kit.h) behind templates/planet-game: reply -> plans -> baked bodies -> living world.
   find_package(Threads REQUIRED)
   add_executable(kit${mode} tests/Kit.cpp)
@@ -1215,6 +1219,7 @@ endforeach()
 add_executable(world_township examples/world/township_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_township PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -3000)
+add_test(NAME world_township_hive COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Nox 2000)
 # How a people comes to its houses, storeys and streets by itself (src/Shelter.h, docs/shelter.md).
 add_executable(shelter tests/Shelter.cpp)
 target_include_directories(shelter PRIVATE "${CMAKE_SOURCE_DIR}/src")

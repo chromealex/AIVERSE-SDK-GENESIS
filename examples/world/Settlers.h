@@ -4,6 +4,7 @@
 #include "Abodes.h"
 #include "Bustle.h"
 #include "Dwellers.h"
+#include "HiveFolk.h"
 #include "Paving.h"
 #include "Township.h"
 #include <array>
@@ -31,6 +32,7 @@ public:
     const Township& town() const { return town_; }
     const Dwellers& life() const { return life_; }
     const Haul& haul() const { return haul_; }
+    bool hive() const { return body_>=0 && town_.folk.hive; }
     /// Metres from the edge of the town, 1e300 on another body. Up from its own ground: a town may stand on a plateau.
     double away(int body, Vec eye) const { if (body!=body_) return 1e300; const double r=planet::length(eye), side=planet::length(eye*(1/std::max(r,1.))-up_)*(radius_+floor_)-town_.homes.radius; return std::hypot(std::max(0.,side),std::max(0.,r-radius_-floor_)); }
     Point place(Vec at) const { const Vec d=planet::normalize(at); const double u=std::max(planet::dot(d,up_),.1); return {planet::dot(d,x_)*radius_/u,planet::dot(d,y_)*radius_/u}; }
@@ -43,7 +45,7 @@ public:
     /// One frame. look: the bodies as the herd knows them, -1 while they are not here; stride(kind): metres of one cycle of its walk. The list holds until the next call.
     template<class Stride> const std::vector<Beast>& step(double dt, const Now& now, const Ground& ground, const Dwellers::Look& look, const Stride& stride, const std::vector<Vec>& hunters={}) {
         shown_.clear(); noises_.clear(); if (body_>=0) if (const double h=ground.height(up_);std::isfinite(h)) floor_=h;
-        if (body_<0 || away(body_,now.eye)>kFar) return shown_;
+        if (body_<0 || away(body_,now.eye)>kFar) return shown_; if (hive()) { swarm(now,look,stride); return shown_; }
         // The hour by the star over the town, so the day of the people is the day one sees.
         const double high=std::asin(std::clamp(planet::dot(now.sun,up_),-1.,1.))*180/planet::kPi; sky_.hour=now.hour; sky_.day=std::int64_t(now.day); sky_.warm=now.warm; sky_.rain=now.rain; sky_.storm=now.storm; sky_.dark=std::clamp(.5-high/12,0.,1.); sky_.star=std::atan2(planet::dot(now.sun,x_),planet::dot(now.sun,y_));
         if (!laid_ && std::isfinite(ground.height(up_))) { laid_=true; const auto h=[g=ground.height,this](double x, double z) { const double v=g(over(x,z)); return std::isfinite(v) ? v : 0; }; haul_.set(town_.plan,town_.era,town_.ways,town_.folk,{h,[w=ground.water,this](double x, double z) { return w(over(x,z)); }},town_.year);
@@ -83,6 +85,13 @@ public:
     }
 
 private:
+    /// The people of a hive, from the clock (HiveFolk.h), on the floor of its city.
+    template<class Stride> void swarm(const Now& now, const Dwellers::Look& look, const Stride& stride) {
+        if (!abodes) return; const double high=std::asin(std::clamp(planet::dot(now.sun,up_),-1.,1.))*180/planet::kPi; abodes->awake=std::clamp(.5-high/12,0.,1.); if (away(body_,now.eye)>0) return; const auto at=place(now.eye);
+        for (const auto& q:hivefolk::about(at.x,at.z,now.seconds,town_.homes.whole,town_.homes.seed)) { Beast b; b.kind=q.caste==hivefolk::Carrier ? look.child : q.caste==hivefolk::Keeper ? look.elder : look.grown[q.caste==hivefolk::Speaker]; if (b.kind<0) continue; b.dir=over(q.x,q.y); double h=0; if (!abodes->floor(body_,b.dir,h)) continue;
+            b.id=0xa0000000u+q.id; b.flies=true; b.high=h; b.led=true; b.size=float(q.size); b.phase=q.walked/std::max(stride(b.kind)*b.size,.05); static constexpr Deed as[]{Deed::Stand,Deed::Walk,Deed::Carry,Deed::Talk,Deed::Work,Deed::Build}; b.was=b.act=as[int(q.does)]; const float t=float(.92+.16*(q.id*2654435761u>>24)/255.); b.tint[0]=b.tint[1]=b.tint[2]=t;
+            Vec e=planet::cross({0,1,0},b.dir); e=planet::length(e)>1e-9 ? planet::normalize(e) : Vec{1,0,0}; const Vec n=planet::cross(b.dir,e), w=x_*std::cos(q.turn)+y_*std::sin(q.turn); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); shown_.push_back(b); }
+    }
     /// The houses stand: from now on everybody goes in where the door is, and smoke leaves where the roof is highest. A house of no plot is a shed.
     void houses() {
         housed_=true; const auto homes=abodes->homes(town_.homes.id); if (homes.empty()) return; bool moved=false;
