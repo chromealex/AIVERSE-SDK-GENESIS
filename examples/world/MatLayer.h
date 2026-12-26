@@ -35,7 +35,7 @@ public:
         if (body!=body_) return 0; const double u=planet::dot(d,up_); if (u<.5) return 0; const auto* p=mat::Bed::at(sod_.map,sod_.half,planet::dot(d,x_)*radius_/u,planet::dot(d,y_)*radius_/u); return p ? p[0]/255. : 0;
     }
     bool init(gfx::Device& dev) override {
-        const std::string l=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(5)+kShadowGlsl+kBlock+kLensGlsl+(lean_ ? "#define STEPS 4\n" : "#define STEPS 8\n")+kLay;
+        const std::string l=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(5)+kShadowGlsl+kBlock+kLensGlsl+(lean_ ? "#define STEPS 4\n" : "#define STEPS 6\n")+kLay;
         return lay_.init(dev,"living cover",{l,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,true,false,false,true});
     }
     bool suns(gfx::Device& dev) override { dev.waitIdle(); lay_.shutdown(dev); return init(dev); }
@@ -90,7 +90,7 @@ void main(){
   vec3 land=clamp(sheet.rgb,0.,.8), up=normalize(P+aEye.xyz); vec3 X=uRight.xyz, Y=uAhead.xyz; float v=0., h=0., fed=0.;
   // Down through the cover from its highest top: the ground under it is flat as far as a step goes.
   most=uTown.z*1.9*min(m.r+.1,1.)+uTown.w*1.5*mapAt(w,max(lod,1.5)).b; float slab=most/max(cosv,.06), way=min(slab,t*.5); if(most>foot*1.2&&t<120.){ gFine=false; vec2 dir=vec2(dot(d,X),dot(d,Y)); float hi=0., lo=0., was=0.; bool hit=false; for(int i=0;i<STEPS;i++){ float k=float(i)/float(STEPS), s=way*(1.-k); float over=s*cosv; h=thick(w-dir*s,foot,lod,v,fed,m); if(h>=over){ lo=s; hi=i==0?s:way*(1.-(float(i)-1.)/float(STEPS)); hit=true; break; } }
-    if(!hit){ lo=0.; hi=way/float(STEPS); } for(int i=0;i<3;i++){ float s=.5*(lo+hi); h=thick(w-dir*s,foot,lod,v,fed,m); if(h>=s*cosv) lo=s; else hi=s; } float s=lo; w-=dir*s; t-=s; near-=s; P=d*t; gFine=true; }
+    if(!hit){ lo=0.; hi=way/float(STEPS); } for(int i=0;i<2;i++){ float s=.5*(lo+hi); h=thick(w-dir*s,foot,lod,v,fed,m); if(h>=s*cosv) lo=s; else hi=s; } float s=lo; w-=dir*s; t-=s; near-=s; P=d*t; gFine=true; }
   h=thick(w,foot,lod,v,fed,m); if(h<.0012) discard; float A=smoothstep(.0012,.0012+max(.004,foot*.02),h)*smoothstep(.985,.95,max(abs(e.x),abs(e.y)));
   float q=max(foot*.9,.006), v1,v2,f1; vec4 m1,m2; float hx=thick(w+vec2(q,0.),foot,lod,v1,f1,m1), hy=thick(w+vec2(0.,q),foot,lod,v2,f1,m2); vec2 g=clamp(vec2(hx-h,hy-h)/q,-1.6,1.6); vec3 N=normalize(n-X*g.x-Y*g.y);
   // Fine pores and threads under the lens.
