@@ -15,6 +15,7 @@
 #include "../../src/Borne.h"
 #include "../../src/Hangway.h"
 #include "../../src/Rampart.h"
+#include "../../src/Tillage.h"
 #include <algorithm>
 #include <type_traits>
 
@@ -27,7 +28,7 @@ inline later::Site town(const Age& a) { auto s=later::site(a.folk,a.habit); s.ea
 
 class Yard {
 public:
-    std::vector<Age> ages; std::vector<lamps::Light> lights; std::vector<aiverse::genesis::borne::Burden> burdens; std::vector<aiverse::genesis::rampart::Rampart> ramparts; std::vector<aiverse::genesis::hangway::Hang> hangways;      // on their ways, in their hands, round their town and between houses aloft, all years of theirs
+    std::vector<Age> ages; std::vector<lamps::Light> lights; std::vector<aiverse::genesis::borne::Burden> burdens; std::vector<aiverse::genesis::rampart::Rampart> ramparts; std::vector<aiverse::genesis::hangway::Hang> hangways; std::vector<aiverse::genesis::tillage::Till> tills;      // on their ways, in their hands, round their town, between houses aloft and on their fields, all years of theirs
     Yard(const std::string& numbers, std::string_view who, int moons=0) : moons_(moons), at_(shelterSite(planet::Json(numbers))) {
         if (!at_.present) return; const auto b=met(at_,who); if (!b.present || b.sea || (!b.like && (b.mind.home==minds::Home::ice || b.mind.home==minds::Home::clouds))) return;      // those of the sea floor, under ice and in the clouds have no towns in the scene yet
         if (at_.life.who.empty() || b.mind.swarm>1) dwellBody(at_,b.kg,b.heightM);      /* of a mind in many bodies each has a bed of its own */ luck_=own::seed(at_.seed,who,own::Of::houses); fate_=who.empty() ? at_.seed : own::seed(at_.seed,who,own::Of::history); t_.who=shape(b); const int minds_=t_.who.minds; auto body=at_.body; body.wideM=t_.who.wideM; body.climbs=t_.who.climbs;
@@ -40,7 +41,7 @@ public:
     bool step() {
         if (!able_) return true; const int n=turn_++;
         if (n==0) { later::lives(t_); return false; } if (n==1) { later::works(t_,fate_); return false; } if (n==2) { later::tools(t_); return false; }
-        if (n==3) { lights=lamps::lights(lamps::years(t_,moons_,at_.starK)); burdens=aiverse::genesis::borne::years(t_); ramparts=aiverse::genesis::rampart::years(t_); hangways=aiverse::genesis::hangway::years(t_); for (int k=0;k<2;++k) from_[std::size_t(k)]=later::when(t_,k ? 18 : 3,k); for (double y=-9900;y<t_.until;y+=50) if (const auto f=later::folk(t_,y);f.living>=3.5 && f.place.grow>.1) { from_[2]=y; break; } if (from_[2]<1e8) for (int k=0;k<2;++k) if (from_[std::size_t(k)]==from_[2]) from_[2]=1e9;      // planted from the first year of an age on: that age says it all
+        if (n==3) { lights=lamps::lights(lamps::years(t_,moons_,at_.starK)); burdens=aiverse::genesis::borne::years(t_); ramparts=aiverse::genesis::rampart::years(t_); hangways=aiverse::genesis::hangway::years(t_); tills=aiverse::genesis::tillage::years(t_); for (int k=0;k<2;++k) from_[std::size_t(k)]=later::when(t_,k ? 18 : 3,k); for (double y=-9900;y<t_.until;y+=50) if (const auto f=later::folk(t_,y);f.living>=3.5 && f.place.grow>.1) { from_[2]=y; break; } if (from_[2]<1e8) for (int k=0;k<2;++k) if (from_[std::size_t(k)]==from_[2]) from_[2]=1e9;      // planted from the first year of an age on: that age says it all
             for (int k=0;k<3;++k) if (from_[std::size_t(k)]<1e8) order_.push_back(k); std::stable_sort(order_.begin(),order_.end(),[&](int a, int b) { return from_[std::size_t(a)]<from_[std::size_t(b)]; }); return order_.empty(); }
         if (n==4) { parents(); return false; }
         if (looks_) { if (!looks_->step(100)) return false; auto k=looks_->kept(); if (k.sum.net>old_.sum.net) { old_=std::move(k); lived_=looking_; } looks_.reset(); if (heads_<3) { look(heads_++); return false; } if (!old_.plan.all.empty() && old_.sum.net>0) { old_=hollows::tidy(lived_,std::move(old_)); hollows::Desk d; hollows::detail::lay(lived_,old_.plan,d); habit_=hollows::manner(lived_,old_.plan,d); } return false; }

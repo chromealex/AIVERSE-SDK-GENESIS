@@ -1469,6 +1469,11 @@ add_executable(hangway tests/Hangway.cpp)
 target_include_directories(hangway PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
 target_compile_options(hangway PRIVATE ${genesis_no_contract})
 add_test(NAME hangway COMMAND hangway)
+# How a field is laid out: strewn, rows or beds, heaped up or dug down (src/Tillage.h, docs/tillage.md).
+add_executable(tillage tests/Tillage.cpp)
+target_include_directories(tillage PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+target_compile_options(tillage PRIVATE ${genesis_no_contract})
+add_test(NAME tillage COMMAND tillage)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
 target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")

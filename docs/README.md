@@ -85,6 +85,7 @@ Labels:
 | What stands in the streets of a town: shafts to the water, places to swap, work under the sky, stacks and heaps, how many and how far apart | `src/Street.h` | experimental | [street.md](street.md) *RU* |
 | The wall round a town: how high, how thick, of what, with whom on it, or none | `src/Rampart.h` | experimental | [rampart.md](rampart.md) *RU* |
 | The ways between houses aloft: ropes or planks, or none | `src/Hangway.h` | experimental | [hangway.md](hangway.md) *RU* |
+| How a field lies: strewn, rows or beds, heaped up or dug down | `src/Tillage.h` | experimental | [tillage.md](tillage.md) *RU* |
 | The light on the ways of a settlement, or none | `src/Lamps.h` | experimental | [lamps.md](lamps.md) *RU* |
 | What is brought home by hand: how much, in what, on which part of the body | `src/Borne.h` | experimental | [borne.md](borne.md) *RU* |
 | What a town builds together: hall, holy place, workshop, market, stores, byres, quay, mill, wall, each out of its deed | `src/Commons.h` | experimental | [commons.md](commons.md) *RU* |
