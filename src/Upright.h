@@ -63,8 +63,10 @@ inline void burly(Shape& o, double G, double airKg) {
 }
 
 /// The open ground of a planet for the senses.
+// GIVEN(middle): the days of thirty degrees from the equator stand for those of all the land; by where the kind lives.
+inline double swings(const biome::Planet& planet, double C, double rainMm) { return daily::swing(biome::dayAt(planet,30,C,rainMm)).air; }
 inline senses::Site ground(const biome::Planet& planet, double airKg) {
-    const auto& e=planet.env; senses::Site s; const double Pa=std::max(double(e.pressure_Pa),1.); s.light=std::max(double(e.light_permille)/1000,1e-6); s.dark=e.locked ? 0 : .5; s.C=double(e.temperature_C); s.air=airKg; s.bar=Pa/1e5; s.sound=std::sqrt(1.4*Pa/std::max(airKg,1e-6)); s.g=double(e.gravity_mg)/1000; s.night=double(planet.nightPermille)/1000; s.hours=double(planet.dayHours);
+    const auto& e=planet.env; senses::Site s; const double Pa=std::max(double(e.pressure_Pa),1.); s.light=std::max(double(e.light_permille)/1000,1e-6); s.dark=e.locked ? 0 : .5; s.C=double(e.temperature_C); s.air=airKg; s.bar=Pa/1e5; s.sound=std::sqrt(1.4*Pa/std::max(airKg,1e-6)); s.g=double(e.gravity_mg)/1000; s.night=double(planet.nightPermille)/1000; s.hours=double(planet.dayHours); s.swing=swings(planet,s.C,double(e.rain_mm));
     s.wind=3.3*double(bodyplan::surfaceWind(e,bodyplan::factors(e).density))/1000; return s; }
 
 /// kin: how the forebears lived, where the tree of life says it (Thought.h); reckoned from the planet else.
@@ -107,7 +109,7 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
 
     // ---- what its forebears noticed the world with (Senses.h), against a people of the Earth at the same way of life: the air, the light and the warmth of this planet change what an eye and an ear pay
     double& sharp=o.sharp; double listens=1; { const auto felt=[&](const senses::Site& at) { senses::Life w; w.kg=o.massKg; w.head=o.head*o.heightM; w.speed=fly ? 9 : 6; w.foeKg=60; w.foeSpeed=14; w.foodKg=browse>.6 ? 1 : .2; w.search=.6; w.night=night; w.flies=fly>0; w.climbs=climb>.5; w.hunts=l.hunt>.5; auto s=senses::grown(at,w); s.dark=at.dark>0 ? o.late : 0; return s; };
-        senses::Site home=here; home.light=home.air=home.bar=home.g=1; home.air=1.2; home.C=15; home.sound=340; home.dark=.5; home.night=1; home.hours=24; home.wind=3;
+        senses::Site home=here; home.light=home.air=home.bar=home.g=1; home.air=1.2; home.C=15; home.sound=340; home.dark=.5; home.night=1; home.hours=24; home.swing=daily::swing({}).air; home.wind=3;
         o.sense=felt(here); const auto ours=felt(home); sharp=std::clamp(o.sense.eye/std::max(ours.eye,1e-4),.5,2.); listens=std::clamp((o.sense.ear/(o.head*o.heightM)+.25)/(ours.ear/(o.head*o.heightM)+.25),.4,2.); }
 
     // ---- the head
