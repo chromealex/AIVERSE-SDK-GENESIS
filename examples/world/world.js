@@ -1315,7 +1315,7 @@ async function mount(canvas, o) {
   /// The numbers of a planet that may have animals made by them, else nothing.
   const numbersOf = async id => {
     const had = view.wild && view.wild.table.planets[id]; if (had && !had.invented) return;
-    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (numbers && (numbers.stage === 'animals' || numbers.cast) && numbers.make) return o.grown && !numbers.cast ? { ...numbers, grown: true } : numbers;      // o.grown: bodies chosen by the planet (Grown.h) in place of those of the bestiary
+    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (numbers && (numbers.stage === 'animals' || numbers.cast) && numbers.make) return o.grown && !numbers.cast ? { ...numbers, grown: true } : numbers;      // o.grown: bodies chosen by the planet (Descended.h) in place of those of the bestiary
   };
   /// Who of them all finds a place on the maps of the planet (Census.h): {land: numbers, sea: numbers, plants: how many kinds}; null: nobody could count. Waits for the maps.
   const tally = async (id, table = '', waters = '') => {

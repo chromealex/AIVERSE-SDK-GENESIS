@@ -426,7 +426,7 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(world_made PRIVATE Threads::Threads)
     add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     set_tests_properties(world_made PROPERTIES TIMEOUT 900 PROCESSORS 4)
-    # Bodies that grew and were chosen by their planet, as the scene takes them (examples/world/Grown.h).
+    # Bodies that grew and were chosen by their planet, as the scene takes them (examples/world/Descended.h).
     add_executable(world_grown examples/world/grown_check.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_grown PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(world_grown PRIVATE Threads::Threads)

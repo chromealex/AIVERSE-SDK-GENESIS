@@ -1,10 +1,10 @@
-// Bodies that grew (Grown.h): every living kind of a planet gets a whole skin, a place to live and movements the scene can play, the same on every run.
+// Bodies that grew (Descended.h): every living kind of a planet gets a whole skin, a place to live and movements the scene can play, the same on every run.
 //   world_grown examples/site/alien/systems.json PLANET...      the kinds of these planets
 //   world_grown --bodies DIR                                    bodies of src/IntegumentTrial.h, for world_skin and world_tread
 #include "../planet/Imagine.h"
 #include "Census.h"
 #include "FaunaTable.h"
-#include "Grown.h"
+#include "Descended.h"
 #include "../../src/IntegumentTrial.h"
 #include <atomic>
 #include <cstdio>
