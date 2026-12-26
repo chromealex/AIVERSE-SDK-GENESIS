@@ -374,7 +374,7 @@ let sought = -1e9; const settled = () => performance.now() - sought > 500, lost 
 function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !v.was) v.never = true; if (v && !v.kind) marks(); }
 /// Each place the film visits, and how long it stays there. If the place is not ready by then, the film waits over it, PATIENCE seconds at most, instead of leaving it out: always just before the visit, or right where somebody has wound to.
 /// Before that the flight slows down (eased): NEARS seconds before a place that is not ready it begins to, so it gets some fifteen seconds more and nobody sees it stand.
-const PATIENCE = () => view.lean ? 8 : 30, STAYS = () => [[C.DIVE, C.LONG], [C.EYES, C.CATCHES], ...Object.values(C.GIANTS).map(g => [g.at, g.long]), ...Object.values(TOURS).map(q => [q.at, q.long]), ...Object.values(C.TODAY)];
+const PATIENCE = () => view.lean && performance.now() - sought > 60000 ? 8 : 30 /* on a phone the film would rather go on, but whoever has just wound to a place wants to see it */, STAYS = () => [[C.DIVE, C.LONG], [C.EYES, C.CATCHES], ...Object.values(C.GIANTS).map(g => [g.at, g.long]), ...Object.values(TOURS).map(q => [q.at, q.long]), ...Object.values(C.TODAY)];
 let speed = 1; const NEARS = 9; function eased(dt) {
   const v = visit, off = !calm && !(v && (v.ready || v.goes || v.never || v.late) && !(v.kind === 'near' && v.goes && !v.seen && v.at && v.rest[v.at] && v.rest[v.at].length)) ? STAYS().reduce((d, [a]) => a > s && a - s < d ? a - s : d, NEARS) : NEARS; speed += (clamp(off / NEARS, .2, 1) - speed) * Math.min(1, dt * 2.5); return speed;
 }
