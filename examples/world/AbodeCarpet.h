@@ -19,8 +19,10 @@ static_assert(int(kStack)>=int(kStuffs) && int(kLawn)<128,"a number means one st
 
 /// The edge of a piece goes down as a wall, so where the land falls away the city stands in terraces.
 inline void terrace(hamlet::Mesh& m, double e, double down, hamlet::Colour k);
-struct Tint { Rgb stone, dark, warm, paint, second; };
-inline Tint tint(const Land& l, const Style& s) { const Rgb rock=mix(l.rock,{.36,.33,.29},.55), sand=mix(l.soil,{.42,.34,.25},.6); return {mix(mix(rock,sand,.5),{.80,.775,.72},.80),mix(rock,{.12,.13,.15},.55),mix(sand,{.74,.58,.42},.7),s.paint,s.second}; }
+struct Tint { Rgb stone, dark, warm, paint, second; Front face; };
+/// What a wall of a house of that age and use wears (src/Facade.h); without a face, `other`.
+inline Rgb coat(const Tint& t, double young, int use, double dice, Rgb other) { return coated(t.face,young,use,dice,other); }
+inline Tint tint(const Land& l, const Style& s, const Front& face={}) { const Rgb rock=mix(l.rock,{.36,.33,.29},.55), sand=mix(l.soil,{.42,.34,.25},.6); return {mix(mix(rock,sand,.5),{.80,.775,.72},.80),mix(rock,{.12,.13,.15},.55),mix(sand,{.74,.58,.42},.7),s.paint,s.second,face}; }
 
 /// Walls straight up with uv in metres, and a lid.
 inline void slab(Mesh& m, V c, double hx, double hy, double z0, double z1, Colour wall, Colour top, double shade0=.35, double shade1=1, double turn=0) {

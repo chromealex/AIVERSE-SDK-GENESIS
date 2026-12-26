@@ -78,6 +78,7 @@ Labels:
 | Houses anywhere in a section of the land: in rock, under ice, on the bottom of the sea, under an overhang, down at a hot spring | `src/Deep.h` | experimental | [deep.md](deep.md) *RU* |
 | Buildings without parts: matter put down and taken away cell by cell | `src/Cells.h` | experimental | [cells.md](cells.md) *RU* |
 | What is high or wide: towns that grow into the air, halls without a post, towers of a smooth outline | `src/Tall.h`, `src/Rise.h` | experimental | [tall.md](tall.md) *RU* |
+| How a building looks: glass, shade, colour, lamps, signs and gardens out of the star, the heat and the senses | `src/Facade.h` | experimental | [facade.md](facade.md) *RU* |
 | A house of many places: rooms, storeys, stairs, hearth and yard out of noise, smoke, eyes, work and the price of land | `src/Rooms.h` | experimental | [rooms.md](rooms.md) *RU* |
 | Where all ways of building meet: each brings matter, one reckoning weighs it | `src/Ways.h` | experimental | [ways.md](ways.md) *RU* |
 | Wood and stalks round a settlement: growth, felling for fires and houses, the walk for the next load | `src/Woods.h` | experimental | [woods.md](woods.md) *RU* |
