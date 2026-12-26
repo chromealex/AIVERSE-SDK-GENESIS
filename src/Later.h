@@ -22,7 +22,6 @@
 // Rough: matter is spread evenly over a section; another seed may find another building that pays as well and is half as high again. tools/world/later_check.h asks the elastic body.
 #include "Foot.h"
 #include "Hollows.h"
-#include "LithosStuff.h"
 #include "Means.h"
 #include "Tall.h"
 #include "Woods.h"
@@ -31,7 +30,7 @@ namespace aiverse::genesis::later {
 using fabric::Kind; using hollows::Moves; using hollows::Who; using hollows::Habit; using shelter::kPi; using cells::ramp;
 
 /// A people in one year. Hours are hours of their own work, not of bare hands.
-struct Folk { Who who; shelter::Place place; double kg=66, walkMps=1.3, flyMps=0, wingM=0, watts=100, light=1; double year=0, hand=1, patience=20, hotK=0, heatHoursMJ=0, bred=0, sheetM=0, liftHoursJ=0, liftM=0, ropePa=0, lumenW=0, rockEase=1, living=0, people=1000, denseKm2=1, shy=1, kin=8, band=30; std::array<double,goods::kMakes> hoursKg{}; lithos::Walls walls{}; };      // shy: what the eyes and ears of strangers cost them, kin: heads of one house (Hollows.h, Life); hoursKg: of each made stuff that year, 0: they have none; denseKm2: heads to a square kilometre of the whole land; bred: years they have chosen with aim what to plant again (Woods.h)
+struct Folk { Who who; shelter::Place place; double kg=66, walkMps=1.3, flyMps=0, wingM=0, watts=100, light=1; double year=0, hand=1, patience=20, hotK=0, heatHoursMJ=0, bred=0, sheetM=0, liftHoursJ=0, liftM=0, ropePa=0, lumenW=0, rockEase=1, living=0, people=1000, denseKm2=1, shy=1, kin=8, band=30; std::array<double,goods::kMakes> hoursKg{}; };      // shy: what the eyes and ears of strangers cost them, kin: heads of one house (Hollows.h, Life); hoursKg: of each made stuff that year, 0: they have none; denseKm2: heads to a square kilometre of the whole land; bred: years they have chosen with aim what to plant again (Woods.h)
 
 /// A stuff that can bear or cover.
 struct Stuff { Kind kind=Kind::Cob; double press=1e6, pull=1e5, dense=1800, stiff=1, leads=1, hoursKg=.1, least=.1; bool weak=true, burns=false; double growsM=0; };      // weak: cracks where it is pulled; growsM: metres across that it gains in a year on land, 0: it need not be waited for
@@ -77,7 +76,7 @@ inline double idle(const Folk& f, double years) { return dmath::exp(std::min(9.,
 // GIVEN(later-hands): how much of the work on a stuff machines take over: seven tenths. Doors, pipes, beds and what is inside cost a third of a day for a m2, shells of buildings as much again; by their own tools (Devise.h).
 inline std::vector<Stuff> stuffs(const Folk& f) {
     std::vector<Stuff> o; const auto& P=f.place; const double hands=dmath::pow(f.hand,-.7); const bool sea=f.who.moves==Moves::Swims; const auto price=[&](goods::Make m) { return f.hoursKg[std::size_t(m)]; };
-    const auto add=[&](Kind k, double bare, double MJ, bool weak, double extra=0) { const auto& w=f.walls[std::size_t(k)]; if (!w.there) return; const auto& q=fabric::kPhysics[std::size_t(k)]; Stuff s; s.kind=k; s.press=q.press*1e6*w.press; s.pull=q.pull*1e6*w.pull; s.dense=q.dense*w.dense; s.stiff=q.stiff*w.stiff; s.leads=q.leads; s.least=q.least; s.weak=weak; s.burns=q.flames; s.hoursKg=bare*hands*w.hours+MJ*w.heat*f.heatHoursMJ+extra; o.push_back(s); };
+    const auto add=[&](Kind k, double bare, double MJ, bool weak, double extra=0) { const auto& w=P.walls[std::size_t(k)]; if (!w.there) return; const auto q=P.of(k); Stuff s; s.kind=k; s.press=q.press*1e6; s.pull=q.pull*1e6; s.dense=q.dense; s.stiff=q.stiff; s.leads=q.leads; s.least=q.least; s.weak=weak; s.burns=q.flames; s.hoursKg=bare*hands*w.hours+MJ*w.heat*f.heatHoursMJ+extra; o.push_back(s); };
     if (!sea) { add(Kind::Cob,.004,0,true); if (P.trees>.05) add(Kind::Timber,.13*(2.6-2*ramp(.03,.4,P.trees)),0,false); }
     if (P.rock>.03) add(Kind::Ashlar,.02+.03/std::max(1.,f.rockEase/4),0,true);
     if (f.hotK>=1000) add(Kind::Fired,.01,3,true); if (f.hotK>=1700 && P.rainMm>50) add(Kind::Concrete,.003,1,true);
@@ -98,7 +97,7 @@ inline Site site(const Folk& f, const Habit& habit={}, std::vector<hollows::Holl
     s.rate=1/std::max(f.patience,8.)*.5+1/60.; const double hands=dmath::pow(f.hand,-.7); s.roughHand=hands; s.fit=24*hands;
     // Panes, shells, decks.
     for (int i=0;i<int(s.have.size());++i) { const auto& q=s.have[std::size_t(i)]; const double c=q.dense*std::max(q.least,.02)*q.hoursKg+q.leads*.02; const auto& m=s.skin<0 ? q : s.have[std::size_t(s.skin)]; if (s.skin<0 || c<m.dense*std::max(m.least,.02)*m.hoursKg+m.leads*.02) s.skin=i; }
-    if (f.sheetM>0 || f.hoursKg[std::size_t(goods::Make::Glass)]>0) { Stuff g; const auto& q=fabric::kPhysics[std::size_t(Kind::Glass)]; g.kind=Kind::Glass; g.dense=q.dense; g.hoursKg=.01*8*hands+15*f.heatHoursMJ; s.glass=int(s.have.size()); s.have.push_back(g); }
+    const auto& pane=f.place.walls[std::size_t(Kind::Glass)]; if (pane.there && pane.clear && (f.sheetM>0 || f.hoursKg[std::size_t(goods::Make::Glass)]>0)) { Stuff g; const auto q=f.place.of(Kind::Glass); g.kind=Kind::Glass; g.dense=q.dense; g.hoursKg=.01*8*hands*pane.hours+15*pane.heat*f.heatHoursMJ; s.glass=int(s.have.size()); s.have.push_back(g); }
     const double live=(120+.35*f.kg/lies)*s.G; for (int i=0;i<int(s.have.size());++i) { std::array<Deck,kDecks> row; if (i!=s.glass) for (int k=0;k<kDecks;++k) { auto& e=row[std::size_t(k)]; e.spanM=std::max(1.6,1.25*w.highM)*dmath::pow(1.45,double(k)); double best=1e18; for (int j=0;j<int(s.have.size());++j) { if (j==s.glass) continue; const auto& q=s.have[std::size_t(j)]; if (s.have[std::size_t(i)].weak && !q.weak && q.kind!=Kind::Timber && q.kind!=Kind::Metal && q.kind!=Kind::Living) continue; if (q.kind==Kind::Cob || q.kind==Kind::Ashlar) continue; Deck d; d.stuff=j; d.spanM=e.spanM; const double L=e.spanM;
                 // What can be pulled lies flat and bends: ribs as high as a sixteenth of the way, and a skin over them. What cannot is pressed all over: a vault that rises a fifth, filled up level.
                 if (q.weak) { const double t=std::max(q.least,L/45), fill=.10*L*700; d.kg=q.dense*t*1.12+fill; d.thickM=.2*L+t; const double push=(d.kg*s.G+live)*L*L/(8*.2*L); if (push/t*3>q.press) continue; d.hours=q.dense*t*1.12*q.hoursKg+fill*.004*hands*4+(1.5+.3*L)*hands; }
