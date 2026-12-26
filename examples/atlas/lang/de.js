@@ -7266,5 +7266,11 @@ GENESIS_LANG({
 "Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"Die Breite der Schüssel ist berechnet: Je breiter sie ist, desto weniger Strom braucht der Funk, desto schwerer wird sie aber.",
 "Жителей здесь {n}, каждый остаётся на {d} дней.":"Hier leben {n}, jeder bleibt {d} Tage.",
 "Корабль к звёздам":"Das Schiff zu den Sternen",
-"Таким он уйдёт к другой звезде. На борту {n} спящих. На старте он весит {t} тыс. тонн, из них {p} % топлива. В пути он проведёт {y} лет, а тела спящих постареют на {a}. Сейчас его ещё нет.":"So wird es zu einem anderen Stern aufbrechen. {n} Schlafende sind an Bord. Beim Start wiegt es {t} Tausend Tonnen, davon sind {p} % Treibstoff. Der Weg dauert {y} Jahre, die Körper der Schlafenden altern um {a}. Noch gibt es es nicht."
+"Таким он уйдёт к другой звезде. На борту {n} спящих. На старте он весит {t} тыс. тонн, из них {p} % топлива. В пути он проведёт {y} лет, а тела спящих постареют на {a}. Сейчас его ещё нет.":"So wird es zu einem anderen Stern aufbrechen. {n} Schlafende sind an Bord. Beim Start wiegt es {t} Tausend Tonnen, davon sind {p} % Treibstoff. Der Weg dauert {y} Jahre, die Körper der Schlafenden altern um {a}. Noch gibt es es nicht.",
+"Паром":"Fähre",
+"Первый спутник":"Der erste Satellit",
+"Паром возит жителей станции домой и обратно. Мест в нём {n}, а паромов {k}: столько нужно, чтобы все могли улететь сразу.":"Die Fähre bringt die Bewohner der Station nach Hause und zurück. Sie hat {n} Plätze, und es gibt {k} Fähren: so viele, dass alle zugleich abfliegen können.",
+"Тупой конец обгорает о воздух, и после каждого полёта его кладут заново.":"Ihr stumpfes Ende verbrennt an der Luft und wird nach jedem Flug neu belegt.",
+"Тупой конец раскаляется о воздух и сам отдаёт это тепло светом.":"Ihr stumpfes Ende glüht in der Luft und gibt diese Wärme selbst als Licht ab.",
+"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"Mit ihm fing alles an. Er wiegt {m} kg und sendet nur ein Signal. Die Länge seiner Stäbe, {l} cm, gab die Welle vor, auf der er klingt."
 });

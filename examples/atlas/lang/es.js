@@ -7266,5 +7266,11 @@ GENESIS_LANG({
 "Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"El ancho de la antena salió del cálculo: cuanto más ancha, menos energía gasta el enlace, pero más pesa.",
 "Жителей здесь {n}, каждый остаётся на {d} дней.":"Aquí viven {n}; cada uno se queda {d} días.",
 "Корабль к звёздам":"La nave a las estrellas",
-"Таким он уйдёт к другой звезде. На борту {n} спящих. На старте он весит {t} тыс. тонн, из них {p} % топлива. В пути он проведёт {y} лет, а тела спящих постареют на {a}. Сейчас его ещё нет.":"Así partirá hacia otra estrella. A bordo van {n} durmientes. Al salir pesa {t} mil toneladas, de ellas el {p} % es combustible. El viaje dura {y} años y los cuerpos de los durmientes envejecen {a}. Todavía no existe."
+"Таким он уйдёт к другой звезде. На борту {n} спящих. На старте он весит {t} тыс. тонн, из них {p} % топлива. В пути он проведёт {y} лет, а тела спящих постареют на {a}. Сейчас его ещё нет.":"Así partirá hacia otra estrella. A bordo van {n} durmientes. Al salir pesa {t} mil toneladas, de ellas el {p} % es combustible. El viaje dura {y} años y los cuerpos de los durmientes envejecen {a}. Todavía no existe.",
+"Паром":"Transbordador",
+"Первый спутник":"El primer satélite",
+"Паром возит жителей станции домой и обратно. Мест в нём {n}, а паромов {k}: столько нужно, чтобы все могли улететь сразу.":"El transbordador lleva a los habitantes de la estación a casa y de vuelta. Tiene {n} plazas y hay {k} transbordadores: los necesarios para que todos puedan irse a la vez.",
+"Тупой конец обгорает о воздух, и после каждого полёта его кладут заново.":"Su extremo romo se quema contra el aire y se rehace después de cada vuelo.",
+"Тупой конец раскаляется о воздух и сам отдаёт это тепло светом.":"Su extremo romo se pone al rojo en el aire y devuelve ese calor en forma de luz.",
+"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"Con él empezó todo. Pesa {m} kg y solo emite una señal. La longitud de sus varillas, {l} cm, la fijó la onda en la que suena."
 });

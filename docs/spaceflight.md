@@ -47,7 +47,7 @@ All throw water, charged and driven by the light of the star at 120 km/s: an eng
 
 Then the frame: every bar that could join two places is there at first, the forces of a berthing, a turn and the spin go through all of them, and those that carry least are taken away for as long as the whole grows lighter. Long bars that are pressed become cages. What hangs on nothing after that is tied by three bars. No bar goes that would leave a corner of a sheet without a way to the pin, and a hub joins the two wings, which turn on it after the star (`hub()`). The same numbers and seed give the same form; another seed gives another ship that weighs a few parts in a hundred more or less.
 
-Two ships of each people are grown so, one to planets and one to the nearest moon, and kept as rows of numbers with their planet (`form`, `near` in `systems.json`, by `tools/world/spaceports.py`). `examples/world/GrownHull.h` draws the rows and adds nothing but skin: how a wall is put together follows from its thickness and stuff. Assumed: volumes for each person, the jolt of a berthing (0.05 m/s²), safety factors, a room worth twenty tonnes of spare. Not reckoned: heat inside, noise, fatigue. The first satellite, the great ships of `src/Vessel.h` and the craft of the launch are still drawn shapes.
+Two ships of each people are grown so, one to planets and one to the nearest moon, and kept as rows of numbers with their planet (`form`, `near` in `systems.json`, by `tools/world/spaceports.py`). `examples/world/GrownHull.h` draws the rows and adds nothing but skin: how a wall is put together follows from its thickness and stuff. Assumed: volumes for each person, the jolt of a berthing (0.05 m/s²), safety factors, a room worth twenty tonnes of spare. Not reckoned: heat inside, noise, fatigue. The great ships of `src/Vessel.h` and the craft of the launch are still drawn shapes.
 
 ## Put together in orbit
 
@@ -66,7 +66,24 @@ No start brings a ship whole. The one to the nearest moon takes 159 flights from
 
 The form is grown by `src/Shipform.h`. In the scene the rooms turn at three rounds a minute, the cells follow the star, the store and what sheds heat stay still.
 
-What flies without folk comes from the same file. One looks down: its eye is as wide as the waves of light ask to see half a metre from its height (0.28 m for Verna, 0.74 m for Lethe, which has to fly higher). One passes words on: its ear is as wide as costs least together with the force behind it, 1.5 to 1.7 m. The search knows only things folk walk in, so it shapes them ten times as large and brings them down after. Assumed: masses of the glass and the works, the force a word takes, half of the rays kept off by the planet. The very first satellite is still drawn by hand.
+What flies without folk comes from the same file. One looks down: its eye is as wide as the waves of light ask to see half a metre from its height (0.28 m for Verna, 0.74 m for Lethe, which has to fly higher). One passes words on: its ear is as wide as costs least together with the force behind it, 1.5 to 1.7 m. The search knows only things folk walk in, so it shapes them ten times as large and brings them down after. Assumed: masses of the glass and the works, the force a word takes, half of the rays kept off by the planet.
+
+### Up to it and home again, and the very first thing
+
+`src/Ferry.h` works out the craft in which folk go to the station and come down. `design()` tries every number of seats, width, bluntness, slope of the walls, hull, a part that is thrown away or none, a cloth or jets for the ground; what costs least for a head there and home stays. The heat follows from how blunt the end is and how thin the air (Sutton and Graves), the weight in the fall from the height in which the air halves. Some ends glow and last, others are eaten and laid anew. Walls stand steep because the hood of their rocket is narrow.
+
+| People | Seats | How many | Wide | With all in it | The end it falls on | Weight in the fall |
+|---|---|---|---|---|---|---|
+| Vihor | 5 | 3 | 2.1 m | 1.5 t | eaten, 2 030 K | 17 m/s² |
+| Aera | 8 | 5 | 3.0 m | 7.1 t | eaten, 1 850 K | 9 m/s² |
+| Lethe | 3 | 12 | 2.4 m | 3.9 t | glows, 1 320 K | 2.6 m/s² |
+| Verna | 58 | 4 | 6.6 m | 7.3 t | eaten, 1 860 K | 29 m/s² |
+
+So many wait at the station that all who live there can leave at once. `quay()` looks for places on what stands still, clear of rooms that turn, bars, sheets and each other. Where most of the station turns there are too few; then a neck grows on its axle, still behind a bearing, and it is the lightest of all that hold enough. Assumed: a hood half as wide again as its rocket, a third of the folk changed at once at most, five times the weight of a body borne lying down, 320 m/s to the station and back into the air, masses of seats and works. Not reckoned: wind at the landing, a rescue from a rocket that fails, wear of the bearing.
+
+`first()` works out the first satellite. It has to be heard whichever way it tumbles, so it is a ball, the least skin round what it holds, with two pairs of rods a quarter of a wave long. The wave is the one that makes all of it lightest: a short one is lost on the way, a long one needs long rods and drowns in the noise of the galaxy. It comes to 7.4 to 8 kg and rods of 0.42 to 0.67 m. All four live by the light. Its skin is polished, or it would freeze.
+
+`examples/world/FerryForm.h` draws these numbers. `view.escort('ferry')` shows one from the side that is lit and open, `view.escort('satellite', {which: 0})` the first satellite.
 
 ## The craft of a town
 
@@ -85,7 +102,7 @@ What flies without folk comes from the same file. One looks down: its eye is as 
 
 ## Checks
 
-`core_carrier`: wings bear what they carry, a stronger stuff gives a lighter craft, the climb ends where it should. `core_shipwright`: parts add up to the ship, nothing is made of what the planet lacks, more to do never costs less. `world_spaceport`: the ways and what forbids them, whole meshes, no part held by two places of the ground, each step larger than the last. `site_spaceports`: the list agrees with the history.
+`core_carrier`: wings bear what they carry, a stronger stuff gives a lighter craft, the climb ends where it should. `core_shipwright`: parts add up to the ship, nothing is made of what the planet lacks, more to do never costs less. `core_ferry`: it fits its rocket, the fall can be borne, every craft has its place at the station and nothing touches it, the first satellite calls louder from higher up. `world_spaceport`: the ways and what forbids them, whole meshes, no part held by two places of the ground, each step larger than the last. `site_spaceports`: the list agrees with the history.
 
 ## Open
 
