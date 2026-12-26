@@ -96,7 +96,7 @@ Labels:
 | Engines a people comes to by itself, chemical and not, and their fuels | `src/Thrust.h`, `src/Fuels.h` | experimental | [engines.md](engines.md) *RU* |
 | Ways off a planet, put together out of parts | `src/Upways.h`, `src/Fuels.h` | experimental | [upways.md](upways.md) *RU* |
 | What a people rides in its towns: seats, pace, blades, wings, tubes and how many fly | `src/Ride.h`, `src/RideOf.h` | experimental | [ride.md](ride.md) *RU* |
-| What carries the loads of a settlement: pack beasts, carts, cabins on a thread, how large and how many | `src/Cart.h`, `src/CartOf.h` | experimental | [cart.md](cart.md) *RU* |
+| What carries the loads of a settlement: pack beasts, carts, cabins on a thread, of what form, how large and how many | `src/Cart.h`, `src/CartOf.h`, `src/Errand.h`, `src/Cabin.h`, `src/Under.h` | experimental | [cart.md](cart.md) *RU* |
 | Machines that till, reap, grind, dig, mine, crush, shape, press and lift, and their form | `src/Labour.h`, `src/LabourForm.h`, `src/LabourStand.h` | experimental | [labour.md](labour.md) *RU* |
 | Tools, clothes and carriage a people comes to by itself | `src/Goods.h`, `src/Carriage.h` | experimental | [goods.md](goods.md) *RU* |
 | Devices out of mechanics alone, and what a people can do in a year | `src/Devise.h` | experimental | [devise.md](devise.md) *RU* |
@@ -125,6 +125,7 @@ Labels:
 | Planet history, catastrophes, tree of life | `history` | experimental | [history.md](history.md) *RU*, [tutorial 5](tutorials/05-deep-time.md) |
 | Coats, colour strategy, sex and age | `coat` | experimental | [coat.md](coat.md) *RU*, [tutorial 6](tutorials/06-look-and-sound.md) |
 | Voices, steps and wings | `voice` | experimental | [voice.md](voice.md) *RU*, [tutorial 6](tutorials/06-look-and-sound.md) |
+| Eyes, ears, echo and voice | `src/Senses.h` | experimental | [senses.md](senses.md) *RU* |
 | Pollinators, mutualisms, parasites | `symbiosis` | experimental | [symbiosis.md](symbiosis.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
 | The sea by depth | `depths` | experimental | [depths.md](depths.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |
 | Swarms of small animals | `microfauna` | experimental | [microfauna.md](microfauna.md) *RU*, [tutorial 7](tutorials/07-hidden-life.md) |

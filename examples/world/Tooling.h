@@ -58,10 +58,13 @@ inline std::vector<dig::Means> kitOf(const nation::History& h, double year) {
 inline dig::Means meansOf(const nation::History& h, double year, dig::Kind ground, const dig::Job& job) {
     const auto all=kitOf(h,year); const dig::Folk f{h.folk.massKg,h.folk.heightM,h.folk.loadKg,h.folk.walkMps}; const auto s=dig::soil(ground); dig::Means best=all.front(); double least=1e300; for (const auto& m:all) if (const double t=dig::hours(s,f,m,job,h.gravityG).all();t<least) { least=t; best=m; } return best;
 }
-/// What carries the loads of that town in that year, along the streets it has: as wide as three of four are not. Where a narrower one begins it stops, and backs take over (Haul.h).
-inline aiverse::genesis::cart::Cart cartOf(const nation::History& h, double year, const nation::Town& t, aiverse::genesis::carriage::Carrier* by=nullptr) {
-    if (t.population<=0) return {}; std::vector<std::pair<double,int>> wide; double all=0; for (const auto& r:t.roads) if (r.built<=year && r.gone>year) { wide.push_back({r.width,r.grade}); for (std::size_t i=1;i<r.way.size();++i) all+=std::hypot(r.way[i].x-r.way[i-1].x,r.way[i].z-r.way[i-1].z); }
-    std::sort(wide.begin(),wide.end()); aiverse::genesis::cart::Streets s; s.people=t.population; s.radiusM=t.radius; s.allKm=all/1000; if (!wide.empty()) { s.wideM=wide[wide.size()*3/4].first; s.made=wide[wide.size()*3/4].second>=1; }
-    auto f=goods::frameOf(h.folk); f.wet=h.under; return aiverse::genesis::cart::cartOf(thenOf(h,year),f,s,by);
+/// The streets of a town in a year, as those who carry meet them: as wide as three of four are not.
+inline aiverse::genesis::cart::Streets streetsOf(const nation::Town& t, double year) {
+    std::vector<std::pair<double,int>> wide; double all=0; for (const auto& r:t.roads) if (r.built<=year && r.gone>year) { wide.push_back({r.width,r.grade}); for (std::size_t i=1;i<r.way.size();++i) all+=std::hypot(r.way[i].x-r.way[i-1].x,r.way[i].z-r.way[i-1].z); }
+    std::sort(wide.begin(),wide.end()); aiverse::genesis::cart::Streets s; s.people=t.population; s.radiusM=t.radius; s.allKm=all/1000; if (!wide.empty()) { s.wideM=wide[wide.size()*3/4].first; s.made=wide[wide.size()*3/4].second>=1; } return s;
+}
+/// What carries the loads of that town in that year, along the streets it has. Where a narrower one begins it stops, and backs take over (Haul.h).
+inline aiverse::genesis::cart::Cart cartOf(const nation::History& h, double year, const nation::Town& t, aiverse::genesis::carriage::Carrier* by=nullptr, aiverse::genesis::errand::Errand what=aiverse::genesis::errand::Errand::Goods) {
+    if (t.population<=0) return {}; auto f=goods::frameOf(h.folk); f.wet=h.under; return aiverse::genesis::cart::cartOf(thenOf(h,year),f,streetsOf(t,year),by,what);
 }
 } // namespace genesis::world

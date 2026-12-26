@@ -18,12 +18,13 @@ struct Swatch { double tall, wide, dense; };
 inline Swatch swatch(const Genome& g, int what, int kind) {
     if (g.plan==Plan::upright) switch (what) {      // what the small folk carry (Folk.h)
         case Bark: return {.80,.11,1.2};
-        case Weave: return {.34,.34,1.2};
+        case Weave: return kind==1 ? Swatch{.12,.12,2.7} : kind==2 ? Swatch{.24,.05,2.4} : kind==3 ? Swatch{.16,.16,2.} : Swatch{.34,.34,1.2};      // 1 cloth, 2 a woven band, 3 wool
         case Thatch: return {.30,.60,1.3};
         case Leaf: return {.22,.12,1.2};
         case Lamp: return {.09,.09,1.4};
-        case Rope: return kind ? Swatch{.05,.12,1.6} : Swatch{.50,.030,1.4};
-        case Hide: return {.40,.40,1};
+        case Rope: return kind==2 ? Swatch{.16,.036,2.4} : kind ? Swatch{.05,.12,1.6} : Swatch{.50,.030,1.4};      // 2 a plait
+        case Hide: return kind==1 ? Swatch{.22,.22,1.8} : kind==2 ? Swatch{.10,.10,2.2} : kind==3 ? Swatch{.20,.040,2.4} : Swatch{.40,.40,1};      // 1 leather, 2 fur, 3 a strap with its stitches
+        case End: return kind ? Swatch{.05,.05,1.4} : Swatch{.09,.09,1};      // 1 metal, 2 bone
         default: return {.09,.09,1};
     }
     switch (what) {

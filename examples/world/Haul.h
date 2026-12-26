@@ -30,7 +30,7 @@ class Haul {
 public:
     using Point=nation::Point; using Carry=nation::Carry;
     /// The land of the town. height: metres over any level that stays the same; water: metres of the surface over the same level, below -1e6 without any.
-    struct Ground { std::function<double(double x, double z)> height, water; };
+    struct Ground { std::function<double(double x, double z)> height, water; std::function<bool(double,double)> taken={}; };      // taken: a house stands there
     struct Knot { double x=0, z=0, y=0, at=0; };                         // y: of the way over the ground, or of a thread over the level; at: metres from its beginning
     struct Wain {
         std::uint32_t id=0; Carry kind=Carry::Hoops; double size=1, pace=1.4, top=1.4;      // pace: m/s now
@@ -65,6 +65,17 @@ public:
             w.pace+=std::clamp(want-w.pace,-3.*dt,1.2*dt); w.pace=std::max(w.pace,0.); w.moving=w.pace>.05; const double go=std::min(left,w.pace*dt); w.s+=go; w.walked+=go; set_(w,dt);
             if (left-go<.05) { w.from=w.to; w.s=w.way.back().at; w.pace=0; w.wait=(w.kind==Carry::Gliders ? 14 : 9)+16*dice(w.id,w.trip*5+1); if (cart_.known && w.kind!=Carry::Floats && cart_.many<n_()) w.wait=std::min(900.,w.wait+w.s/std::max(w.top,.1)*(n_()/std::max(cart_.many,.02)-1)); } }
         clock_+=dt;
+    }
+    /// The ground of a viewer comes coarse and gets finer, or is not there at first: what stands on it is set anew when it has moved. True when it was.
+    bool level() {
+        const auto moved=[&](double was, double x, double z) { return std::fabs(high(x,z)-was)>.12; }; bool off=false; const bool rail=cart_.known && cart_.on==cart::On::Rail; for (const auto& m:masts_) if ((off=moved(m.foot,m.x,m.z))) break; if (!off && rail) for (std::size_t i=0;i<spans_.size();i+=8) if ((off=moved(spans_[i].ay-.03,spans_[i].ax,spans_[i].az))) break;
+        if (!off) return false; masts_.clear(); spans_.clear(); lines_.clear(); if (rail) rails(); else { thread(); for (auto& w:all_) if (w.kind==Carry::Threadway && !w.way.empty()) { hung(w); set_(w,0); } } return true;
+    }
+    /// For a picture: one of them stands at a place on a straight piece of its way, and nothing else is there. Nothing where its form was not found.
+    bool alone(double x, double z, double turn) {
+        if (!cart_.cabin.known) return false; const bool hangs=cart_.on==cart::On::Thread; masts_.clear(); spans_.clear(); lines_.clear(); mouths_.clear(); all_.clear(); Wain w; w.kind=hangs ? Carry::Threadway : Carry::Wheels; w.level=true; w.out=1; w.size=1; w.x=x; w.z=z; w.turn=turn; const double s=std::sin(turn), c=std::cos(turn), fore=std::max(cart_.longM*.4,.4), side=cart_.wideM/2+cart_.under.wideM/2+.03; const bool rails=cart_.on==cart::On::Rail && cart_.under.known; w.lift=high(x,z)+(hangs ? hang() : rails ? .09 : 0); double rise=0, lean=0; if (!hangs) { rise=(high(x+s*fore,z+c*fore)-high(x-s*fore,z-c*fore))/(2*fore); lean=(high(x-c*side,z+s*side)-high(x+c*side,z-s*side))/(2*side); w.lift+=(high(x+s*fore,z+c*fore)+high(x-s*fore,z-c*fore))/2-high(x,z); w.pitch=std::atan(rise); w.roll=std::atan(lean); } all_.push_back(w); const double y=w.lift;
+        if (rails) for (const int e:{-1,1}) { const double low=y-.045-e*lean*side; spans_.push_back({x+c*e*side-s*9,z-s*e*side-c*9,low-9*rise,x+c*e*side+s*9,z-s*e*side+c*9,low+9*rise}); }
+        if (!hangs) return true; const double far=cart_.cabin.gapM/2; for (const int side:{-1,1}) { spans_.push_back({x,z,y,x+s*far*side,z+c*far*side,y+cart_.cabin.sagM}); Mast m; m.turn=turn; m.arm=1.2*body_+cart_.wideM/2; m.x=x+s*far*side+c*(m.arm+lane()); m.z=z+c*far*side-s*(m.arm+lane()); m.foot=high(m.x,m.z); m.high=y+cart_.cabin.sagM-m.foot; masts_.push_back(m); } return true;
     }
     const std::vector<Wain>& all() const { return all_; }
     const std::vector<Mast>& masts() const { return masts_; }
@@ -102,7 +113,7 @@ private:
     /// Metres it takes of the road ahead of its middle, and half of its width.
     double nose(const Wain& w) const { return cart_.known && w.kind!=Carry::Floats ? cart_.longM/2+(w.led && w.kind!=Carry::Striders ? 2.2*body_ : .4) : 1.6*w.size; }
     double half(const Wain& w) const { return cart_.known && w.kind!=Carry::Floats ? cart_.wideM/2+.1 : .6*w.size; }
-    double hang() const { return std::max((strong() ? 6.4 : 5.2)*body_,cart_.known ? .8+cart_.highM+2.2*body_ : 0.); }        // of the thread over the road
+    double hang() const { return std::max(cart_.cabin.known ? 0. : (strong() ? 6.4 : 5.2)*body_,cart_.known ? .8+cart_.highM+2.2*body_+cart_.cabin.sagM : 0.); }        // of the thread over the road
 
     static void measure(std::vector<Knot>& w) { double s=0; for (std::size_t i=0;i<w.size();++i) { if (i) s+=std::hypot(w[i].x-w[i-1].x,w[i].z-w[i-1].z); w[i].at=s; } }
     /// The same line with a knot every `gap` metres.
@@ -119,7 +130,7 @@ private:
         const int n=int(stops_.size()); for (int k=0;k<6 && w.way.empty();++k) { w.to=int(dice(w.id,w.trip*11+20+std::uint32_t(k))*n)%n; if (w.to==w.from) continue; const auto &a=town_.plots[std::size_t(stops_[std::size_t(w.from%n)])], &b=town_.plots[std::size_t(stops_[std::size_t(w.to)])];
             if (w.kind==Carry::Gliders) { fly(w,a,b); continue; }
             for (const auto& p:streets_.way(town_,a.node,b.node)) w.way.push_back({p.x,p.z,0,0}); measure(w.way); if (w.way.size()<2 || w.way.back().at<14*body_) { w.way.clear(); continue; }
-            if (w.kind==Carry::Threadway) { w.way=even(w.way,1.2); aside(w.way,lane()); round(w.way,2); for (auto& p:w.way) p.y=line(p.x,p.z); for (int t=0;t<3;++t) { const auto o=w.way; for (std::size_t i=1;i+1<w.way.size();++i) w.way[i].y=(o[i-1].y+2*o[i].y+o[i+1].y)/4; } }
+            if (w.kind==Carry::Threadway) { w.way=even(w.way,1.2); aside(w.way,lane()); round(w.way,2); hung(w); }
             else { w.way=even(w.way,1.3); aside(w.way,lane()); around(w.way); w.way=even(w.way,1.2); round(w.way,cart_.known && cart_.on==cart::On::Rail ? 2 : 6); } }
     }
     /// Round the square of the hearth and those who meet there, the shorter way.
@@ -146,10 +157,10 @@ private:
 
     /// Masts beside every road that is more than a path, and the two threads over it.
     void thread() {
-        const double gap=17*body_; const auto over=[&](double x, double z) { return high(x,z)+hang(); }; std::vector<char> used(town_.roads.size(),0);
+        const double gap=cart_.cabin.ropeM>0 ? cart_.cabin.gapM : 17*body_; const auto over=[&](double x, double z) { return high(x,z)+hang(); }; std::vector<char> used(town_.roads.size(),0);
         for (const int s:stops_) { std::vector<int> each; streets_.way(town_,0,town_.plots[std::size_t(s)].node,&each); for (const int r:each) used[std::size_t(r)]=1; }
         for (std::size_t r=0;r<town_.roads.size();++r) { if (!used[r]) continue; const auto& road=town_.roads[r]; std::vector<Knot> w; for (const auto& p:road.way) w.push_back({p.x,p.z,0,0}); measure(w); if (w.size()<2 || w.back().at<1) continue; w=even(w,gap); for (auto& p:w) p.y=over(p.x,p.z);
-            for (std::size_t i=0;i<w.size();++i) { const auto &a=w[i ? i-1 : 0], &b=w[i+1<w.size() ? i+1 : i]; if (std::hypot(w[i].x-hearth_.x,w[i].z-hearth_.z)<10*body_ || (i==0 && road.from!=0) ) continue; const double t=std::atan2(b.x-a.x,b.z-a.z), off=road.width/2+.7*body_; Mast m; m.turn=t; m.x=w[i].x+std::cos(t)*off; m.z=w[i].z-std::sin(t)*off; m.arm=off; m.foot=high(m.x,m.z); m.high=w[i].y-m.foot; masts_.push_back(m); }
+            for (std::size_t i=0;i<w.size();++i) { const auto &a=w[i ? i-1 : 0], &b=w[i+1<w.size() ? i+1 : i]; if (std::hypot(w[i].x-hearth_.x,w[i].z-hearth_.z)<10*body_ || (i==0 && road.from!=0) ) continue; double t=std::atan2(b.x-a.x,b.z-a.z); const double off=road.width/2+.7*body_; Mast m; const auto stand=[&](double way) { m.turn=way; m.x=w[i].x+std::cos(way)*off; m.z=w[i].z-std::sin(way)*off; return !ground_.taken || !ground_.taken(m.x,m.z); }; if (!stand(t) && !stand(t+kPi)) continue; m.arm=off; m.foot=high(m.x,m.z); m.high=w[i].y-m.foot; masts_.push_back(m); }
             for (std::size_t i=0;i+1<w.size();++i) lines_.push_back({w[i].x,w[i].z,w[i].y,w[i+1].x,w[i+1].z,w[i+1].y}); }
         constexpr int parts=5; for (const auto& l:lines_) for (const int side:{-1,1}) { const double dx=l.bx-l.ax, dz=l.bz-l.az, d=std::max(std::hypot(dx,dz),1e-9), ox=dz/d*lane()*side, oz=-dx/d*lane()*side; for (int i=0;i<parts;++i) { const auto at=[&](int k, double& x, double& z, double& y) { const double u=double(k)/parts; x=l.ax+dx*u+ox; z=l.az+dz*u+oz; y=l.ay+(l.by-l.ay)*u-sag(d)*4*u*(1-u); }; Span s; at(i,s.ax,s.az,s.ay); at(i+1,s.bx,s.bz,s.by); spans_.push_back(s); } }
     }
@@ -158,7 +169,8 @@ private:
         std::vector<char> used(town_.roads.size(),0); for (const int s:stops_) { std::vector<int> each; streets_.way(town_,0,town_.plots[std::size_t(s)].node,&each); for (const int r:each) used[std::size_t(r)]=1; }
         for (std::size_t r=0;r<town_.roads.size();++r) { if (!used[r]) continue; std::vector<Knot> mid; for (const auto& p:town_.roads[r].way) mid.push_back({p.x,p.z,0,0}); measure(mid); if (mid.size()<2 || mid.back().at<1) continue; mid=even(mid,4); for (const int side:{-1,1}) for (const int hand:{-1,1}) { auto w=mid; aside(w,side*lane()+hand*cart_.wideM*.42); for (std::size_t i=0;i+1<w.size();++i) { const auto &a=w[i], &b=w[i+1]; if (std::hypot(a.x-hearth_.x,a.z-hearth_.z)<11*body_ || std::hypot(b.x-hearth_.x,b.z-hearth_.z)<11*body_) continue; spans_.push_back({a.x,a.z,high(a.x,a.z)+.03,b.x,b.z,high(b.x,b.z)+.03}); } } }
     }
-    static double sag(double d) { return .0022*d*d; }
+    void hung(Wain& w) const { for (auto& p:w.way) p.y=line(p.x,p.z); for (int t=0;t<3;++t) { const auto o=w.way; for (std::size_t i=1;i+1<w.way.size();++i) w.way[i].y=(o[i-1].y+2*o[i].y+o[i+1].y)/4; } }
+    double sag(double d) const { return cart_.cabin.ropeM>0 ? d*d/(25*cart_.cabin.gapM) : .0022*d*d; }
     /// Height of the thread nearest to a place.
     double line(double x, double z) const { double best=1e18, y=0; for (const auto& l:lines_) { const double dx=l.bx-l.ax, dz=l.bz-l.az, d2=std::max(dx*dx+dz*dz,1e-9), u=std::clamp(((x-l.ax)*dx+(z-l.az)*dz)/d2,0.,1.), e=std::hypot(x-l.ax-dx*u,z-l.az-dz*u); if (e<best) { best=e; y=l.ay+(l.by-l.ay)*u-sag(std::sqrt(d2))*4*u*(1-u); } } return y; }
     void dig() {
