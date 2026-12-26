@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Great towns of peoples who came to houses of their own are full of them: they go on from the old middle into the districts, clear of the great growths there, up to 2600 (`Found::into`), and farther out the planned districts stand again; before, all round the old middle was empty. A people that builds streets wall to wall (Verna) keeps those from the age it has districts.
+- A town of thousands of things comes down to its ground at once when that is drawn finer (`Abodes::settle`); before, 160 a picture were asked again, and on a slow machine its houses hung in the air or stood under the ground for long.
 - The shade of a low thing stays whole where the soft shade of something high above crosses it (`sunSoft` in `examples/world/Shade.h`); before, the crossing let the sun through in stripes.
 - A people that lays piece on piece (Verna) lives in the houses it came to by itself too, once its township has them (`Abodes.h`); before, its ice houses, tents and sheds hid them. The soil banked against a house reads the trodden ground under itself: the map was read near the middle of the town for every house, which left a ragged ring in the colour of raw land. Roofs and banks of a cold land are white only while the ground at their foot is (`whitens`), no longer all the year.
 - Every people that builds its own way has lights of its own along the ways (`wayLight` in `examples/world/AbodeKinds.h`); a village whose first house is laid of pieces is read (`Found.h`), and the soil at the foot of houses has the colour of the ground around it.
