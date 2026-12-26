@@ -12,7 +12,7 @@ namespace {
 /// river: share of the land that water of rivers and springs from elsewhere can be led to; folk: on a square kilometre; living, fine, reckon: levels of Weigh.h; hand: against bare hands. Rough counts, good to a factor of two or three.
 constexpr int W=int(society::Eats::mixed), H=int(society::Eats::herds), F=int(society::Eats::fields);
 struct Place { double rain, warm, km2, folk, living, fine, reckon, hand; bool words; double river=0; int eats=-1; };
-struct Case { const char* name; Place robbers, robbed; double gapKm; bool robbedThem; const char* earth; int year; };
+struct Case { const char* name; Place robbers, robbed; double gapKm; bool robbedThem; const char* earth; int year; bool foes=false; };      // foes: their rulers were at war in those years, or would make no peace
 struct Out { double robbed=0, takers=0, years=0; bool gives=false, mutual=false; society::Eats a{}, b{}; double bought=0; };
 /// Years of work for a kilogram of each stuff, as the Earth of the model has them in those years; 0: nobody makes it yet. The first run of this test had 1 for all, five hundred times too dear, so that all lived by dealing.
 std::array<double,weigh::kStuffs> price(int year) { if (year<0) return {1.1e-4,0,0,0,0,0,0}; if (year<1200) return {5.2e-5,0,0,2.3e-3,0,0,0}; if (year<1700) return {2e-5,3e-3,0,2.2e-3,4.9e-3,0,0}; return {2e-5,1.2e-3,0,1.6e-3,3.5e-3,0,0}; }
@@ -197,7 +197,34 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Holland and Denmark, 1650",{800,9.5,3e4,60,3.6,4.3,4.3,5.5,true},{650,8,4e4,17,3.3,3.7,3.7,3.6,true},350,false,"none, they deal",1650},
         {"Prussia and Poland, 1690",{600,7,4e4,15,3.2,3.8,3.8,3.5,true},{600,7.5,4e5,16,3.2,3.6,3.6,3,true},0,false,"none to live by",1690},
         {"Bulgaria and Byzantium, 940",{600,11,1.5e5,10,2.8,2.8,2.7,2.1,true},{550,13,2e5,14,3,3.1,3.2,2.4,true},0,false,"none between 927 and 965, a marriage and yearly gifts",940},
-        {"Liao and Song, 1050",{350,5,1.2e6,4,2.8,2.9,2.8,2.2,true,0,H},{650,13,1e6,55,3.3,3.5,3.5,3,true,.06,F},0,false,"none after the treaty of 1005, silk and silver each year",1050}};
+        {"Liao and Song, 1050",{350,5,1.2e6,4,2.8,2.9,2.8,2.2,true,0,H},{650,13,1e6,55,3.3,3.5,3.5,3,true,.06,F},0,false,"none after the treaty of 1005, silk and silver each year",1050},
+        // Twenty-six more, with a word on whether the two were at war, written down before that was reckoned with; the hundred and sixty-two above were looked at meanwhile, these were not.
+        {"Malta and Tunis, 1620",{550,19,3e2,150,3.2,3.6,3.6,3,true},{450,18,1.5e5,10,3,3.3,3.1,2.4,true},400,true,"the galleys of the order go for people and goods every year",1620,true},
+        {"Tunis and Sardinia, 1760",{450,18,1.5e5,10,3,3.5,3.2,2.6,true},{600,16,2.4e4,16,3.2,3.7,3.6,3.2,true},200,true,"corsairs lead off whole villages till 1815",1760,true},
+        {"Zaporozhia and the coast of Anatolia, 1620",{450,9,5e4,3,2.9,3.1,2.8,2.3,true},{700,13,1e5,20,3,3.3,3.3,2.5,true},500,true,"boats rob the coast nearly every summer",1620,true},
+        {"Don and Crimea, 1660",{450,8,1.5e5,1,2.9,3.1,2.8,2.3,true},{400,11,1.5e5,2,2.8,2.9,2.7,2.1,true,0,H},0,true,"go for beasts and people nearly every year",1660,true},
+        {"Castile and Granada, 1430",{600,15,1.2e5,12,3,3.3,3.3,2.7,true,.02},{500,16,3e4,12,3.1,3.3,3.3,2.7,true,.05},0,true,"riders rob the border both ways, in truces too",1430,true},
+        {"Abbasid Cilicia and Anatolia, 840",{600,17,1e5,15,3,3.1,3.3,2.4,true,.05},{450,11,3e5,10,2.9,3,3.1,2.3,true},0,true,"two raids each year",840,true},
+        {"France and the south of England, 1380",{750,11,1.5e5,28,3,3.4,3.3,2.8,true},{800,10,4e4,20,3,3.4,3.4,2.8,true},100,true,"galleys burn and rob the ports of the coast",1380,true},
+        {"Marathas and Bengal, 1745",{1000,26,3e5,25,3,3.3,3.2,2.5,true,.03},{1800,26,1.5e5,110,3.1,3.4,3.4,2.6,true,.1},0,true,"riders rob the land every year 1741 to 1751",1745,true},
+        {"Teutonic Prussia and Lithuania, 1370",{650,7,6e4,7,2.9,3.2,3.1,2.5,true},{650,6,2.5e5,3.5,2.7,2.8,2.2,2,true},0,true,"two raids in most years, beasts and people led off",1370,true},
+        {"Ottoman Hungary and Habsburg Hungary, 1575",{600,11,9e4,12,3,3.3,3.2,2.5,true},{650,9,9e4,16,3.1,3.4,3.4,2.7,true},0,true,"raids for people and beasts, in truces too",1575,true},
+        {"Cyprus and Egypt, 1420",{450,19,9e3,15,3,3.2,3.3,2.5,true},{50,22,3e4,110,3,3.2,3.2,2.4,true,.8},400,true,"corsairs of the king rob the coast till Egypt comes in 1426",1420,true},
+        {"Bhutan and Assam, 1840",{1800,12,4e4,6,2.8,2.8,2.6,2,true},{2200,24,5e4,20,2.9,3,2.8,2.1,true},0,true,"bands go down for people and beasts",1840},
+        {"Pindaris and the Deccan, 1812",{1000,26,5e4,8,2.9,3,2.7,2.1,true},{750,26,3e5,25,3,3.3,3.2,2.5,true,.02},0,true,"riders rob whole lands every year till 1818",1812},
+        {"Mani and the Aegean isles, 1700",{650,17,1.5e3,18,2.8,3,2.7,2.2,false},{450,18,8e3,25,3,3.3,3.3,2.6,true},150,true,"boats rob ships and isles",1700},
+        {"Prussia and Austria, 1760",{600,8,1.5e5,28,3.5,4,4,4.3,true},{700,8,2.5e5,42,3.5,4,4,4.3,true},0,false,"war of hosts, nobody lives by robbing over the border",1760,true},
+        {"England and France, 1760",{800,9.5,1.3e5,48,3.8,4.3,4.4,6.5,true},{800,11,5e5,48,3.6,4.2,4.2,5,true,.01},100,false,"ships taken at sea, the coasts all but left alone",1760,true},
+        {"Russia and Sweden, 1790",{600,4,3e5,10,3.3,3.9,3.9,3.5,true},{600,5,3e5,5.5,3.4,4,4,4,true},200,false,"war of fleets, no raids to live by",1790,true},
+        {"Spain and Portugal, 1762",{600,14,5e5,19,3.4,4,4,4.2,true,.03},{850,15,9e4,28,3.4,3.9,3.9,3.8,true,.02},0,false,"a short war, no raids to live by",1762,true},
+        {"Austria and Bavaria, 1742",{1000,8,8e4,45,3.5,3.9,3.9,4.2,true},{900,8,4e4,36,3.5,3.9,3.9,4.2,true},0,false,"war of hosts, no raids to live by",1742,true},
+        {"Norway and Scotland, 1300",{1200,4,2.5e5,2,2.8,3,2.8,2.4,true},{1200,7,7.8e4,12,2.9,3.1,3.1,2.5,true},400,false,"none after the treaty of 1266",1300},
+        {"Portugal and Castile, 1460",{850,15,9e4,11,3.1,3.4,3.4,2.8,true,.01},{600,14,3.5e5,14,3.1,3.4,3.4,2.8,true,.02},0,false,"none to live by",1460},
+        {"Hungary and Poland, 1450",{650,9,3e5,10,3,3.3,3.2,2.6,true},{600,8,2.4e5,12,3,3.3,3.2,2.6,true},0,false,"none to live by",1450},
+        {"Tuscany and Corsica, 1780",{850,14,2.2e4,45,3.5,4,4,4.2,true},{800,14,8.7e3,15,3.1,3.5,3.4,3,true},80,false,"none, they deal",1780},
+        {"Nubia and Egypt, 800",{30,27,5e4,8,2.8,2.8,2.8,2,true,.1},{50,22,3e4,90,3,3.1,3.2,2.3,true,.8},0,false,"few under the treaty: people for grain and cloth each year",800},
+        {"Korea and Ming China, 1450",{1200,11,2.2e5,25,3.1,3.4,3.4,2.7,true,.05},{650,9,1.5e5,12,3.2,3.5,3.5,2.8,true},0,false,"none, embassies and dealing",1450},
+        {"Java and Malacca, 1480",{2300,27,1.3e5,25,2.9,3.1,3,2.3,true,.06},{2400,27,3e4,6,2.8,3.1,3,2.3,true},900,false,"none, rice for spices and cloth",1480}};
     const char* eats[]={"mixed","meat","leaves","herds","fields"}; int right=0, n=0, unseen=0, told=0; for (const auto& c:all) { if (seen && n>=kSeen) break; const auto o=run(c); const bool robs=o.years>.3; const bool counts=!oneRules(c); ++n; told+=counts; right+=counts && robs==c.robbedThem; if (n>kSeen) unseen+=robs==c.robbedThem; std::printf("%-40s %s: %s rob %s, %.2f %% of what both live on, %.1f %% of that of the robbers, %.0f %% of the years%s; on the Earth %s\n",c.name,!counts ? "one rules both" : robs==c.robbedThem ? "as it was " : "NOT as it was",eats[int(o.a)],eats[int(o.b)],100*o.robbed,100*o.takers,100*o.years,o.gives ? ", dues are paid" : "",c.earth); }
     std::printf("%d of %d as they were; of the last %d, %d\n",right,told,std::max(n-kSeen,0),unseen); return 0;
 }
