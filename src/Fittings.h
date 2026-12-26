@@ -39,8 +39,8 @@ struct Sheet { double longM=1, wideM=1; }; inline Sheet sheet(const Then& t, Mak
 /// A spring between a wheel or a sole and what it bears: a coil of what is hard, a bow of what bends. travel: m; wireM: how thick; turns or leaves.
 struct Spring { bool coil=true; int make=0, turns=5; double travelM=.05, wireM=.01, acrossM=.08, longM=.2, N=0; };
 // GIVEN(trim-shake): whoever rides bears a tenth of their weight more or less, goods the half; iron that is quenched and drawn for it bears three times what it bears else.
-inline Spring spring(const Then& t, double newton, double mps, double roughM, double gravity, bool rides, double roomM) {
-    Spring s; s.N=newton; const auto& iron=t.of(Make::Iron); const bool hard=iron.price>0; s.make=hard ? int(Make::Iron) : cabin::stiffest(t,0); s.coil=hard; const double bears=(rides ? .1 : .5)*gravity, w=std::sqrt(bears/std::max(roughM*2,1e-4)); s.travelM=std::clamp(gravity/(w*w)*.5+3*roughM,.004,roomM); (void)mps; const double pa=t.stuff[std::size_t(std::max(s.make,0))].pa/kSafe;
+inline Spring spring(const Then& t, double newton, double mps, double roughM, double gravity, bool rides, double roomM, int coils=-1) {      // coils: 1, 0: that kind is asked for (Rig.h)
+    Spring s; s.N=newton; const auto& iron=t.of(Make::Iron); const bool hard=iron.price>0; s.make=hard ? int(Make::Iron) : cabin::stiffest(t,0); s.coil=coils<0 ? hard : coils>0; const double bears=(rides ? .1 : .5)*gravity, w=std::sqrt(bears/std::max(roughM*2,1e-4)); s.travelM=std::clamp(gravity/(w*w)*.5+3*roughM,.004,roomM); (void)mps; const double pa=t.stuff[std::size_t(std::max(s.make,0))].pa/kSafe;
     if (s.coil) { s.wireM=std::sqrt(8*newton*2*6/(kPi*pa*3*.6)); s.acrossM=6*s.wireM; const double k=newton*2/s.travelM; s.turns=std::clamp(int(8e10*s.wireM/(8*216*k)+.5),3,12); s.longM=s.turns*s.wireM*1.15+s.travelM*1.2; } else { s.longM=std::min(roomM*8,1.2); s.wireM=std::sqrt(6*newton*2*s.longM/4/(pa*.06)); s.wireM=std::min(s.wireM,s.longM*.12); s.acrossM=.06; s.turns=std::clamp(int(s.wireM/.012)+1,1,7); s.wireM/=s.turns; }
     return s;
 }

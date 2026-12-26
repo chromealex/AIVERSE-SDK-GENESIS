@@ -17,6 +17,12 @@ inline constexpr double kBrakes=.3;
 // GIVEN(cart-form): what bears only a pull (thread, film, hide) bellies out, what grows is round, what is sawn lies flat, what is bent of a sheet lies between; a skin as strong as bone spans .45 m from rib to rib, a stronger one by the fourth root of its strength; to come out of the search of forms (src/Fabric.h).
 inline double flatOf(goods::Make m) { using goods::Make; switch (m) { case Make::Thread: case Make::Film: return 0; case Make::Hide: return .1; case Make::Living: return .15; case Make::Reed: case Make::Glass: return .3; case Make::Bone: case Make::Carbon: return .4; case Make::Timber: return .9; case Make::Earth: return .8; default: return .6; } }
 
+// GIVEN(far-stop): between towns whatever comes is told of ahead, so it may stop with a seventh of its weight.
+/// What Cart.h knows of one of them. stopM: how far it may roll on; handKg: what one of them carries, arm: how far a hand goes.
+inline rig::Ask rigged(const Cart& c, const goods::Then& t, const goods::Frame& f, double stopM, bool rides, bool current) {
+    rig::Ask a; const auto& u=c.under; a.kg=c.loadKg+c.tareKg; a.mps=c.mps; a.stopM=stopM; a.gravity=std::max(f.gravityG,.03)*9.80665; a.laid=c.on==On::Rail || c.on==On::Below; a.roughM=a.laid ? .0005 : c.way>=0 ? .004 : .012; a.handN=std::max(f.loadKg*a.gravity*1.6,20.); a.handM=std::max(.45*f.arm,.1); a.watts=c.driven ? c.watts : 0; a.rides=rides; a.current=current; a.led=!c.driven; a.belts=u.known && u.gear==under::Gear::Belt; a.wheels=u.known && u.gear==under::Gear::Wheel ? c.wheels : 0;
+    if (u.known) { a.radiusM=u.radiusM; a.wideM=u.wideM; a.axleM=std::max(u.axleM,.006); a.wheelKg=u.kg/std::max(u.count,1); } a.gaugeM=c.wideM; a.lengthM=c.longM; a.watt=t.watt>0 ? t.watt : 5e-4; return a;
+}
 /// by: what Carriage.h says of it, for carriage::told(). what: for which errand.
 inline Cart cartOf(const goods::Then& t, const goods::Frame& f, const Streets& s, carriage::Carrier* by=nullptr, errand::Errand what=errand::Errand::Goods) {
     using namespace carriage; Cart o; o.known=true; const double g=std::max(t.state.ground.gravityG,.05)*9.80665;
@@ -41,6 +47,7 @@ inline Cart cartOf(const goods::Then& t, const goods::Frame& f, const Streets& s
     if (c.push==Push::Beasts) { o.beasts=c.bear==Bear::Back ? 1 : int(std::clamp(std::ceil(c.watts/(500*std::min(1.3,1/std::sqrt(g/9.80665)))),1.,4.)); o.crew=1; } else if (c.push==Push::Walk) o.crew=int(std::max(1.,std::ceil(c.crew)));
     // A wheel is the larger the softer the ground: it has to climb out of its own rut. On a laid way a small one does.
     if (c.bear==Bear::Roll) { const double soft=std::clamp(.25+.5*nation::Ground::ramp(200,1400,t.state.ground.rainMm)+.3*t.state.ground.mats-.3*t.state.ground.rock,.1,1.); o.wheelM=o.wideM*(c.way==Way::Open ? .3+.35*soft : c.way==Way::Road ? .34 : .2); o.wheels=!o.driven && c.loadKg<=1000 ? 2 : 4; if (o.under.known) { o.wheelM=o.under.radiusM; o.wheels=o.under.count; } }
+    if (o.under.known && (o.wheels>0 || o.under.gear==under::Gear::Belt)) o.rig=rig::seek(t,mechanism::can(t,f),rigged(o,t,f,far ? std::max(60.,c.mps*c.mps/(2*.15*g)) : 2*s.wideM,r.folk,c.fuel==Fuel::Wire || c.fuel==Fuel::Charge));
     const double trip=2*r.km*1000/std::max(o.mps,.1)+3600*(.05+goods::detail::pow(o.loadKg/1000,.55)*1.6/std::sqrt(std::max(t.hand,1.))); o.many=r.tons*1000/std::max(o.loadKg*2*kFull,1.)*trip/(kWorked*3600); if (s.allKm>0) o.many*=std::min(1.,s.allKm/(r.net*r.km)); return o;
 }
 } // namespace aiverse::genesis::cart
