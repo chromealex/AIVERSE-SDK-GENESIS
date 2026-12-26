@@ -11,7 +11,7 @@ using namespace aiverse::genesis;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
 
 namespace {
-constexpr std::uint64_t kGolden=0xf01e269dc7756e2aull;
+constexpr std::uint64_t kGolden=0x1bd4667b8a86f2e1ull;
 std::uint64_t mark(const descent::Descent& d) { std::uint64_t h=1469598103934665603ull; for (const auto& k:d.living) { for (const auto g:k.genome.g) { h^=std::uint8_t(g); h*=1099511628211ull; } h^=std::uint64_t(k.number); h*=1099511628211ull; h^=std::uint64_t(k.place); h*=1099511628211ull; } return h; }
 
 struct Slope { double n=0, x=0, y=0, xx=0, xy=0; void add(double a, double b) { ++n; x+=a; y+=b; xx+=a*a; xy+=a*b; } double get() const { return (n*xy-x*y)/(n*xx-x*x); } };
@@ -44,7 +44,16 @@ void same() {
 
 void gravity() {
     // The same body weighs more on its legs where gravity is stronger.
-    bodyplan::Environment e; descent::Descent d(descent::world(e),5); d.run(60000); auto heavy=d.world; heavy.g*=2; auto small=std::make_unique<embryo::Small>(); int n=0; for (const auto& k:d.living) if (k.trait.stands && !descent::wet(d.world.places[std::size_t(k.place)].realm)) { const embryo::Whole w(k.genome); embryo::grow(k.genome,w,*small); const auto t=descent::judge(heavy,heavy.places[std::size_t(k.place)],*small,w); CHECK(std::fabs(t.load/k.trait.load-2)<1e-6); ++n; } CHECK(n>0); }
+    bodyplan::Environment e; descent::Descent d(descent::world(e),3); d.run(60000); auto heavy=d.world; heavy.g*=2; auto small=std::make_unique<embryo::Small>(); int n=0; for (const auto& k:d.living) if (k.trait.stands && !descent::wet(d.world.places[std::size_t(k.place)].realm)) { const embryo::Whole w(k.genome); embryo::grow(k.genome,w,*small); const auto t=descent::judge(heavy,heavy.places[std::size_t(k.place)],*small,w); CHECK(std::fabs(t.load/k.trait.load-2)<1e-6); ++n; } CHECK(n>0); }
 }
 
-int main() { try { genes(); same(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }
+void crowns() {
+    // A branch bears less near its tip and where gravity is stronger; a foot that closes brings one nearer the leaves than a paw that only stands.
+    CHECK(climb::bears(5*9.81)>climb::bears(.5*9.81) && climb::bears(5*9.81*2)>climb::bears(5*9.81)); CHECK(climb::broad(.15)>climb::bears(5*9.81));
+    CHECK(climb::holds(10,3,false,.01,.3)>climb::holds(10,0,false,.01,.3)); CHECK(climb::holds(10,0,false,.001,.3)>climb::holds(10,0,false,.03,.3));      // a hoof is no claw
+    CHECK(climb::kills(.1,climb::lands(8,9.81,.6,3600))>.1 && climb::kills(.0076,climb::lands(8,9.81,.05,100))<.1);      // an ape and a mouse out of the same tree
+    CHECK(climb::follows(2,.5)<climb::follows(.5,.5) && climb::follows(2,0)==1);
+    // Somebody lives up there, though nobody told them to, and holds on.
+    int kinds=0, planets=0; for (int seed=1;seed<=2;++seed) { descent::Descent d(descent::world(bodyplan::Environment{}),std::uint64_t(seed)); d.run(100000); int n=0; for (const auto& k:d.living) if (d.world.places[std::size_t(k.place)].realm==soma::Realm::crowns) { ++n; if (k.worth>-1) CHECK(k.trait.climbs>0 && k.trait.perch>0); } kinds+=n; planets+=n>0; } std::cout<<"in the crowns "<<kinds<<" kinds of "<<planets<<" planets\n"; CHECK(kinds>0); }
+
+int main() { try { genes(); same(); crowns(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }
