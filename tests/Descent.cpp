@@ -1,6 +1,7 @@
 // Bodies that grow from genes and are chosen by their planet (src/Embryo.h, Descent.h, Flesh.h). Nothing here asks for a leg or a wing; it asks that matter adds up,
 // that the same seed gives the same creatures, that all are kin, and that sizes, numbers and costs of what came out run as they do in living nature.
 #include "Flesh.h"
+#include "Pasture.h"
 #include <chrono>
 #include <iostream>
 #include <map>
@@ -11,7 +12,7 @@ using namespace aiverse::genesis;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
 
 namespace {
-constexpr std::uint64_t kGolden=0x23ed5e4c8b7dc725ull;
+constexpr std::uint64_t kGolden=0x94f8e2c827fa9de8ull;
 std::uint64_t mark(const descent::Descent& d) { std::uint64_t h=1469598103934665603ull; for (const auto& k:d.living) { for (const auto g:k.genome.g) { h^=std::uint8_t(g); h*=1099511628211ull; } h^=std::uint64_t(k.number); h*=1099511628211ull; h^=std::uint64_t(k.place); h*=1099511628211ull; } return h; }
 
 struct Slope { double n=0, x=0, y=0, xx=0, xy=0; void add(double a, double b) { ++n; x+=a; y+=b; xx+=a*a; xy+=a*b; } double get() const { return (n*xy-x*y)/(n*xx-x*x); } };
@@ -58,4 +59,10 @@ void crowns() {
     // Somebody lives up there, though nobody told them to, and holds on.
     int kinds=0, planets=0; for (int seed=1;seed<=2;++seed) { descent::Descent d(descent::world(bodyplan::Environment{}),std::uint64_t(seed)); d.run(100000); int n=0; for (const auto& k:d.living) if (d.world.places[std::size_t(k.place)].realm==soma::Realm::crowns) { ++n; if (k.worth>-1) CHECK(k.trait.climbs>0 && k.trait.perch>0); } kinds+=n; planets+=n>0; } std::cout<<"in the crowns "<<kinds<<" kinds of "<<planets<<" planets\n"; CHECK(kinds>0); }
 
-int main() { try { genes(); same(); crowns(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }
+void pasture() {
+    // Plants of the planet instead of the given ones: the same land, crowns only where a wood closes, and nothing eaten that did not grow.
+    const bodyplan::Environment e; const auto given=descent::world(e); verdure::World w; w.places.resize(2); w.places[0].C=24; w.places[0].rain=2400; w.places[1].C=8; w.places[1].rain=600; std::vector<fodder::Belt> b(2); b[0].share=.1; b[0].forest=.6; b[0].tallM=20; b[0].at[3]={.3,.3,.02,.01}; b[0].at[1]={.1,.1,0,0}; b[1].share=.1; b[1].tallM=.5; b[1].at[1]={.2,.4,.01,0};
+    const auto own=descent::pasture(e,w,b); double was=0, land=0, wood=0, eaten=0, grown=0; for (const auto& p:given.places) if (p.realm==soma::Realm::ground) was+=p.share; for (const auto& p:own.places) { if (p.realm==soma::Realm::ground) land+=p.share; if (p.realm==soma::Realm::crowns) { wood+=p.share; CHECK(p.belt==0 && p.tall==20 && p.gives[descent::leaves]>0); } if (p.realm==soma::Realm::ground || p.realm==soma::Realm::crowns) for (double g:p.gives) eaten+=g*p.share; } for (const auto& q:b) for (const auto& r:q.at) grown+=(r.leafYear*fodder::kLeafJ+r.seedYear*fodder::kSeedJ+r.fruitYear*fodder::kFruitJ)/3.156e7*land/2;
+    CHECK(std::fabs(land/was-1)<.15 && std::fabs(wood/land-.3)<.02 && eaten>0 && eaten<grown); }
+
+int main() { try { genes(); pasture(); same(); crowns(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }

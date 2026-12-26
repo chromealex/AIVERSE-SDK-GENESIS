@@ -30,6 +30,7 @@ Labels:
 | One call for a whole planet and a designer brief | `world` | stable | [world.md](world.md) *RU* |
 | Animal body plans from physics | `bodyplan` | stable | [bodyplan.md](bodyplan.md) *RU*, [evolution.md](evolution.md) *RU* |
 | Plants grown from genes and chosen by their planet, and the food, trunks and stores they give | `src/Verdure.h`, `src/Sprout.h`, `src/Fodder.h` | experimental | [verdure.md](verdure.md) *RU* |
+| Those plants as food and wood for the animals of the same planet | `src/Pasture.h` | experimental, off by default | [thought.md](thought.md) *RU* |
 | Bodies grown from genes and chosen by their planet | `src/Descent.h`, `src/Flesh.h` | experimental | [descent.md](descent.md) *RU* |
 | Skin, eyes and movement for a body of any plan | `src/Integument.h` | experimental | [integument.md](integument.md) *RU* |
 | Generated animals and plants of a planet: up to thirty kinds with painted, animated bodies, trees, shrubs and herbs | `wildlife`, `wildflora`, `src/Wildlife.h`, `src/WildFlora.h`, `kit::populate`, `kit::flourish`, `genesis_export wild` | experimental | [wildlife.md](wildlife.md) *RU* |
