@@ -181,7 +181,7 @@ public:
         }
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_ || parts_.empty()) return;
+        if (f.body!=body_ || parts_.empty() || f.column.moving) return;
         for (int l=0;l<(phone_ ? kLevels : kFine);++l) if (cell(l)>f.column.texel*4) for (auto& p:parts_) crowd(dev,p,l,cast_,f.sunClip,nullptr);
         if (f.column.texel<6) { towers(dev,gunsCast_,f.sunClip,nullptr); fittings(dev,f,fitsCast_,f.sunClip,nullptr); }
     }
