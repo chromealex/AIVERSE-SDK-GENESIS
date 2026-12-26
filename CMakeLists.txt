@@ -174,6 +174,8 @@ set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome
 list(APPEND files BodyValidation.h)
 # Bodies grown from genes and chosen by their planet (docs/descent.md).
 list(APPEND files Soma.h Embryo.h Descent.h Flesh.h)
+# Plants grown from genes and chosen by their planet, and what they are to others (docs/verdure.md).
+list(APPEND files Sprout.h Verdure.h Fodder.h)
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
 # Can the finished body live on its planet: bones, muscles, flight, heat, stance (docs/mechanics.md).
@@ -241,6 +243,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(descent${mode} tests/Descent.cpp)
   target_link_libraries(descent${mode} PRIVATE genesis_package${mode})
   add_test(NAME descent_${mode} COMMAND descent${mode})
+  # Plants grown from genes and chosen by their planet (src/Verdure.h).
+  add_executable(verdure${mode} tests/Verdure.cpp)
+  target_link_libraries(verdure${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME verdure_${mode} COMMAND verdure${mode})
   # Planet-dependent plant plans (src/PlantPlan.h) and the `plantplan` method.
   add_executable(plantplan${mode} tests/PlantPlan.cpp)
   target_link_libraries(plantplan${mode} PRIVATE genesis_package${mode})
