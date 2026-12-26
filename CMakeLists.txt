@@ -166,6 +166,8 @@ set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome
 list(APPEND files BodyValidation.h)
 # Bodies grown from genes and chosen by their planet (docs/descent.md).
 list(APPEND files Soma.h Embryo.h Descent.h Flesh.h)
+# Plants grown from genes and chosen by their planet, and what they are to others (docs/verdure.md).
+list(APPEND files Sprout.h Verdure.h Fodder.h Lumber.h)
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
 # Can the finished body live on its planet: bones, muscles, flight, heat, stance (docs/mechanics.md).
@@ -187,7 +189,7 @@ list(APPEND files Bestiary.h Abodes.h Own.h Hominid.h Upright.h UprightBody.h Mi
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
 # Any planet as ground to stand on: soil, rust, regolith, basalt, ice; seas; life; suit (ROADMAP 2e).
-list(APPEND files Surface.h Mineral.h)
+list(APPEND files Surface.h Mineral.h Lithos.h)
 # The whole planet as maps, seen from orbit down to the ground (docs/globe.md).
 list(APPEND files Globe.h GlobeFiles.h)
 # Real planets from catalogue values (ROADMAP 2e).
@@ -233,6 +235,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(descent${mode} tests/Descent.cpp)
   target_link_libraries(descent${mode} PRIVATE genesis_package${mode})
   add_test(NAME descent_${mode} COMMAND descent${mode})
+  # Plants grown from genes and chosen by their planet (src/Verdure.h).
+  add_executable(verdure${mode} tests/Verdure.cpp)
+  target_link_libraries(verdure${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME verdure_${mode} COMMAND verdure${mode})
   # Planet-dependent plant plans (src/PlantPlan.h) and the `plantplan` method.
   add_executable(plantplan${mode} tests/PlantPlan.cpp)
   target_link_libraries(plantplan${mode} PRIVATE genesis_package${mode})
@@ -1298,6 +1304,23 @@ add_executable(ways tests/Ways.cpp)
 target_include_directories(ways PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(ways PRIVATE Threads::Threads)
 add_test(NAME ways COMMAND ways)
+# A house tried in other shapes; what height and a cover are worth (src/Reshape.h, docs/ways.md).
+add_executable(reshape tests/Reshape.cpp)
+target_include_directories(reshape PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(reshape PRIVATE Threads::Threads)
+add_test(NAME reshape COMMAND reshape)
+# A village of different houses (src/Medley.h, docs/ways.md).
+add_executable(medley tests/Medley.cpp)
+target_include_directories(medley PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME medley COMMAND medley)
+# Which machines stand in every house and which are shared, and what the shared ones ask of a building (src/Workplace.h, docs/ways.md).
+add_executable(workplace tests/Workplace.cpp)
+target_include_directories(workplace PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME workplace COMMAND workplace)
+# What a building is for (src/Purpose.h, docs/purpose.md).
+add_executable(purpose tests/Purpose.cpp)
+target_include_directories(purpose PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME purpose COMMAND purpose)
 # Buildings that work: vats, mirrors, hulls that are carried; ribs, points and legs out of their causes (src/Burden.h, docs/burden.md).
 add_executable(burden tests/Burden.cpp)
 target_include_directories(burden PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1316,6 +1339,10 @@ add_test(NAME hollows COMMAND hollows)
 add_executable(hollows_cast tests/HollowsCast.cpp)
 target_include_directories(hollows_cast PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
 add_test(NAME hollows_cast COMMAND hollows_cast)
+# What stands in a house: held bodies, work, food, fire and light, out of weight, limbs and stuffs (src/Things.h, docs/things.md).
+add_executable(things tests/Things.cpp)
+target_include_directories(things PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME things COMMAND things)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
 target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1337,6 +1364,12 @@ add_executable(later_fit tests/LaterFit.cpp)
 target_include_directories(later_fit PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(later_fit PRIVATE Threads::Threads)
 add_test(NAME later_fit COMMAND later_fit)
+
+# The same late house reckoned anew for others, and who gets which house of a town (src/LaterKin.h, examples/world/Whose.h, docs/folk-houses.md).
+add_executable(later_kin tests/LaterKin.cpp)
+target_include_directories(later_kin PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(later_kin PRIVATE Threads::Threads)
+add_test(NAME later_kin COMMAND later_kin)
 
 # How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
 add_executable(spin tests/Spin.cpp)
@@ -1493,6 +1526,12 @@ add_test(NAME thrust COMMAND thrust)
 # What a stuff can do out of what holds its atoms, against measured stuffs (src/Bonds.h, docs/derived.md).
 add_executable(bonds tests/Bonds.cpp)
 add_test(NAME bonds COMMAND bonds)
+# What a planet is made of out of its star, weight and light, against rock of the Earth, Mars, Venus, the Moon and Mercury (src/Lithos.h, docs/lithos.md).
+add_executable(lithos tests/Lithos.cpp)
+add_test(NAME lithos COMMAND lithos)
+# The wood of a planet in the hands of its people (src/Lumber.h).
+add_executable(lumber tests/Lumber.cpp)
+add_test(NAME lumber COMMAND lumber)
 # Ways off a planet, put together of what holds, what drives and what is thrown back (src/Upways.h, docs/upways.md).
 add_executable(upways tests/Upways.cpp)
 add_test(NAME upways COMMAND upways)
