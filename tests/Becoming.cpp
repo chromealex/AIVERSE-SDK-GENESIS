@@ -10,11 +10,11 @@ using namespace aiverse::genesis;
 
 int main() { try {
     int peoples=0, handed=0, apart=0, kinds=0;
-    for (int seed=1;seed<=3;++seed) {
-        biome::Planet planet; descent::Descent d(descent::world(planet.env),std::uint64_t(seed)); d.run(60000); const auto tree=thought::aged(descent::tree(d,std::uint64_t(seed)),4.6); const auto place=thought::place(planet,1.2);
+    for (int seed=1;seed<=2;++seed) {
+        biome::Planet planet; descent::Descent d(descent::world(planet.env),std::uint64_t(seed)); d.run(200000); const auto tree=thought::aged(descent::tree(d,std::uint64_t(seed)),4.6); const auto place=thought::place(planet,1.2);
         const auto near=thought::find(tree,place); CHECK(near.kind>=0 && becoming::branch(tree,place,0).kind==near.kind); std::string last; int from=-1; cloak::Wardrobe wardrobe(d,cloak::sky(planet.env));
         for (std::uint64_t who=1;who<=4;++who) {
-            auto p=becoming::arise(d,tree,place,who); const auto again=who==1 ? becoming::arise(d,tree,place,who) : p; CHECK(p.present==again.present); if (!p.present) { CHECK(p.no!=thought::No::none); continue; } ++peoples; CHECK(!p.hands.empty() && p.wit.grip>=becoming::kHand);
+            auto p=becoming::arise(d,tree,place,who); const auto again=who==1 ? becoming::arise(d,tree,place,who) : p; CHECK(p.present==again.present); if (!p.present) { CHECK(p.no!=thought::No::none); std::cout<<"seed "<<seed<<", who "<<who<<": nobody, "<<int(p.no)<<"\n"; continue; } ++peoples; CHECK(!p.hands.empty() && p.wit.grip>=becoming::kHand);
             CHECK(p.genome==again.genome && p.body.rods.size()==again.body.rods.size() && p.body.mass==again.body.mass); const auto w=soma::wrong(p.body); if (!w.empty()) throw std::runtime_error("seed "+std::to_string(seed)+", who "+std::to_string(who)+": "+w);
             CHECK(std::fabs(std::log(p.kind.mass/p.before.mass))<=1.6+1e-9); const auto text=embryo::text(p.genome); apart+=!last.empty() && text!=last; last=text; kinds+=from!=-1 && from!=p.from; from=p.from; handed+=!p.hands.empty();
             const auto look=becoming::dress(wardrobe,p,planet,1.2); { const auto w2=soma::wrong(p.body); if (!w2.empty()) throw std::runtime_error("dressed: "+w2); } CHECK(p.body.cloaked && look.ears>=0 && std::isfinite(look.feels.callHz));

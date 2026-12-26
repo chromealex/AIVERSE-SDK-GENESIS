@@ -476,6 +476,7 @@ foreach(mode IN ITEMS 0 1)
     add_test(NAME skeleton COMMAND skeleton)
     # Joints for limbs that grew straight, on kinds out of the selection (src/SkeletonLimbs.h).
     add_executable(skeleton_limbs tests/SkeletonLimbs.cpp)
+    target_include_directories(skeleton_limbs PRIVATE src)
     add_test(NAME skeleton_limbs COMMAND skeleton_limbs)
     # Peoples under the ice of a moon, in the clouds of a giant, at a small and at a great pull (src/Abodes.h, src/Minds.h).
     add_executable(people_bodies tests/PeopleBodies.cpp)
