@@ -128,6 +128,7 @@ inline std::string nationTold(const nation::History& h, const Extras& extra={}) 
     // Every fifty years from the first gardens on: [year, people, watts], for what they do to their planet and to others.
     const auto body=nation::remaking(h,h.to,0); const auto one=[&](const char* name, double v) { return std::string(",\"")+name+"\":"+part(v); };
     o+="],\"body\":{\"coldC\":"+part(body.coldC)+one("bestC",body.bestC)+one("hotC",body.hotC)+one("leastG",body.leastG)+one("mostG",body.mostG)+one("leastPa",body.leastPa)+one("bestPa",body.bestPa)+one("mostPa",body.mostPa)+one("leastO2Pa",body.leastO2Pa)+one("bestO2Pa",body.bestO2Pa)+one("mostO2Pa",body.mostO2Pa)+"},\"power\":["; first=true; for (double y=h.since[1];y<h.to;y+=50) { const auto n=nation::at(h,y); o+=std::string(first ? "" : ",")+"["+num(y)+","+num(n.population)+","+num(n.remaking.allW)+"]"; first=false; }
+    if (!h.learned.empty()) { o+="],\"learned\":["; first=true; for (const auto& s:h.learned) { o+=std::string(first ? "" : ",")+"["+num(s.year); for (double v:s.level) o+=","+num(v); o+="]"; first=false; } }
     o+="]"; if (!h.chapters.empty()) o+=",\"chapters\":"+chaptersTold(h); return o+"}";
 }
 /// The discoveries of a people and why, Craftwork.h: {"facts":[["ru","en","ru of it","en of it"], ...],"all":[{"id":"mirror","branch":"heat","state":"main","year":-1950,

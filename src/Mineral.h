@@ -131,6 +131,16 @@ inline I reflectance(I f) {
 }
 } // namespace detail
 
+/// Humus in the soil, permille: what grows in a year (Lieth 1975, the lesser of what warmth and rain allow) against how fast it rots, twice as fast for ten
+/// degrees more (Raich & Schlesinger 1992). 55 at 15 C and 900 mm: black earth in cool grassland, next to none in a desert, thin and red in the wet tropics.
+inline I humus(I t, I rainMm) {
+    static constexpr I warmth[]{45,146,445,1165,2123,2656,2878,2958}, wet[]{0,371,696,981,1231,1450,1642,1810,1958,2087,2201,2300,2387,2464,2531};      // every 10 C from -20, every 200 mm; g/m2 a year
+    const auto read=[](const I* a, I n, I x, I step) { x=std::clamp<I>(x,0,(n-1)*step); const I i=std::min<I>(x/step,n-2); return a[i]+(a[i+1]-a[i])*(x-i*step)/step; };
+    const auto grows=[&](I c, I mm) { return std::min(read(warmth,8,c+20,10),read(wet,15,mm,200)); };
+    static constexpr I rots[]{11314,8000,5657,4000,2828,2000,1414,1000,707,500,354,250,177}; const I k=read(rots,13,t+20,5);      // from -20 C
+    return std::clamp<I>(55*grows(t,rainMm)*k/std::max<I>(grows(15,900)*1000,1),2,160);
+}
+
 // Reflectance of an intimate mixture, per band.
 inline std::array<I,3> reflect(const Mix& m) {
     I total=0;
@@ -265,7 +275,7 @@ inline Ground ground(const Input& in) {
             at(fines,M::basalt)-=b*mature/1000; at(fines,M::weathered)+=b*mature/1000;
             why+=", darkened by the star's wind (space weathering)";
         }
-        if (in.plants && in.liquidWater) { at(fines,M::humus)+=55; why+=", humus of plants"; }
+        if (in.plants && in.liquidWater) { at(fines,M::humus)+=humus(t,in.rainMm); why+=", humus of plants"; }
         g.soil=fines;
         // Rock: fresh crust under a thin coat of the fines (no humus).
         Mix fresh{}; at(fresh,M::basalt)=basalt-pale; at(fresh,M::felsic)=felsic; at(fresh,M::feldspar)=floats+pale; at(fresh,M::graphite)=std::max<I>(in.graphite,0);
@@ -294,10 +304,13 @@ inline Ground ground(const Input& in) {
     return g;
 }
 
-/// Oxygen and water rust the iron on every grain: sand and dry soil of a living planet are ochre, not grey; the less iron, the less of it.
+/// Oxygen and water rust the iron on every grain: sand and dry soil of a living planet are ochre, not grey. The more rock has rotted the thicker the coat, and
+/// it is yellow where it is cool and wet (goethite), red where it is warm and dry (hematite): Schwertmann 1993. The Earth's mean gives {450,330,165} on 85 parts of a hundred of its sand.
 inline void rust(Ground& g) {
-    const auto to=[&](std::array<I,3>& c, std::array<I,3> o, I share) { share=std::min<I>(share*g.iron/1000,95); for (int k=0;k<3;++k) c[std::size_t(k)]+=(o[std::size_t(k)]-c[std::size_t(k)])*share/100; };
-    to(g.sandR,{450,330,165},85); to(g.soilR,{300,205,110},45);
+    const I red=detail::get(g.soil,M::hematite), oxide=red+detail::get(g.soil,M::goethite); if (oxide<=0) return; const I hem=red*1000/oxide, much=std::min<I>(oxide*1000/45,3000);      // 45 permille: of the Earth's soil
+    static constexpr I coats[]{0,378,613,759,850,907,942,964,978,986,991,995,997}, thin[]{0,139,259,362,451,528,593,650,699,741,777,808,835}; const auto read=[&](const I* a) { const I i=std::min<I>(much/250,11); return a[i]+(a[i+1]-a[i])*(much-i*250)/250; };      // 1-exp(-1.9 x) and 1-exp(-.6 x)
+    const auto to=[&](std::array<I,3>& c, std::array<I,3> yellow, std::array<I,3> ruddy, I share) { for (std::size_t k=0;k<3;++k) { const I o=yellow[k]+(ruddy[k]-yellow[k])*hem/1000; c[k]+=(o-c[k])*share/1000; } };
+    to(g.sandR,{470,368,186},{395,226,107},read(coats)); to(g.soilR,{322,236,124},{240,120,72},read(thin));
 }
 
 // Frost on the ground (Weather.h `frost`): its colour, as reflectance.
