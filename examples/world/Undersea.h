@@ -417,7 +417,7 @@ private:
             if (found==models_.end() || found->second.state!=Model::Ready) continue;
             const Model& m=found->second; const LifeModel& k=*lot.kind; const std::size_t level=std::size_t(part==Shadow ? std::min(m.shape.levels-1,std::max(lot.level,1)) : lot.level);
             b.unit.w=float(first_[i]);
-            b.body={float(m.shape.half),float(m.shape.length*k.form[0]),float(k.move),float(k.stroke)}; b.form={k.form[0],k.form[1],k.form[2],float(clear)};
+            b.body={float(m.shape.half),float(SeaLife::along(k,m.shape)),float(k.move),float(k.stroke)}; b.form={k.form[0],k.form[1],k.form[2],float(clear)};
             b.main={k.main[0],k.main[1],k.main[2],k.tinted ? 1.f : 0.f}; b.second={k.second[0],k.second[1],k.second[2],m.deep}; b.hide=hides(k,m.shape.length*k.form[0]);
             if (m.shape.grown) { b.main={m.eye[3],float(m.row),float(m.joints),0}; b.second={m.eye[0],m.eye[1],m.eye[2],m.deep}; b.hide={float(m.hide.kind),m.hide.size,m.hide.much,float(m.points[level])}; }
             if (part!=Shadow) { dev.setTexture(skin,m.skin); dev.setTexture(skin+3,lamp_>0 ? lantern_.sheet() : none_); dev.setTexture(skin+4,m.relief.valid() ? m.relief : none_); }
@@ -447,6 +447,10 @@ vec4 JOINT(int i){ return texelFetch(ROWS,ivec2(i%768,int(lMain.y+.5)+i/768),0);
 // Whoever stands is not still: the weight goes from foot to foot, the body breathes, and what it eats with feels over the bed. The less it walks the more of it one sees.
 #define LEAN(much) ((much)*L*vec3(.018*sin(time*.41+ph0*7.),.008*sin(time*1.1+ph0*3.),.022*sin(time*.33+ph0*5.)))
 #define REST(much) { p+=LEAN(much); if(k==9){ float side=p.z>0.?1.:-1.; p+=f*L*vec3(.030*sin(time*1.7+side*1.2+ph0),.020*max(0.,sin(time*2.3+side*1.9+ph0*2.)),.022*sin(time*1.3+side*.7+ph0*3.)); } }
+// GIVEN(hop-pose): the nose nods by three degrees, a leg folds in flight by a tenth of the length; by the moment of the push and by the water the leg meets. LEG: along the bend of the leg, as src/SeaCreature.h draws it.
+#define NOD .055
+#define FOLD .10
+#define LEG .53
 void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>>8); vec4 iA=texelFetch(ROWS,at,0), iB=texelFetch(ROWS,at+ivec2(1,0),0), iC=texelFetch(ROWS,at+ivec2(2,0),0);
   vShare=fract(iC.w)/.49-1.; float half_=lBody.x, L=lBody.y, m=lBody.z, A=floor(iC.w)*.01*lBody.w, ph=iB.w, time=lUnit.z, ph0=fract(iA.w*97.)*6.2832, f=max(s16(aB.z,aB.w),0.); int k=int(aC.w+.5); vDye=vec3(1.); if(k==12){ float c=aB.z+aB.w*256.; vDye=vec3(floor(c/2048.)/31.,floor(mod(c,2048.)/32.)/63.,mod(c,32.)/31.); vDye*=vDye; }
   vec3 p=vec3(s16(aA.x,aA.y),s16(aA.z,aA.w),s16(aB.x,aB.y))*half_*lForm.xyz, n=normalize(vec3(s8(aC.x),s8(aC.y),s8(aC.z))/lForm.xyz), sway=vec3(0.); vRest=p*iA.w; vOwn=n; vFore=iB.xyz; vUp=iC.xyz; vT=vec2(aD.x+aD.y*256.,aD.z+aD.w*256.)/65535.; vAo=1.; float s=clamp(.5-p.x/L,0.,1.3);
@@ -466,10 +470,13 @@ void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>
   else if(m==11.){ if(k==1){ float w=ph-s*15.708; p.y+=f*L*A*.055*sin(w); n.x+=n.y*f*A*.055*15.708*cos(w); } }
   else if(m==12.){ float g=smoothstep(-.02,.22,s)*.05*A, w=ph-s*12.566, t=-.125*ph; p.yz=mat2(cos(t),sin(t),-sin(t),cos(t))*p.yz; n.yz=mat2(cos(t),sin(t),-sin(t),cos(t))*n.yz; p.yz+=L*g*vec2(cos(w),sin(w)); n.x-=g*12.566*(n.y*sin(w)-n.z*cos(w)); }      // the bend runs round, the body itself rolls slowly the other way
   else if(m==13.){ if(k==5) p.yz*=1.-.20*A*f*(.5+.5*sin(ph-s*6.2832)); float b=ph*.125-s*4.; p.y+=L*.025*sin(b); p.z+=L*.03*cos(b*1.); }
-  else if(m==14.){      // Swimming.h, hop(): all feet push, the body sails and sinks. main: share of the time and of the way on the bed, height; second: how much the water brakes it, how deep the legs bend, the stride
-    float d=lMain.x, c=lMain.y, u=fract(ph/6.2832), on=step(u,d), g=(u-d)/(1.-d), e=max(lSecond.x,.01), S=lSecond.z; float gone=on>.5?c*u/d:c+(1.-c)*log(1.+e*g)/log(1.+e);
-    vec2 body=vec2(S*(gone-u-.5*(c-d)),on>.5?-lSecond.y*sin(u/d*3.1416):4.*lMain.z*g*(1.-g)), foot=on>.5?vec2(S*(.5*d-u),0.):vec2(S*mix(-.5*d,.5*d,smoothstep(0.,1.,g)),body.y+.05*sin(g*3.1416)); float own=k==2?f:0.;
-    p.xy+=L*A*mix(body,foot,own); float calm=1.-.8*min(A,1.); if(k==2) p+=(1.-f)*LEAN(calm); else REST(calm) }
+  else if(m==14.){      // Swimming.h, hop(): the legs give way under the landing, push till they are straight, fold in flight and reach out again. main: share of the time and of the way on the bed, height; second: how much the water brakes it, how deep the legs bend, the stride
+    float d=lMain.x, c=lMain.y, u=fract(ph/6.2832), on=step(u,d), g=(u-d)/(1.-d), e=max(lSecond.x,.01), S=lSecond.z, side=p.z>0.?1.:-1., calm=1.-.8*min(A,1.); float gone=on>.5?c*u/d:c+(1.-c)*log(1.+e*g)/log(1.+e);
+    vec2 body=A*vec2(S*(gone-u-.5*(c-d)),on>.5?-lSecond.y*sin(u/d*3.1416):4.*lMain.z*g*(1.-g)); float nose=A*(on>.5?-NOD*sin(u/d*6.2832):-NOD*(1.-d)/d*sin(g*6.2832));      // the nose dips as it lands and rises as it pushes
+    float u1=fract(u+.03*side), g1=(u1-d)/(1.-d); vec2 foot=u1<d?vec2(S*(.5*d-u1),0.):vec2(S*mix(-.5*d,.5*d,smoothstep(0.,1.,g1)),A*(4.*lMain.z*g1*(1.-g1)+FOLD*sin(g1*3.1416)));      // one side touches a little before the other; a foot that stands keeps its place whatever the body does
+    if(k==2){ vec3 b=vec3(body+vec2(0.,nose*p.x/L),0.)+LEAN(calm)/L, t=vec3(foot,0.), hip=vec3(0.,.44,-.18*side); float was=length(hip), now=length(hip+b-t); float bow=sqrt(max(1.5*now*(LEG-now),0.))-sqrt(1.5*was*(LEG-was));      // the leg stays as long as it is: the nearer the hip to the foot, the farther out goes the knee
+      p+=L*(mix(b,t,f)+2.*f*(1.-f)*bow*vec3(.29*clamp(p.x/L*10.,-1.,1.),.39,.88*side)); }
+    else { p+=L*vec3(body,0.)+nose*vec3(L*.46-p.y,p.x,0.); n.xy+=nose*vec2(-n.y,n.x); REST(calm) } }
   else if(m==15.){ float c=cos(ph); if(k==2) p+=n*f*L*A*.028*(-c); if(k==1) p.y+=f*f*L*A*.035*c; }
   else if(m==16.){ if(k==10) p+=n*L*A*.010*(.5+.5*sin(ph-s*18.85)); if(k==2) p.yz+=f*f*L*.03*vec2(sin(ph*.125+f*3.),cos(ph*.125+f*2.)); }
   else if(m==17.){      // grown bodies: four joints a point, each a turn and a way at 24 moments of a beat (DescendedSea.h)

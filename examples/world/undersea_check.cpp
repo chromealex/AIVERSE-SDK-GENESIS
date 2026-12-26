@@ -251,10 +251,11 @@ int main(int argc, char** argv) {
     int beds2=0; std::vector<gw::Want> list2; for (int i=0;i<12;++i) { list2.clear(); stones.wants(list2); if (list2.empty()) break; for (const auto& w:list2) { std::vector<std::uint8_t> b; gp::Scree::grow(surface,w.tile,b); ++beds2; stones.give(*dev,3,w.tile,b.data(),b.size()); } f.seconds+=.001; frame(f); }
     std::printf("%d beds of stones, %d drawn\n",beds2,stones.drawn(3));
     const float gain[4]={2.35f,0,0,0};
-    if (const char* to=std::getenv("REEL")) {           // REEL=DIR, REELS=60: the same view while the smoke rises, twelve pictures a second
+    if (const char* to=std::getenv("REEL")) {           // REEL=DIR, REELS=60: the same view while the smoke rises, twenty-four pictures a second: life takes no longer steps than a twentieth
         const auto wet=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"reel");
+        if (const char* pan=std::getenv("PAN")) f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading-std::atof(pan)*rad))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));      // PAN=-30: turned after those who walk off, degrees
         for (int i=0,n=std::getenv("REELS") ? std::atoi(std::getenv("REELS")) : 60;i<n;++i) {
-            f.seconds+=1/12.; f.dt=float(1/12.); frame(f);
+            f.seconds+=1/24.; f.dt=float(1/24.); frame(f);
             gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); dev->setUniforms(0,gain,sizeof(gain)); dev->draw(3); dev->endPass();
             const bool hot=vents.hazy(); if (hot) { p.colorTarget=wet; dev->beginPass(p); vents.haze(*dev,f,shot); dev->endPass(); }
             char name[512]; std::snprintf(name,sizeof name,"%s/%04d.jpg",to,i); dev->captureTexture(hot ? wet : shot,[&](int w,int h,Bytes out) { stbi_write_jpg(name,w,h,4,out.data(),93); });

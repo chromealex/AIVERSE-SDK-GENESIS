@@ -12,6 +12,12 @@ namespace aiverse::genesis::integument {
 
 namespace detail {
 inline V vec(soma::V v) { return {v.x,v.y,v.z}; }
+/// The same body with its centre of mass over the middle of the scene's axes: it grew from its front end backwards, and turned about its nose. Who has no legs follows its head, and keeps it there.
+inline soma::Body centred(soma::Body b) {
+    bool legs=false; for (const auto& t:b.ground) legs|=b.rods[std::size_t(t.rod)].order>0; if (!legs) return b; const soma::V off{b.centre.x,0,b.centre.z}; const auto to=[&](soma::V& v) { v=v-off; };
+    for (auto& r:b.rods) { to(r.a); to(r.b); to(r.centre); } for (auto& m:b.muscles) { to(m.start); to(m.end); } for (auto& w:b.membranes) { for (auto& p:w.edge) to(p); for (auto& p:w.rim) to(p); }
+    for (auto& t:b.ground) to(t.at); for (auto& e:b.senses) to(e.at); to(b.mouth.at); to(b.centre); return b;
+}
 
 struct Reader {
     const soma::Body& b; Form f; std::vector<std::vector<int>> of; std::vector<int> parent; std::vector<char> turned, finger; double pull=9.81;      // of: the bones of a rod, from its a to its b; turned: runs from b to a, for the tree starts at the other end of the trunk
@@ -92,6 +98,6 @@ struct Reader {
 } // namespace detail
 
 /// What the scene draws of a grown body, with its gait where it has legs that carry it.
-inline Form form(const soma::Body& b, const locomotion::World& w={}) { if (const auto e=soma::wrong(b);!e.empty()) throw std::invalid_argument("body: "+e); detail::Reader r(b); r.pull=w.g; r.root(); r.bones(); r.organs(); skeleton::headed(r.f,b); limbs::shape(r.f,b,r.of,r.finger); r.looks(); r.moves(w); return std::move(r.f); }
+inline Form form(const soma::Body& grown, const locomotion::World& w={}) { if (const auto e=soma::wrong(grown);!e.empty()) throw std::invalid_argument("body: "+e); const auto b=detail::centred(grown); detail::Reader r(b); r.pull=w.g; r.root(); r.bones(); r.organs(); skeleton::headed(r.f,b); limbs::shape(r.f,b,r.of,r.finger); r.looks(); r.moves(w); return std::move(r.f); }
 
 } // namespace aiverse::genesis::integument

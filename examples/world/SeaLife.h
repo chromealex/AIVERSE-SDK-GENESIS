@@ -231,6 +231,10 @@ private:
     void reset() { patches_.clear(); near_.clear(); herds_.clear(); lots_.clear(); seen_.clear(); loaded_.clear(); origin_={}; reef_=0; clock_=0; }
     /// Radians of the stroke a second at speed v: tails (1, 2) and fins (3, 5) as fast as the way they push the body asks; whatever goes otherwise, by its own number.
     static double beating(const LifeModel& m, double v, double length) { namespace s=aiverse::genesis::swimming; const bool tail=m.move==1 || m.move==2, fins=m.move==3 || m.move==5; return tail || fins ? 2*planet::kPi*s::beats(v,length,tail ? s::kTail : s::kFins) : m.rate; }
+    /// The length its movement is counted in, metres.
+public:
+    static double along(const LifeModel& k, const LifeShape& m) { return (k.whole>0 ? k.whole : m.length)*k.form[0]; }
+private:
     static double scale(const LifeModel& m) { return m.scale>0 ? m.scale : 1; }
     static Haunt near(Haunt e) { e.ventM=0; return e; }
     static double hyp(const V3& a, const V3& b) { return std::hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]); }
@@ -463,8 +467,10 @@ private:
             for (const auto& q:beside_) if (q.who!=&a) { const double x=a.p[0]-q.x, z=a.p[2]-q.z, off=std::hypot(x,z), room=own+q.wide; if (off<room && off>1e-6) { const double k=2.5*(1-off/room); w[0]+=x/off*k; w[2]+=z/off*k; if (off<.7*room) a.halt=0; } }      // nobody walks through another
             if (shy>.3) a.halt=0; a.halt-=dt; const bool stands=a.halt>0; const double u=a.phase/kTurn-std::floor(a.phase/kTurn), duty=s.m.main[0], stride=s.speed*kTurn/std::max(s.m.rate,1e-6)*a.size;
             if (!stands) a.pace=std::min(1.,a.pace+dt/.7); else if (hops) { double left=.5*duty-u; left-=std::floor(left); if (a.pace<=0 || left>.999) a.pace=0; else { a.pace=std::clamp(left/(.4*duty),.08,1.); most=left*stride; if (speed*a.pace*dt>=most) a.pace=0; } } else a.pace=std::max(0.,a.pace-dt/.7);
-            a.calm+=((a.pace<=0 ? 1. : 0.)-a.calm)*(1-std::exp(-dt*2.5)); agile=a.pace; if (hops) agile=u>duty ? agile/(1-duty) : 0; if (a.pace<=0 && most<1e8) speed=most/std::max(dt,1e-9); else speed*=a.pace; }
-        const double turn=1-std::exp(-dt*agile*std::clamp((feet ? s.speed : speed)/std::max(length,.08)*1.6,.25,5.));
+            a.calm+=((a.pace<=0 ? 1. : 0.)-a.calm)*(1-std::exp(-dt*2.5)); agile=a.pace; if (hops) agile=u>duty+.03 && u<.97 ? agile/(.94-duty) : 0; if (a.pace<=0 && most<1e8) speed=most/std::max(dt,1e-9); else speed*=a.pace; }
+        double turn=1-std::exp(-dt*agile*std::clamp((feet ? s.speed : speed)/std::max(length,.08)*1.6,.25,5.));
+        // GIVEN(hop-turn): a hop turns it by thirty degrees at most, for it can only push itself round while it stands; by the sideways push of its feet.
+        if (hops) { const double to=std::acos(std::clamp((a.v[0]*w[0]+a.v[2]*w[2])/std::max(std::hypot(a.v[0],a.v[2])*std::hypot(w[0],w[2]),1e-9),-1.,1.)), most_=.52*dt*s.m.rate/kTurn*a.pace/std::max(.94-double(s.m.main[0]),.05); if (to>1e-6) turn=std::min(turn,most_/to); }
         V3 n{life::mix(a.v[0],w[0],turn),life::mix(a.v[1],w[1],turn),life::mix(a.v[2],w[2],turn)};
         const double k=std::max(std::hypot(n[0],n[1],n[2]),1e-6), step=speed*(s.way==Swims::Drift ? .6+.4*std::sin(a.phase) : 1)*dt;
         for (std::size_t i=0;i<3;++i) { a.v[i]=n[i]/k; a.p[i]+=a.v[i]*step; }
