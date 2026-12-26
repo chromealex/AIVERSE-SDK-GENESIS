@@ -76,6 +76,10 @@ struct Sense { Feels what=Feels::light; int rod=0; V at, look{0,0,1}; double rad
 /// Where food goes in. jaws: outgrowths that close on it, 0: it only sucks or swallows.
 struct Mouth { int rod=0; V at, look{0,0,1}; double wide=0, gape=0, bite=0; int jaws=0; std::vector<int> helpers; };      // wide, gape: m; bite: N; helpers: chains that bring food to it
 
+/// What lies inside, by what it does and not by a name (Viscera.h): how much of it is in a rod of the trunk.
+enum class Work { breath, pump, clears, gut, wits };
+struct Organ { Work what=Work::gut; int rod=0; double kg=0, volume=0; };      // volume: m3, with the air in it
+
 /// How it lives, as reckoned by Descent.h on its planet.
 struct Life {
     std::array<double,8> diet{};                // shares: see descent::Food
@@ -86,13 +90,14 @@ struct Life {
     double walk=0, run=0, swim=0, fly=0;          // m/s, 0: cannot
     double oxygenW=0;                           // the most its lungs, gills or skin can feed, W
     double costJkgm=0;                          // to move a kilogram a metre the way it mostly moves
-    double matureY=0, spanY=0, young=0, youngKg=0;    // years to grow up and to live, young a year, mass of a newborn
+    double matureY=0, spanY=0, young=0, youngKg=0;    // years to grow up and to live, young a year, mass of a young one when its parents stop feeding it
+    double fedY=0, atOnce=1;                    // years its parents raise it, from the egg on, and how many they raise at a time
     double perKm2=0; double brainKg=0;
 };
 
 struct Body {
     int format=kFormat; std::uint64_t seed=0; int species=-1, parent=-1; double bornMy=0;      // species: number in descent::Tree; parent: of its forebear there; bornMy: million years after the beginning
-    Stuff stuff; std::vector<Rod> rods; std::vector<Muscle> muscles; std::vector<Membrane> membranes; std::vector<Coat> coats; std::vector<Sense> senses; Mouth mouth;       // coats: one a rod
+    Stuff stuff; std::vector<Rod> rods; std::vector<Muscle> muscles; std::vector<Membrane> membranes; std::vector<Coat> coats; std::vector<Sense> senses; std::vector<Organ> organs; Mouth mouth;       // coats: one a rod
     std::vector<Touch> ground;
     double mass=0, length=0, height=0, width=0; V centre; int mirror=1, fold=1;       // mirror: 1 left and right alike; fold: how many times it repeats round its axis, 1: it does not
     std::array<double,3> colour{.4,.35,.3}, colour2{.2,.17,.15}; double pattern=0;        // linear; back and belly, or ground and marks

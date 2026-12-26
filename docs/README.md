@@ -29,6 +29,9 @@ Labels:
 |---|---|---|---|
 | One call for a whole planet and a designer brief | `world` | stable | [world.md](world.md) *RU* |
 | Animal body plans from physics | `bodyplan` | stable | [bodyplan.md](bodyplan.md) *RU*, [evolution.md](evolution.md) *RU* |
+| Plants grown from genes and chosen by their planet, and the food, trunks and stores they give | `src/Verdure.h`, `src/Sprout.h`, `src/Fodder.h` | experimental | [verdure.md](verdure.md) *RU* |
+| Those plants as food and wood for the animals of the same planet | `src/Pasture.h` | experimental, off by default | [thought.md](thought.md) *RU* |
+| What a body carries inside, and the trunk that grows round it | `src/Viscera.h` | experimental | [viscera.md](viscera.md) *RU* |
 | Bodies grown from genes and chosen by their planet | `src/Descent.h`, `src/Flesh.h` | experimental | [descent.md](descent.md) *RU* |
 | A people that comes out of a kind of its own planet, by the same selection with things in its hands | `src/Becoming.h` | experimental | [becoming.md](becoming.md) *RU* |
 | Skin, eyes and movement for a body of any plan | `src/Integument.h` | experimental | [integument.md](integument.md) *RU* |
