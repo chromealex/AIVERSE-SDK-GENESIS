@@ -22,21 +22,21 @@ Nothing was set by these.
 | squares to deal on, 6000 heads, m² over heads to ⅔ | 10 | about 10, Roman towns ([Hanson and others 2019](https://www.cambridge.org/core/product/0A1433E14B6469E08B2B027B7C54ED6B)) |
 | narrowest street | about 2 m | slightly over 2 m, the same |
 
-The first line misses: a larger town here gets hardly denser. The houses of that test are made up. One cause that is left out: in a small town more of them till the fields, and keep barns and beasts beside the house.
+The first line misses. With beds beside the house where ground is cheap, and makers who live by passers-by near the middle, the test comes to 0.89, still above what was measured. With the late houses of Vihor it stays at 0.98: they are high in a small town already, so a large one has little left to gain.
 
 ## On the ground of two planets
 
-`tools/world/metro_city.cpp` with `LAY=heads` puts houses that a people has found along these streets, on the real ground of its city. Where a wide house finds no room between two streets, a narrower one is taken.
+`tools/world/metro_city.cpp` with `LAY=heads` puts houses that a people has found along these streets, on the real ground of its city. A house takes the ground it covers and a strip round it, not a circle round its longest arm. Houses leave gaps between them, and how much is seen only when they stand: the town is laid out again with more ground for a head until all of them have a bed.
 
 | | Aera, they fly | Vihor, they walk |
 |---|---|---|
-| heads asked for, housed | 60,000, 57,772 | 40,000, 36,694 |
-| houses | 2131 | 661 |
-| heads a hectare | 1156 | 423 |
-| ground under streets | 15.6 % | 9.6 % |
-| works | among the houses, nothing without windows stood | 24 without windows, down the wind in their own quarter |
+| heads asked for, with a bed | 60,000, 60,002 | 40,000, 39,770 |
+| houses, all that stands | 1230, 3066 | 862, 1135 |
+| heads a hectare | 1148 | about 450 |
+| ground, times what the houses cover | 5.2 | 2.4 |
+| yards | 540 | none pays once water and heat come by pipe |
 
-A few in a hundred are left without a bed: their quarter had no room for a house that they can pay. The ways of Vihor are those `Trips.h` gives for its people (`Also::given`); those of Aera are still the guesses below. A straight edge of a town is no mistake: between two quick roads the line of equal hours is straight.
+Between the houses stand the shafts, stalls, stacks and heaps of `Street.h` and the yards of `Yard.h`, as many as pay and as find room. The hall, the houses of rites, the courts, the treasury and the seat of power come from `Civic.h`. The ways of Vihor are those `Trips.h` gives for its people (`Also::given`); those of Aera are still guesses. A straight edge of a town is no mistake: between two quick roads the line of equal hours is straight.
 
 ## Set by hand
 
