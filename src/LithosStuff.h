@@ -37,6 +37,8 @@ inline Walls walls(const Planet& p) {
     { auto& w=at(Kind::Glass); if (p.soil.quartz>.05 && p.soil.salt>.02) w.hours=std::clamp(have(e,Na)/std::max(have(p,Na),.05),1.,5.); else { const auto g=hard(p.crust); w.heat=(flowsK(p.crust)-290)/(1391.-290); w.dense=g.dense/2650; w.clear=p.crust[Fe]<1.5; w.why=w.clear ? "melted from bare rock" : "melted from bare rock, dark with iron"; } }
     return o;
 }
+/// A stuff as the rock of that planet gives it: fabric::kPhysics on the Earth. Where walls[k].there is false nobody has it.
+inline fabric::Physics of(const Walls& walls, fabric::Kind k) { auto q=fabric::kPhysics[std::size_t(k)]; const auto& w=walls[std::size_t(k)]; q.press*=w.press; q.pull*=w.pull; q.stiff*=w.stiff; q.dense*=w.dense; q.making*=w.heat; q.hours*=w.hours; q.clear=q.clear && w.clear; return q; }
 /// Metals.h, World::rich: what this crust holds against the Earth's. Metals that Lithos.h does not follow stay 0 and are reckoned as before.
 inline std::array<double,metals::kMetals> rich(const Planet& p) {
     using metals::Metal; std::array<double,metals::kMetals> o{}; constexpr std::pair<Metal,Element> all[]{{Metal::Iron,Fe},{Metal::Aluminium,Al},{Metal::Magnesium,Mg},{Metal::Titanium,Ti},{Metal::Manganese,Mn},{Metal::Chromium,Cr},{Metal::Nickel,Ni},{Metal::Copper,Cu},{Metal::Zinc,Zn}}; for (const auto& [m,e]:all) o[std::size_t(m)]=std::max(have(p,e),1e-6); return o;

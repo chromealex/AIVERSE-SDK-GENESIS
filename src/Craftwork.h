@@ -49,6 +49,7 @@ struct Ground {
     double homeC=15, ice=0, rock=.4, shore=.2;      // about the places they live at
     double sea=.5; std::uint64_t seed=1;    // sea: share of the planet; seed: for the luck of ores
     double haze=1.2e-4;                     // 1/m, near the ground
+    double carbonPa=40; bool water=true; std::uint64_t born=0;      // what its rock is made of (Lithos.h): carbon dioxide in its air; whether its seas are water; born: seed of the planet where nobody has measured its star, 0: its star is like the Sun and it lies where it was made
     int moons=0; bool ember=true;           // ember: their forebears already kept fire
     double bodyKg=65; bool under=false;     // under: they live on the floor of the sea; then warmth, shore and what grows are those of the floor
     // From here on: worked out.

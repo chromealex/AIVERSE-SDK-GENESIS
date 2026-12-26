@@ -18,6 +18,7 @@
 #include "Building.h"
 #include "Ease.h"
 #include "Kindred.h"
+#include "LithosStuff.h"
 #include "Taste.h"
 #include "Weigh.h"
 #include <algorithm>
@@ -61,11 +62,16 @@ inline const Matter& matter(int f) { return kFabric[std::size_t(f)]; }
 
 /// The weather and the ground of a place. seasonC, dayC: half of the swing over the year and over the day.
 struct Place {
+    lithos::Walls walls{};      // what its own rock and soil give to build of, against the Earth's; place() fills it, by itself it is the Earth's
+    fabric::Physics of(fabric::Kind k) const { return lithos::of(walls,k); }
     double gravity=9.81, airDense=1.22, airPa=101325, warmC=15, seasonC=9, dayC=5, windMps=3.5, stormMps=28, rainMm=900, clear=.5, sunK=8, dayHours=24;
     double soilM=3, rock=.3, quake=.06, beasts=.5, column=1033, magnet=1, trees=0, grow=.6, oxygen=.21, groundC=-1e3, waterM=-1, treeM=-1, footM=0, waterKm=-1; bool ribs=false;      // soilM: loose ground over the rock; quake: of the weight, sideways; beasts: 0..1; column: g/cm2 of air overhead; groundC: deep in the ground, where it is not warmC, as under a winter camp; waterM: how deep under the ground water stands, -1: nobody has said, the rain tells; treeM, footM: how tall the tallest plants of the place grow and how thick at the foot, -1: nobody has said; ribs: they are flesh that holds itself by water, with nothing in it but thin ribs of wood; waterKm: to the nearest stream or lake, -1: nobody has said, the rain tells
 };
+/// What the planet is made of: from its weight, size and light, and where nobody has measured its star, by the lot of its seed.
+inline lithos::Planet rockOf(const Ground& g) {
+    lithos::Body b; b.radiusEarth=g.radius/6.371e6; b.massEarth=g.gravityG*b.radiusEarth*b.radiusEarth; b.flux=g.flux; b.heat=g.heat>0 ? g.heat : 1; b.ageGyr=g.ageGyr; b.warmC=g.warmC; b.rainMm=g.rainMm; b.seaShare=g.sea; b.airPa=g.airPa; b.oxygenPa=g.airPa*g.oxygenPermille/1000; b.carbonPa=g.carbonPa; b.liquidWater=g.water; return g.born ? lithos::planet(lithos::starOf(g.born),lithos::born(b,g.born)) : lithos::planet({},b); }
 inline Place place(const Ground& g0, double tiltDeg=23, double yearDays=365) {
-    Ground g=g0; g.of(); Place p; const auto ramp=&Ground::ramp; p.gravity=9.81*g.gravityG; p.airDense=g.air; p.airPa=g.airPa; p.warmC=g.warmC; p.rainMm=g.rainMm; p.clear=1-g.cloud; p.dayHours=g.dayHours; const double thick=std::max(.05,g.airPa/101325);
+    Ground g=g0; g.of(); Place p; p.walls=lithos::walls(rockOf(g)); const auto ramp=&Ground::ramp; p.gravity=9.81*g.gravityG; p.airDense=g.air; p.airPa=g.airPa; p.warmC=g.warmC; p.rainMm=g.rainMm; p.clear=1-g.cloud; p.dayHours=g.dayHours; const double thick=std::max(.05,g.airPa/101325);
     // Thick air and seas hold the warmth of the day and of the summer; a short year has little time to cool.
     p.dayC=std::clamp(6.5*std::sqrt(g.dayHours/24)*p.clear*2/std::sqrt(thick)*(1.25-.6*ramp(200,1100,g.rainMm)),1.,60.); p.seasonC=std::clamp(.45*tiltDeg*std::sqrt(yearDays/365)/std::sqrt(thick)*(1.2-.6*g.sea),0.,45.);
     // The same push of warm against cold drives thick air slower; the pressure of a storm changes much less than its speed.
