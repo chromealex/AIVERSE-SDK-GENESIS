@@ -15,6 +15,8 @@ assert.equal(stops([place('a', same, { load: 14 })]), 1); assert.equal(stops([pl
 assert.equal(stops([place('a', slow.map(x => x / 1.2)), place('b', same)], { card: true }), 0);
 assert.equal(judge(run([{ ...place('a', same), now: { ...place('a', same).now, rounds: Array(3).fill(Array(12).fill(32)) }, next: { ...place('a', same).next, rounds: Array(3).fill(Array(12).fill(34.5)) } }, place('b', same), place('c', same)], { card: true })).stops.length, 1);      // 30 pictures a second are lost
 assert.match(table(run([place('a', same), { name: 'b', error: 'lost' }])), /Решать рано/);  assert.doesNotMatch(table(run([{ name: 'b', error: 'lost' }])), /NaN|Infinity/);
+assert.equal(stops([place('a', same, { memory: 1200 })], { card: true }), 0);      // with a card the memory depends on who was opened second
+const cloud = differs => run([{ ...place('облака', slow), drifts: 7, differs }, place('b', same)]); assert.equal(judge(cloud(30)).stops.length, 0); assert.match(table(cloud(30)), /Решать рано/); assert.match(table(cloud(3)), /облака: кадр дольше/);      // one eye in a cloud, the other outside
 const cycle = [1, 1, 1, 2, 2, 3, 1, 1, 1, 2, 2, 3], late = [...cycle.slice(4), ...cycle.slice(0, 4)], shadows = place('a', same); shadows.now.rounds = Array(4).fill(cycle); shadows.next.rounds = Array(4).fill(late);
 assert.equal(judge(run([shadows])).rows[0].by, 0);      // the same shadows, another picture to begin with
 console.log('ok');

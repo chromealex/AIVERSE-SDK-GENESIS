@@ -132,9 +132,9 @@ if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.
 <script fetchpriority="high" src="nebulae.js"></script>
 <script fetchpriority="high" src="galaxies.js"></script>
 <script fetchpriority="high" src="address.js"></script>
-<script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="low" src="works.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
+<script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="low" src="works.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="low" src="towns.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
 <script fetchpriority="high" src="sound.js"></script>
-<script fetchpriority="high" src="wildlife.js"></script><script src="grottos.js"></script>
+<script src="own.js"></script><script fetchpriority="high" src="wildlife.js"></script><script src="grottos.js"></script>
 <script src="ancient/ancient.js"></script>
 <script src="journal.js"></script>
 </body>

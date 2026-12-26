@@ -40,6 +40,9 @@ class Ground {
         "float lifted;\n"
         // The upright of a folded body does not follow from the place: 24 bits, packUp() of Sheet.h.
         "vec3 upright(float q) { float w=floor(q/4096.0); vec2 e=vec2(w,q-w*4096.0)/4095.0*2.0-1.0; vec3 d=vec3(e.x,1.0-abs(e.x)-abs(e.y),e.y); float t=max(-d.y,0.0); d.x+=d.x<0.0?t:-t; d.z+=d.z<0.0?t:-t; return normalize(d); }\n"
+        // The bed of a sea that is knee-deep all over lies half a metre under it. place() draws far things together, corner by corner, and a wide triangle of a coarse tile comes out nearer between
+        // its corners than it is: seen from above it hid the water, a pale strip without sea before the giant waves of Miller. Nothing of that body stands before its bed, so from up there the bed goes farther back.
+        "vec3 place(vec3 s);\nvoid sink(vec3 s,mat4 clip) { if(g_turn[2].w<0.0) { vec4 b=clip*vec4(place(s*(1.0+0.6*smoothstep(15.0,90.0,g_cliff.w))),1.0); gl_Position.z=b.z/b.w*gl_Position.w; } }\n"
         "vec3 knot(out vec3 up) {\n"
         "    bool folded=g_turn[1].w>1.5;\n"
         "    up=folded?upright(a_way.y):normalize(g_centre.xyz+a_pos);\n"
@@ -102,7 +105,7 @@ void main() {
 #endif
     v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989;
     v_sky=airSky(mu)*0.31830989;
-    gl_Position=u_viewProj*vec4(place(s),1.0);
+    gl_Position=u_viewProj*vec4(place(s),1.0); sink(s,u_viewProj);
 })";
     }
     static std::string head() {
@@ -386,7 +389,12 @@ void main() {
 #if !defined(AIRY)&&!defined(YOUNG)
     if(g_turn[2].w>0.0)base=moonOf(base,normalize(up*turn),g_turn[2].w);      // the Moon of another age
 #endif
-    float grain=1.0,open=1.0,sky=1.0,shade=sunShadeOff(v_pos,up,0.1);
+    float grain=1.0,open=1.0,sky=1.0,shade=1.0;
+#ifdef AIRY
+    { float away=length(v_pos)*g_offset.w,gone=SHADE_STARK?0.0:smoothstep(2.5e5,4e5,away); if(gone<1.0)shade=mix(sunShadeOff(v_pos,up,0.1),1.0,gone); }      // SunShade::kAirTop: under an air the shadows of mountains go before their maps do
+#else
+    shade=sunShadeOff(v_pos,up,0.1);
+#endif
     if(g_turn[1].w>0.5)sky=min(form.w*2.008,1.0);       // no sea: cracks and the feet of slabs see less of the sky
 #ifdef NEAR
     // What lies there, down to single grains.
@@ -574,7 +582,7 @@ void main() {
 #elif defined(HIGH)
     float shade=px<200.0?cloudLit(v_pos,1.0):1.0;      // up here only clouds throw a shade as wide as a pixel
 #else
-    float shade=px<200.0?sunShadeOff(v_pos,up,0.1):1.0;
+    float shade=px<200.0||SHADE_STARK?sunShadeOff(v_pos,up,0.1):1.0;      // without an air a crater is dark from every height
 #endif
     float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
     vec3 c=base*(v_sun*mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,high)*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,high)*open);
@@ -662,11 +670,11 @@ public:
     static std::string words(int kind) {
         std::string s=kind&kVoid ? "#define VOID 1\n" : "#define AIRY 1\n"; if (kind&kFrost) s+="#define FROST 1\n"; if (kind&kWet) s+="#define WET 1\n"; if (kind&kNear) s+="#define NEAR 1\n"; return s; }
     /// A phone's ground from above in two shorter programs: 0 from 25 km, without the maps of shadows, 1 from 1200 km, without the shade of
-    /// clouds and single trees too. Its card pays for the length of a program, not only for what of it runs. Built while the eye rests; until then the plain one stands in.
+    /// clouds and single trees too. Not over a body without an air, whose shadows are drawn from every height. Its card pays for the length of a program, not only for what of it runs. Built while the eye rests; until then the plain one stands in.
     static constexpr double kHigh[2]={25e3,1.2e6};
     gfx::ShaderHandle highShader[2]; gfx::PipelineHandle highPipe[2];
     gfx::PipelineHandle high(gfx::PipelineHandle p) const {
-        if (!lean_ || lit_ || Suns::many || p.id!=landPipe.id) return p;      // several suns have only the plain one
+        if (stark || !lean_ || lit_ || Suns::many || p.id!=landPipe.id) return p;      // several suns have only the plain one
         const int i=over>kHigh[1] ? 1 : 0; return over>kHigh[i] && highPipe[i].valid() ? highPipe[i] : p; }
     /// Two sorts of ground cover all bodies, with air and without; each has one for the orbit and one for the way down.
     static std::array<int,2> sort(bool airy) { return airy ? std::array<int,2>{kWet,few(kNear)} : std::array<int,2>{kVoid,few(kNear|kVoid)}; }
@@ -688,9 +696,11 @@ public:
         }
     }
     gfx::ShaderHandle landShader, waterShader, depthShader, sheetShader, plainShader, darkShader;
+    mutable gfx::ShaderHandle kneeShader; mutable gfx::PipelineHandle kneePipe; mutable bool kneeAsked=false; gfx::PipelineDesc kneeDesc; std::string kneeVertex, kneeFragment; int kneeTextures=3;      // the sheet of a body with a sea to the knee, made when one is seen
     gfx::PipelineDesc landDesc;
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe, plainPipe, darkPipe;
     gfx::BufferHandle ib, rough; gfx::TextureHandle blank, mud; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
+    double shy_=1.8;            // shaders(): how much coarser than the picture the ground beside it is
     double low_=0;              // how far from the middle of the body the eye is while it is under the level of the sea, else 0
     double now=0, pixel_=2*.3203/1440;      // the angle of a pixel choose() heard last
     bool calm_=false;               // nothing was missing in the last picture
@@ -828,9 +838,11 @@ public:
     bool ahead_=false, beside_=false, twin_=false;     // choosing for the end of a flight; the last tile that came waits beside its draft; or was not taken
     static constexpr double kSure=.7;   // of the way at which a tile gives way to finer ones: nearer than that it is surely only stepped over
     double over=1e9;            // metres from the eye to the ground
+    bool stark=false;           // no air that could be seen lies over the body near by: its shadows are drawn from every height (SunShade::shown)
     static void put(float* f, float3 v, float w) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=w; }
 public:
     std::vector<Wish> wishes;
+    std::function<bool(int body, Vec dir, double round)> roofed;      // whether a city laid over all the land hides the ground there and `round` metres about it: such a tile is not drawn
     /// How many points of the ground a pixel gets, at least, before a tile is split. At 1.25 the mean was over three a pixel:
     /// a thousand tiles on the screen, most of a minute for the workers, and no difference to the eye.
     bool smaller=true;              // pictures of tiles with their smaller ones; the card of a test has none
@@ -838,6 +850,8 @@ public:
     /// Pixels a square of the mesh must be wide on the screen, or every second knot is left out. The card works on blocks of two by two
     /// pixels: triangles of four pixels cost the long shader of the ground two or three times over. Light and grain come from the textures. 0: never.
     double coarse=5;
+    /// Share of the sides of the picture that a card which is behind draws (Tempo::share()): the relief is as fine as those pixels show it. At half of them there were more triangles than pixels.
+    double share=1;
     /// Metres: whoever is lower than this gets the ground of this height. An eye at one centimetre sees all but its own feet edge on, at
     /// the Moon 111 tiles do instead of the 142 of an eye taken for 1.5 m high. `rise`: how much sooner far ground is split, for mountains stand up.
     double stand=.5, rise=.41;
@@ -869,15 +883,17 @@ public:
     bool init(gfx::Device& dev, bool lean=false) {
         lean_=lean; packs=stride==1 && std::getenv("GROUND_PACKS") && dev.supportsTextureDimension(gfx::TextureDimension::Texture2DArray); if (packs) { packs_.assign(1,{}); if (!open(dev,packs_[0])) packs_.clear(), packs=false; }
         const auto v=text(vertex()), l=text(plain(lean)), w=text(head()+water);
-        const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n", dim=text(cast,0);
+        const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); if(g_misc.w>0.5)sink(s,g_clip); }\n", deepEnd=dev.info().clipDepthZeroToOne ? "0.0" : "-1.0";
+        // A hill nearer to the sun than its map begins still throws its shadow: it is pressed flat on that end. Not for a lamp, whose rays spread.
+        const std::string dim=text(cast.substr(0,cast.rfind('}'))+"if(gl_Position.w==1.0&&g_misc.w<=0.5)gl_Position.z=max(gl_Position.z,"+deepEnd+"); }\n",0), night=text(cast,0);
         gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
         d.glslFragment=w.c_str(); d.label="World water"; waterShader=dev.createShader(d);
         d.glslVertex=dim.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=packs ? 2 : 0; d.label="World ground depth"; depthShader=dev.createShader(d);
-        d.glslFragment="layout(location=0) out vec4 o; void main() { o=vec4(0.0,0.0,0.0,1.0); }\n"; d.label="World ground in the dark"; darkShader=dev.createShader(d);
+        d.glslVertex=night.c_str(); d.glslFragment="layout(location=0) out vec4 o; void main() { o=vec4(0.0,0.0,0.0,1.0); }\n"; d.label="World ground in the dark"; darkShader=dev.createShader(d);
         if (!landShader.valid() || !waterShader.valid() || !depthShader.valid() || !darkShader.valid()) return false;
         const std::string bare=text(std::string(block)+kPlaceGlsl+R"(
-out vec2 v_uv; out highp float v_high; out vec3 v_up; out highp vec3 v_pos;
+out vec2 v_uv; out highp float v_high; out vec3 v_up; out highp vec3 v_pos; out highp vec3 v_place;
 void main() {
     vec3 up,s=knot(up);v_up=up;v_pos=s;
     int k=gl_VertexID,m=41;
@@ -886,13 +902,23 @@ void main() {
     v_uv=(vec2(g)*3.0+0.5)/121.0;v_high=g_turn[1].w>1.5?1e6:lifted-a_way.y;
     // A tile that turns into its parent sinks between the parent's knots to the chord of the sphere, kilometres from orbit. Over a sea to the knee that is no depth: it stood there as a lattice of spots.
     if(g_turn[2].w<0.0)v_high=lifted*(1.0-smoothstep(200.0,800.0,g_turn[0].w))-a_way.y;
-    gl_Position=g_clip*vec4(place(s),1.0);
+    v_place=place(s); gl_Position=g_clip*vec4(v_place,1.0);
 })",0);
         const char* bareF=R"(
 uniform mediump sampler2D tex0; uniform mediump sampler2D tex1; uniform mediump sampler2D tex2;
 in vec2 v_uv; in highp float v_high; in vec3 v_up; in highp vec3 v_pos;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
+#ifdef EXACT
+// A sea to the knee: between the corners of a wide triangle place() is not where the ground is, and half a metre of water is lost in that. Here every point tells where the ray through it
+// meets the plane of its triangle. The clouds read this too: a bed merely pushed back was a cliff to them along the foot of a giant wave, and they drew steps and pale patches there.
+in highp vec3 v_place;
+void exact() { highp vec3 across_=cross(dFdx(v_pos),dFdy(v_pos)),d=normalize(v_place); highp float l=length(v_pos),c=dot(across_,d),far_=abs(c)>1e-4*length(across_)?dot(across_,v_pos)/c:l;
+    highp vec4 b=g_clip*vec4(place(d*clamp(far_,0.3*l,1.5*l)),1.0); gl_FragDepth=clamp(b.z/b.w*DEEP.x+DEEP.y,0.0,0.9999999); }
+#endif
 void main() {
+#ifdef EXACT
+    exact();
+#endif
     vec4 form=texture(tex0,v_uv),look=texture(tex1,v_uv),kind=texture(tex2,v_uv); float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a); kind.g-=lake;      // a lake is not ice
     // The texture knows the shore to a texel, the mesh knows the depths.
     float fine=(128.0/255.0-form.w)*2.0*SHORE;
@@ -925,6 +951,7 @@ void main() {
 })";
         const std::string bareFs=text(std::string("layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; vec4 g_beds; };\n#define SHORE g_turn[0].w\n")+kAcross+(stride>1 ? "uniform sampler2D tex3;\n#define MUD_SHEET tex3\n"+std::string(kMudPaintGlsl) : std::string(kMudGlsl))+kFreshNoiseGlsl+kFreshBedGlsl+bareF,0);
         d.glslVertex=bare.c_str(); d.glslFragment=bareFs.c_str(); d.uniformSlots=1; d.textureSlots=stride>1 ? 4 : 3; d.label="World ground sheet"; sheetShader=dev.createShader(d);
+        kneeVertex=bare; kneeFragment=std::string("#define EXACT\n#define DEEP vec2(")+(dev.info().clipDepthZeroToOne ? "1.0,0.0" : "0.5,0.5")+")\n"+kPlaceGlsl+bareFs; kneeTextures=d.textureSlots;
         d.glslFragment="in highp float v_high; layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks; void main() { o_sheet=vec4(vec3(0.1),clamp(v_high,-60000.0,59000.0)); o_marks=vec4(0.0,0.0,0.0,1.0); }\n";
         d.textureSlots=packs ? 2 : 0; d.label="World ground sheet, plain"; plainShader=dev.createShader(d);
         if (!sheetShader.valid() || !plainShader.valid()) return false;
@@ -935,7 +962,7 @@ void main() {
         landDesc=p; landPipe=dev.createPipeline(p);
         auto q=p; q.shader=waterShader; q.blend=gfx::BlendMode::Premultiplied; q.depthWrite=false; q.cull=gfx::CullMode::None; waterPipe=dev.createPipeline(q);
         kin[kWet]={landShader,landPipe,2};
-        q=p; q.shader=sheetShader; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheetPipe=dev.createPipeline(q); q.shader=plainShader; plainPipe=dev.createPipeline(q);
+        q=p; q.shader=sheetShader; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheetPipe=dev.createPipeline(q); kneeDesc=q; q.shader=plainShader; plainPipe=dev.createPipeline(q);
         q=p; q.shader=darkShader; darkPipe=dev.createPipeline(q);
         q=p; q.shader=depthShader; q.depthOnly=true; q.cull=gfx::CullMode::None; q.depthBiasConstant=2; q.depthBiasSlope=4; castPipe=dev.createPipeline(q);
         const std::uint8_t black[4]={0,0,0,255}; gfx::TextureDesc t; t.width=t.height=1; t.data=black; blank=dev.createTexture(t);
@@ -1009,6 +1036,7 @@ void main() {
     int shoal=-1;                                      // the body whose sea is knee-deep all over (planet/Shoals.h): there a unit of the texture is more water than there is, and the mesh tells the depth
     int keeps=4;                                       // trim(): out of the picture the ground stays down to this level, for the way back
     const Prints* prints=nullptr;                      // what feet have left in the snow
+    double least=.002;                                 // m between two points of the finest tiles
     bool thrifty=false;                                // a phone: a tile beside the picture ages like any other out of it, also when its sisters are drawn
     std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
@@ -1505,7 +1533,7 @@ public:
     /// Chooses the tiles of one body. `pixel`: angle of a pixel; `planes`: the view's sides in scene axes, normals inwards;
     /// `within`: nothing is seen farther than this, as under water.
     void choose(const Frame& f, double pixel, const float3 (&planes)[4], bool sea, View& out, double within=1e30) {
-        pixel=std::max(pixel,2*std::tan(.31)/1440);          // finer screens get the same ground
+        pixel=std::max(pixel,2*std::tan(.31)/1440)/share;          // finer screens get the same ground
         over=std::max(std::fabs(f.altitude),stand); pixel_=pixel;
         out.tiles.clear(); if (within>=1e30) { sea_=sea; layered_=out.layered; }
         const std::uint32_t picture=ahead_ ? 0 : ++picture_, before=picture && pictures_.count(f.body) ? pictures_[f.body].first : ~0u; before_=before; if (picture) { auto& p=pictures_[f.body]; eye_=p.second; p={picture,f.eye}; auto& t=times_[f.body]; then_=t; t=now; }
@@ -1601,7 +1629,7 @@ public:
             const Vec up=planet::normalize(n.centre); const double z=planet::dot(f.eye,up), beside=planet::length(f.eye-up*z)-n.tile.side(R)*.75;
             return std::max(d,std::hypot(std::max(z-R-n.high,0.0),std::max(beside,0.0)));
         };
-        const auto fits=[&](const Key& k) { return k.level<kFinest && planet::Tile{0,k.level,0,0}.side(R)/kGrid>.002; };
+        const auto fits=[&](const Key& k) { return k.level<kFinest && planet::Tile{0,k.level,0,0}.side(R)/kGrid>least; };
         // How much a tile is missed: the nearer it is within its reach the more, and the wider the more. By nearness alone the finest ones under a swimmer,
         // whom they serve for a second, went before all that would serve him for ten, and the ground around him got coarser and coarser.
         const auto near=[](double reach, double d) { return std::sqrt(reach)*reach/std::max(d,reach*.5); };
@@ -1642,6 +1670,7 @@ public:
             return many>1 && top-least<std::fabs(sum/many) ? sum/many : 0.;      // on a slope they are off this way here and that way there: one lift for all of it only makes the steps higher
         };
         const auto show=[&](const Node& n, const Key& k, int quarter) {
+            if (roofed && k.level>7 && roofed(k.body,planet::normalize(n.centre),n.tile.side(R)*.75)) return;
             // Water of the sea layer counts as well: without these words the bed is drawn too and stands through the wide facets of a sea seen from orbit.
             Shown s{&n,{},quarter,ball(n),out.layered && wet && !n.sunk && n.high<-60,(out.air.airy ? 0 : kVoid)|((sea || out.layered) && (n.low<3 || n.lake) ? kWet : 0)};
             s.u=uniforms(f,n,k,pixel,out.ago); std::copy(out.year,out.year+4,s.u.season); ages_|=out.ago>0; const double step=n.tile.side(R)/kGrid;
@@ -1859,7 +1888,7 @@ public:
     }
     /// After choose(): the tiles that throw shadows within `reach`, in sight or not, from what is loaded. In sight they are those that are drawn.
     void casters(const Frame& f, double pixel, double reach, std::vector<Shown>& out) {
-        out.clear(); pixel=std::max(pixel,2*std::tan(.31)/1440); const double R=f.radius;
+        out.clear(); pixel=std::max(pixel,2*std::tan(.31)/1440)/share; const double R=f.radius;
         const auto show=[&](const Node& n, const Key& k, int quarter, bool rough) {
             Shown s{&n,{},quarter,{n.centre,n.reach}}; s.u.misc[0]=float(k.level ? young(n)+(n.plain.empty() ? 0 : 2) : 0); s.few=stride==1 && coarse>0 && n.tile.side(R)/kMesh<coarse*pixel*std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
             s.low=rough; out.push_back(s);
@@ -1877,9 +1906,55 @@ public:
         };
         for (int face=0;face<6;++face) walk(walk,{f.body,face,0,0,0});
     }
+    /// After choose() of this body, for the nested maps of the sun: the tiles of the picture and those beside it whose shadow falls into it. A low sun throws the
+    /// shadow of a rim over tens of kilometres, and without the rim's tiles it ended in a straight cut along the edge of the picture and was another from every height.
+    /// What lies there is asked for a level coarser than it would be drawn, behind all that is seen. Returns how high the highest of them stands towards the sun over the eye, m.
+    double shaders(const Frame& f, double pixel, const float3 (&planes)[4], const View& v, std::vector<Shown>& out) {
+        out.clear(); if (v.tiles.empty()) return 0;
+        out=v.tiles; pixel=std::max(pixel,2*std::tan(.31)/1440); const double R=f.radius; const Vec sun=planet::normalize(f.toBodyAxis(f.sun)); const auto last=pictures_.find(f.body);
+        double low=1e30, far=0, up=0; for (const auto& t:v.tiles) { low=std::min(low,std::max(t.node->bottom,t.node->low-(t.node->high-t.node->low))); far=std::max(far,planet::length(t.ball.centre-f.eye)+t.ball.reach); up=std::max(up,planet::dot(sun,t.ball.centre-f.eye)+t.ball.reach); }
+        if (last==pictures_.end() || folds(f.body)) return up;
+        const std::uint32_t picture=last->second.first; Vec side[4]; for (int i=0;i<4;++i) side[i]=f.toBodyAxis(planes[i]);
+        const double floor=R+low; const std::size_t most=std::size_t(stride>1 ? 48 : 160);
+        // Does the shadow of a ball fall into the picture: is there a place along the ray behind it that all four sides of the view hold, and no farther than what is seen?
+        const auto falls=[&](Vec c, double reach) {
+            const double b=planet::dot(c,sun), q=b*b-(planet::dot(c,c)-floor*floor); if (b+reach<=0) return false;      // it lies in the night itself
+            double from=0, to=q>0 ? std::max(b-std::sqrt(q),0.)+reach : std::max(b,0.)+reach;      // down to the lowest ground that is seen, or past the limb
+            const Vec d=c-f.eye; for (const Vec& n:side) { const double at=planet::dot(n,d)+reach, by=-planet::dot(n,sun); if (std::fabs(by)<1e-9) { if (at<0) return false; } else if (by>0) from=std::max(from,-at/by); else to=std::min(to,-at/by); }
+            if (from>to) return false;
+            const double near=std::clamp(planet::dot(d,sun),from,to); return planet::length(d-sun*near)-reach<far;
+        };
+        const auto put_=[&](const Node& n, const Key& k, int quarter, bool rough) {
+            Shown s{&n,{},quarter,{n.centre,n.reach}}; s.u=uniforms(f,n,k,pixel,v.ago); s.u.misc[0]=float(k.level ? young(n) : 0); s.u.misc[1]=v.tiles.front().u.misc[1]<0 ? -1.f : sea_ && n.tile.side(R)/kGrid>=30 ? 1.f : 0.f; s.u.misc[2]=.12f; s.low=rough;
+            s.few=stride==1 && coarse>0 && n.tile.side(R)/kMesh<coarse*pixel*std::max(planet::length(n.centre-f.eye)-n.reach,0.0); out.push_back(s); up=std::max(up,planet::dot(sun,n.centre-f.eye)+n.reach);
+        };
+        const std::size_t seen=out.size();
+        const auto walk=[&](auto&& self, const Key& k) -> void {
+            const auto i=nodes.find(k); if (i==nodes.end() || !i->second.ready) return;
+            Node& n=i->second; const bool here=n.shown==picture; if ((here && n.parts==15) || !falls(n.centre,n.reach)) return;
+            n.seen=now; const double d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
+            const bool open=n.opened==now || here, deeper=open || (k.level<kFinest && n.tile.side(R)/kGrid>.5 && d*shy_<split(k.level,R,pixel) && out.size()-seen<most);
+            if (!deeper) { put_(n,k,-1,false); return; }
+            Key child[4]; bool there[4]; int lacks=0;
+            for (int c=0;c<4;++c) { child[c]={k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}; const auto w=nodes.find(child[c]); there[c]=(here && (n.parts>>c&1)) || (w!=nodes.end() && w->second.ready); lacks+=!there[c]; }
+            for (int c=0;c<4;++c) if (!there[c]) {
+                constexpr int H=kMesh/2, S=kMesh+1; const auto at=[&](int i, int j) { const auto& a=n.knots[std::size_t(((c>>1)*H+j)*S+(c&1)*H+i)].at; return n.centre+Vec{a[0],a[1],a[2]}; };
+                const Vec mid=at(H/2,H/2); double wide=0; for (int j=0;j<=H;j+=H/2) for (int i=0;i<=H;i+=H/2) wide=std::max(wide,planet::length(at(i,j)-mid));
+                if (!falls(mid,wide*1.2)) { there[c]=true; --lacks; continue; }
+                auto& w=nodes[child[c]]; w.seen=now; if (w.asked<0 || now-w.asked>12) wishes.push_back({child[c],1e-2/(1+child[c].level),true,false});
+            }
+            // Until all four are here the tile throws its shadow whole: a rim half of which is fine has a step in its shadow.
+            if (lacks && !open) { put_(n,k,-1,false); return; }
+            for (int c=0;c<4;++c) { if (here && (n.parts>>c&1)) continue; const auto w=nodes.find(child[c]); if (w!=nodes.end() && w->second.ready) self(self,child[c]); else if (!there[c]) put_(n,k,c,true); }
+        };
+        for (int face=0;face<6;++face) walk(walk,{f.body,face,0,0,0});
+        // More than there is room for: all of them a little coarser. The two bounds lie apart, or it would go to and fro.
+        const double full=double(out.size()-seen)/double(most); if (full>.9) shy_=std::min(shy_*1.1,16.); else if (full<.35) shy_=std::max(shy_/1.02,stride>1 ? 3. : 1.8);
+        return up;
+    }
     /// What the shader wants to know of each of them: only for a frame that draws some.
     void dress(const Frame& f, double pixel, std::vector<Shown>& out) const {
-        pixel=std::max(pixel,2*std::tan(.31)/1440); const double R=f.radius;
+        pixel=std::max(pixel,2*std::tan(.31)/1440)/share; const double R=f.radius;
         for (auto& s:out) {
             const Node& n=*s.node; const auto& t=n.tile; const float fresh=s.u.misc[0]; s.u=uniforms(f,n,{f.body,t.face,t.level,t.x,t.y},pixel);
             s.u.misc[0]=fresh; s.u.misc[1]=sea_ && t.side(R)/kGrid>=30 ? 1.f : layered_ ? -1.f : 0.f; s.u.misc[2]=.12f; if (folds(f.body)) s.u.turn[1][3]=2;
@@ -1925,7 +2000,7 @@ public:
     void foresee(int body, Vec dir, double R, double distance) {
         double u, v; int face=planet::faceOf(dir,u,v); u=(u+1)/2; v=(v+1)/2; const double was=std::exchange(over,std::max(distance*.5,1.5)); const bool steep=std::exchange(steep_,folds(body));
         if (steep_) { Hit hit; double r; if (!under(body,dir,0,hit,r)) { over=was; steep_=steep; return; } face=hit.face; u=hit.u; v=hit.v; }
-        for (int level=1;level<=kFinest && planet::Tile{0,level-1,0,0}.side(R)/kGrid>.002 && distance<split(level-1,R,pixel_);++level) {
+        for (int level=1;level<=kFinest && planet::Tile{0,level-1,0,0}.side(R)/kGrid>least && distance<split(level-1,R,pixel_);++level) {
             const double q=std::ldexp(1.0,level-1); const int x=int(std::clamp(std::floor(u*q),0.0,q-1)), y=int(std::clamp(std::floor(v*q),0.0,q-1));
             for (int c=0;c<4;++c) {
                 const Key k{body,face,level,2*x+(c&1),2*y+(c>>1)}; auto& n=nodes[k]; n.seen=now;
@@ -1936,7 +2011,7 @@ public:
     }
     /// The level a place is drawn at from `distance`, for depth() to be held against.
     int depthFor(double R, double distance) {
-        const double was=std::exchange(over,std::max(distance*.5,1.5)); int level=0; while (level<kFinest && planet::Tile{0,level,0,0}.side(R)/kGrid>.002 && distance<split(level,R,pixel_)) ++level; over=was; return level;
+        const double was=std::exchange(over,std::max(distance*.5,1.5)); int level=0; while (level<kFinest && planet::Tile{0,level,0,0}.side(R)/kGrid>least && distance<split(level,R,pixel_)) ++level; over=was; return level;
     }
     /// The same with the eye sent ahead: `f` is the picture at the end of the flight, and its tiles are asked for before those of the picture now, which are
     /// only flown over. All levels at once and as drafts first, so that the place stands when the camera comes; what stays is asked for in full behind them.
@@ -2059,7 +2134,12 @@ public:
     /// few: a mesh of a quarter of the triangles, enough for clouds to end at the ground.
     /// plain: where only the depth is read, over a body without seas and streets: no textures to bind for each tile.
     void sheet(gfx::Device& dev, const View& v, const mat4& clip, bool normals=false, bool few=false, bool plain=false) const {
-        dev.setPipeline(plain ? plainPipe : sheetPipe); if (mud.valid() && !plain) dev.setTexture(3,mud);
+        const bool knee=!plain && std::any_of(v.tiles.begin(),v.tiles.end(),[](const auto& t) { return t.u.turn[2][3]<0; });
+        if (knee && !kneeAsked) {
+            kneeAsked=true; gfx::ShaderDesc d; d.glslVertex=kneeVertex.c_str(); d.glslFragment=kneeFragment.c_str(); d.uniformSlots=1; d.textureSlots=kneeTextures; d.label="World ground sheet, knee-deep"; kneeShader=dev.createShader(d);
+            if (kneeShader.valid()) { auto q=kneeDesc; q.shader=kneeShader; kneePipe=dev.createPipeline(q); }
+        }
+        dev.setPipeline(plain ? plainPipe : knee && kneePipe.valid() ? kneePipe : sheetPipe); if (mud.valid() && !plain) dev.setTexture(3,mud);
         if (packs) { for (const auto& t:v.tiles) heap(t,few || t.few,true); lay(dev,0,&clip,[&](const Shown&, float* misc) { misc[1]=0; misc[3]=normals ? 1.f : 0.f; },[](int) {}); return; }
         for (const auto& t:v.tiles) {
             auto u=t.u; std::memcpy(u.clip,clip.m,sizeof u.clip); u.misc[1]=0; u.misc[3]=normals ? 1.f : 0.f; const auto at=corners(dev,*t.node,wading==v.frame.body,u);

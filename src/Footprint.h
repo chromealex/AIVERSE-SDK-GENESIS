@@ -34,8 +34,8 @@ struct Back { double feeds=1, drownedM=0; };        // feeds: what the land give
 inline constexpr int kEras=10;
 /// Assumed. Square metres of land one head takes, by the step it has reached (fields and pasture on Earth: near 14000 in 1900, near 6000 now; what comes later is a guess); the share of its force that comes out of burning, for those who have fire.
 inline constexpr std::array<double,kEras> kTakes{0,20000,15000,14000,8000,6000,4500,3500,2500,400}, kBurns{.9,.9,.8,.7,.45,.25,.1,.05,0,0};
-/// Assumed, by craft (cast, grown, spun, frozen, carved, reef): how much of the land they take is lost to the wild; how much they burn; how much soil goes.
-inline constexpr std::array<double,6> kWild{1,.25,.5,.4,.7,.35}, kFire{1,0,.15,.05,.3,.1}, kWear{1,.15,.6,.3,.8,.2};
+/// Assumed, by craft (cast, grown, spun, frozen, carved, reef, built): how much of the land they take is lost to the wild; how much they burn; how much soil goes.
+inline constexpr std::array<double,7> kWild{1,.25,.5,.4,.7,.35,1}, kFire{1,0,.15,.05,.3,.1,1.15}, kWear{1,.15,.6,.3,.8,.2,1};
 
 namespace detail {
 inline double log2(double v) { return dmath::log(v)/0.6931471805599453; }
@@ -45,7 +45,7 @@ inline double nearer(double v, double goal, double dt, double years) { return go
 }
 
 inline Back step(Mark& m, const Place& p, const Deeds& d, double years) {
-    using namespace detail; const double year=3.156e7, ball=4*3.14159265358979*p.radius*p.radius, dry=std::max(ball*p.land,1.); const auto e=std::size_t(std::clamp(d.era,0,kEras-1)), c=std::size_t(std::clamp(d.craft,0,5));
+    using namespace detail; const double year=3.156e7, ball=4*3.14159265358979*p.radius*p.radius, dry=std::max(ball*p.land,1.); const auto e=std::size_t(std::clamp(d.era,0,kEras-1)), c=std::size_t(std::clamp(d.craft,0,6));
     // Land. They take the fertile part first, so woods go faster than land; left alone it grows back in about a century.
     const double want=std::min(.92,d.people*kTakes[e]*kWild[c]/dry+d.built), was=m.woods; m.cleared=nearer(m.cleared,want,years,want>m.cleared ? 25 : 90);
     m.woods=nearer(m.woods,std::clamp(1-1.15*m.cleared*(1-.35*m.mend),.02,1.),years,60);

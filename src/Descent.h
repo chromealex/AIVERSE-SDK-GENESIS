@@ -18,6 +18,7 @@
 //            those broken, those dried out
 // Kinds share the food of a place and eat one another; a child that lives from something else than its parent founds a kind of its own (adaptive dynamics: Geritz et al. 1998).
 #include "BodyPlan.h"
+#include "Climb.h"
 #include "Embryo.h"
 #include <memory>
 
@@ -47,7 +48,7 @@ inline World belt(const bodyplan::Environment& e, double warmer, double part, in
     const double open=1-sea, dry=std::clamp(1-rain/1500,0.,1.), woods=std::clamp((rain-500)/1200,0.,.75)*std::clamp((T+2)/8,0.,1.), sterile=std::clamp((350-rain)/350,.05,.9);
     // GIVEN(swings): noon is 3 to 8 degrees above the mean, half of that under trees; summer 2, 10 and 16 in the three belts, or by the planet's own swing; by its axis, air and seas.
     const double seasons=e.locked ? 0 : (e.swing_C>0 ? double(e.swing_C)/10 : 1)*(number==0 ? 2 : number==1 ? 10 : 16);
-    const auto put=[&](Realm r, const char* n, double share, double C, double light, double depth, double dryness, double tall, double current, std::array<double,foods> gives) { const bool ground=r==Realm::ground; if (share>.001) for (int l=ground ? 1 : 0;l<=(ground ? kLands : 0);++l) { Place q{r,n,share*part/(ground ? kLands : 1),C,light,depth,dryness,tall,current,gives,number,l}; if (ground || r==Realm::shore) { const double k=ground ? 1 : .5, shade=tall>5 ? .5 : 1; q.day=e.locked ? 0 : k*shade*(3+5*dryness)*std::sqrt(std::clamp(double(e.day_hours)/24,.1,20.)); q.year=k*seasons; } w.places.push_back(q); } };
+    const auto put=[&](Realm r, const char* n, double share, double C, double light, double depth, double dryness, double tall, double current, std::array<double,foods> gives) { const bool ground=r==Realm::ground || r==Realm::crowns; if (share>.001) for (int l=ground ? 1 : 0;l<=(ground ? kLands : 0);++l) { Place q{r,n,share*part/(ground ? kLands : 1),C,light,depth,dryness,tall,current,gives,number,l}; if (ground || r==Realm::shore) { const double k=ground ? 1 : .5, shade=tall>5 ? .5 : 1; q.day=e.locked ? 0 : k*shade*(3+5*dryness)*std::sqrt(std::clamp(double(e.day_hours)/24,.1,20.)); q.year=k*seasons; } w.places.push_back(q); } };
     const double cool=std::max(T,-1.);
     if (sea>.02) {
         put(Realm::open,"open water",sea*.92,cool,w.light*.5,30,0,0,.05,{water*.5,0,0,0,0,0,0});
@@ -55,7 +56,9 @@ inline World belt(const bodyplan::Environment& e, double warmer, double part, in
         put(Realm::bed,"deep bed",sea*.6,std::min(cool,4.),1e-9,3000,0,0,.03,{water*.012,0,water*.03,0,0,0,0});
         put(Realm::shore,"shore",std::min(.03,sea*open*.2+.004),T,w.light,.3,.1,.5,.15,{water*.6,water*1.0+land*.1,land*.2,land*.15,0,0,0}); }
     if (open>.005) {
-        put(Realm::ground,"woods",open*woods*(1-sterile),T,w.light*.05,0,dry*.5,25*std::sqrt(9.81/std::max(w.g,1.)),0,{0,land*.02,land*.12,land*.03,land*.08,land*.03,0});
+        put(Realm::ground,"woods",open*woods*(1-sterile),T,w.light*.05,0,dry*.5,25*std::sqrt(9.81/std::max(w.g,1.)),0,{0,land*.02,land*.12,land*.03,land*.014,land*.008,0});
+        // GIVEN(storeys): a sixth of the leaves of a wood and a quarter of its fruit are within reach of the ground or lie on it, the rest is up in the crowns, a place of its own over the same land; by the trees of the planet.
+        put(Realm::crowns,"crowns",open*woods*(1-sterile),T,w.light*.5,0,dry*.7,25*std::sqrt(9.81/std::max(w.g,1.)),0,{0,land*.01,0,0,land*.066,land*.022,0});
         put(Realm::ground,"open land",open*(1-woods)*(1-sterile),T,w.light,0,dry,.5,0,{0,land*.005,land*.10,land*.22,land*.02,land*.03,0});
         put(Realm::ground,"barrens",open*sterile,T,w.light,0,std::max(dry,.8),.2,0,{0,land*.004,land*.03,land*.05,land*.01,land*.02,0}); }
     return w; }
@@ -72,7 +75,7 @@ inline double stiff(double mineral, bool chitin) { return chitin ? 9e9*(.6+.8*mi
 struct Trait {
     double kg=0, C=15, pace=1, quick=.25, awake=1, restW=0, needW=0, oxygenW=0, area=0, gutKg=0, brainKg=0;
     double height=0, walk=0, run=0, swim=0, fly=0, glide=0, go=0, best=0, cost=0, load=1, stress=0, break_=0; int feet=0; bool stands=false; std::uint64_t steps=0;      // height: from the ground to the roots of its legs; go: speed of its days; best: its fastest; cost: J/kg/m; load: share of the muscle that standing takes; stress: standing, share of the strength; steps: a bit for every limb of Small that reaches the ground; pace: mean speed of its life; quick: of its muscles when it is warmest, 1 at 37 degrees; awake: share of the time that is warm enough for it
-    double sight=0, near=0, bite=0, tough=0, mouth=0, hardMouth=0, reach=0, filter=0, length=0, climbs=0, roost=0, fedY=0, atOnce=1, dries=0, sheds=0, cool=1, turn=1, lifts=0, hearth=0;       // sight: radius of the pupil, m; near: m it notices without eyes; bite: N; tough: N to get through; filter: m2 that catches motes; lifts: power of its wings over what level flight takes
+    double sight=0, near=0, bite=0, tough=0, mouth=0, hardMouth=0, reach=0, filter=0, length=0, climbs=0, roost=0, fedY=0, atOnce=1, dries=0, sheds=0, cool=1, turn=1, lifts=0, hearth=0, perch=0, twig=0;       // sight: radius of the pupil, m; near: m it notices without eyes; bite: N; tough: N to get through; filter: m2 that catches motes; lifts: power of its wings over what level flight takes; perch, twig: in the crowns, how near the tips of branches it can stay and how near it can reach, m
     double deaths=0, young=0, youngLeast=0, tissue=7e6, roam=0; std::array<double,foods> finds{}, gut{}, keeps{};       // deaths: a year, without hunters; finds: W it comes upon at full stock; gut: W its gut takes; keeps: share kept
 };
 
@@ -172,8 +175,14 @@ inline Trait judge(const World& w, const Place& p, Small& o, const Whole& G, boo
         if (p.realm==Realm::open || t.swim*.5>t.walk) { if (p.realm==Realm::open || cruise/c>t.walk/std::max(t.cost,1e-9)) { t.go=cruise; t.cost=c; } } if (under) { const double grip=std::sqrt(.8*g*M/(.5*rho*cda(.5*v))); t.run=std::min(t.run,grip); t.walk=std::min(t.walk,.5*grip); if (t.walk>0) t.cost+=.5*rho*cda(t.walk)*t.walk*t.walk/(.8*kWork*M); } t.best=std::max(t.swim,t.run); if (p.realm==Realm::open) { t.run=0; t.walk=0; t.best=t.swim; } }
     if (t.go==0) t.go=t.walk; t.best=std::max(t.best,t.run);
     // ---- climbing
-    // GIVEN(grip): a foot with one end sticks or hooks and holds up to the weight of the largest geckos, a fifth of a kilogram; one that parts closes round a branch and holds fifteen; by the force of its fingers and the bark.
-    if (!under && !shore && t.feet>=4 && t.stands) { int parts=0; for (std::size_t i=0;i<o.limbs.size() && int(i)<o.limbCount;++i) parts+=(t.steps>>i&1) && o.limbs[i].ends>=2; const double bears=parts>=4 ? 15 : .2; t.climbs=.8/(1+(M/bears)*(M/bears)); } if (!under && !t.stands && flex>.5) t.climbs=.4/(1+(M/3)*(M/3));
+    const bool aloft=p.realm==Realm::crowns; if (!under && !shore) {
+        double held=0, arm=0; bool closes=false; for (int i=0;i<o.limbCount;++i) { const auto& l=o.limbs[std::size_t(i)]; const auto& e=o.bits[std::size_t(l.first+l.links-1)]; const bool soft=e.q<=.01 && o.bits[std::size_t(l.first)].q<=.01 && l.length>12*radius(e); const double f=climb::holds(kPull*e.muscle*kPi*e.w*e.h*.3,l.ends,soft,e.w,e.q); held+=f; arm=std::max(arm,l.length); closes|=(l.ends>=2 || soft) && f>.1*M*w.g; }
+        // A body without legs that is long enough winds itself round.
+        if (!t.stands) { const auto& b=o.bits[std::size_t(o.trunk/2)]; double girth=0; for (int i=0;i<o.trunk;++i) girth+=radius(o.bits[std::size_t(i)])/o.trunk; const double stout=16*girth/o.L; held+=2*2*climb::kRub*kPull*b.muscle*kPi*b.w*b.h*.3*flex/(1+stout*stout); closes|=flex>.5 && stout<1; }
+        t.climbs=std::min(1.,.5*held/(1.5*M*w.g)); if (aloft && t.climbs<.05) t.climbs=0;      // half of the limbs hold while the others step, and a step takes half as much again
+        const double arms=arm+.3*o.L*flex, high=t.height*.7+(o.high-o.low)*.25, bough=climb::bears(M*w.g/(closes && o.limbCount>=4 ? 2 : 1)); const double perch=closes ? bough : std::max(bough,climb::broad(high)), twig=std::max(0.,perch-arms); if (aloft) { t.perch=perch; t.twig=twig; }
+        if (aloft) { const double slow=.5*t.climbs; t.walk*=slow; t.run*=slow; t.go=t.walk; t.best=t.run; t.cost=.8*t.cost+.2*climb::cost(M,w.g);       // GIVEN(boughs): among branches half as fast as on the ground, a fifth of the way up or down
+            const double legs=t.height+.2*o.L, floats=2*M*w.g/(w.air*std::max(o.area*.3+.5*o.sheets,1e-9)); t.break_+=climb::kFalls/std::max(t.climbs*t.climbs,1e-3)*climb::kills(t.stands ? t.stress : .1*power(M/45,1./3),climb::lands(p.tall/3,w.g,legs,floats)); } }
     // ---- flight: sheets on both sides
     if (!under) { double S=0, span=0, z=0, power_=0, root=1e30, turns=0; for (int i=0;i<o.limbCount;++i) { const auto& l=o.limbs[std::size_t(i)]; if (l.twin<0) continue; double s=0, out=0; for (int j=0;j<l.links;++j) { const auto& b=o.bits[std::size_t(l.first+j)]; s+=b.sheet*b.L*std::fabs(b.way.x); out=std::max(out,std::fabs(b.b.x)); } if (s<=0) continue; const auto& b=o.bits[std::size_t(l.first)]; S+=s; for (int j=0;j<l.links+l.ends;++j) { const auto& q=o.bits[std::size_t(l.first+j)]; const double x0=q.a.x-b.a.x, x1=q.b.x-b.a.x, y0=q.a.y-b.a.y, y1=q.b.y-b.a.y; turns+=q.kg*((x0*x0+x0*x1+x1*x1+y0*y0+y0*y1+y1*y1)/3+.25*(q.w*q.w+q.h*q.h)); } span=std::max(span,2*out); z+=b.a.z*s; int mates=0; for (int q=0;q<o.limbCount;++q) mates+=o.limbs[std::size_t(q)].row==l.row; power_+=rootKg(b,o.bits[std::size_t(l.row)],mates,o.trunk); root=std::min(root,bends(b)*strong(b.mineral,G.chitin)); }
         if (S>0) { z/=S; const double W=M*w.g, rho=w.air; double front=0; for (int i=0;i<o.trunk;++i) front=std::max(front,kPi*o.bits[std::size_t(i)].w*o.bits[std::size_t(i)].h); front+=.1*S*0; const double A=1.1*W*W/(2*rho*kPi*span*span/4), B=.5*rho*front*.15, vmp=power(A/(3*B),.25), stall=std::sqrt(2*W/(rho*S*(M<.001 ? 3 : 1.8))), still=2*W/(rho*S*1.6); const auto ideal=[&](double s) { return A/s+B*s*s*s; };
@@ -206,7 +215,7 @@ inline Trait judge(const World& w, const Place& p, Small& o, const Whole& G, boo
     const double mouthAt=o.bits[0].a.y-(floor-t.height), down=.7*o.L*flex*(1-1./o.trunk)+longest+2*radius(o.bits[0]), stoops=mouthAt<=down ? 1 : 1/(1+4*(mouthAt/down-1)*(mouthAt/down-1));       // a mouth that does not reach the ground must lie down for every bite
     const double sees=std::min(std::min(under ? 15. : 300.,.02*t.sight/6e-7*.1)*std::min(1.,p.light*20),200.);
     for (int k=0;k<flesh;++k) { const auto& f=kFare[k]; if (p.gives[std::size_t(k)]<=0) continue; const double apart=(G.tune-f.suits)/.45, suits=1/(1+apart*apart); t.keeps[std::size_t(k)]=f.kept*flows*(.15+.85*suits); double finds; const double chews=1-f.tough*(1-t.hardMouth);
-        if (k==motes) finds=t.filter*(under || shore ? std::max(p.current,t.go*G.roam) : 0)*f.stock*.6; else { double wide=2*r+.4*broad, access=1; if (k==leaves) { access=std::max(t.climbs,std::clamp(top_/std::max(p.tall,1e-3),.02,1.)); } if (k==seeds) { wide+=.15*sees+.1*t.near; access=.4*stoops+.6*t.climbs; } if (k==film || k==soil || k==grass) access=stoops; if (p.realm==Realm::open) access=0; finds=wide*t.go*busy*f.stock*access*chews; }
+        if (k==motes) finds=t.filter*(under || shore ? std::max(p.current,t.go*G.roam) : 0)*f.stock*.6; else { double wide=2*r+.4*broad, access=1; if (k==leaves) access=std::max(t.climbs,std::clamp(top_/std::clamp(p.tall,1e-3,5.),.02,1.)); if (k==seeds) { wide+=.15*sees+.1*t.near; access=.6*stoops+.4*t.climbs; } if (aloft && k!=film) access=t.climbs*dmath::exp(-t.twig/climb::kFood); if (!aloft && (k==film || k==soil || k==grass)) access=stoops; if (p.realm==Realm::open) access=0; finds=wide*t.go*busy*f.stock*access*chews; }
         const double gut=t.gutKg*wall*f.joule/(f.days*86400*4.1/std::max(t.pace,1e-6)); t.finds[std::size_t(k)]=finds; t.gut[std::size_t(k)]=gut; }
     { const auto& f=kFare[flesh]; const double apart=(G.tune-f.suits)/.45; t.keeps[flesh]=f.kept*flows*(.15+.85/(1+apart*apart)); t.gut[flesh]=t.gutKg*wall*f.joule/(f.days*86400*4.1/std::max(t.pace,1e-6)); t.near+=sees; }       // flesh: here only what the gut takes; what it finds depends on the others
     t.roost=t.climbs*std::min(1.,p.tall/3);
@@ -220,12 +229,14 @@ inline double eats(const Trait& t, int food, double stock) { const double f=t.fi
 
 // GIVEN(hides): nine in ten that a hunter comes near are not noticed or get away before the chase; by colours, burrows and nights.
 /// How well one hunts another, m2 a second. Who is up while the other lies cold finds it a fifth as fast, but seven in ten times hidden, and not at all if it sleeps where the hunter cannot climb.
-struct Prey { double kg=0, best=0, turn=1, tough=0, length=0, go=0, roam=0, awake=1, roost=0, fly=0, near=0; Prey()=default; explicit Prey(const Trait& t) : kg(t.kg), best(t.best), turn(t.turn), tough(t.tough), length(t.length), go(t.go), roam(t.roam), awake(t.awake), roost(t.roost), fly(t.fly), near(t.near) {} };
+struct Prey { double kg=0, best=0, turn=1, tough=0, length=0, go=0, roam=0, awake=1, roost=0, fly=0, near=0, perch=0; Prey()=default; explicit Prey(const Trait& t) : kg(t.kg), best(t.best), turn(t.turn), tough(t.tough), length(t.length), go(t.go), roam(t.roam), awake(t.awake), roost(t.roost), fly(t.fly), near(t.near), perch(t.perch) {} };
 inline double hunts(const Trait& a, const Prey& b) {
     const double size=b.kg/a.kg; if (size>6 || size<1e-6) return 0; const double s=size*size*size, v=b.best*b.turn/std::max(a.best*a.turn,1e-9), v2=v*v, k=b.tough/std::max(a.bite,1e-12);
     // Who takes wing is out of reach of whoever cannot: it must be had in the third of a second before it is off the ground, out of all the way from where it noticed.
     const double pounce=.3*a.best+.5*a.length+a.reach, away=b.fly>0 && !(a.fly>0) ? pounce/(pounce+b.near) : 1;
-    const double meets=.2*(std::min(a.near,40*b.length)+.5*b.length)*(a.go*a.roam*.5+b.go*b.roam*.5+1e-3*a.reach); const double idle=std::max(0.,a.awake-b.awake)*.3*(1-std::max(0.,b.roost-a.climbs)), slow2=v2*.04; return meets*away*size/(size+.01)*(1/(1+s))*(1/(1+v2*v2)+idle/(1+slow2*slow2))*(1/(1+k*k)); }
+    // Up in the crowns the light sit where the heavy cannot follow.
+    const double thin=climb::follows(a.twig,b.perch);
+    const double meets=thin*.2*(std::min(a.near,40*b.length)+.5*b.length)*(a.go*a.roam*.5+b.go*b.roam*.5+1e-3*a.reach); const double idle=std::max(0.,a.awake-b.awake)*.3*(1-std::max(0.,b.roost-a.climbs)), slow2=v2*.04; return meets*away*size/(size+.01)*(1/(1+s))*(1/(1+v2*v2)+idle/(1+slow2*slow2))*(1/(1+k*k)); }
 
 // ---- Descent ------------------------------------------------------------------------------------------------------------------------------------------
 // ---- Growing up
@@ -236,7 +247,7 @@ inline double left(const Trait& t) { return std::min(t.young,.5*t.kg); }      //
 inline double aged(const Trait& t, int age) { return left(t)*power(t.kg/left(t),(age+.5)/kAges); }
 /// The same animal while it is small: of the same build, so its speed goes with the root of its length (Hill 1950 gives the same speed to all; the small have less wind), its skin with the square.
 struct Brood { std::array<Prey,kAges> at; Brood()=default;
-    explicit Brood(const Trait& t) { for (int a=0;a<kAges;++a) { Prey y(t); y.kg=aged(t,a); const double q=power(y.kg/t.kg,1./3), root=std::sqrt(q); y.length*=q; y.near*=q; y.best*=root; y.go*=root; y.tough*=q*q; y.fly=0; at[std::size_t(a)]=y; } } };
+    explicit Brood(const Trait& t) { for (int a=0;a<kAges;++a) { Prey y(t); y.kg=aged(t,a); const double q=power(y.kg/t.kg,1./3), root=std::sqrt(q); y.length*=q; y.near*=q; y.best*=root; y.go*=root; y.tough*=q*q; y.fly=0; y.perch*=power(y.kg/t.kg,1/3.5); at[std::size_t(a)]=y; } } };
 
 struct Kin { int number=0, parent=-1, place=0; double born=0, gone=-1; Genome genome; Trait trait; double many=0; double worth=0; std::array<double,foods> diet{}; double hunted=0, full=0, hunt=0; Ages lost{}, young{}; std::array<double,foods> brood{}; Brood small; Prey grown; int slot=0; double stride=.3; };       // many: a m2 of its place; worth: ln of grown children each leaves
 
@@ -301,7 +312,7 @@ private:
     void sort() { at_.resize(world.places.size()); for (auto& a:at_) a.clear(); for (std::size_t i=0;i<living.size();++i) at_[std::size_t(living[i].place)].push_back(int(i)); }
     void add(Kin k) { k.hunt=k.diet[flesh]*k.full; k.small=Brood(k.trait); k.grown=Prey(k.trait); k.slot=0; while (used_[std::size_t(k.slot)]) ++k.slot; used_[std::size_t(k.slot)]=true; living.push_back(k); sort(); know(living.back()); }
     void remove(std::size_t i) { living[i].gone=ageMy; used_[std::size_t(living[i].slot)]=false; gone.push_back(living[i]); living.erase(living.begin()+long(i)); sort(); }
-    bool near(int a, int b) { if (a==b) return true; const auto x=world.places[std::size_t(a)].realm, y=world.places[std::size_t(b)].realm; const int far=std::abs(world.places[std::size_t(a)].belt-world.places[std::size_t(b)].belt); if (far>1) return false; const int l=world.places[std::size_t(a)].land, m=world.places[std::size_t(b)].land; if (l && m && l!=m) return dice.roll()<.02; if (x==y) return true; if (far) return false; const auto step=[](Realm r) { return r==Realm::open ? 0 : r==Realm::bed ? 1 : r==Realm::shore ? 2 : 3; }; return std::abs(step(x)-step(y))==1; }
+    bool near(int a, int b) { if (a==b) return true; const auto x=world.places[std::size_t(a)].realm, y=world.places[std::size_t(b)].realm; const int far=std::abs(world.places[std::size_t(a)].belt-world.places[std::size_t(b)].belt); if (far>1) return false; const int l=world.places[std::size_t(a)].land, m=world.places[std::size_t(b)].land; if (l && m && l!=m) return dice.roll()<.02; if (x==y) return true; if (far) return false; const auto step=[](Realm r) { return r==Realm::open ? 0 : r==Realm::bed ? 1 : r==Realm::shore ? 2 : r==Realm::crowns ? 4 : 3; }; return std::abs(step(x)-step(y))==1; }
 };
 
 } // namespace aiverse::genesis::descent

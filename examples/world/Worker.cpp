@@ -1,4 +1,5 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
+#include "AbodeMass.h"
 #include "Bc7.h"
 #include "CaveForm.h"
 #include "Census.h"
@@ -8,6 +9,7 @@
 #include "FaunaPlace.h"
 #include "../planet/Marsh.h"
 #include "../planet/Shoal.h"
+#include "../planet/Stoneworks.h"
 #include "../planet/Fires.h"
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
@@ -18,10 +20,12 @@
 #include "../planet/Imagine.h"
 #include "../planet/Melt.h"
 #include "../planet/MoonHeights.h"
+#include "../planet/Delve.h"
 #include "../planet/Tracks.h"
 #include "../planet/VentPlaces.h"
 #include "Keel.h"
 #include "Grown.h"
+#include "Descended.h"
 #include "Made.h"
 #include "SeaMade.h"
 #include "Meadow.h"
@@ -31,6 +35,7 @@
 #include "GasGrow.h"
 #include "SeaKinds.h"
 #include "Sheet.h"
+#include "TownshipOf.h"
 #include "../planet/Scars.h"
 #include "VentGrow.h"
 #include "../planet/Scars.h"
@@ -63,6 +68,7 @@ std::vector<std::unique_ptr<planet::SeaTint>> tints;            // by body, the 
 std::vector<std::unique_ptr<planet::Heights>> heightsOf;        // by body, empty where nothing is measured finer than the map
 std::vector<std::unique_ptr<planet::MoonHeights>> lolaOf;         // the same for the Moon
 std::string words;
+std::vector<std::uint8_t> township, works, form; std::vector<std::vector<std::uint8_t>> seeds; std::unique_ptr<world::Townships>* townships=nullptr;      // a history asks the ground it was made on: it goes with it
 constexpr int N=world::kGrid, W=N+3;
 double heights[W*W];
 Vec points[W*W], ups[W*W];
@@ -77,6 +83,7 @@ constexpr Grow kGrow[]{
     {"grass",world::Meadow::grow},
     {"moss",world::MossBed::grow},
     {"fallen",planet::felled::grow},
+    {"stoneworks",planet::stones::grow},
     {"vents",world::growVentTile},
     {"inside",world::growTape},
     {"smokes",world::growTape},
@@ -179,13 +186,12 @@ EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_imagined(const planet::Imagined* 
 }
 EMSCRIPTEN_KEEPALIVE int world_imagined_size(const planet::Imagined* o, int which) { return int(which==0 ? o->globe.size() : which==1 ? o->relief.size() : which==2 ? o->life.size() : which==3 ? o->ground.size() : o->clouds.size()); }
 /// The history of the people of a planet of these numbers with `moons` moons: nationTold() of NationLand.h, some ten seconds of work; {"no": word} where there is none, known at once
-/// (kindred::No, "beasts": no beasts at all, "place": no ground for a camp). The text is good until the next call.
+/// (kindred::No, "beasts": no beasts at all, "place": no ground for a camp, "deep": they live on the floor of the sea). The text is good until the next call.
 EMSCRIPTEN_KEEPALIVE const char* world_nation(const char* json, int length, int moons) {
     static std::string text; static constexpr const char* why[]{"place","young","never","limbs","taken"}; const std::string_view numbers(json,std::size_t(length)); const planet::Json n(numbers); made::B::Input in;
     if (!made::read(n,in)) return "{\"no\":\"beasts\"}";
-    const auto folk=aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,n.number("make.ageGyr",4.57),in.folk || in.small);
-    if (folk.present) text=genesis::world::allTold(genesis::world::peopled(numbers,moons)); else text.clear();
-    if (text.empty()) text=std::string("{\"no\":\"")+why[std::size_t(folk.no)]+"\"}"; return text.c_str();
+    const auto all=genesis::world::peopled(numbers,moons); text=genesis::world::allTold(all);
+    if (text.empty()) text=std::string("{\"no\":\"")+(all.under ? "deep" : why[std::size_t(all.no)])+"\"}"; return text.c_str();
 }
 EMSCRIPTEN_KEEPALIVE void world_imagined_drop(planet::Imagined* o) { delete o; }
 /// The kinds of the planet that was asked about last: a second for the whole list, and its bodies are asked for one after another.
@@ -193,12 +199,18 @@ const made::List* listed(const char* json, int length) {
     static std::string of; static made::List l; const std::string_view text(json,std::size_t(length)); if (of==text) return &l;
     of.clear(); l={}; if (!made::read(planet::Json(text),l.in)) return nullptr; l.kinds=made::kinds(l.in); of=text; return &l;
 }
+/// The same for a planet whose numbers ask for bodies that grew and were chosen ("grown":true, Descended.h); nothing for the others.
+const made::Lineage* descended(const char* json, int length) {
+    static std::string of; static made::Lineage l; const std::string_view text(json,std::size_t(length)); if (of==text) return &l;
+    const planet::Json j(text); made::B::Input in; if (!j.yes("grown") || !made::read(j,in) || !in.cast.empty()) return nullptr; l=made::lineage(in); of=text; return &l;
+}
 /// Who lives on a planet by its numbers (Made.h): the kinds as a piece of fauna.json, a text for UTF8ToString() good until the next call; empty: nobody.
 EMSCRIPTEN_KEEPALIVE const char* world_kinds(const char* json, int length, const char* id) {
-    static std::string text; text.clear(); made::List l; if (made::read(planet::Json({json,std::size_t(length)}),l.in)) text=made::table(id,l); return text.c_str();
+    static std::string text; text.clear(); if (const auto* g=descended(json,length)) { text=made::table(id,*g); return text.c_str(); } made::List l; if (made::read(planet::Json({json,std::size_t(length)}),l.in)) text=made::table(id,l); return text.c_str();
 }
 /// One of them whole. `which` of the parts: 0 the .glb without pictures, 1 to 3 its pictures, size x size x 4 bytes: colour, normals, roughness. 0: there is none.
 EMSCRIPTEN_KEEPALIVE made::Whole* world_creature(const char* json, int length, int kind, int size) {
+    if (const auto* g=descended(json,length)) return kind>=0 && kind<int(g->kinds.size()) ? new made::Whole(made::whole(*g,kind,size)) : nullptr;
     const auto* l=listed(json,length); return l && kind>=0 && kind<int(l->kinds.size()) ? new made::Whole(made::whole(*l,kind,size)) : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_creature_part(const made::Whole* o, int which) { return which==0 ? reinterpret_cast<const std::uint8_t*>(o->glb.data()) : which==1 ? o->skin.colour.data() : which==2 ? o->skin.normal.data() : o->skin.orm.data(); }
@@ -225,7 +237,7 @@ EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_dweller_part(const made::S::Model
 EMSCRIPTEN_KEEPALIVE int world_dweller_size(const made::S::Model* o, int which) { return which==3 ? o->width : which==4 ? o->height : int((which==0 ? o->bin : which==1 ? o->colour : o->relief).size()); }
 EMSCRIPTEN_KEEPALIVE void world_dweller_drop(made::S::Model* o) { delete o; }
 /// Its maps are not needed any more; the number stays taken.
-EMSCRIPTEN_KEEPALIVE void world_close(int body) { bodies[std::size_t(body)].reset(); if (std::size_t(body)<heightsOf.size()) heightsOf[std::size_t(body)].reset(); if (std::size_t(body)<lolaOf.size()) lolaOf[std::size_t(body)].reset(); }
+EMSCRIPTEN_KEEPALIVE void world_close(int body) { if (townships) townships->reset(); bodies[std::size_t(body)].reset(); if (std::size_t(body)<heightsOf.size()) heightsOf[std::size_t(body)].reset(); if (std::size_t(body)<lolaOf.size()) lolaOf[std::size_t(body)].reset(); }
 /// A small body: its entry of bodies.json, shape.bin in the place of the relief and one picture, the color.
 EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, Incoming* maps) {
     const std::unique_ptr<Incoming> m(maps); bodies.push_back(planet::openRock({std::string_view(json,std::size_t(length)),m->relief.empty() ? nullptr : m->relief.data(),m->relief.size(),std::move(m->pictures[2])}));
@@ -352,6 +364,36 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
         if (double lat, lon;v->dusk(*p,lat,lon)) { std::snprintf(row,sizeof row,",\"sun\":[%.4f,%.4f]",lat,lon); words.insert(words.size()-1,row); }
     }
     words+="]"; return words.c_str();
+}
+/// A settlement of the people of an invented planet (Township.h) by its numbers, the index-th by people in that year. The history of its people takes seconds and is kept.
+/// Returns the bytes at world_township_bytes(); 0: nobody lives there then.
+EMSCRIPTEN_KEEPALIVE int world_township(int body, const char* json, int length, int moons, int index, double year, int way, const std::uint8_t* found, int size, int lean) {      // found: a file of Found.h, or nothing
+    static std::unique_ptr<world::Townships> kept; static int of=-1; const std::string text(json,std::size_t(length)); township.clear();
+    world::Township t; works.clear(); world::abode::Found f; if (found && size>0 && !f.read(found,std::size_t(size))) std::fputs("township: the file of found houses is damaged\n",stderr); seeds.clear(); const bool city=f.place.people>0;
+    if (!kept || of!=body || kept->text!=text || (city ? !kept->any() : kept->limbs)) { kept.reset(); of=body; kept=std::make_unique<world::Townships>(*bodies[std::size_t(body)],text,moons,city); townships=&kept; }      // a whole city tells by itself that somebody lives there
+    if (kept->of(index,year,t,way,&f)) { seeds=world::Townships::sow(t,lean); township=t.packed(); const auto* w=reinterpret_cast<const std::uint8_t*>(t.works.data()); works.assign(w,w+t.works.size()*sizeof(planet::Work)); } return int(township.size());
+}
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_township_bytes() { return township.data(); }
+/// What grows the forms of its houses (AbodeGrown.h): how many, the bytes of one, 0 of one the scene finds by itself. Any worker makes the form of them, bytes at world_form().
+EMSCRIPTEN_KEEPALIVE int world_seeds() { return int(seeds.size()); }
+EMSCRIPTEN_KEEPALIVE int world_seed_size(int i) { return int(seeds[std::size_t(i)].size()); }
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_seed(int i) { return seeds[std::size_t(i)].data(); }
+EMSCRIPTEN_KEEPALIVE void world_seeds_clear() { seeds={}; }
+EMSCRIPTEN_KEEPALIVE int world_form_grow(const std::uint8_t* bytes, int size) { world::abode::Seedling s; form.clear(); if (s.unpack(bytes,std::size_t(size))) form=s.grow().packed(); return int(form.size()); }
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_form() { return form.data(); }
+EMSCRIPTEN_KEEPALIVE void world_form_clear() { form=std::vector<std::uint8_t>(); }
+/// Of what sources forms are made (build.sh): those a browser has kept are good as long as this is the same.
+#ifndef GENESIS_FORMS
+#define GENESIS_FORMS ""
+#endif
+EMSCRIPTEN_KEEPALIVE const char* world_form_rules() { return GENESIS_FORMS; }
+/// What that settlement has dug and heaped (planet/Delve.h), for world_dig() of every worker.
+EMSCRIPTEN_KEEPALIVE int world_township_works() { return int(works.size()); }
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_township_works_bytes() { return works.data(); }
+/// Pits and heaps of a body in place of those before; no bytes: the ground is whole again. The tiles over them have to be asked for anew.
+EMSCRIPTEN_KEEPALIVE void world_dig(int body, const std::uint8_t* bytes, int size) {
+    auto& s=bodies[std::size_t(body)]; if (!s || s->folded() || (size<=0 && !planet::Delve::of(s.get()))) return; std::vector<planet::Work> w(std::size_t(size)/sizeof(planet::Work)); if (!w.empty()) std::memcpy(w.data(),bytes,w.size()*sizeof(planet::Work));
+    s=planet::Delve::bare(std::move(s)); planet::Delve::of(s.get())->dig(w);
 }
 /// Who of the kinds of world_kinds() and world_waters() finds a place on the maps of a body (Census.h): begun, fed with its parts one by one, read and let go.
 EMSCRIPTEN_KEEPALIVE world::census::Count* world_census(const char* table, const char* water) { return new world::census::Count(world::census::count(table,water)); }

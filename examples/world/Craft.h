@@ -63,6 +63,8 @@ public:
 
     /// False: a model and the finishes go soon after they were last seen, for the room is needed.
     void keeps(bool yes) { keep_=yes ? 20 : 3; }
+    /// Once a frame, also when no body with craft is in the picture: lets go what nobody has seen for long enough. submit() does it by itself.
+    void tend(double seconds);
 
     const char* name() const override { return "craft"; }
     bool init(aiverse::gfx::Device&) override;

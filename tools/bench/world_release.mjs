@@ -26,10 +26,12 @@ const compare = (a, b) => { const by = percent(price(a), price(b)), n = a.length
 
 /// What the numbers mean: {rows, whole, stops: [why the release waits], broken: [places that did not measure]}.
 export function judge(r) {
-  const rows = r.places.filter(p => !p.error).map(p => {
+  // Where the clouds have parted, one eye in a cloud and the other in clear air, a slower picture says nothing of the build.
+  const parted = p => p.drifts && !p.error && p.differs > LIMIT.picture && (q => q.by - q.spread > LIMIT.place)(compare(p.now.rounds, p.next.rounds));
+  const rows = r.places.filter(p => !p.error && !parted(p)).map(p => {
     const { by, spread } = compare(p.now.rounds, p.next.rounds), now = price(p.now.rounds), next = price(p.next.rounds);
     return { name: p.name, now, next, by, spread, work: percent(p.now.work, p.next.work), draws: [p.now.draws, p.next.draws], kTris: [p.now.kTris, p.next.kTris], load: [p.now.load, p.next.load], memory: [p.now.memory, p.next.memory], given: [p.now.given ?? 0, p.next.given ?? 0], whole: p.now.share >= .98 && p.next.share >= .98, other: p.differs > LIMIT.picture, again: p.again };
-  }), broken = [...r.places.filter(p => p.error).map(p => `${p.name}: ${p.error}`), ...rows.filter(q => q.spread > LIMIT.place && q.by - q.spread <= LIMIT.place && q.by + q.spread > LIMIT.place).map(q => `${q.name}: разброс ${q.spread.toFixed(0)} % больше порога`)], stops = [];
+  }), broken = [...r.places.filter(p => p.error).map(p => `${p.name}: ${p.error}`), ...r.places.filter(parted).map(p => `${p.name}: облака разошлись, картинки разные`), ...rows.filter(q => q.spread > LIMIT.place && q.by - q.spread <= LIMIT.place && q.by + q.spread > LIMIT.place).map(q => `${q.name}: разброс ${q.spread.toFixed(0)} % больше порога`)], stops = [];
   for (const q of rows) {
     if (q.by - q.spread > LIMIT.place) stops.push(`${q.name}: кадр дольше на ${q.by.toFixed(0)} %`);
     if (r.card && q.next > LIMIT.card && q.now <= LIMIT.card) stops.push(`${q.name}: меньше 30 кадров в секунду`);
@@ -37,17 +39,18 @@ export function judge(r) {
   const all = (Math.exp(rows.reduce((s, q) => s + Math.log1p(q.by / 100), 0) / rows.length) - 1) * 100, sum = (k, i) => rows.reduce((s, q) => s + q[k][i], 0), top = (k, i) => Math.max(...rows.map(q => q[k][i])), start = [r.start.now, r.start.next];
   const doubt = Math.hypot(...rows.map(q => q.spread)) / rows.length, whole = { all, doubt, load: [sum('load', 0), sum('load', 1)], memory: [top('memory', 0), top('memory', 1)], given: [top('given', 0), top('given', 1)], start };
   if (all - doubt > LIMIT.all) stops.push(`все места в среднем: кадр дольше на ${all.toFixed(0)} %`);
-  if (percent(...whole.memory) > LIMIT.memory && whole.memory[1] - whole.memory[0] > LIMIT.memoryMB) stops.push(`память: больше на ${percent(...whole.memory).toFixed(0)} %`);
+  // With a card the side that opened second weighs a gigabyte less, even when both are one build: there only what was given to the card is judged.
+  if (!r.card && percent(...whole.memory) > LIMIT.memory && whole.memory[1] - whole.memory[0] > LIMIT.memoryMB) stops.push(`память: больше на ${percent(...whole.memory).toFixed(0)} %`);
   if (percent(...whole.given) > LIMIT.memory && whole.given[1] - whole.given[0] > LIMIT.memoryMB) stops.push(`память карты: больше на ${percent(...whole.given).toFixed(0)} %`);
   if (percent(...whole.load) > LIMIT.load && whole.load[1] - whole.load[0] > LIMIT.loadS) stops.push(`загрузка мест: дольше на ${percent(...whole.load).toFixed(0)} %`);
   return { rows, whole, stops, broken };
 }
 export function table(r) {
   const { rows, whole, stops, broken } = judge(r), out = [], word = q => q.by - q.spread > LIMIT.place ? '**СТОП**' : Math.abs(q.by) <= Math.max(q.spread, 3) ? 'так же' : q.by > 0 ? 'медленнее' : 'быстрее';
-  out.push(`${r.card ? 'Настоящая видеокарта' : 'Программная видеокарта: миллисекунды годятся только для сравнения двух сборок'} (${r.renderer}), ${r.size}${r.phone ? ', настройки телефона' : ''}. Было: ${r.now}. Стало: ${r.next}.`, '');
+  out.push(`${r.card ? 'Настоящая видеокарта' : 'Программная видеокарта: миллисекунды годятся только для сравнения двух сборок'} (${r.renderer}), ${r.size}${r.phone ? ', настройки телефона' : ''}${(r.sharp ?? 1) < 1 ? `, картинка уменьшена до ${r.sharp}` : ''}. Было: ${r.now}. Стало: ${r.next}.`, '');
   out.push('| Место | Кадр, мс | Разница | Итог | Работа процессора | Команд рисования | Тысяч треугольников | Загрузка, с | Память, МБ | Отдано карте, МБ |', '|---|---|---|---|---|---|---|---|---|---|');
-  for (const q of rows) out.push(`| ${q.name} | ${q.now.toFixed(1)} → ${q.next.toFixed(1)} | ${sign(q.by)} ± ${q.spread.toFixed(0)} | ${word(q)}${q.whole ? '' : ', место не догрузилось'}${q.other ? ', картинка другая' : ''}${q.again ? `, дважды: ${q.again.map(sign).join(' и ')}` : ''} | ${sign(q.work)} | ${q.draws.join(' → ')} | ${q.kTris.join(' → ')} | ${q.load.map(x => x.toFixed(1)).join(' → ')} | ${q.memory.join(' → ')} | ${q.given.join(' → ')} |`);
-  if (rows.length) out.push('', `Все места вместе: кадр ${sign(whole.all)} ± ${whole.doubt.toFixed(0)}, запуск ${whole.start.map(x => x.toFixed(1)).join(' → ')} с, загрузка мест ${whole.load.map(x => x.toFixed(0)).join(' → ')} с, память в пике ${whole.memory.join(' → ')} МБ.`);
+  for (const q of rows) out.push(`| ${q.name} | ${q.now.toFixed(1)} → ${q.next.toFixed(1)} | ${sign(q.by)} ± ${q.spread.toFixed(0)} | ${word(q)}${q.whole ? '' : ', место не догрузилось'}${q.other ? ', картинка другая' : ''}${q.again ? `, ${q.again.length > 2 ? 'несколько раз' : 'дважды'}: ${q.again.map(sign).join(' и ')}` : ''} | ${sign(q.work)} | ${q.draws.join(' → ')} | ${q.kTris.join(' → ')} | ${q.load.map(x => x.toFixed(1)).join(' → ')} | ${q.memory.join(' → ')} | ${q.given.join(' → ')} |`);
+  if (rows.length) out.push('', `Все места вместе: кадр ${sign(whole.all)} ± ${whole.doubt.toFixed(0)}, запуск ${whole.start.map(x => x.toFixed(1)).join(' → ')} с, загрузка мест ${whole.load.map(x => x.toFixed(0)).join(' → ')} с, память в пике ${whole.memory.join(' → ')} МБ${r.card ? ' (зависит от порядка открытия, в решение не входит)' : ''}.`);
   for (const b of broken) out.push(`Не измерено: ${b}`);
   out.push('', stops.length ? `Выпуск остановить: ${stops.join('; ')}.` : broken.length ? 'Решать рано: измерены не все места.' : 'Можно выпускать: ни один порог не превышен.'); return out.join('\n');
 }
@@ -59,8 +62,8 @@ const PLACES = {
   'лес': { go: { body: 'earth', lat: -3, lon: -62, distance: 150, tilt: 75 } },
   'хвойный лес': { extra: true, go: { body: 'earth', lat: 46.75, lon: -121.95, distance: 150, tilt: 78 }, season: 90 },
   'снег': { go: { body: 'earth', lat: 46.55, lon: 7.98, distance: 1500, tilt: 65 }, season: 280 },
-  'облака у земли': { go: { body: 'earth', lat: 5, lon: -30, distance: 9000, tilt: 80 } },
-  'облака с высоты': { go: { body: 'earth', lat: 5, lon: -30, distance: 1.5e5, tilt: 40 } },
+  'облака у земли': { drifts: 7, go: { body: 'earth', lat: 5, lon: -30, distance: 9000, tilt: 80 } },
+  'облака с высоты': { drifts: 7, go: { body: 'earth', lat: 5, lon: -30, distance: 1.5e5, tilt: 40 } },
   'море': { extra: true, go: { body: 'earth', lat: -16.6, lon: 145.9, distance: 30, tilt: 78 } },
   'лава': { go: { body: 'earth', lat: 37.745, lon: 15.0, distance: 900, tilt: 65 }, clear: true },
   'стадо': { walk: 'amboseli' },
@@ -70,14 +73,21 @@ const PLACES = {
   'река': { system: 'films#0', go: { body: 'film-edmunds', lat: -14.5254, lon: 62.0339, distance: 60, tilt: 75 } },
   'фильм: паутина галактик': { at: 100 }, 'фильм: рождение планет': { born: 9 },
   // Only when --only names them.
+  // Where one plant close to the camera, moved by a change of the groves, must not decide: from higher up, and a few kilometres aside.
+  'Аэра с 400 м': { extra: true, system: 'alien#0', go: { body: 'life-aera', lat: -13.4607, lon: 120.8816, distance: 400, tilt: 65 } }, 'Аэра в стороне': { extra: true, system: 'alien#0', go: { body: 'life-aera', lat: -13.41, lon: 120.84, distance: 80, tilt: 80 } },
+  'лес Мороси': { extra: true, system: 'alien#6', go: { body: 'life-moros', lat: 13.406139, lon: -.565266, distance: 80, tilt: 80 } },
   // Among the trunks of a forest; turf from 30 and 10 centimetres, looking down at 45 degrees.
   'стволы Велоры': { extra: true, system: 'bench#0', go: { body: 'my-p2', lat: 2, lon: 100, distance: 8, tilt: 84, heading: 60 } },
   'дёрн 30 см': { extra: true, system: 'bench#0', go: { body: 'my-p2', lat: -31.459699, lon: 122.589501, distance: .42, tilt: 45 } }, 'дёрн 10 см': { extra: true, system: 'bench#0', go: { body: 'my-p2', lat: -31.459699, lon: 122.589501, distance: .14, tilt: 45 } },
   // Fur: the herd nearest to the place, from a distance and from close by; it walks, so look at the pictures. Mammoths of an invented planet, and two kinds of the Earth.
   'мамонты 30 м': { extra: true, system: 'alien#3', go: { body: 'life-lethe', lat: -59.2189068, lon: -116.69374268, distance: 30, tilt: 80, heading: 150 }, sun: [-21, -61], herd: 'gen:life-lethe:374' }, 'мамонты 9 м': { extra: true, system: 'alien#3', go: { body: 'life-lethe', lat: -59.2189068, lon: -116.69374268, distance: 9, tilt: 80, heading: 150 }, sun: [-21, -61], herd: 'gen:life-lethe:374' },
   'бизоны': { extra: true, go: { body: 'earth', lat: 44.65, lon: -110.45, distance: 15, tilt: 80 }, herd: 'bison' }, 'олени': { extra: true, go: { body: 'earth', lat: 68.5, lon: 25, distance: 15, tilt: 80 }, herd: 'reindeer' },
-  'среди стволов': { extra: true, go: { body: 'earth', lat: 48.6, lon: 8.2, distance: 8, tilt: 82 } }, 'саванна': { extra: true, go: { body: 'earth', lat: -2.69, lon: 37.25, distance: 14, tilt: 83, heading: 168 } }, 'луг': { extra: true, go: { body: 'earth', lat: 47, lon: 8.5, distance: 3, tilt: 70 } }, 'Марс 100 м': { extra: true, go: { body: 'mars', lat: -14, lon: -170, distance: 200, tilt: 60 } }, 'Марс 1 м': { extra: true, go: { body: 'mars', lat: -14, lon: -170, distance: 3, tilt: 70 } }, 'луг 100 м': { extra: true, go: { body: 'earth', lat: 47, lon: 8.5, distance: 200, tilt: 60 } }, 'Альпы': { extra: true, go: { body: 'earth', lat: 46.5, lon: 8, distance: 1500, tilt: 65 } },
+  'среди стволов': { extra: true, go: { body: 'earth', lat: 48.6, lon: 8.2, distance: 10, tilt: 80 } }, 'джунгли': { extra: true, go: { body: 'earth', lat: -3, lon: -62, distance: 60, tilt: 75 } }, 'саванна': { extra: true, go: { body: 'earth', lat: -2.69, lon: 37.25, distance: 14, tilt: 83, heading: 168 } }, 'луг': { extra: true, go: { body: 'earth', lat: 47, lon: 8.5, distance: 3, tilt: 70 } }, 'Марс 100 м': { extra: true, go: { body: 'mars', lat: -14, lon: -170, distance: 200, tilt: 60 } }, 'Марс 1 м': { extra: true, go: { body: 'mars', lat: -14, lon: -170, distance: 3, tilt: 70 } }, 'луг 100 м': { extra: true, go: { body: 'earth', lat: 47, lon: 8.5, distance: 200, tilt: 60 } }, 'Альпы': { extra: true, go: { body: 'earth', lat: 46.5, lon: 8, distance: 1500, tilt: 65 } },
 };
+
+// The ground itself from 2, 8 and 60 centimetres, looking down at 45 degrees to the north, the Sun 35 degrees high: where sand meets rubble, rubble alone, a meadow, ice under some snow.
+for (const [name, body, at, lon] of [['стык', 'mercury', { 2: 1.000044, 8: 1.000042, 60: 1.00003 }, -98.99998], ['щебень', 'mercury', { 2: 1, 8: 1, 60: 1 }, -99], ['луг', 'earth', { 2: 48.5, 8: 48.5, 60: 48.5 }, 70], ['лёд', 'earth', { 2: 72.5, 8: 72.5, 60: 72.5 }, -38]])
+  for (const [cm, lat] of Object.entries(at)) PLACES[`почва ${name} ${cm} см`] = { extra: true, go: { body, lat, lon, distance: cm / 100 * Math.SQRT2, tilt: 45 }, sun: [lat - 55, lon] };
 
 /// Before the page's own scripts: the same day, the same chance, and pictures only when they are asked for.
 const before = () => {
@@ -86,7 +96,7 @@ const before = () => {
   const day = Date.UTC(2026, 5, 21, 12), real = Date, t0 = page(), now = () => Math.floor(day + page() - t0);
   window.Date = class extends real { constructor(...a) { a.length ? super(...a) : super(now()); } static now() { return now(); } };
   let seed = 7; Math.random = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const raf = window.requestAnimationFrame.bind(window), B = window.__bench = { free: true, draws: 0, corners: 0, get asked() { return queue.size; } }; let queue = new Map(), id = 0;
+  const raf = window.requestAnimationFrame.bind(window), B = window.__bench = { free: true, sharp: 1, draws: 0, corners: 0, get asked() { return queue.size; } }; let queue = new Map(), id = 0;
   window.requestAnimationFrame = f => { queue.set(++id, f); return id; }; window.cancelAnimationFrame = i => { queue.delete(i); };
   const run = t => { const q = queue; queue = new Map(); for (const f of q.values()) try { f(t); } catch (e) { setTimeout(() => { throw e; }); } };
   const loop = () => { if (B.free) run(page()); raf(loop); }; raf(loop);
@@ -117,7 +127,9 @@ const before = () => {
   B.nudge = () => window.view.turn(.01, 0);
   B.settle = async (limit, ready) => {
     const v = window.view, a = true_(); let calm = 0, last = a; B.free = !B.soft; B.skip = B.soft;
-    const until = async () => { for (calm = 0; true_() - a < limit;) { B.nudge(); if (B.soft) { run(page()); done(); await wait(v.memory().jobs.some(n => n > 0) ? 60 : 10); } else await wait(100); const s = v.state(); if (!s.flying && (!ready || ready()) && (v.cosmic || s.share >= .98) && !v.building) { if (!calm++) last = true_(); if (calm > 5) break; } else calm = 0; } };
+    // A forest takes the pictures of its far trees one form a picture: what still waits is waited for, unless nothing has moved for forty seconds.
+    let said = null, since = 0; const still = () => { const w = v.cosmic ? '' : v.waits(); if (w !== said) { said = w; since = true_(); } return !w || true_() - since > 40000; };
+    const until = async () => { for (calm = 0; true_() - a < limit;) { B.nudge(); if (B.soft) { run(page()); done(); await wait(v.memory().jobs.some(n => n > 0) ? 60 : 10); } else await wait(100); const s = v.state(); if (!s.flying && (!ready || ready()) && (v.cosmic || s.share >= .98) && !v.building && still()) { if (!calm++) last = true_(); if (calm > 5) break; } else calm = 0; } };
     // Trees and grass come piece by piece after the ground: it is ready when two dozens of pictures one after another draw as much.
     const much = async () => { const was = B.corners, f = v.state().frames; while (v.state().frames < f + 12 && true_() - a < limit) { B.nudge(); if (B.soft) { run(page()); done(); } await wait(5); } return (B.corners - was) / Math.max(v.state().frames - f, 1); };
     await until(); for (let was = await much(), i = 0; i < 30 && true_() - a < limit; i++) { await wait(200); const now = await much(), same = Math.abs(now - was) <= was * .01; was = now; if (same) break; last = true_(); }
@@ -137,21 +149,22 @@ const serve = (dirs, page, port = 0) => new Promise(ok => { const s = http.creat
 }).listen(port, '127.0.0.1', () => ok(s)); });
 const layers = (dir, under) => fs.existsSync(path.join(dir, 'world', 'world.js')) ? [[dir, ''], ...under] : [[dir, 'world/'], ...under];
 const split = a => { const i = a.indexOf('?'); return i < 0 ? [a, ''] : [a.slice(0, i), a.slice(i)]; };
-const about = dir => { const f = [path.join(dir, 'world', 'COMMIT.txt'), path.join(dir, 'COMMIT.txt')].find(f => fs.existsSync(f)); return f ? fs.readFileSync(f, 'utf8').slice(0, 9) : path.basename(path.resolve(dir)); };
+const about = dir => { const f = [path.join(dir, 'world', 'COMMIT.txt'), path.join(dir, 'COMMIT.txt')].find(f => fs.existsSync(f)); return f ? fs.readFileSync(f, 'utf8').split('\n')[0].replace(/^(\w{9})\w*/, '$1') : path.basename(path.resolve(dir)); };
 /// Megabytes as the system counts them: of the page and the card's process together; without a card, of the page, and what it gave the card is added.
 const weigh = pids => pids.reduce((sum, pid) => { try { if (process.platform === 'darwin') { const m = /Footprint:\s*([\d.]+)\s*(KB|MB|GB)/i.exec(execFileSync('footprint', ['-p', String(pid)], { encoding: 'utf8', maxBuffer: 1 << 26 })); return sum + m[1] * { KB: 1 / 1024, MB: 1, GB: 1024 }[m[2].toUpperCase()] * 1.048576; }
   return sum + [...fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8').matchAll(/Private_\w+:\s+(\d+)/g)].reduce((s, m) => s + +m[1], 0) * 1024 / 1e6; } catch { return sum; } }, 0);
 
 async function open(chromium, dirs, o, query = '') {
   const server = await serve(dirs, PAGE.replace('LEAN', o.phone)), browser = await chromium.launch(o.card ? { channel: 'chrome', headless: false, args: [`--window-size=${o.W + 20},${o.H + 140}`, '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] } : { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog'] });
-  const page = await browser.newPage({ viewport: { width: o.W, height: o.H }, deviceScaleFactor: 1 }), root = await browser.newBrowserCDPSession(), side = { errors: [] }; page.setDefaultTimeout(0);
-  page.on('pageerror', e => side.errors.push(e.message)); page.on('crash', () => side.errors.push('the page has crashed')); await page.addInitScript(before); if (!o.card) await page.addInitScript(() => { __bench.soft = true; }); const t = Date.now(); await page.goto(`http://127.0.0.1:${server.address().port}/bench.html${query}`);
+  const page = await browser.newPage({ viewport: { width: o.W, height: o.H }, deviceScaleFactor: 1 }), root = await browser.newBrowserCDPSession(), side = { errors: [], page }; page.setDefaultTimeout(0);
+  page.on('pageerror', e => side.errors.push(e.message)); page.on('crash', () => side.errors.push('the page has crashed')); await page.addInitScript(before); if (!o.card && !o.phone) await page.addInitScript(() => { __bench.soft = true; });      // a phone whose meshes are left out while it loads often stays without its forest for good
+  const t = Date.now(); await page.goto(`http://127.0.0.1:${server.address().port}/bench.html${query}`);
   await page.waitForFunction(() => window.view || window.failed, null, { timeout: 300000, polling: 200 }); const bad = await page.evaluate(() => window.failed); if (bad) throw new Error(bad); side.start = (Date.now() - t) / 1000;
   side.do = (f, x) => page.evaluate(f, x); side.shot = file => page.evaluate(() => { __bench.free = false; __bench.look = true; return __bench.frames(1, () => view.turn(.01, 0)).then(() => [__bench.seen, __bench.small]); }).then(([d, small]) => { if (file) fs.writeFileSync(file, Buffer.from(d.split(',')[1], 'base64')); return small; });
   side.weigh = async () => { const given = (await side.do(() => __bench.given)) / 1e6, all = (await root.send('SystemInfo.getProcessInfo')).processInfo.filter(p => p.type === 'renderer' || o.card && p.type === 'GPU').map(p => p.id); const kept = await side.do(() => { const m = view.memory(); return { heap: [m.engine, ...m.workers].map(n => Math.round(n / 1e6)), sorts: Object.entries(__bench.sorts).sort((a, b) => b[1][0] - a[1][0]).slice(0, 40).map(([k, [n, of]]) => `${k}: ${of}, ${(n / 1e6).toFixed(1)} MB`) }; }); return { kept, given: Math.round(given), memory: Math.round(weigh(all) + (o.card ? 0 : given)) }; }; side.close = async () => { await browser.close(); server.close(); }; return side;
 }
 const arrive = async (side, p, limit) => side.do(async ([p, limit]) => {
-  const v = window.view, B = window.__bench, film = p.at !== undefined || p.born !== undefined; B.free = true; v.sharp(1); B.nudge = () => v.turn(.01, 0);
+  const v = window.view, B = window.__bench, film = p.at !== undefined || p.born !== undefined; B.free = true; v.sharp(B.sharp); B.nudge = () => v.turn(.01, 0);
   if (!film && v.cosmic) v.cosmos(false); if (!p.walk && v.walking) await v.walk(null);
   if (film) { if (!v.cosmic) { await v.cosmos(true); await v.webbed; } v.moment(GenesisCosmos.moment(p.at ?? GenesisCosmos.SUN + p.born), 0); return B.settle(limit); }
   const [dir, n] = (p.system || '').split('#'), system = dir && (await (await fetch(dir + '/systems.json')).json()).systems[n];
@@ -164,39 +177,49 @@ const arrive = async (side, p, limit) => side.do(async ([p, limit]) => {
   // Sun asks for the next picture, not the hand, and whoever has loaded a place is sent there once more.
   B.nudge = () => v.sunOver(sunLat, sunLon);
   let load = 0, r, s; for (let i = 0; i < 3; i++) {
-    if (p.herd) { if (v.settled) await v.settled(); const h = await v.find(p.herd, { lat, lon }); if (!h) throw new Error('nobody by the name of ' + p.herd); place.lat = h.lat; place.lon = h.lon; }
+    // The animals of an invented planet are counted on the page, half a minute or more after its ground.
+    if (p.herd && i) { B.free = true; let h = null; for (const from = Date.now(); !h && Date.now() - from < 240000; await new Promise(r => setTimeout(r, 1000))) { if (v.settled) await v.settled(); const w = v.living, all = w && w.table.planets[body]; if (all && all.kinds.some(k => (k.id || k.file) === p.herd)) h = await v.find(p.herd, { lat, lon }); } if (!h) throw new Error(`nobody by the name of ${p.herd} among ${((v.living || { table: { planets: {} } }).table.planets[body] || { kinds: [] }).kinds.map(k => k.id || k.file).join(' ').slice(0, 150)}`); place.lat = h.lat; place.lon = h.lon; }
     v.go({ ...place, fly: false }); await new Promise(r => setTimeout(r, 500)); if (!i) { v.sunOver(sunLat, sunLon); v.fair(p.clear ? { body, lat, lon, km: 60 } : null); }
     r = await B.settle(limit, () => v.state().body === body); load += r.load; s = v.state(); if (i && Math.abs(s.distance / p.go.distance - 1) < .1 && Math.abs(s.tilt - (p.go.tilt || 0)) < 3) return { ...r, load, stands: [s.lat, s.lon, s.altitude] };
   } throw new Error(`the camera does not stand where it was sent: ${s.distance.toFixed(2)} m from the ground instead of ${p.go.distance}`);
 }, [p, limit]);
-const measure = (side, n) => side.do(async n => { const v = window.view, B = window.__bench; B.free = false; v.sharp(1); const f = await B.frames(n, i => v.turn(i < n / 2 ? 3 : -3, 0)); return { f, size: v.canvas.width + 'x' + v.canvas.height, draws: Math.round(B.draws / n), kTris: Math.round(B.corners / n / 3000) }; }, n);
+const measure = (side, n) => side.do(async n => { const v = window.view, B = window.__bench; B.free = false; v.sharp(B.sharp); const f = await B.frames(n, i => v.turn(i < n / 2 ? 3 : -3, 0)); return { f, size: v.canvas.width + 'x' + v.canvas.height, draws: Math.round(B.draws / n), kTris: Math.round(B.corners / n / 3000) }; }, n);
 
-export { PLACES, open, arrive, measure, layers };
+export { PLACES, open, arrive, measure, layers, price, compare };
 if (main && args.includes('--serve')) { const port = +opt('--serve'), rest = opt('--rest'); await serve(layers(args[0], rest ? layers(rest, []) : []), PAGE.replace('LEAN', flag('--phone')), port); console.log(`http://127.0.0.1:${port}/bench.html`); }
 else if (main) {
-  const card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 4), only = opt('--only'), shots = opt('--shots'), rest = opt('--rest'), thrift = +opt('--thrift', 0), limit = +opt('--limit', 240) * 1000, [W, H] = opt('--size', card ? '1600x1000' : '320x200').split('x').map(Number), [a, b, out] = args, [now, askNow] = split(a || ''), [next, askNext] = split(b || '');
+  const card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 4), only = opt('--only'), shots = opt('--shots'), rest = opt('--rest'), thrift = +opt('--thrift', 0), sharp = +opt('--sharp', 1), limit = +opt('--limit', 240) * 1000, [W, H] = opt('--size', card ? '1600x1000' : '320x200').split('x').map(Number), [a, b, out] = args, [now, askNow] = split(a || ''), [next, askNext] = split(b || '');
   if (!out) { console.error('NOW NEXT OUT.json'); process.exit(2); }
-  const require = createRequire(process.cwd() + '/'), { chromium } = require('playwright'), result = { now: about(now) + askNow, next: about(next) + askNext, card, phone, size: `${W}x${H}`, limits: LIMIT, start: {}, places: [] }, sides = {}; if (shots) fs.mkdirSync(shots, { recursive: true });
+  const require = createRequire(process.cwd() + '/'), { chromium } = require('playwright'), result = { now: about(now) + askNow, next: about(next) + askNext, card, phone, sharp, size: `${W}x${H}`, limits: LIMIT, start: {}, places: [] }, sides = {}; if (shots) fs.mkdirSync(shots, { recursive: true });
   try {
     for (const [k, dirs] of [['now', layers(now, rest ? layers(rest, []) : [])], ['next', layers(next, layers(rest || now, []))]]) { sides[k] = await open(chromium, dirs, { card, phone, W, H }, k === 'now' ? askNow : askNext); result.start[k] = sides[k].start; await sides[k].do(() => __bench.settle(20000)); await sides[k].do(() => { __bench.free = false; }); }
     result.renderer = await sides.now.do(() => { const g = view.canvas.getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER); });
     for (const [name, p] of Object.entries(PLACES)) {
-      if (only ? !only.split(',').includes(name) : p.extra) continue; const row = { name }, began = Date.now(), order = result.places.length % 2 ? ['next', 'now'] : ['now', 'next']; result.places.push(row);
-      const once = async row => {
-        const come = async k => { if (thrift) await sides[k].do(n => { if (view.thrift) view.thrift(n); }, thrift); const { load, share, waits, stands } = await arrive(sides[k], p, limit); row[k] = { load: load / 1000, share, waits, stands, works: [], rounds: [] }; }; if (card) for (const k of order) await come(k); else await Promise.all(order.map(come));      // without a card half the time goes on loading: both at once, two threads for each
+      if (only ? !only.split(',').includes(name) : p.extra) continue; const row = { name, drifts: p.drifts }, began = Date.now(), order = result.places.length % 2 ? ['next', 'now'] : ['now', 'next']; result.places.push(row);
+      const once = async (row, at = p) => {
+        const come = async k => { if (thrift) await sides[k].do(n => { if (view.thrift) view.thrift(n); }, thrift); const { load, share, waits, stands } = await arrive(sides[k], at, limit); row[k] = { load: load / 1000, share, waits, stands, works: [], rounds: [] }; }; for (const k of order) await sides[k].do(n => { __bench.sharp = n; }, sharp); if (card) for (const k of order) await come(k); else await Promise.all(order.map(come));      // without a card half the time goes on loading: both at once, two threads for each
+        // Whoever loads slowly with the settings of a phone is drawn a fifth smaller to a side, and in full again only after forty quick pictures or, if that went to and fro, hundreds: both sides are waited for.
+        if (phone) for (const k of order) if (!await sides[k].do(async () => { const v = window.view, B = window.__bench, full = () => v.canvas.width >= Math.floor(v.canvas.clientWidth * devicePixelRatio * B.sharp) - 1; B.free = false; v.sharp(B.sharp); B.skip = B.soft; for (let i = 0; i < 90 && !full(); i++) await B.frames(10, () => v.turn(.01, 0)); B.skip = false; return full(); })) throw new Error('the scene goes on drawing a smaller picture');
         const small = {}; for (const k of order) small[k] = await sides[k].shot(shots && path.join(shots, `${name.replace(/[: ]+/g, '-')}-${k}.jpg`)); row.differs = +mean(small.now.map((x, i) => Math.abs(x - small.next[i]))).toFixed(1);
         // One round to warm up. Shadows are drawn anew every third, fourth or sixth picture, so a round is a dozen of them or several, up to four seconds of them where they are fast.
         const warm = {}; for (const k of order) warm[k] = await measure(sides[k], 12); const n = 12 * Math.min(10, Math.max(1, Math.round(4000 / 12 / mean(warm.now.f.map(x => x[0])))));
         for (let i = 0; i < rounds; i++) for (const k of i % 2 ? ['next', 'now'] : ['now', 'next']) { const m = await measure(sides[k], n); row[k].rounds.push(m.f.map(x => +x[0].toFixed(2))); row[k].works.push(...m.f.map(x => x[1])); row[k].size = m.size; row[k].draws = m.draws; row[k].kTris = m.kTris; }
         if (row.now.size !== row.next.size) throw new Error(`the pictures are not of one size: ${row.now.size} and ${row.next.size}`);
-        if (row.now.stands) { const [a, b] = [row.now.stands[2], row.next.stands[2]]; row.apart = +(Math.max(a / b, b / a) - 1).toFixed(3); if (row.apart > .1) throw new Error(`the cameras stand at different heights: ${a.toFixed(2)} and ${b.toFixed(2)} m`); }
+        if (row.now.stands) { const [a, b] = [row.now.stands[2], row.next.stands[2]]; row.apart = +(Math.max(a / b, b / a) - 1).toFixed(3); if (row.apart > (p.herd ? .4 : .1)) throw new Error(`the cameras stand at different heights: ${a.toFixed(2)} and ${b.toFixed(2)} m`); }
         for (const k of order) { row[k].work = mid(row[k].works); delete row[k].works; Object.assign(row[k], await sides[k].weigh()); }
         return row;
       };
       try {
         await once(row); const slow = r => (q => q.by - q.spread > LIMIT.place || q.spread > LIMIT.place)(compare(r.now.rounds, r.next.rounds));
         // Clouds that drifted elsewhere look like a slower scene: a place over the limit, or one that cannot be told, is left and seen again, and the better of the two counts.
-        if (slow(row)) { const by = r => compare(r.now.rounds, r.next.rounds).by; for (const k of order) await arrive(sides[k], { go: { body: 'moon', lat: 0, lon: 0, distance: 1e6, tilt: 0 } }, 30000); const next = await once({ name }); row.again = [by(row), by(next)].map(x => +x.toFixed(1)); if (by(next) < by(row) || !slow(next)) Object.assign(row, next); }
+        // The wind carries clouds on while a place loads, longer on one side than on the other: then degrees further, up to three times, until both see much the same.
+        const by = r => compare(r.now.rounds, r.next.rounds).by, tries = [by(row)];
+        for (let i = 1; i < (p.drifts ? 4 : 2) && slow(row); i++) {
+          for (const k of order) await arrive(sides[k], { go: { body: 'moon', lat: 0, lon: 0, distance: 1e6, tilt: 0 } }, 30000);
+          const next = await once({ name }, p.drifts ? { ...p, go: { ...p.go, lon: p.go.lon + p.drifts * i } } : p), alike = r => r.differs <= LIMIT.picture; tries.push(by(next));
+          if (p.drifts && alike(next) !== alike(row) ? alike(next) : by(next) < by(row) || !slow(next)) Object.assign(row, next); if (p.drifts && alike(row)) break;
+        }
+        if (tries.length > 1) row.again = tries.map(x => +x.toFixed(1));
       } catch (e) { row.error = e.message.split('\n')[0].slice(0, 200); }
       row.took = Math.round((Date.now() - began) / 1000); console.error(name, row.error || (q => `${sign(q.by)} ± ${q.spread.toFixed(1)}`)(compare(row.now.rounds, row.next.rounds)), `${row.took} с`); fs.writeFileSync(out, JSON.stringify(result, null, 1));
     }
