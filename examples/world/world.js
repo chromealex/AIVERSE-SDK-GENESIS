@@ -884,7 +884,9 @@ async function mount(canvas, o) {
   // Trees: models and pictures of plants/, each once for all planets.
   const plants = {}, once = (name, load) => plants[name] || (plants[name] = load().catch(e => { delete plants[name]; throw e; }));
   const etc = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); };
-  const treeFile = name => fetch(HERE + 'plants/' + name + '.bin').then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); });
+  // The model of a plant made here is a megabyte or two and has no file to come from again: on a phone the page keeps it packed for whoever comes near.
+  const herbarium = new Map(), press_ = async (name, bin) => { herbarium.set(name, await new Response(new Blob([bin]).stream().pipeThrough(new CompressionStream('deflate'))).blob()); };
+  const treeFile = name => herbarium.has(name) ? new Response(herbarium.get(name).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer() : fetch(HERE + 'plants/' + name + '.bin').then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); });
   // On a phone the models of trees and animals are opened one after another, whatever came first: a heap never gets smaller, and nine trees and three animals unpacked side by side
   // had left it fifty megabytes larger for good (the way down to the dinosaurs, Dec 25 2026). A computer opens them all at once.
   let last = Promise.resolve(); const inTurn = f => { if (!o.lean) return f(); const p = last.then(f); last = p.catch(() => {}); return p; };
@@ -923,7 +925,7 @@ async function mount(canvas, o) {
           const { bin, pictures, sides } = await sown[i], parts = ['-leaves', '-relief', '-rind', '-ridges'].map(k => name + k);
           for (const [k, p] of parts.entries()) await gently(() => heapText(p, n => heap(pictures[k], a => M._world_wood_picture(n, sides[k], sides[k], a, k > 1 ? 1 : 0))));
           await gently(() => heapText(JSON.stringify({ name, leaves: parts[0], relief: parts[1], bark: parts[2], rind: parts[3] }), t => heap(bin, a => M._world_wood_model(t, a, bin.byteLength))));
-          await limbs(name);
+          await limbs(name); if (o.lean) await press_(name, bin);
         }); sown[i] = null;
       } catch (e) { sown[i] = null; if (!i && !under) throw e; console.warn('world: ' + name + ': ' + e.message); }
       if (i + 1 >= first && ((i + 1 - first) % 4 === 0 || i + 1 === names.length)) M._world_wood_start(body);
