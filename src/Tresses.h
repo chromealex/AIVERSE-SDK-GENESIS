@@ -11,12 +11,13 @@ namespace aiverse::genesis::creature::hominid {
 inline void rooted(Stand& u) {
     const V c{0,.095,-.050-.075*u.back}, r{(.300+.055*u.dome)*mix(1,u.face,.6),.385,.385+.080*u.back}; const int n=std::min(u.locks,3); int k=0;
     const auto put=[&](double around, double up) { const V d{std::sin(around)*std::cos(up),std::sin(up),std::cos(around)*std::cos(up)}; const double t=1/std::sqrt(d.x*d.x/(r.x*r.x)+d.y*d.y/(r.y*r.y)+d.z*d.z/(r.z*r.z)); u.lockAt[k]=c+d*(t*.97); u.lockWay[k]=unit(V{d.x+.12,d.y*.9+.9*u.rise,d.z*(1-.5*u.rise)-.15}); ++k; };
-    for (int i=0;i<n;++i) { const double q=n>1 ? double(i)/(n-1) : .30; put(mix(1.02,2.35,q),mix(.86,.42,q)); } if (u.nape) { put(kPi,.30); u.lockAt[k-1].x=0; u.lockWay[k-1]=unit(V{0,.35+.4*u.rise,-1}); } u.lockCount=k;
+    for (int i=0;i<n;++i) { const double q=n>1 ? double(i)/(n-1) : .15; put(u.lockFrom+u.lockTurn*q,std::clamp(u.lockHigh+u.lockEven*q,.15,1.15)); }
+    for (int i=0;i<u.mids;++i) { const double q=u.mids>1 ? double(i)/(u.mids-1) : 1, a=mix(-.25,1.27,q); put(a<0 ? 0 : kPi,kPi/2-std::fabs(a)); u.lockAt[k-1].x=0; u.lockWay[k-1]=unit(V{0,std::cos(a)*.8+.4*u.rise,-.45-std::sin(a)}); } u.lockCount=k;
 }
 
 /// What the skull has beyond the common one: the feet of the tresses, or a brain case that swells over the face, in two halves with a furrow between them.
 inline double skulled(const Stand& u, V p, V q, double d) {
-    for (int k=0;k<u.lockCount;++k) d=melt(d,rod(q,u.lockAt[k]-u.lockWay[k]*.05,u.lockAt[k]+u.lockWay[k]*(.05+.75*u.lockFat),u.lockFat*1.20,u.lockFat*.99),.10);
+    for (int k=0;k<u.lockCount;++k) d=melt(d,rod(q,u.lockAt[k]-u.lockWay[k]*.06,u.lockAt[k]+u.lockWay[k]*(.05+1.05*u.lockFat),u.lockFat*1.26,u.lockFat*.66),.11);
     if (u.bulb>0) { const double b=u.bulb, w=u.bulbs[0], h=u.bulbs[1], l=u.bulbs[2]; d=melt(d,egg(p,{0,.165+.135*b*h,-.055-.10*b*l},{.315+.120*b*w,.335+.105*b*h,.375+.105*b*l}),.16); d=melt(d,egg(q,{.135+.075*w*b,.260+.105*h*b,.030},{.160,.175,.205}),.15);
         d+=.026*b*u.bulbs[3]*std::exp(-std::pow(q.x/.030,2.))*smooth(.06,.24,p.y)*smooth(-.45,-.10,p.z); }
     return d;
@@ -31,7 +32,11 @@ inline double pleated(const Stand& u, V q) {
 struct Veil { double pale=0, line=0; };
 inline Veil veiled(const Stand& u, V q, double wob) {
     Veil o; const double B=u.ball, ahead=smooth(.02,.14,q.z); const auto lay=[&](double t, double soft) { t+=wob; o.pale=std::max(o.pale,smooth(soft,-soft,t)*ahead); o.line=std::max(o.line,std::exp(-std::pow((t-.013)/.0085,2.))*ahead); };      // t: how far outside a patch, in heads
-    const double* v=u.veils; { const double a=v[2], x=q.x-u.eye.x-v[0]*B*.22, y=q.y-u.eye.y-B*.15, X=x*std::cos(a)+y*std::sin(a), Y=-x*std::sin(a)+y*std::cos(a), lx=v[0]*B, ly=v[1]*B*(X>0 ? 1-.75*std::pow(std::min(1.,X/lx),1.6) : 1.); lay((std::hypot(X/lx,Y/std::max(ly,1e-3))-1)*std::min(lx,ly)*.8,.007); }      // round the eye, drawn out to the temple
+    const double* v=u.veils; const int kind=int(v[6]); const double fk=v[6]-kind;
+    if (kind==0) { const double a=v[2], x=q.x-u.eye.x-v[0]*B*.22, y=q.y-u.eye.y-B*.15, X=x*std::cos(a)+y*std::sin(a), Y=-x*std::sin(a)+y*std::cos(a), lx=v[0]*B, ly=v[1]*B*(X>0 ? 1-.75*std::pow(std::min(1.,X/lx),1.6) : 1.); lay((std::hypot(X/lx,Y/std::max(ly,1e-3))-1)*std::min(lx,ly)*.8,.007); }      // round the eye, drawn out to the temple
+    if (kind==1) { const double t=std::clamp(q.x/.34,0.,1.); lay(std::fabs(q.y-u.eye.y-B*(.10+.9*(fk-.5)*t))-B*v[1]*mix(.62+.3*fk,.95,t),.007); }      // a band across both
+    if (kind==2) lay(q.y-(u.eye.y-B*(1.35+.3*fk)+(fk-.35)*1.1*std::max(0.,q.x-.05)),.008);      // all that is below them
+    if (kind==3) lay(std::max({q.x-.022-.022*fk-.06*std::max(0.,q.y-u.eye.y),q.y-u.eye.y-.30,u.low+.115-q.y}),.006);      // a stripe down the bridge of the nose
     const double top=u.eye.y+B*2.0; const int brow=int(v[3]), cheek=int(v[4]), chin=int(v[5]); const double fb=v[3]-brow, fc=v[4]-cheek, fh=v[5]-chin;
     if (brow==1) { const double x=q.x-.052-.02*fb, y=q.y-top-.075; lay((std::hypot(x/(.026+.014*fb),(y-.4*x)/(.070+.02*fb))-1)*.026,.006); }      // two petals over the brows
     if (brow==2) { const double t=std::clamp((q.y-u.eye.y+.02)/(.30),0.,1.); lay(q.x-(.010+.055*std::pow(std::sin(kPi*std::pow(t,.75)),1.4)*(.6+.8*fb)),.006); if (t<=0 || t>=1) o.pale=std::min(o.pale,1.); }      // a lance from the nose to the crown
@@ -46,13 +51,14 @@ inline Veil veiled(const Stand& u, V q, double wob) {
 
 /// The colour of a tress and of the crown it grows from: l: how far from its foot, in heads; around: 0 at its one side, 1 at the other, turn: 0..1 round it.
 inline V plaited(const Genome& g, V skin, double l, double around, double turn, double len_, double wob, double& high) {
-    const Stand& w=g.face.own; const V pale=mix(skin,g.face.own.crown,.92), dark=mix(g.mark*.75,V{.018,.014,.014},.35); const double f=w.rings, t=l/std::max(len_,1e-3), at=f*(l*(1+.55*std::max(0.,t))+.12*(1-std::exp(-l/.12)))+wob; double k=0;
+    const Stand& w=g.face.own; const V pale=mix(skin,g.face.own.crown,.92), dark=w.ring; const double f=w.rings, t=l/std::max(len_,1e-3), at=f*(l*(1+.55*std::max(0.,t))+.12*(1-std::exp(-l/.12)))+wob; double k=0;
     switch (w.ringKind) {
     case 0: k=smooth(-.10,.12,std::sin(2*kPi*at)+.30-.75*std::max(0.,t)*.4); break;                                              // rings, narrower within
     case 1: k=smooth(-.12,.12,std::sin(2*kPi*(at-.62*std::fabs(around*2-1)))-.05); break;                                                          // chevrons
     case 2: { const double c=at-std::floor(at)-.5; k=1-smooth(.98,.86,std::hypot(c/.36,(around-.5)/.40)); } break;                                   // pale drops on a dark ground
-    default: k=smooth(-.15,.10,std::sin(2*kPi*(at+turn))+.10); break; }                                                                            // a band that winds round it
-    k=std::max(k*w.ringDark,smooth(.90,.985,t)*.9); high+=.35*std::sin(2*kPi*at); return mix(pale,dark,std::clamp(k,0.,1.));
+    case 3: k=smooth(-.15,.10,std::sin(2*kPi*(at+turn))+.10); break;                                                                             // a band that winds round it
+    default: k=smooth(.05,.95,t); break; }                                                                          // a band that winds round it
+    k*=smooth(.10,.46,l+.05*std::sin(2*kPi*(turn*3+.2))); k=std::max(k*w.ringDark,smooth(.90,.985,t)*.9); high+=.35*std::sin(2*kPi*at); return mix(pale,dark,std::clamp(k,0.,1.));
 }
 
 /// The skin of a face close up: pores, fine creases, blood under thin places, freckles. Heights as Dot has them; every people that stands as we do.
@@ -74,11 +80,11 @@ inline Finish finished(const Body& b, const Stand& w, V P, V q, double mid, doub
 
 /// The tresses themselves: they rise from the skull, bend over and lie down on the shoulders, before or behind, over whatever is worn there.
 inline void Maker::tresses() {
-    const Stand& u=f.own; if (!u.lockCount) return; const V nape=body.bones[std::size_t(neck_)].at; const int chest=spine[2]; const double W=g.wide*u.shoulder;
-    for (int k=0;k<u.lockCount;++k) { const bool mid_=u.nape && k==u.lockCount-1; for (int o:{1,-1}) { if (mid_ && o<0) break; const double q=u.locks>1 ? double(k)/(std::min(3,u.locks)-1) : .3; const bool before=!mid_ && q<.45 && u.lockAhead; const V side{double(o),1,1}; const auto on=[&](V v) { return V{v.x*side.x,v.y,v.z}; };
-        const double L=s*u.lock*(mid_ ? .92 : 1-.17*k), up=s*u.rise*(1-.25*k), R=s*u.lockFat*(mid_ ? .85 : 1-.08*k); V p=mid+on(u.lockAt[k])*s, way=on(u.lockWay[k]); const int n=std::clamp(int((L+up)/s*21),26,64); const double step=(L+up)/n; Thin t; t.what=0; t.kind=248;
-        const double x1=mid_ ? 0 : before ? .058*H*W : (.046+.026*k)*H*W, z1=before ? .062*H : -.060*H; const V over{o*x1,nape.y-.012*H,nape.z+z1}, low{o*(mid_ ? 0. : before ? .036 : .040+.012*k)*H,nape.y-.36*H,nape.z+(before ? .115 : -.095)*H}; const double least=.017*H;
-        for (int i=0;i<=n;++i) { const double v=double(i)/n, r=R*mix(.86,1,smooth(.02*s,.30*s,v*(L+up)))*std::max(.03,std::pow(std::max(0.,1-v*v*.985),.55))*mix(1,.62,smooth(.15,1.,v))*(1+.05*std::sin(v*kPi*3)); const V x=unit(cross(way,V{0,0,1})+V{1e-6,0,0}), y=cross(x,way); std::vector<V> ring; for (int j=0;j<=18;++j) { const double a=-2*kPi*j/18; ring.push_back(p+x*(std::cos(a)*r*o)+y*(std::sin(a)*r*.94)); } t.rows.push_back(ring);
+    const Stand& u=f.own; if (!u.lockCount) return; const int first=u.lockCount-u.mids; const V nape=body.bones[std::size_t(neck_)].at; const int chest=spine[2]; const double W=g.wide*u.shoulder;
+    for (int k=0;k<u.lockCount;++k) { const bool mid_=k>=first; for (int o:{1,-1}) { if (mid_ && o<0) break; const double q=u.locks>1 ? double(k)/(std::min(3,u.locks)-1) : .3; const bool before=!mid_ && q<.45 && u.lockAhead; const V side{double(o),1,1}; const auto on=[&](V v) { return V{v.x*side.x,v.y,v.z}; };
+        const double L=s*u.lock*(mid_ ? .92 : 1-.17*k), up=s*u.rise*(1-.25*k), R=s*u.lockFat*(mid_ ? .85 : 1-.08*k); V p=mid+on(u.lockAt[k])*s, way=on(u.lockWay[k]); const int n=std::clamp(int((L+up)/s*(u.lockForm==3 ? 40 : 28)),30,96); const double step=(L+up)/n; Thin t; t.what=0; t.kind=248;
+        const double x1=mid_ ? (k-first-(u.mids-1)*.5)*.040*H : before ? .058*H*W : (.046+.026*k)*H*W, z1=before ? .062*H : -.060*H; const V over{o*x1,nape.y-.012*H,nape.z+z1}, low{mid_ ? x1 : o*(before ? .036 : .040+.012*k)*H,nape.y-.36*H,nape.z+(before ? .115 : -.095)*H}; const double least=.017*H;
+        for (int i=0;i<=n;++i) { const double v=double(i)/n, far_=v*(L+up)/s, r=R*std::max(.03,std::pow(std::max(0.,1-std::pow(v,u.lockForm==2 ? 6. : 2.)*.985),.55))*(u.lockForm==2 ? mix(1,.66,smooth(.05,.55,v))+.62*smooth(.62,.90,v) : mix(1,u.lockForm==1 ? .85 : .62,smooth(.15,1.,v)))*(1+.05*std::sin(v*kPi*3)+(u.lockForm==3 ? .13*smooth(.2,.5,far_)*std::sin(far_*2*kPi*std::max(2.6,u.rings)) : 0)), flat=u.lockForm==1 ? mix(1,.42,smooth(.15,.60,far_)) : 1, broad=u.lockForm==1 ? mix(1,1.22,smooth(.15,.60,far_)) : 1; const V x=unit(cross(way,V{0,0,1})+V{1e-6,0,0}), y=cross(x,way); std::vector<V> ring; for (int j=0;j<=18;++j) { const double a=-2*kPi*j/18; ring.push_back(p+x*(std::cos(a)*r*o*broad)+y*(std::sin(a)*r*.94*flat)); } t.rows.push_back(ring);
             const double a=smooth(nape.y+.035*H,nape.y-.085*H,p.y); t.weights.push_back({{head,1-a},{chest,a}}); if (i==n) break;
             const double gone=v*(L+up); V to; if (gone<up*.8) to=unit(V{o*(mid_ ? 0. : .16),1,mid_ ? -.6 : -.12}); else if (p.y>over.y+.03*H) to=unit(over-p); else to=unit(mix(low,p+V{0,-.2*H,0},.35)-p); if (v>.80) to=unit(to+V{o*u.lockCurl*.8,.35*std::fabs(u.lockCurl),before ? .45 : -.45}*((v-.80)*3.5)); way=unit(way+(to-way)*std::min(.9,step/(s*.20))); p=p+way*step;
             const double hold=smooth(mid.y+.10*s,nape.y+.03*H,p.y), gap=r*.93+least*hold; for (int e=0;e<4;++e) { const double d=flesh.at(p); if (gone>.22*s && d<gap) p=p+flesh.slope(p,.006*H)*((gap-d)*.8); } }

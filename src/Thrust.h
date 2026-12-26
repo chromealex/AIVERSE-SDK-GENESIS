@@ -88,7 +88,7 @@ inline std::vector<Engine> engines(const phenomena::Tale& tale, const choice::Ho
     // The hottest wall: without oxygen about it carbon stands what melts all else.
     double wall=metal ? 1300 : 1200; if (has(Body::Carbon) || (g.lights && g.fuel>.1 && craft>=7)) wall=craft>=9 ? 2700 : 2200;
     // Work for a joule: at home, or with those who live in the light of the star, whichever is cheaper.
-    double joule=purse.jouleWork; if (now->away>1) joule=std::min(joule,choice::detail::handMore(now->awayW/now->away,home.folk.enough)/choice::detail::kYearS); const double cheap=std::max(pow(.7,std::max(craft-7,0.)),.05), better=std::min(pow(1.35,std::max(craft-8,0.)),8.);
+    double joule=purse.jouleWork; if (now->away>1) joule=std::min(joule,choice::detail::handMore(home.folk,now->awayW/now->away,home.folk.enough)/choice::detail::kYearS); const double cheap=std::max(pow(.7,std::max(craft-7,0.)),.05), better=std::min(pow(1.35,std::max(craft-8,0.)),8.);
     const double ore=metals::kYear/3000; metals::World w; w.gravityG=g.gravityG; w.radiusM=g.radius; w.ageGyr=g.ageGyr; w.iron=g.iron; w.rust=g.rust; w.heat=g.heat; w.rainMm=g.rainMm; w.warmC=g.warmC; w.seaShare=g.sea; w.oxygenPa=g.airPa*g.oxygenPermille/1000; w.flux=g.flux; w.seed=tale.seed; const auto uranium=metals::lode(w)[std::size_t(metals::Metal::Uranium)];
 
     const auto add=[&](Push p, Store e, int what, int step, const std::string& ru, const std::string& en, Proof proof) -> Engine& {
