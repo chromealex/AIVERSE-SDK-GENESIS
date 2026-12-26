@@ -3443,6 +3443,7 @@ public:
         if (still<.8) settledMaps_=false; else if (!settledMaps_) { settledMaps_=true; shade.fresh(); for (auto& s:shadeMore_) s.fresh(); }      // what came last throws its shadow before the picture rests
         ground.stark=shade.hills=!veiled(near);
         shade.share(tempo.scale()); for (int i=0;i<Suns::many;++i) shadeMore_[i].share(tempo.scale());
+        shade.stirred.clear(); for (const auto& q:front.stirred) shade.stirred.push_back({q.away,q.by}); for (auto& s:shadeMore_) s.stirred=shade.stirred;
         shade.look(front.frame,cz*-1.f,shadows && !searched,!Suns::many && near!=aged && !(station && near==station->body()) && !ship(near) && !(cities && cities->streets(near)<(shade.paged() ? 600 : 700)),tall_[0]);
         views[std::size_t(near)].frame.kept=shade.paged();
         if (shadows) {
