@@ -1,23 +1,51 @@
-// What AbodeGrown.h promises: a form grown in a worker is, bit for bit, the one the scene would have found by itself; a city packs without its cells; damaged bytes are refused.
-//   world_grown [FILE.mass ...]        also: time, triangles and bytes of each
-#include "TownshipOf.h"
-#include <chrono>
+// Bodies that grew (Descended.h): every living kind of a planet gets a whole skin, a place to live and movements the scene can play, the same on every run.
+//   world_grown examples/site/alien/systems.json PLANET...      the kinds of these planets
+//   world_grown --bodies DIR                                    bodies of src/IntegumentTrial.h, for world_skin and world_tread
+#include "../planet/Imagine.h"
+#include "Census.h"
+#include "FaunaTable.h"
+#include "Descended.h"
+#include "../../src/IntegumentTrial.h"
+#include <atomic>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
-#include <iterator>
+#include <mutex>
+#include <sstream>
+#include <thread>
+using namespace genesis; using namespace genesis::world;
 
-namespace gw=genesis::world; namespace ab=gw::abode; namespace ms=gw::mass; using K=aiverse::genesis::fabric::Kind;
-static int wrong=0; static void sure(bool ok, const char* what) { if (!ok) { ++wrong; std::printf("wrong: %s\n",what); } }
+namespace {
+int bad=0; std::mutex one; void check(bool ok, const std::string& what) { if (ok) return; const std::lock_guard hold(one); ++bad; std::printf("FAIL %s\n",what.c_str()); }
+std::string slurp(const char* p) { std::ifstream f(p); std::stringstream s; s<<f.rdbuf(); return s.str(); }
+std::string object(const std::string& s, std::size_t at) { int deep=0; bool text=false; for (std::size_t i=at;i<s.size();++i) { if (text) { if (s[i]=='\\') ++i; else if (s[i]=='"') text=false; continue; } if (s[i]=='"') text=true; else if (s[i]=='{') ++deep; else if (s[i]=='}' && !--deep) return s.substr(at,i-at+1); } return {}; }
 
-int main(int c, char** v) {
-    const auto of=[](K k) { return std::uint8_t(int(k)+1); }; ms::Mass m; m.seed=5; m.make(.2,-4,-3,-1,40,30,30); for (int k=0;k<30;++k) for (int j=0;j<30;++j) for (int i=0;i<40;++i) { const double x=m.x(i), y=m.y(j), z=m.z(k), f=std::max({std::fabs(x)-3.4,std::fabs(y)-2.4,z-3.6}); if (f<0 && (f>-.45 || z<.2) && !(x>2 && std::fabs(y)<.5 && z<2)) m.cells[m.at(i,j,k)]={of(z<.6 ? K::Rubble : K::Cob),255,1}; }
-    ab::Seedling s; s.mass=m; s.own=3; const auto here=s.grow(); auto bytes=s.packed(); ab::Seedling t; sure(t.unpack(bytes.data(),bytes.size()),"a seedling travels"); auto far=t.grow(), copy=here; const auto a=copy.packed(), b=far.packed(); sure(a==b,"grown elsewhere it is the same to the bit"); ab::Grown g; sure(g.unpack(b.data(),b.size()) && g.packed()==b && g.weight[0].index.size()==here.weight[0].index.size(),"and comes back as it went");
-    for (int l=1;l<ab::kWeights;++l) if (!g.weight[l].index.empty()) sure(g.weight[l].index.size()<g.weight[0].index.size(),"every other weight is lighter"); sure(!g.weight[2].index.empty() && g.weight[2].index.size()/3<700,"very far off a house is some hundred triangles");
-    for (std::size_t cut:{std::size_t(3),b.size()/2,b.size()-1}) sure(!g.unpack(b.data(),cut),"a torn form is refused"); sure(!t.unpack(bytes.data(),bytes.size()-1),"a torn seedling is refused"); { auto bad=b; ab::Grown q; q.unpack(b.data(),b.size()); q.weight[0].index[5]=99999999; bad=q.packed(); sure(!g.unpack(bad.data(),bad.size()),"a corner that is not there is refused"); }
-    { auto r=m; for (int k=0;k<r.nz;++k) for (int j=0;j<r.ny;++j) for (int i=0;i<r.nx;++i) if (auto& e=r.cells[r.at(i,j,k)]; !e.stuff && std::fabs(r.x(i))<3.4 && std::fabs(r.y(j))<2.4 && r.z(k)>0 && r.z(k)<3.6) e.fill=std::uint8_t(ms::Air::Room); const auto c=ab::closed(r); int left=0, dark=0; for (std::size_t i=0;i<c.cells.size();++i) { left+=c.cells[i].stuff==0 && c.cells[i].fill==std::uint8_t(ms::Air::Room); dark+=c.cells[i].stuff==ab::kGloom; sure(!r.cells[i].stuff || (c.cells[i].stuff==r.cells[i].stuff && c.cells[i].fill==r.cells[i].fill),"from afar the walls are the same"); } const auto lit=[](const ms::Mass& q) { int n=0; for (const auto& f:ab::surface(q).face) n+=!f.open; return n; }; sure(dark>500 && !left,"no room is left inside"); sure(lit(c)*10<lit(r),"and hardly a wall nobody sees"); std::printf("%d cells dark, hidden faces %d of %d\n",dark,lit(c),lit(r)); }
-    { ab::Seedling low=s; low.lean=true; sure(low.grow().weight[0].index.size()<=here.weight[0].index.size(),"a phone gets no more"); }
-    { gw::Township w; w.homes.masses={m,m}; w.homes.raised.resize(2); w.homes.works={{1,2,0,-10,10,0},{30,2,0,-10,10,1}}; w.homes.works[1].scale=.9f; const auto whole=w.packed().size(); auto seeds=gw::Townships::sow(w,false); const auto p=w.packed(); gw::Township u; sure(seeds.size()==2 && !seeds[1].empty() && p.size()<whole,"a town goes without its cells"); sure(u.unpack(p.data(),p.size()) && u.homes.away==std::vector<std::uint8_t>{1,1} && u.homes.masses[0].nx==40 && u.homes.masses[0].cells.empty() && u.homes.works[1].scale==.9f,"and keeps their size"); }
-    { ab::Found f; f.masses={m}; f.raised.resize(1); f.works={{1,2,.5,-10,10,0},{30,2,0,-10,10,0}}; f.works[1].scale=1.1f; f.place={-2.99,148.4,27288}; std::vector<std::uint8_t> o; f.write(o); ab::Found r; sure(r.read(o.data(),o.size()) && r.place.people==27288 && r.place.lon==148.4 && r.works[1].scale==1.1f && r.works[0].scale==1,"a city keeps its place and sizes"); sure(!r.read(o.data(),o.size()-1),"a torn city is refused"); f.place={}; f.works[1].scale=1; o.clear(); f.write(o); sure(r.read(o.data(),o.size()) && !r.place.people,"a village is written as before"); }
-    for (int i=1;i<c;++i) { std::ifstream f(v[i],std::ios::binary); const std::string all{std::istreambuf_iterator<char>(f),{}}; std::size_t at=0; for (bool lean:{false,true}) { ab::Seedling q; at=0; if (!q.mass.read(reinterpret_cast<const std::uint8_t*>(all.data()),all.size(),at)) { sure(false,"a file is read"); break; } q.lean=lean; const auto t0=std::chrono::steady_clock::now(); const auto n=q.grow(); std::printf("%s%s %.0f ms, triangles",v[i],lean ? " lean" : "",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count()); for (int l:{0,3,1,2}) std::printf(" %zu",n.weight[l].index.size()/3); std::printf(", %.0f KB\n",n.bytes()/1024.); } }
-    std::printf("%d wrong\n",wrong); return wrong ? 1 : 0;
+/// What the scene needs of a body: few enough faces and joints, every point on a joint, numbers that are numbers, a clip for the way it moves.
+void body(const std::string& who, const made::G::Form& form, bool flies) {
+    const auto m=made::G::make(form,1); const auto& b=m.body; check(b.copies.size()>=4,who+": copies"); check(b.bones.size()<=std::size_t(made::G::kJoints+1),who+": "+std::to_string(b.bones.size())+" joints");
+    std::size_t before=~std::size_t(0); for (std::size_t l=0;l<b.copies.size();++l) { std::size_t faces=0; for (const auto& s:b.copies[l]) { faces+=s.faces.empty() ? std::size_t(std::max(0,s.rows-1)*std::max(0,s.cols-1)*2) : s.faces.size();
+            for (const auto& p:s.points) { double sum=0; for (int k=0;k<4;++k) { sum+=p.weight[k]; if (p.weight[k]>0 && p.joint[k]>=b.bones.size()) { check(false,who+": a joint that is not there"); return; } } if (!std::isfinite(p.p.x+p.p.y+p.p.z+p.n.x+p.n.y+p.n.z) || std::fabs(sum-1)>1e-3) { check(false,who+": a point that is not a point"); return; } } }
+        check(faces>0 && faces<=before,who+": copy "+std::to_string(l)+" has "+std::to_string(faces)+" faces"); if (l==0) check(faces<=30000,who+": "+std::to_string(faces)+" faces near by"); before=faces; }
+    bool moves=false; for (const auto& c:b.clips) moves|=c.name==(flies ? "Fly" : "Walk") || c.name=="Walk"; check(moves,who+": does not move"); check(b.speed>0 && std::isfinite(b.speed),who+": speed");
+}
+
+void planet_(const std::string& id, const std::string& numbers) {
+    made::B::Input in; check(made::read(planet::Json(numbers),in),id+": numbers"); const auto l=made::lineage(in), again=made::lineage(in); const std::string text=made::table(id,l); check(text==made::table(id,again),id+": another list the second time"); const int n=int(l.kinds.size()); check(n>=15,id+": "+std::to_string(n)+" kinds");
+    const std::string all="{\"grounds\":"+object(text,text.find("{",1))+",\"planets\":{\""+id+"\":{\"kinds\":"+text.substr(text.find("\"kinds\":")+8)+"}}"; const planet::Json j(all); check(int(faunaKinds(j,id).size())==n,id+": the scene reads another number of kinds");
+    std::set<std::string> names; for (const auto& k:l.kinds) names.insert(k.name); check(int(names.size())==n,id+": two kinds of one name");
+    // Who of them has a place on the maps.
+    auto maps=planet::imagine(numbers,256); const auto picture=[&](std::vector<std::uint8_t>& p) { planet::Picture q; q.width=128; q.height=64; q.rgb=std::move(p); return q; }; const auto s=planet::open({maps.globe,256,128,maps.relief.data(),picture(maps.life),picture(maps.ground),{},{}}); check(bool(s),id+": the ground does not open"); if (!s) return;
+    auto count=census::count(text,""); for (int q=0;q<count.kSteps;++q) count.step(*s,q); const int here=int(count.living().land.size()); check(here*2>=n,id+": only "+std::to_string(here)+" of "+std::to_string(n)+" kinds have a place");
+    std::atomic<int> next{0}; std::vector<std::thread> hands; for (int h=0;h<4;++h) hands.emplace_back([&] { for (int i;(i=next++)<n;) { const auto& k=l.kinds[std::size_t(i)]; try { body(id+": "+k.name,made::G::form(k.body,l.world),k.flies); } catch (const std::exception& x) { check(false,id+": "+k.name+": "+x.what()); } } }); for (auto& h:hands) h.join();
+    const auto o=made::whole(l,0,512); const planet::Json g(object(o.glb,20)); check(o.skin.size==512 && o.skin.colour.size()==512*512*4,id+": no pictures"); check(g.word("meshes.0.name")=="near" && g.word("materials.0.name")=="skin",id+": not the shape of a model");
+    int legs=0, wings=0; for (const auto& k:l.kinds) { legs+=k.legs>1; wings+=k.flies; } std::printf("%s: %d kinds, %d have a place, %d on legs, %d on the wing\n",id.c_str(),n,here,legs,wings);
+}
+}
+
+int main(int argc, char** argv) {
+    if (argc>2 && std::string(argv[1])=="--bodies") { std::filesystem::create_directories(argv[2]); std::ofstream out(std::string(argv[2])+"/table.json");
+        for (const auto& t:made::G::trial::kAll) { const auto m=made::G::make(t.make()); const std::string name=t.name; std::ofstream(std::string(argv[2])+"/"+name+".glb.gz",std::ios::binary)<<made::C::glb(m.body); out<<"{\"file\":\""+name+"\",\"speed\":"+std::to_string(m.body.speed)+"}\n"; } return 0; }
+    const std::string all=slurp(argc>1 ? argv[1] : "examples/site/alien/systems.json"); int seen=0;
+    for (std::size_t at=0;(at=all.find("\"numbers\"",at))!=std::string::npos;) { const std::string own=object(all,all.find('{',at)); at+=9; const planet::Json j(own); if (j.word("stage")!="animals") continue; const std::string name(j.word("name")); bool want=argc<3; for (int i=2;i<argc;++i) want|=name==argv[i]; if (want) { ++seen; planet_(name,own); } }
+    std::printf("%d planets, %d faults\n",seen,bad); return bad!=0 || !seen;
 }

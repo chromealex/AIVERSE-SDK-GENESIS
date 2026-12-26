@@ -47,9 +47,9 @@ private:
     template<class P> void each(P& p) { for (auto& w:weight) { p(w.points); p(w.index); p(w.casts); p(w.sheer); } p(mid); p(size); p(until); p(high); p(clump); p(middling); p(dim); p(ring); p(cut); p(bent); p(walls); p(laid); p(smoke); std::vector<V> d; for (const auto& [a,b]:doors) { d.push_back(a); d.push_back(b); } p(d); doors.clear(); for (std::size_t i=0;i+1<d.size();i+=2) doors.push_back({d[i],d[i+1]}); }
 };
 
-/// The weights of a form. unit: Style::unit; flat: it lies on the ground and is never seen from afar.
+/// The weights of a form, or of what there is of it: one that is made in two goes has only its far mesh at first. unit: Style::unit; flat: it lies on the ground and is never seen from afar.
 inline Grown cook(Form& f, double unit, bool flat=false) {
-    Grown o; const auto& n=f.near; o.mid=(n.low+n.high)*.5; const auto h=(n.high-n.low)*.5; o.size=std::sqrt(camp::dot(h,h)); o.until=f.until; o.high=f.high; o.walls=f.walls; o.laid=f.laid; o.doors=f.doors; o.smoke=f.smoke; o.cut=bool(f.pit); o.bent=f.bent;
+    Grown o; const auto& n=f.near.index.empty() ? f.far : f.near; o.mid=(n.low+n.high)*.5; const auto h=(n.high-n.low)*.5; o.size=std::sqrt(camp::dot(h,h)); o.until=f.until; o.high=f.high; o.walls=f.walls; o.laid=f.laid; o.doors=f.doors; o.smoke=f.smoke; o.cut=bool(f.pit); o.bent=f.bent;
     {   // walls that look away from one middle go round it
         const auto& q=f.near; double sum[4]{}, ok=0; const auto wall=[&](auto&& each) { for (std::size_t i=0;i+2<q.index.size();i+=3) { const auto &a=q.points[q.index[i]], &b=q.points[q.index[i+1]], &c=q.points[q.index[i+2]]; const double ux=b.x-a.x, uy=b.y-a.y, uz=b.z-a.z, vx=c.x-a.x, vy=c.y-a.y, vz=c.z-a.z, nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, n=std::sqrt(nx*nx+ny*ny+nz*nz); if (n<1e-9 || std::fabs(nz)>.6*n || std::min({a.z,b.z,c.z})<-.1) continue; each((a.x+b.x+c.x)/3.,(a.y+b.y+c.y)/3.,nx/n,ny/n,n); } };
         wall([&](double x, double y, double, double, double n) { sum[0]+=x*n; sum[1]+=y*n; sum[2]+=n; }); if (sum[2]>0) { const double x0=sum[0]/sum[2], y0=sum[1]/sum[2]; wall([&](double x, double y, double nx, double ny, double n) { const double r=std::hypot(x-x0,y-y0); sum[3]+=r*n; if (std::fabs((x-x0)*nx+(y-y0)*ny)>.90*r*std::hypot(nx,ny)) ok+=n; }); if (ok>.72*sum[2]) { o.ring[0]=x0; o.ring[1]=y0; o.ring[2]=sum[3]/sum[2]; } } }
