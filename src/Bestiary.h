@@ -28,6 +28,7 @@
 #include "ThoughtTree.h"
 #include "CloakKin.h"
 #include "Senses.h"
+#include "SignalsOf.h"
 #include <map>
 #include <functional>
 #include <string>
@@ -200,6 +201,7 @@ inline Species kindredOf(const Input& in, const kindred::Traits& t, int guise) {
         const double k=guise==P::Man ? 1.16 : woman ? 1.02 : old ? 1.10 : .72; const double T=c.trunk=std::clamp(t.heightM*1.12,1.5,2.5)*k*d.in(.985,1.015); c.cover=Cover::skin; c.hip=.535*T; c.arm=.520*T; c.skull=T*(child ? .185 : woman ? .172 : .158); c.eye=c.skull*.098; c.ears=c.skull*(woman ? 1.30 : old ? 1.15 : child ? .80 : .95); c.wide=t.girth*(guise==P::Man ? 1.10 : woman ? .84 : child ? .92 : .96); c.gloss=.5;
         f.fingers=4; f.broad=1; f.neck=.040; f.tail=(woman ? .30 : old ? .40 : .34); f.heel=.205; f.hand=1.05; f.foot=1; f.hem=0; f.marks=.7; c.belly=tone(V{.55,.45,.42},0,.75,.30); c.base=tone(V{.34,.24,.26},0,1,.15); c.mark=tone(V{.050,.030,.034},0,1.1,guise==P::Man ? .030 : .042); c.accent=tone(V{.17,.060,.062},0,1.,.060); f.horn=V{.40,.31,.22}; f.blood=V{.50,.20,.20}; }
     f.garb=t.stage>=sapience::Stage::toolMaker; f.strap=all.luck(.4); f.furs=t.warmC<8 && !fur; c.speed=.45*std::sqrt(c.gravity*c.hip); s.massKg=t.massKg*(child ? .33 : woman ? .86 : 1); s.density=1; s.least=1; s.most=guise==P::Man || guise==P::Woman ? 3 : 1; s.share=16; s.warm={t.coldC,t.hotC}; s.cover={0,1}; s.trees={0,.6}; 
+    if (!in.hive) c.manner=signals::manner(signals::bodyOf(t,fur,bird,upright::ground(in.planet,in.airKg)));
     if (f.garb>0) { auto worn=attire::dress(wearerOf(t,in,c,s.massKg),landOf(in,upright::look(in.planet,t.seed,in.starK,in.ageGyr,in.airKg))); f.own.wear=std::move(worn.clothes); for (auto& r:worn.why) s.why.push_back({std::move(r.trait),std::move(r.because)}); }
     return s; }
 /// Colours and clothes of a people that stands as we do. The skin takes after the ground, the leaves or the dusk the forebears hid in; where they had rather be seen, luck turns the hue. The clothes follow the weather, the work and the body.
@@ -236,6 +238,7 @@ inline Species uprightOf(const Input& in, const upright::Shape& u, int guise) {
     if (woman) { o.jaw*=.93-.06*big; o.brow*=.6-.3*big; o.lips*=1.15; o.shoulder*=.91-.10*big; o.hip*=1.10+.08*apart; o.horns*=.7-.4*show; c.ears*=1-.25*show; o.mane*=1-.5*show; if (apart>.2) { const auto l=[](V k) { return .3*k.x+.6*k.y+.1*k.z; }; const double k=l(c.base); c.base=tone(c.base,0,1-.30*show,k*(1-.14*show)); } } if (old) { o.folds=std::min(1.,o.folds+.45); o.stoop+=.60; o.lid*=.86; o.belly=std::max(o.belly,.15); }      // years bend the back; the long robe keeps a body warm that makes less heat
     if (child) { o.jaw*=.85; o.brow*=.3; o.dome=std::min(1.,o.dome+.25); o.folds*=.4; o.horns*=.25; o.muzzle*=.5; o.knobs*=.7; o.mane*=.6; }      // the brain is nearly grown when the limbs are not
     { const double k=d.roll(); o.pose=old ? (k<.55 ? 2 : 3) : child ? (k<.7 ? 0 : 3) : k<.34 ? 0 : k<.62 ? 1 : k<.82 ? 2 : 3; } if (!in.lives && u.apart>.45) s.why.push_back({u.larger>0 ? "Мужчины крупнее женщин" : "Женщины крупнее мужчин",u.larger>0 ? "за место в большом роду мужчины борются силой" : "крупной матери легче выносить и прокормить ребёнка"});
+    c.manner=signals::manner(signals::bodyOf(u,upright::ground(in.planet,in.airKg)));
     c.speed=.45*std::sqrt(c.gravity*c.hip)*(old ? .75 : 1); s.massKg=u.massKg*(child ? .33 : woman ? .88 : 1); s.density=1; s.least=1; s.most=guise==P::Man || guise==P::Woman ? 3 : 1; s.share=16; const double T=double(in.planet.env.temperature_C); s.warm={T-25,T+22}; s.cover={0,1}; s.trees={0,.6}; { auto worn=attire::dress(wearerOf(u,c,s.massKg),landOf(in,u)); o.wear=std::move(worn.clothes); for (auto& r:worn.why) s.why.push_back({std::move(r.trait),std::move(r.because)}); } return s; }
 /// One of a people that is nothing like us (Minds.h, MindBody.h): two grown ones, an elder and a child of the one shape. u: what the planet does to any skin.
 inline Species strangeOf(const Input& in, const minds::Shape& m, const upright::Shape& u, int guise) {
@@ -247,6 +250,7 @@ inline Species strangeOf(const Input& in, const minds::Shape& m, const upright::
     w.eyes=m.eyes; w.eyeOut=m.eyeOut; w.eyeUp=m.eyeUp; w.stalk=m.stalk; w.ring=m.ring; w.shell=m.shell*(child ? .7 : 1); w.crest=m.crest*(child ? .35 : woman ? .8 : old ? 1.2 : 1); w.sac=m.sac*(child ? .4 : 1); w.beard=m.beard*(old ? 1.45 : child ? .5 : 1); w.vane=m.vane; w.lift=m.lift; w.swims=m.swims; w.gills=m.gills; w.crests=m.crests; w.beards=m.beards; w.vanes=m.vanes; w.leaves=m.leaves; w.swarm=m.swarm; w.wits=int(m.wits); w.unit=m.unitM/m.heightM; for (int i=0;i<4;++i) w.zooids[i]=m.zooids[i]; w.bladder=std::cbrt(m.bagM3)/m.heightM; w.rock=m.rock*(child ? .22 : woman ? .85 : old ? 1.35 : 1); w.drums=m.drums; w.crown=m.crown; w.alike=m.alike; w.suckers=m.suckers; w.still=m.still;
     w.mantle=m.mantle; w.mantleLong=m.mantleLong; w.lobes=m.lobes; w.bag=m.bag; w.bagLong=m.bagLong; w.bags=m.bags; w.ruff=m.ruff*(child ? .8 : 1); w.fin=m.fin; w.glass=m.glass; w.glow=m.glow; w.pattern=m.pattern; w.iron=m.iron; w.pits=m.pits; w.roof=m.roof; if (m.mantle>0) c.belly=creature::mix(c.belly,in.cover,.35); w.leaf=in.cover;
     if (!m.mate.empty()) c.mate={strangeOf(in,m.mate[0],u,guise).genome};
+    c.manner=signals::manner(signals::bodyOf(m,upright::ground(minds::felt(in.planet,in.world),in.airKg)));
     c.speed=std::max(.02,m.speed*(old ? .75 : 1)); s.massKg=m.massKg*(child ? .25 : woman && !in.lives ? .80 : 1); s.density=1; s.least=1; s.most=guise==P::Man || guise==P::Woman ? 3 : 1; s.share=16; const double T=double(in.planet.env.temperature_C); s.warm={T-25,T+22}; s.cover={0,1}; s.trees={0,.6}; 
     if (m.swims<=0) { attire::Land l=landOf(in,u); if (m.home==minds::Home::seabed || m.home==minds::Home::ice) { l.meanC=std::clamp(l.meanC,1.,28.); l.swingK=1; l.rainMm=0; l.dry=0; l.wet=1; l.windMps=1; } auto worn=attire::dress(wearerOf(m,u,c,s.massKg),l); o.wear=std::move(worn.clothes); for (auto& r:worn.why) s.why.push_back({std::move(r.trait),std::move(r.because)}); }
     return s; }
