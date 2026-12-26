@@ -294,28 +294,14 @@ function reeled() {
 }
 // ---- the asteroid seen by the dinosaurs --------------------------------------------------------------------------------
 // The same field once more (C.EYES, C.EYED seconds). First the step before the camera; from C.TROD the seconds here are counted. A visit without the step goes down to the herd at once. The herd crosses the field, the stone goes down behind the horizon, the sky flares up (C.FLARE), the ground shakes and they run from the fire, past the camera.
-// The sky of it is Omen.h. What each animal does is a sum of the second alone, so the film can be wound and stopped here as everywhere.
+// The sky of it is Omen.h. What each animal does follows from the second alone, so the film can be wound and stopped here as everywhere.
 /// One flight from space to space (beheld()): down from where the film hangs over the glade (C.DROPS) to the trail, up from the print to the herd, and after the blast out of the dust, where the film goes on.
-const LEADS = 5, FLARE = C.FLARE - C.TROD, SHAKES = FLARE + 4.2, FIELD = { ...GLADE, distance: 27, tilt: 86.7, heading: 183 }, GAIT = 1.077, HASTE = 6.4;
-// Metres to the right of the look and ahead of the place it goes to at first; size; seconds until each has understood.
-const HERD = [[6, 8, 1, .35], [-3, 15, .93, .15], [14, 17, 1.05, .5], [21, 9, .97, .25], [15.5, 5, .55, .3], [2, 29, 1.02, .6], [27, 26, .95, .4], [36, 18, 1.04, .3], [11, 41, 1, .7]];
-const STEP = .05, gait = HERD.map(([x, z, size, late], i) => {
-  // x: to the right, z: ahead, h: degrees from the look, to the right; the camera stands at 0, -27 and nobody runs over it.
-  const rows = []; let h = -92 + 5 * Math.sin(i * 2.4), gone = i * 1.7, was = 1, act = 1, since = -9, pace = GAIT * size; const starts = FLARE + late, bolts = SHAKES + late * .8, side = x + (h < 0 ? -1 : 1) * GAIT * FLARE < 0 ? -1 : 1, off = side * (8 + 3.1 * (i % 4));
-  x -= Math.sin(h * Math.PI / 180) * pace * C.TROD; z -= Math.cos(h * Math.PI / 180) * pace * C.TROD;
-  for (let t = -C.TROD; t <= C.EYED - C.TROD + STEP; t += STEP) {
-    const does = t < starts ? 1 : t < bolts ? 8 : 6; if (does !== act) { was = act; act = does; since = t; }
-    pace += ((does === 1 ? GAIT * size : does === 8 ? 0 : HASTE * size ** .5 * (.92 + .05 * (i % 4))) - pace) * (1 - Math.exp(-STEP / (does === 6 ? .8 : .22)));
-    // They wheel round and run for a gap beside the camera.
-    if (does === 6) { const want = z > -24 ? Math.atan2(off - x, -27 - z) * 180 / Math.PI : 180 * side + (side > 0 ? -8 : 8), turn = ((want - h) % 360 + 540) % 360 - 180; h += clamp(turn, -95 * STEP, 95 * STEP); }
-    x += Math.sin(h * Math.PI / 180) * pace * STEP; z += Math.cos(h * Math.PI / 180) * pace * STEP; gone += pace * STEP; rows.push([x, z, h, gone, was, act, clamp((t - since) / .45, 0, 1)]);
-  }
-  return { size, rows };
-});
+const LEADS = 5, FLARE = C.FLARE - C.TROD, SHAKES = FLARE + 4.2, FIELD = { ...GLADE, distance: 27, tilt: 86.7, heading: 183 }, GAIT = 1.077;
+// What the animals do is worked out by stampede.js.
+let runs_ = null; const runs = () => runs_ ||= window.GenesisStampede({ flare: FLARE, shakes: SHAKES, from: -C.TROD, till: C.EYED - C.TROD });
 function herd(t) {
-  const n = 111320, a = FIELD.heading * Math.PI / 180, k = clamp((t + C.TROD) / STEP, 0, gait[0].rows.length - 2), i = Math.floor(k), f = k - i;
-  return gait.map(({ size, rows }) => { const [p, q] = [rows[i], rows[i + 1]], at_ = j => p[j] + (q[j] - p[j]) * f, x = at_(0), z = at_(1);
-    return { lat: FIELD.lat + (z * Math.cos(a) - x * Math.sin(a)) / n, lon: FIELD.lon + (z * Math.sin(a) + x * Math.cos(a)) / n / Math.cos(FIELD.lat * Math.PI / 180), heading: FIELD.heading + at_(2), size, gone: at_(3), was: p[4], act: p[5], blend: p[6] }; });
+  const n = 111320, a = FIELD.heading * Math.PI / 180;
+  return runs().at(t).map(({ x, z, ...b }) => ({ ...b, lat: FIELD.lat + (z * Math.cos(a) - x * Math.sin(a)) / n, lon: FIELD.lon + (z * Math.sin(a) + x * Math.cos(a)) / n / Math.cos(FIELD.lat * Math.PI / 180), heading: FIELD.heading + b.heading }));
 }
 /// An upright screen has the words over its upper third and shows little to the sides: there the horizon lies lower, so that the stone goes down under the words, and the camera turns to where the fire will stand.
 const upright = () => clamp((el.clientHeight / Math.max(el.clientWidth, 1) - 1) / .5, 0, 1), lower = on => { low_ = +on; if (!on) hand.up = 0; lowers(); };
@@ -342,8 +328,8 @@ function omen(t) {
 /// Everything of it that is drawn for the first time, while the place is made ready: the view to the south, the animals in all their points, the sky.
 async function overture(v, built, stop = () => false) { if (visit !== v || !await view.drove('triceratops').catch(() => false) || visit !== v) return; view.aside(3); for (const t of [1, FLARE + 6]) { played(v, C.TROD + t); await built(6, 15000); if (visit !== v || v.seen) return; if (stop()) break; } forgo(v); view.aside(1); }
 /// t: seconds of the whole part.
-function played(v, t) { const u = t - C.TROD; view.ride(flight(v, t)); lowers(); if (v.seen) assure(); view.drove('triceratops', herd(u)); omen(u); }
-function forgo(v) { v.eyes = v.led = false; if (v.stands) view.halt(v.stands = false); lower(false); if (v.shot) view.march(null); v.shot = ''; view.omen(null); view.drove('triceratops', []); }
+function played(v, t) { const u = t - C.TROD, eye = flight(v, t); view.ride(eye); sound.aim(C.sighted(-1).toward - eye.heading); lowers(); if (v.seen) assure(); view.drove('triceratops', herd(u)); omen(u); }
+function forgo(v) { v.eyes = v.led = false; sound.aim(null); if (v.stands) view.halt(v.stands = false); lower(false); if (v.shot) view.march(null); v.shot = ''; view.omen(null); view.drove('triceratops', []); }
 function beheld(v, t) {
   if (!v.goes) { if (v.ready && !v.late && (t < .1 || !playing)) v.goes = true; else return false; }
   // On a phone the step is made ready behind the asteroid that comes, till the scene takes over. Whether it is shown is settled then, once.

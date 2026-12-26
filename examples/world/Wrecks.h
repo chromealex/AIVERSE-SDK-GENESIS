@@ -220,7 +220,7 @@ public:
         choose(f); grow(dev,f);         // this pass comes before prepare()
         draw(dev,f,bare_,clip,0);
     }
-    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_) draw(dev,f,cast_,f.sunClip,-1); }
+    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && f.column.still()) draw(dev,f,cast_,f.sunClip,-1); }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body==body_) draw(dev,f,lit_,f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(),1);
     }
