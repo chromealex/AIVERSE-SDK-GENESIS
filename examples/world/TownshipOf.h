@@ -5,6 +5,8 @@
 #include "AbodeGrown.h"
 #include "AbodeNation.h"
 #include "AbodeTaste.h"
+#include "AbodeYard.h"
+#include "AtHome.h"
 #include "CityStreets.h"
 #include "NationLand.h"
 #include "Diggings.h"
@@ -42,13 +44,14 @@ public:
         for (int i=0;i<3;++i) { const auto n="."+std::to_string(i); const auto at=std::size_t(i); l.soil[at]=j.number("ground.soil"+n,l.soil[at]); l.rock[at]=j.number("ground.rock"+n,l.rock[at]); l.leaf[at]=j.number("plants.ground.leafColor"+n,l.leaf[at]); }
         if (way>=0) o.build.way=way; l.place=abode::place(j,h,life,year); abode::hands(l,h); l.known=true; if (o.folk.hive) hived(o); else o.homes.dress=tastes_.of(j,h,people.land.radius,life,year,l,o.build); const bool model=found && !o.folk.hive && found->at(year); if (model) { const planet::Vec up=planet::normalize(o.homes.up), x=planet::normalize(planet::cross(std::fabs(up.y)<.9999 ? planet::Vec{0,1,0} : planet::Vec{1,0,0},up)), y=planet::cross(up,x); const double R=land_.radius();
             const auto high=[&](double a, double b) { return land_.height(planet::normalize(up*R+x*a+y*b),2); }; found->into(o.homes,year,std::clamp(h.folk.band,1,30),[&](double a, double b, double r) { double lo=1e9, hi=-1e9; for (int k=0;k<4;++k) { const double g=high(a+(k&1 ? r : -r)*.7,b+(k&2 ? r : -r)*.7); lo=std::min(lo,g); hi=std::max(hi,g); } return (hi-lo)/(2*r); },std::clamp((h.folk.band-3)/42.,0.,1.)); }
+        const bool came=model && found->loose && abode::settle(o.plan,o.homes,year);      // they live in what stands
         const bool city=model && found->place.people>0; if (city) settled(*found,o); else if (model && found->place.known()) { o.homes.up=planet::direction(found->place.lat,found->place.lon); o.plan.dir={o.homes.up.x,o.homes.up.y,o.homes.up.z}; }      // where in the land about the town its houses came to stand
         if (o.folk.hive) { o.works.clear(); o.digs.clear(); } else if (!o.homes.works.empty()) { o.works=openings(land_,o.homes,year); if (city) std::erase_if(o.works,[](const planet::Work& w) { return w.deep<=0; }); } else if (!o.homes.whole) {      // the ground asks every work at every point: of a city only what is dug      // pits and courts of the plan belong to its houses
           auto s=sunken(land_,h,people.land,year,o.plan,o.homes,numbers_,o.dayHours); auto d=diggings(land_,h,people.land,life,year,o.plan,numbers_,s.share); trail(d,o.plan,o.homes,year,h.folk.heightM); o.works=std::move(d.works); o.works.insert(o.works.end(),s.works.begin(),s.works.end()); o.house=s.cost; o.digs=std::move(d.all);
           const auto w=openings(land_,o.homes,year); o.works.insert(o.works.end(),w.begin(),w.end());
           planet::Work look; for (int i=0;i<3;++i) { const auto at=std::size_t(i); look.soil[i]=float(l.soil[at]); look.under[i]=float(std::min(1.35*l.soil[at]+.25*l.rock[at],.6)); look.rock[i]=float(std::clamp(l.leaf[at],0.,1.)); } const auto led=waterings(land_,h,people.land,life,year,o.plan,numbers_,o.digs); for (auto& q:o.homes.plots) if (q.kind==abode::Kind::Field) { q.wealth=.7; for (std::size_t i=0;i<led.plots.size() && i<led.plan.share.size();++i) if (o.plan.plots[std::size_t(led.plots[i])].id==q.id) q.wealth=std::max(led.plan.share[i],0.); } const auto runs=leads(led,o.plan,land_,look); o.works.insert(o.works.end(),runs.begin(),runs.end()); }
-        bodies(in,o); o.worn.clear(); if (o.homes.radius<1200 && o.homes.works.empty() && !o.homes.whole) {      // their day still goes by the plan, not by the houses they came to: no trace of it where nothing stands
-            Dwellers d; d.dig(o.pit()); d.set(o.plan,o.era,o.folk,Customs::of(o.folk,o.ways,o.dayHours,o.locked),year); o.worn=d.worn(o.homes.radius*Township::kRound,Township::kWorn); }
+        bodies(in,o); o.worn.clear(); if (o.homes.radius<1200 && (came || o.homes.works.empty()) && !o.homes.whole) {      // where their day goes by a plan of other houses there is no trace of it
+            Dwellers d; d.dig(o.pit()); d.set(o.plan,o.era,o.folk,Customs::of(o.folk,o.ways,o.dayHours,o.locked),year); o.worn=d.worn(o.homes.radius*Township::kRound,Township::kWorn,6,Dwellers::heals(mean,people.land.rainMm)); }
         { const auto kinds=made::kinds(in); const int one=o.kinds[std::size_t(Township::Man)]; o.sod=sod(o,h,people.land,numbers_,in.starK,h.folk.hive,one>=0 && std::size_t(one)<kinds.size() ? &kinds[std::size_t(one)].genome : nullptr); } return true;
     }
     /// What grows the forms of its masses, for any worker: one a mass, empty where the scene finds it at once. Its cells go with it, the town keeps their size.
@@ -56,7 +59,7 @@ public:
         // A telephone holds fewer and fewer of the houses of the districts, the farther from the middle: whole round it, and never a line where they get few.
         static constexpr double kWhole=900;      // GIVEN(town.phone): metres round the middle within which a telephone keeps every house of the districts
         if (lean) std::erase_if(o.homes.plots,[](const abode::Plot& p) { return p.id>>63 && abode::chance(p.id,77)*std::hypot(p.x,p.y)>kWhole; });
-        auto& t=o.homes; std::vector<std::vector<std::uint8_t>> all(t.masses.size()); t.away.assign(t.masses.size(),0); t.hangs.clear(); for (std::size_t i=0;i<t.masses.size();++i) t.hangs.push_back(abode::hung(t.masses[i],i<t.raised.size() ? &t.raised[i] : nullptr)); for (std::size_t i=0;i<t.masses.size();++i) { auto& m=t.masses[i]; const bool raised=i<t.raised.size() && !t.raised[i].empty(); if (!m.good() || (!raised && std::none_of(m.cells.begin(),m.cells.end(),[](const auto& c) { return c.stuff!=mass::kNothing; }))) continue;
+        auto& t=o.homes; std::vector<std::vector<std::uint8_t>> all(t.masses.size()); t.away.assign(t.masses.size(),0); t.rims.clear(); for (std::size_t i=0;i<t.masses.size();++i) t.rims.push_back(abode::rim(t,i)); t.hangs.clear(); for (std::size_t i=0;i<t.masses.size();++i) t.hangs.push_back(abode::hung(t.masses[i],i<t.raised.size() ? &t.raised[i] : nullptr)); for (std::size_t i=0;i<t.masses.size();++i) { auto& m=t.masses[i]; const bool raised=i<t.raised.size() && !t.raised[i].empty(); if (!m.good() || (!raised && std::none_of(m.cells.begin(),m.cells.end(),[](const auto& c) { return c.stuff!=mass::kNothing; }))) continue;
             t.away[i]=opening(m).deep>0 ? 2 : 1; abode::Seedling s; s.mass=std::move(m); if (raised) s.raised=std::move(t.raised[i]); s.land=o.land; s.folk=o.build; s.material=t.material; s.era=t.era; s.own=int(i); s.lean=lean; all[i]=s.packed(); m=std::move(s.mass); m.cells=std::vector<mass::Cell>(); m.pieces.clear(); if (raised) t.raised[i]={}; } return all;
     }
 private:

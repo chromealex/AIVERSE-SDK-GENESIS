@@ -97,8 +97,8 @@ public:
     /// Places of those near the camera who are in the open.
     std::vector<Point> open() const { std::vector<Point> o; for (auto i:near_) if (!all_[i].inside) o.push_back({all_[i].x,all_[i].z}); return o; }
     /// Where their feet have worn the ground: a square map of the town, `half` metres to its edge, x east, rows from south to north; 255: bare. The errands of some days of everybody
-    /// are laid over each other, so a trail is where many go, and a field, a well, the fire have their bare places. The roads are in it too.
-    std::vector<std::uint8_t> worn(double half, int side, int turns=6) const {
+    /// are laid over each other, so a trail is where many go, and a field, a well, the fire have their bare places. The roads are in it too. heals: how fast plants close it again (heals()).
+    std::vector<std::uint8_t> worn(double half, int side, int turns=6, double heals=1) const {
         Dwellers d=*this; const Free anywhere; d.free_=&anywhere; d.threats_.clear(); d.sky_=Sky{}; std::vector<float> sum(std::size_t(side*side),0.f); const double cell=2*half/side;
         const auto tread=[&](double x, double z, float much) {      // a foot is smaller than a cell: shared among four
             if (pit_.node>=0 && std::hypot(x-pit_.x,z-pit_.z)<pit_.rim-1) return;      // the floor of a pit is bare all over
@@ -107,10 +107,15 @@ public:
         for (int t=0;t<turns;++t) { d.slots_.clear(); for (auto& q:d.all_) {
             const auto& home=d.town_.plots[std::size_t(q.home)]; const auto f=d.front(home); q.x=home.door.x+f.x*.55; q.z=home.door.z+f.z*.55; q.node=home.node; q.inside=q.indoors=false; q.leads=-1; q.turnNo=std::uint32_t(5000+t*7); q.aim=t%6==4 ? Aim::Meal : t%6==5 ? Aim::Rest : Aim::Work; d.plan(q);
             double x=q.x, z=q.z; const double own=(dice(q.id,81+std::uint32_t(t))+dice(q.id,91+std::uint32_t(t))-1)*.7*body_;      // nobody treads in the very same line
-            for (const auto& s:q.todo) { const double dx=s.x-x, dz=s.z-z, l=std::hypot(dx,dz); if (l>1e-3) for (double w=0;w<l;w+=cell*.5) { const double k=w/l, px=x+dx*k, pz=z+dz*k, bend=own+.6*body_*(std::sin(px*.23+pz*.11)+std::sin(pz*.31-px*.17+1.3))*std::sin(kPi*k)*std::min(1.,l/12); tread(px+dz/l*bend,pz-dx/l*bend,float(cell*.5/1.1)); }
+            if (!flies()) for (auto& s:q.todo) if (!s.inside) for (const auto& p:town_.plots) if (solid(p.kind) && p.gone>year_ && p.built<=year_) { const double r=.5*std::min(p.width,p.depth)+.35*body_, ex=s.x-p.x, ez=s.z-p.z, m=std::hypot(ex,ez); if (m<r && m>1e-6 && std::hypot(s.x-p.door.x,s.z-p.door.z)>1.3*body_) { s.x=p.x+ex/m*r; s.z=p.z+ez/m*r; } }      // where a road runs under a house that came later, they walk beside it
+            for (const auto& s:q.todo) { const double dx=s.x-x, dz=s.z-z, l=std::hypot(dx,dz); if (l>1e-3) { std::vector<std::array<double,6>> round; if (l>2 && !flies()) for (const auto& p:town_.plots) if (solid(p.kind) && p.gone>year_ && p.built<=year_) { const double r=.5*std::min(p.width,p.depth)+.35*body_, u=std::clamp(((p.x-x)*dx+(p.z-z)*dz)/(l*l),0.,1.); if (!s.inside && std::hypot(x+dx*u-p.x,z+dz*u-p.z)<r) round.push_back({p.x,p.z,r,p.door.x,p.door.z,std::max(r-std::hypot(p.door.x-p.x,p.door.z-p.z),0.)+.9*body_}); }      // a house in the way is gone round, also one's own when its door looks away
+                    for (double w=0;w<l;w+=cell*.5) { const double k=w/l, px=x+dx*k, pz=z+dz*k, bend=own+.6*body_*(std::sin(px*.23+pz*.11)+std::sin(pz*.31-px*.17+1.3))*std::sin(kPi*k)*std::min(1.,l/12); double at=px+dz/l*bend, to=pz-dx/l*bend; for (const auto& h:round) { const double ex=at-h[0], ez=to-h[1], m=std::hypot(ex,ez), far=h[2]*(1+.35*std::exp(-m/h[2])); if (m<far && m>1e-6 && std::hypot(at-h[3],to-h[4])>h[5]) { at=h[0]+ex/m*far; to=h[1]+ez/m*far; } } tread(at,to,float(cell*.5/1.1)); } }
                 if (!s.inside && s.seconds>4) for (int k=0;k<7;++k) { const double a=k*2.4+q.id, r=.32*body_*std::sqrt(double(k)); tread(s.x+r*std::sin(a),s.z+r*std::cos(a),.22f); } x=s.x; z=s.z; } } }
-        std::vector<std::uint8_t> out(sum.size()); for (std::size_t i=0;i<sum.size();++i) out[i]=std::uint8_t(255*(1-std::exp(-sum[i]*1.1f/float(cell))+.5f/255)); return out;
+        std::vector<std::uint8_t> out(sum.size()); for (std::size_t i=0;i<sum.size();++i) out[i]=std::uint8_t(255*(1-std::exp(-sum[i]*1.1f/float(cell*heals))+.5f/255)); return out;
     }
+    /// How fast a trodden meadow closes again, against one of a mild wet land: plants need water and warmth for it, and in the wood and the steppe alike most of them bear about one step a day for a year before half are gone.
+    /// GIVEN(trodden): trampling trials on Earth find that 25 to 500 passes take half the cover, by the plants.
+    static double heals(double warmC, double rainMm) { return .3+1.1*std::clamp((warmC+4)/22,0.,1.)*std::clamp(rainMm/1100,0.,1.2); }
     /// The models of the page: numbers of Herd::kind(), -1: not here yet.
     struct Look { std::array<int,2> grown{-1,-1}; int elder=-1, child=-1, tame=-1; };
     static constexpr std::uint32_t kFirst=0xd0000000u;

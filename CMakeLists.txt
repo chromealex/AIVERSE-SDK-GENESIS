@@ -1271,6 +1271,13 @@ add_test(NAME world_doors COMMAND world_doors)
 if(Python3_Interpreter_FOUND)
   add_test(NAME world_doors_ready COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/ready_doors.py" "$<TARGET_FILE:world_doors>")
 endif()
+# Who lives in the houses a people came to, the trails they leave there, and the rain off the roofs (examples/world/AtHome.h, src/Drip.h).
+add_executable(world_trails examples/world/trails_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_trails PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_trails_rain COMMAND world_trails)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME world_trails COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/ready_trails.py" "$<TARGET_FILE:world_trails>" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Verna -3000)
+endif()
 # Paths, squares and people of a whole city (examples/world/CityStreets.h).
 add_executable(world_city_streets examples/world/city_streets_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_city_streets PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
