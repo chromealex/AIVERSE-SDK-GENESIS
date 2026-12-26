@@ -10,15 +10,22 @@ inline constexpr double kAloftSafe=.4;      // share of the strength that is use
 struct AloftHouse { bool good=false; mass::Raised raised; mass::Mass ground; double net=0, kg=0, wide=0, high=0; };
 /// at: one of the houses told, with floor>0. year: whose hands build it. thick: metres across of a built stem at that floor, over: how far that goes on above it.
 inline double dwellStem(const aiverse::genesis::dwell::Told& o, const aiverse::genesis::dwell::Site& at) { return at.stem<0 ? 0 : 2*o.stems[std::size_t(at.stem)].form.r(at.floor); }
-inline AloftHouse dwellAloft(const ShelterSite& s, const DwellFolk& f, const aiverse::genesis::dwell::Site& at, double year, std::uint64_t seed, int trials=3000, double thick=0, double over=0) {
-    using namespace aiverse::genesis; using frames::V; AloftHouse o; const auto m=f.own->at(year); const auto& stand=f.people.stand; const auto& mover=f.people.mover; const double g=s.place.gravity;
-    cells::Site c; c.place=s.place; c.body=s.body; c.light=s.work.ground.flux; c.eyes=s.folk.bigEyes*(s.folk.day ? 1 : 3); c.people=std::max(1,at.users); c.time=m.time; c.plotWide=at.wide+.6; c.plotDeep=at.deep+.6; const double cell=s.body.heightM/4.5; c.have=cells::stuffs(m.hands,cell,c.time.fuelHours,c.soil,c.place.rainMm); pieces::lay(c,m.hands,cell);
+/// The search a few trials at a time, for a page that must not stand still: while (!l.step(20)) {} l.house(). `s` and `f` have to outlive it.
+class AloftLife {
+public:
+    AloftLife(const ShelterSite& s, const DwellFolk& f, const aiverse::genesis::dwell::Site& at, double year, std::uint64_t seed, int trials=3000, double thick=0, double over=0) : s(s), f(f), at(at), seed(seed), thick(thick) {
+    using namespace aiverse::genesis; const auto m=f.own->at(year);
+    cells::Site c; time=m.time; c.place=s.place; c.body=s.body; c.light=s.work.ground.flux; c.eyes=s.folk.bigEyes*(s.folk.day ? 1 : 3); c.people=std::max(1,at.users); c.time=m.time; c.plotWide=at.wide+.6; c.plotDeep=at.deep+.6; const double cell=s.body.heightM/4.5; c.have=cells::stuffs(m.hands,cell,c.time.fuelHours,c.soil,c.place.rainMm); pieces::lay(c,m.hands,cell);
     frames::Yard y(c,m.hands); y.hung=true; const double leafKg=y.leaf<0 ? 0 : y.skins[std::size_t(y.leaf)].dense; const auto leafKind=y.leaf<0 ? cells::Kind::Thatch : y.skins[std::size_t(y.leaf)].kind; std::erase_if(y.skins,[](const poles::Skin& q) { return q.alone || q.kind==cells::Kind::Cob || q.kind==cells::Kind::Turf || q.dense*q.thick>60; }); y.leaf=-1; for (std::size_t i=0;i<y.skins.size();++i) if (y.skins[i].kind==leafKind && y.skins[i].dense==leafKg) y.leaf=int(i);
-    if (y.skins.empty() || y.rods.empty()) return o; const bool trunk=at.on==1 || thick>0; const double stem=thick>0 ? thick : stand.across(at.floor); if (trunk) y.trees.push_back({0,0,stem,thick>0 ? over : stand.tallM-at.floor});
-    frames::Life life(std::move(y),seed,trials); while (!life.step(1000)) {} const auto& k=life.kept(); const auto& yard=life.yard(); if (k.shape.sheets.empty() || k.verdict.net<=0) return o;
+    if (y.skins.empty() || y.rods.empty()) return; const bool trunk=at.on==1 || thick>0; if (const double stem=thick>0 ? thick : f.people.stand.across(at.floor);trunk) y.trees.push_back({0,0,stem,thick>0 ? over : f.people.stand.tallM-at.floor});
+    life=std::make_unique<frames::Life>(std::move(y),seed,trials); }
+    bool step(int n) { return !life || life->step(n); }
+    /// The best so far with the floor it stands on; not good() where nothing can hang there.
+    AloftHouse house() const {
+    using namespace aiverse::genesis; using frames::V; AloftHouse o; if (!life) return o; const auto& stand=f.people.stand; const auto& mover=f.people.mover; const double g=s.place.gravity; const bool trunk=at.on==1 || thick>0; const double stem=thick>0 ? thick : stand.across(at.floor); const auto& k=life->kept(); const auto& yard=life->yard(); if (k.shape.sheets.empty() || k.verdict.net<=0) return o;
     // The floor: as wide as the house and a landing, on beams of the cheapest poles.
     const auto house=frames::raised(yard,k); double half=0, top=0; for (const auto& p:house.poles) for (const auto& v:{p.a,p.b}) { half=std::max({half,double(std::fabs(v[0])),double(std::fabs(v[1]))}); top=std::max(top,double(v[2])); } for (const auto& l:house.leaves) for (const auto& v:l.rim) top=std::max(top,double(v[2])); half=std::min(half,std::max(at.wide,at.deep)*.5+.8);
-    const double A=4*half*half, land=mover.flies() ? std::min(6.,s.body.heightM*s.body.heightM*2) : .6*s.body.heightM, wide=std::sqrt(A+land), h=wide/2, each=150+k.told.kg/A, H=at.floor, G=stem/2; const auto deck=poles::deck(each*g,wide/2,yard.rods,yard.skins,s.place,c.time,yard.tools,s.body,H); if (!deck.can) return o;
+    const double A=4*half*half, land=mover.flies() ? std::min(6.,s.body.heightM*s.body.heightM*2) : .6*s.body.heightM, wide=std::sqrt(A+land), h=wide/2, each=150+k.told.kg/A, H=at.floor, G=stem/2; const auto deck=poles::deck(each*g,wide/2,yard.rods,yard.skins,s.place,time,yard.tools,s.body,H); if (!deck.can) return o;
     const auto& r=yard.rods[std::size_t(deck.rod)]; const auto& sk=yard.skins[std::size_t(deck.skin)]; const auto stuff=std::uint8_t(int(r.kind)+1); std::uint16_t laid=1; auto& R=o.raised; const auto pole=[&](V a, V b, double d) { R.poles.push_back({{float(a.x),float(a.y),float(a.z)},{float(b.x),float(b.y),float(b.z)},float(d/2),float(r.wall),stuff,laid}); };
     const double under=H-deck.deep, weigh=(each+deck.kgM2)*A*g; const auto strut=[&](double N, double L) { double d=r.thick(L); while (d<r.wide && N>kAloftSafe*std::min(r.press*r.area(d),shelter::kPi*shelter::kPi*r.stiff*r.bends(d)/(L*L))) d*=1.05; return d; }; const auto beam=[&](double M) { double d=r.thin; while (d<r.wide && M/(r.bends(d)*2/d)>kAloftSafe*std::min(r.pull,r.press)) d*=1.05; return d; };
     const double main=beam(weigh/wide*wide*wide/64), z=under-main/2;
@@ -33,4 +40,9 @@ inline AloftHouse dwellAloft(const ShelterSite& s, const DwellFolk& f, const aiv
         const double hand=H+s.body.heightM*.55; for (double e:{-1.,1.}) { pole({-h,e*h,hand},{h,e*h,hand},.05); for (double a:{-1.,0.,1.}) pole({a*h,e*h,H},{a*h,e*h,hand},.05); } pole({-h,-h,hand},{-h,h,hand},.05); }
     for (auto p:house.poles) { p.a[2]=float(p.a[2]+H); p.b[2]=float(p.b[2]+H); p.laid=std::uint16_t(p.laid+laid); R.poles.push_back(p); } for (auto l:house.leaves) { for (auto* q:{&l.rim,&l.cap}) for (auto& v:*q) v[2]=float(v[2]+H); l.laid=std::uint16_t(l.laid+laid); R.leaves.push_back(std::move(l)); }
     o.net=k.verdict.net; o.wide=wide; o.high=top+H; o.kg=k.told.kg+deck.kgM2*wide*wide; o.ground=frames::dug(k,std::uint32_t(seed)); o.good=R.good(); return o; }
+private:
+    const ShelterSite& s; const DwellFolk& f; aiverse::genesis::dwell::Site at; std::uint64_t seed=0; double thick=0; aiverse::genesis::shelter::Time time; std::unique_ptr<aiverse::genesis::frames::Life> life;
+};
+/// All at once.
+inline AloftHouse dwellAloft(const ShelterSite& s, const DwellFolk& f, const aiverse::genesis::dwell::Site& at, double year, std::uint64_t seed, int trials=3000, double thick=0, double over=0) { AloftLife l(s,f,at,year,seed,trials,thick,over); while (!l.step(1000)) {} return l.house(); }
 } // namespace genesis::world

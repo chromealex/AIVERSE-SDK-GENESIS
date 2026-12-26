@@ -203,7 +203,7 @@ sky.addEventListener('wheel',e=>{if(!view.shown)return;e.preventDefault();view.z
 
 // ---- its page ------------------------------------------------------------------------------------------
 const EARTH={id:'earth-like',surface:'rocky',climate:'temperate',radius:1,ground:288,warm:300,night:270,pa:101325,ocean:700,stageNo:4,stage:4,teff:5772};
-const STAGE=['','Микробы возможны под поверхностью','Условия допускают микробов','Условия допускают растения','Условия допускают животных'];
+const STAGE=['','Жизнь возможна под поверхностью','Условия допускают микробов','Условия допускают растения','Условия допускают животных'];
 function rows(p){
   const out=[],MOD='расчёт GENESIS',row=(name,value,tag)=>out.push(`<div><dt>${T(name)}</dt>${value==null||value===''||value===false?`<dd class="blank">${T('неизвестно')}</dd>`:`<dd>${value}${tag?`<small${/^(измерено|измерен только предел|по публикации)$/.test(tag)?' class="got"':''}>${T(tag)}</small>`:''}</dd>`}</div>`);
   row('Радиус',p.radius&&limit(p,'r')+T('×{x} Земли',{x:two(p.radius)}),how(p,'r'));

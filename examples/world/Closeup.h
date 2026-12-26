@@ -222,6 +222,13 @@ float dice(ivec3 p,int s){ return dice(p.xy,p.z*31+s); }
 float fuzz(vec2 p,int s){ vec2 f=floor(p), u=p-f; ivec2 i=ivec2(f); u*=u*(3.-2.*u); return mix(mix(dice(i,s),dice(i+ivec2(1,0),s),u.x),mix(dice(i+ivec2(0,1),s),dice(i+ivec2(1,1),s),u.x),u.y); }
 float fuzz(vec3 p,int s){ vec3 f=floor(p), u=p-f; ivec3 i=ivec3(f); u*=u*(3.-2.*u); ivec2 e=ivec2(0,1);
   return mix(mix(mix(dice(i,s),dice(i+e.yxx,s),u.x),mix(dice(i+e.xyx,s),dice(i+e.yyx,s),u.x),u.y),mix(mix(dice(i+e.xxy,s),dice(i+e.yxy,s),u.x),mix(dice(i+e.xyy,s),dice(i+e.yyy,s),u.x),u.y),u.z); }
+// The same with its slope, .x the value: a relief lit by a slope that is known has no steps two pixels wide, as one lit by dFdx of a height has.
+vec3 fuzzy(vec2 p,int s){ vec2 f=floor(p), u=p-f, v=6.*u*(1.-u); ivec2 i=ivec2(f); u*=u*(3.-2.*u); float a=dice(i,s), b=dice(i+ivec2(1,0),s), c=dice(i+ivec2(0,1),s), d=dice(i+ivec2(1,1),s); return vec3(mix(mix(a,b,u.x),mix(c,d,u.x),u.y),v*vec2(mix(b-a,d-c,u.y),mix(c-a,d-b,u.x))); }
+// Hairs of a leaf, lying to its tip: .x how much of the pixel one covers, .yz the slope of a round one of height 1. All in millimetres: at most one hair stands in a cell, `thick`
+// is half its width at the root. A threshold of noise made spots as wide as they were high of them, and people took those for drops of water (docs/world-viewer.md).
+vec3 downy(vec2 p,vec2 cell,float thick,float share,float px,int s){ float n=floor(p.x/cell.x); p.y+=cell.y*dice(ivec2(int(n),7),s); ivec2 c=ivec2(int(n),int(floor(p.y/cell.y))); if(dice(c,s+1)>share) return vec3(0.);
+  vec2 u=p-vec2(c)*cell; float len=cell.y*(.45+.45*dice(c,s+2)), a=(u.y-(cell.y-len)*dice(c,s+3))/len; if(a<=0.||a>=1.) return vec3(0.);
+  float w=thick*(1.-.85*a), wide=max(w,.6*px), e=(u.x-cell.x*(.3+.4*dice(c,s+4)+.44*(dice(c,s+5)-.5)*a*a))/wide; if(abs(e)>=1.) return vec3(0.); return vec3((1.-e*e)*w/wide,-2.*e/wide*w/wide,0.); }
 )";
     /// What the vertices of such a bark need as well: which places of the picture lie where, and its height.
     static constexpr const char* kBarkPlace=R"(
@@ -312,7 +319,8 @@ void main(){
     static inline const std::string kSkin=std::string(kNoise)+R"(
 in vec3 vP; in vec3 vN; in vec3 vUp; in vec3 vTint; in vec2 vAo;
 // The normal of a surface raised by h metres.
-vec3 raised(vec3 N,float h){ vec3 dx=dFdx(vP), dy=dFdy(vP), r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1), hx=dFdx(h), hy=dFdy(h); vec3 g=sign(det)*(hx*r1+hy*r2); float lim=2.2*abs(det)/max(length(g),1e-20); return normalize(abs(det)*N-g*min(lim,1.)); }
+vec3 raised(vec3 N,float h,vec2 more){ vec3 dx=dFdx(vP), dy=dFdy(vP), r1=cross(dy,N), r2=cross(N,dx); float det=dot(dx,r1), hx=dFdx(h)+more.x, hy=dFdy(h)+more.y; vec3 g=sign(det)*(hx*r1+hy*r2); float lim=2.2*abs(det)/max(length(g),1e-20); return normalize(abs(det)*N-g*min(lim,1.)); }
+vec3 raised(vec3 N,float h){ return raised(N,h,vec2(0.)); }
 float seen(float size,float px){ return 1.-smoothstep(.14,.42,px/size); }      // details smaller than two pixels go
 float shine(vec3 N,vec3 V,float rough){ vec3 h=normalize(V+w_sun.xyz); float a=rough*rough, nh=max(dot(N,h),0.), nl=max(dot(N,w_sun.xyz),0.), nv=max(dot(N,V),.05), d=nh*nh*(a*a-1.)+1., k=(rough+1.)*(rough+1.)*.125; return a*a/(d*d)*(.04+.96*pow(1.-max(dot(V,h),0.),5.))*nl/(4.*(nl*(1.-k)+k)*(nv*(1.-k)+k)); }
 vec3 mirrored(vec3 N,vec3 V,vec3 up,float rough){ vec3 R=reflect(-V,N); float f=.04+(max(1.-rough,.04)-.04)*pow(1.-max(dot(N,V),0.),5.); return vSky*mix(.18,1.,smoothstep(-.25,.35,dot(R,up)))*f; }
@@ -326,7 +334,7 @@ void main(){
   int kind=int(vLeaf.w+.5), s=vNo.y; float t=vU.x, size=vU.w, L=h0.y*10.*size, W=h0.z*10.*size, half_=max(vU.z,.02)*W, xm=vU.y*W, ym=t*L, side=abs(xm), edge=clamp(side/half_,0.,1.);
   float px=max(length(fwidth(vec2(xm,ym))),1e-4), age=vLeaf.x, own=vLeaf.y;      // everything in millimetres
   vec3 V=normalize(-vP), up=normalize(vUp), G=normalize(vN); bool under=dot(G,V)<0.; vec3 N0=under?-G:G; float away=under?-1.:1.;
-  float cloud=fuzz(vec2(xm,ym)*.12,s)-.5, mott=fuzz(vec2(xm,ym)*.7,s+1)-.5, high=0., shade, pass, dry, rough=.74-.34*h2.y+.12*h2.x;
+  float cloud=fuzz(vec2(xm,ym)*.12,s)-.5, mott=fuzz(vec2(xm,ym)*.7,s+1)-.5, high=0., shade, pass, dry, rough=.74-.34*h2.y+.12*h2.x; vec2 lie=vec2(0.);
   if(kind==1||kind==2){
     // Parallel veins: thick ones a millimetre apart, thin ones between, short bars across; long cells in rows; the midrib is a keel below.
     float gap=kind==2?W/4.:clamp(W/(h1.x*2.6),.32,1.5), u=xm/gap+.12*fuzz(vec2(xm*.4,ym*.02),s+2), v1=abs(fract(u)-.5)*2., rib=smoothstep(.62,1.,v1)*seen(gap,px), fine=smoothstep(.35,1.,abs(fract(u*4.)-.5)*2.)*seen(gap*.25,px);
@@ -356,13 +364,13 @@ void main(){
     float w1=max(L*.0052*(1.05-.85*(h1.w>0.?reach/L:t)),.12), w2=max(L*.0024*(1.-.65*edge),.06), v1=exp(-off*off/(w1*w1)), v2=k>=0.&&k<n+.5?exp(-d2*d2/(w2*w2)):0.;
     float rg=L*.034, al=(side*1.25+3.3*(fuzz(vec2(xm,ym)*.3,s+3)-.5)+k*1.7)/rg, rung=abs(fract(al)-.5)*rg, v3=exp(-rung*rung/.0256)*.8*seen(.35,px), bend=fuzz(vec2(xm,ym)*.8,s+4)*.9, id;
     float v4=0., v5=0., skin=.33; if(px<.5) v4=(1.-smoothstep(0.,.16,cell(vec2(xm*.55+bend,ym*.55),s+5,id)))*seen(.3,px); if(px<.15) v5=(1.-smoothstep(0.,.2,cell(vec2(xm*1.9,ym*1.9+bend),s+6,id)))*seen(.12,px); if(px<.03) skin=mix(.33,min(cell(vec2(xm,ym)*16.,s+7,id),.6),seen(.05,px));
-    float quilt=(1.-exp(-d2*d2/(gap*gap*.05)))*(1.-v1), hairs=smoothstep(.72,.95,fuzz(vec2(xm*3.+ym*1.2,ym*14.-xm*5.),s+8))*h2.x*seen(.08,px);
-    high=.34*quilt-away*(.30*v1+.20*v2+.055*v3+.035*v4+.012*v5)+.012*skin+.03*hairs; if(under) high-=.68*quilt;
+    float quilt=(1.-exp(-d2*d2/(gap*gap*.05)))*(1.-v1), hairs=0.; vec3 fur=h2.x>.02&&px<.03?downy(vec2(xm*.8-ym*.6,ym*.8+xm*.6),vec2(.16,.62),.013,.25+.6*h2.x,px,s+8)*seen(.05,px):vec3(0.); hairs=fur.x; lie=.012*vec2(.8*fur.y,-.6*fur.y);
+    high=.34*quilt-away*(.30*v1+.20*v2+.055*v3+.035*v4+.012*v5)+.012*skin; if(under) high-=.68*quilt;
     shade=(.92+.16*age)*(.585+.24*v1+.13*v2+.045*v3+.03*v4+.015*v5+.10*cloud+.05*mott-.035*(1.-quilt)+.05*hairs+.06*(skin-.33)); pass=.66-.46*v1-.30*v2-.13*v3-.10*v4-.05*v5+.10*cloud;
     float old=dice(ivec2(s,9),1), margin=smoothstep(1.55-.5*old*old,1.8-.5*old*old,edge+.55*fuzz(vec2(xm,ym)*.25,s+10)), spots=smoothstep(.82,.90,fuzz(vec2(xm,ym)*.55,s+11)*.85+.15*fuzz(vec2(xm,ym)*2.4,s+18))*smoothstep(.62,.9,old); dry=max(margin,spots);
     if(margin>.97&&fuzz(vec2(xm,ym)*.4,s+12)>.66) discard;       // eaten and broken edges
   }
-  vec3 N=raised(N0,high*.001); float mu=dot(up,w_sun.xyz), ao=.2+.8*clamp(vAo.x,0.,1.), sh=sunShade(toScene(vP+w_sun.xyz*.35*(.25+1.5*fract(own*7.3))),toScene(normalize(N0+w_sun.xyz*.6))/w_turn[0].w);
+  vec3 N=raised(N0,high*.001,.001*vec2(dot(lie,dFdx(vec2(xm,ym))),dot(lie,dFdy(vec2(xm,ym))))); float mu=dot(up,w_sun.xyz), ao=.2+.8*clamp(vAo.x,0.,1.), sh=sunShade(toScene(vP+w_sun.xyz*.35*(.25+1.5*fract(own*7.3))),toScene(normalize(N0+w_sun.xyz*.6))/w_turn[0].w);
   float dust=(under?0.:1.)*smoothstep(.15,1.05,fuzz(vec2(xm*.09,ym*.022),s+13)*.45+.35*fuzz(vec2(xm,ym)*2.3,s+14)*seen(.4,px)+.25*exp(-side*.35))*.30*(.4+.6*max(dot(N0,up),0.)), here=smoothstep(.95,.35,d/d_form.w); dust*=here; dry*=.35+.65*here;
   float q=shade/.62; q=mix(q,q*q,.6); vec3 green=greens()*vTint*(.18+.80*q)*mix(vec3(1.),vec3(1.25,1.1,.7),fract(own*57.)*.35)+.0015; if(under) green=mix(green,vec3(dot(green,vec3(.3,.6,.1)))*vec3(1.02,1.12,.80),.25)*1.18;
   float bright=dot(greens(),vec3(.3,.6,.1)); vec3 straw=mix(vec3(.40,.27,.12),vec3(.20,.115,.05),smoothstep(.35,.75,fuzz(vec2(xm*.6,ym*.06),s+15)))*(.55+.65*shade); vec3 yellow=green*vec3(2.3,1.55,.75);
