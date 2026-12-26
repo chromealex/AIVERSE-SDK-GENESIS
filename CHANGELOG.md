@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Walls of the city of Verna close by: panels with joints, reveals as deep as the wall, frames, rooms with floors, blinds and lamps behind the glass, stains under sills and ledges, bleached paint, plant on the roofs with its shade. No geometry was added.
 - Every settlement has the look of its own people, not only Verna: eyes, ears, nose and hours come from `src/Senses.h`. Peoples of the day, of the night and of both halves of it build and light otherwise. Lamps burn behind the openings of houses the model found; before, their windows were black at night.
 - The city of Verna has a core, works and what lies in their smoke, as `src/Metro.h` lays them out: whoever comes to a centre takes up room there, so floor in the core is worth twice as much and towers rise higher. A storey of tanks and pumps rings every tower where six bar of water end, and storeys can be told from farther away on a phone.
 - Every tower of the city of Verna is grown for its own plot (`tools/world/tall_places.cpp`, [docs/tall.md](docs/tall.md)): price of the ground, neighbours built before it, storms, soft ground, year and use. One mesh draws all of them, bent by the shader, so 564 shapes take 0.7 MB and the whole city fits a phone. Its centres lie where `src/Metro.h` found them (`tools/world/metro_nodes.py`), and `rise::Place::air` tells how many come by craft: with four ways in a hundred few decks pay.
