@@ -49,7 +49,7 @@
        "numbers": {
         "schema": 1,
         "name": "Milia",
-        "seed": 5802685277232414811,
+        "seed": "5802685277232415000",
         "radiusKm": 638,
         "gravityG": 0.0546,
         "dayHours": 301.67,
@@ -243,7 +243,7 @@
        "numbers": {
         "schema": 1,
         "name": "Mirira",
-        "seed": 7400064329287452890,
+        "seed": "7400064329287453000",
         "radiusKm": 1275,
         "gravityG": 0.109,
         "dayHours": 381.04,

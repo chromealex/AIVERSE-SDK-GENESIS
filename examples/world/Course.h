@@ -224,18 +224,24 @@ public:
     // ---- what the page and the hand ask for
     /// Stand over a body at once, for the first frame and for links.
     void start(const Worlds& w, int body, std::optional<Spot> at={}) { among_=-1;
-        on_=body; trip_={}; glide_={}; stop(); free_=near_=by_=false; aside_={}; gaze_=0; gap_=margin_=1; keep_=1e30; shift_=-1; ground_=sink_=0; fresh_=true;
+        on_=body; trip_={}; led_={}; glide_={}; stop(); free_=near_=by_=false; aside_={}; gaze_=0; gap_=margin_=1; keep_=1e30; shift_=-1; ground_=sink_=0; fresh_=true;
         const Anchor b=w.anchor(body); far_=overview(b);
         if(at && at->distance>0) { spot_=*at; spot_.distance=std::max(at->distance,b.closest); overview_=at->whole || atOverview(); if(overview_) spot_.distance=far_; spot_.whole=false; placed_=true; }
         else { spot_=meeting(w,body,b); overview_=true; }
         if(overview_) { spot_.tilt=0; spot_.heading=0; }
+    }
+    /// The camera of a film between two bodies: where it is when the share `k` of the way from one spot to the other is behind. The same k gives the same picture, so the film can be wound, and both spots may move
+    /// meanwhile: at the ends it is just the camera that stands there. Straight across, never by way of the whole Galaxy, unless one of the spots is that far out itself.
+    void between(const Worlds& w, int from, const Spot& a, int to, const Spot& b, double k) {
+        k=course::clamp(k,0,1); start(w,k<.5 ? from : to,k<.5 ? a : b); if(k<=0 || k>=1 || from==to) return;
+        led_={true,from,to,a,b,k}; trip_.on=true; trip_.from=from; trip_.to=to; trip_.path.length=1; trip_.s=k; lead(w);
     }
     /// Another camera hands over: the eye from the centre of the body and its axes, both in the axes of the body. The picture goes on from there;
     /// eyes that looked over the horizon come down to the ground in their own time.
     void take(const Worlds& w, int body, Vec eye, const Axes& look) {
         if(among_!=body || length(eye-stood_)>1) among_=-1;
         using namespace course;
-        const double shift=shift_; on_=body; trip_={}; glide_={}; stop(); free_=near_=false; aside_={}; gaze_=sink_=0; fresh_=false; overview_=false; margin_=0;
+        const double shift=shift_; on_=body; trip_={}; led_={}; glide_={}; stop(); free_=near_=false; aside_={}; gaze_=sink_=0; fresh_=false; overview_=false; margin_=0;
         const Anchor b=w.anchor(body); radius_=b.radius; far_=overview(b); level_=b.level; hand_=false; shift_=shift;
         const double r=length(eye); const Vec up=eye*(1/r), to=look.z*-1; Vec flat=to-up*dot(to,up);
         // Straight down a hair of a lean to the side is no heading: there the upper side of the picture says where ahead is, or the picture would turn at every new hold.
@@ -460,12 +466,13 @@ public:
     void step(const Worlds& w, double dt) {
         // A flight waits for an eye that is still climbing out of a trench.
         const double real=course::clamp(dt,0,.05); if(among_>=0 && (trip_.on || glide_.on)) { const double q=std::max(length(asked_-stood_)-flown_*1.05,0.)/std::max(view_.focus*.25,12.); dt/=1+q*q; }
-        go(w,dt); guard(w,real); climb(w,real); }
+        go(w,dt); if(led_.on) return; guard(w,real); climb(w,real); }
 private:
     void go(const Worlds& w, double dt) {
         using namespace course;
         dt=clamp(dt,0,.05);
         for(int i=0;i<3;++i) have_[i]+=(want_[i]-have_[i])*(1-std::exp(-5*dt));
+        if(led_.on) { if(trip_.on) lead(w); else led_={}; } if(led_.on) { fresh_=false; return; }
         if(trip_.on) { travel(w,dt); fresh_=false; return; }
         const Anchor b=w.anchor(on_);
         // The ground has turned since the last picture, 8 m in one of sixty a second and half a kilometre when the page hung for a second. The eye that stands over it went along:
@@ -558,6 +565,7 @@ private:
     static constexpr double kLow=1.42;      // the flattest look the ground is held by when another camera hands over
     double gap_=1, gapTime_=1, margin_=1; course::Quat gapTurn_; Vec gapWay_;
     std::array<double,3> rate_{}, want_{.5,.5,.37}, have_{.5,.5,.37};
+    struct Led { bool on=false; int from=0, to=0; Spot a, b; double k=0; } led_;      // between()
     Climb climb_; Glide glide_; Trip trip_; View view_;
     // The eye beside walls, axes of the body: where it is, where the course wanted it the picture before; late_: it still has a way to go round something.
     int among_=-1; Vec stood_, asked_; double rose_=0, stuck_=0, flown_=0, flew_=0; bool late_=false;
@@ -979,6 +987,14 @@ private:
         const Vec axis=(v.axes.x*by.x+v.axes.y*by.y+v.axes.z*by.z)*(1/turn);
         for(Vec* x:{&v.axes.x,&v.axes.y,&v.axes.z}) *x=*x*std::cos(turn)+cross(axis,*x)*std::sin(turn)+axis*(dot(axis,*x)*(1-std::cos(turn)));
     }
+    void lead(const Worlds& w) {
+        using namespace course;
+        const Anchor A=w.anchor(led_.from), B=w.anchor(led_.to); const auto [fa,la]=stand(A,led_.a); const auto [fb,lb]=stand(B,led_.b);
+        const Vec line=w.apart(led_.from,led_.to)+fb-fa, d=unit(line); const Path path(led_.a.distance,led_.b.distance,length(line),false); const auto p=path.at(led_.k*path.length);
+        const bool near=p.done<p.rest; const Axes look=axes(slerp(quat(la),quat(lb),smooth(.12,.88,led_.k)));
+        View v; v.body=near ? led_.from : led_.to; v.focus=p.distance; v.eye=(near ? fa+d*p.done : fb-d*p.rest)+look.z*p.distance; v.axes=look;
+        v.altitude=length(v.eye)-(near ? A : B).radius; v.galaxy=smooth(-4.6,-1.4,std::log(p.distance/kTop)); shift_=1; lens(v); view_=v; seenOn_=-1;
+    }
     void travel(const Worlds& w, double dt) {
         using namespace course;
         route(w); Trip& t=trip_; const double S=t.path.length;
@@ -1017,7 +1033,7 @@ private:
         v.altitude=length(v.eye)-w.anchor(base).radius; v.galaxy=smooth(-4.6,-1.4,std::log(p.distance/kTop));
         v.between=smooth(.03,.12,k)*(1-smooth(.88,.97,k)); t.aside+=(1-t.aside)*std::min(1.,dt*4); shift_=t.aside; v.axes=look; upright(w,v,k,dt); lens(v); view_=v; seenOn_=-1;
         if(t.s>=S) {
-            const bool stays=t.wide; on_=t.to; trip_={}; by_=false; radius_=b.radius; far_=overview(b); ground_=sink_=0; overview_=!stays; if(!stays) spot_.distance=far_;
+            const bool stays=t.wide; on_=t.to; trip_={}; led_={}; by_=false; radius_=b.radius; far_=overview(b); ground_=sink_=0; overview_=!stays; if(!stays) spot_.distance=far_;
             if(then_) { const Spot at=*then_; then_.reset(); glide(w,at); }
         }
     }

@@ -16,6 +16,7 @@
 // The weather of a year is drawn from the seed: the same planet has the same years on every machine. Rates are those measured on the Earth, right to a factor of two or three (docs/lore.md).
 // Plagues, trade and war between the lands: Among.h, when asked for. No engine, no renderer, no files.
 #include "Among.h"
+#include "Larder.h"
 #include "Choice.h"
 #include "Daily.h"
 #include "Lore.h"
@@ -46,7 +47,7 @@ struct Row { double year=0, people=0, bounty=1, soilM=0, woods=0, warmK=0, hungr
 struct Tale { std::vector<Event> events; std::vector<Row> rows; double hunger=0; among::Met met; };      // hunger: all who died of it; met: what the lands did to one another
 
 /// To ask what would have been: in `year` only a share `left` of all is alive, whatever the cause; mute: they never make marks.
-struct Trial { double year=1e9, left=1; bool mute=false; };
+struct Trial { double year=1e9, left=1; bool mute=false, raids=false; };      // raids: some live by robbing their neighbours, others deal in food and keep watch together (Among.h); off, for places it was not set by come out wrong (tests/Raids.cpp)
 struct Land {
     double rain=900, warm=15, slope=.06, weight=0, wet=1, dry=0, trees0=0;        // as it is by nature
     double flat=.4, keeps=0, soil=1, soil0=1, good=1, salt=0, trees=0, used=0, care=0;              // flat: share of the fields on valley floors, which gain what the slopes lose; soil: metres on the slopes; keeps: what is carried off under its own cover, as much as is made; good: what cropping has left in it, 0..1
@@ -115,7 +116,7 @@ struct Life {
         adapted+=(warm-adapted)*(1-exp(-dt/100)); used=hearths;
         carbon+=dt*coalW*3.156e7*2.6e-8*.55-carbon*dt/300*std::min(sea/.7,1.);
         // What the lands do to one another. Who meets nobody shares his food with all, as if there were one road.
-        std::array<among::Got,kLands> got{}; if (among) { among::Asked a; a.asks=in.asks; a.year=in.year; a.dt=dt; a.watts=in.watts; a.herded=in.herded; a.watered=in.watered; a.kg=in.kg; for (int i=0;i<kLands;++i) { const auto& l=lands[std::size_t(i)]; auto& s=a.lands[std::size_t(i)]; s.people=l.people; s.eats=harvest[std::size_t(i)]; s.hand=1+(in.hand-1)*pow(.8,std::max(in.level[fine]-l.head[fine],0.)); s.idle=std::max(1-.9/std::max(s.hand,.9),.02); s.warmC=l.warm+warm; s.wet=l.wet; s.trees=l.trees; s.urban=std::min(l.urban,l.people); s.town=l.town; s.words=l.words; s.clerks=s.urban*lore::kClerks*l.reads; s.level=l.head; } got=among->step(a); for (int i=0;i<kLands;++i) harvest[std::size_t(i)]=std::max(harvest[std::size_t(i)]+got[std::size_t(i)].food,.05*harvest[std::size_t(i)]); }
+        std::array<among::Got,kLands> got{}; if (among) { among::Asked a; a.asks=in.asks; a.year=in.year; a.dt=dt; a.watts=in.watts; a.herded=in.herded; a.watered=in.watered; a.kg=in.kg; for (int i=0;i<kLands;++i) { const auto& l=lands[std::size_t(i)]; auto& s=a.lands[std::size_t(i)]; s.people=l.people; s.eats=harvest[std::size_t(i)]; s.hand=1+(in.hand-1)*pow(.8,std::max(in.level[fine]-l.head[fine],0.)); s.idle=std::max(1-.9/std::max(s.hand,.9),.02); s.warmC=l.warm+warm; s.rain=l.rain; s.wet=l.wet; s.trees=l.trees; s.urban=std::min(l.urban,l.people); s.town=l.town; s.words=l.words; s.clerks=s.urban*lore::kClerks*l.reads; s.level=l.head; } got=among->step(a); for (int i=0;i<kLands;++i) harvest[std::size_t(i)]=std::max(harvest[std::size_t(i)]+got[std::size_t(i)].food,.05*harvest[std::size_t(i)]); }
         // What can be carried from full lands to hungry ones.
         const double help=wants>0 && !among ? std::min(1.,eaten/wants)*carry : 0; double all=0, townsNow=0, writtenNow=0, dead=0; std::array<double,kLands> next{};
         for (int i=0;i<kLands;++i) { auto& l=lands[std::size_t(i)]; double food=harvest[std::size_t(i)]; if (food<l.people) food+=(l.people-food)*help; const double full=food/std::max(l.people,1e-9); part[std::size_t(i)][int(Why::Crowd)]=.35*dmath::log(std::clamp(full,.2,1.6));
@@ -165,6 +166,6 @@ struct Life {
 
 /// The home with years that take as well as give. The answer remembers one life; live() asks a copy of it, so every life begins anew. `tale` is written over by each life. meet: the lands deal, fall ill and fight (Among.h). map: the lands as they lie on the planet (Chart.h); without it they are drawn.
 inline choice::Home with(choice::Home home, std::uint64_t seed, Tale* tale=nullptr, const Trial& trial={}, bool meet=false, const chart::Map* map=nullptr) {
-    Life first(home,seed,tale,meet,map); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
+    if (meet && trial.raids && !home.lands) home=larder::with(std::move(home)); Life first(home,seed,tale,meet,map); first.trial=trial; home.fate=[l=std::move(first),fresh=true](const choice::Strain& s) mutable { if (fresh) { fresh=false; if (l.tale) *l.tale={}; } return l.step(s); }; return home;
 }
 } // namespace aiverse::genesis::decline

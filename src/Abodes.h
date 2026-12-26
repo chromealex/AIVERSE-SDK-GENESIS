@@ -12,10 +12,11 @@ namespace aiverse::genesis::minds {
 /// What a planet is, where the numbers of its surface do not say it. rock: as before, everything follows from the surface.
 struct World {
     enum Kind { rock, shell, giant } kind=rock;      // shell: an ocean closed by ice; giant: gas all the way down
+    double radiusKm=0;                               // with the gravity it tells the density and so the rock (Salts.h), and the pull of a shell; 0: not known, reckoned from the pull, and the rock is as the Earth's
     double barK=165, mu=2.3;                         // of a giant: warmth at one bar, kelvin, and the mean weight of its gas
     double bar=0;                                    // of a giant: the pressure where its gas is 15 C warm, if it is known; 0: reckoned from barK
     bool seeds=true;                                 // of a giant: there is a world by the same star where life could begin on wet rock, and stones struck off it bring it here. In gas alone nobody has shown a way for it to begin
-    double fallsMol=0, radiusKm=0;                   // of a shell: oxygen that comes down through the ice, mol a m2 a year, as over Europa, where the giant's rays make it (5e-4 or so); 0: none known; the radius, 0: reckoned from the pull
+    double fallsMol=0;                               // of a shell: oxygen that comes down through the ice, mol a m2 a year, as over Europa, where the giant's rays make it (5e-4 or so); 0: none known
     double heatWm2=0, waterKm=0;                     // of a shell: heat from below and depth of ice and water together; 0: not known, reckoned from the pull
 };
 

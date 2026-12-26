@@ -98,7 +98,9 @@ inline void dustAndFrost(Climate& c,const bodyplan::Environment& e) {
 
 // The night and the noon of the ground, on which frost grows.
 inline void ground(Climate& c,const biome::Planet& p,double latDeg,double meanC,double rainMm,bool sea=false) {
-    const auto s=daily::swing(biome::dayAt(p,latDeg,meanC,rainMm,sea)); c.groundNightMilliC=I(std::llround(1000*(meanC-s.frostC))); c.groundNoonMilliC=I(std::llround(1000*(s.bareC-meanC)));
+    auto d=biome::dayAt(p,latDeg,meanC,rainMm,sea); d.dust=c.dustStorms;      // where the winds lift dust it lies somewhere near, holds the least warmth and is the first to frost
+    const auto s=daily::swing(d); const double own=p.env.pressure_Pa<10000 ? s.soilC : meanC;      // in thin air the mean that is known is that of the ground, by its glow
+    c.groundNightMilliC=I(std::llround(1000*(own-s.frostC))); c.groundNoonMilliC=I(std::llround(1000*(s.bareC-own)));
 }
 
 // The climate of an atlas biome.
@@ -108,13 +110,13 @@ inline Climate climate(const biome::Atlas& at,int biomeId) {
     Climate c;
     c.tempMilliC=b.tempMilliC; c.rainMm=b.rainMm;
     c.diurnalMilliC=b.diurnalMilliC;
-    ground(c,at.planet,double(b.latMeanTenths)/10,double(b.meanMilliC)/1000,double(b.rainYearMm),biome::marine(b.kind));
     c.pressurePa=e.pressure_Pa; c.oxygenPermille=e.oxygen_permille; c.gravityMg=e.gravity_mg;
     c.oceanPermille=e.ocean_permille; c.rainYearMm=b.rainYearMm; c.meanMilliC=b.meanMilliC;
     c.tiltTenths=at.planet.tiltTenths; c.eccentricityPermille=at.planet.eccentricityPermille;
     c.yearDays=std::max<I>(at.climate.yearDays,1);
     c.locked=at.climate.locked;
     dustAndFrost(c,e);
+    ground(c,at.planet,double(b.latMeanTenths)/10,double(b.meanMilliC)/1000,double(b.rainYearMm),biome::marine(b.kind));
     return c;
 }
 
@@ -128,10 +130,11 @@ inline Climate climate(const bodyplan::Environment& e,I yearDays=365) {
         c.rainMm[std::size_t(m)]=std::max<I>(e.rain_mm,0)/12;
     }
     c.pressurePa=e.pressure_Pa; c.oxygenPermille=e.oxygen_permille; c.gravityMg=e.gravity_mg;
-    { biome::Planet p; p.env=e; p.dayHours=std::max<I>(e.day_hours,1); c.diurnalMilliC=biome::diurnal(p,45,double(e.temperature_C),double(e.rain_mm)); ground(c,p,45,double(e.temperature_C),double(e.rain_mm)); }
+    { biome::Planet p; p.env=e; p.dayHours=std::max<I>(e.day_hours,1); c.diurnalMilliC=biome::diurnal(p,45,double(e.temperature_C),double(e.rain_mm)); }
     c.oceanPermille=e.ocean_permille; c.rainYearMm=e.rain_mm; c.meanMilliC=e.temperature_C*1000;
     c.yearDays=std::max<I>(yearDays,1); c.locked=e.locked;
     dustAndFrost(c,e);
+    { biome::Planet p; p.env=e; p.dayHours=std::max<I>(e.day_hours,1); ground(c,p,45,double(e.temperature_C),double(e.rain_mm)); }
     return c;
 }
 

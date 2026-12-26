@@ -65,6 +65,7 @@ struct Planet {
     I dayHours=24;               // solar day
     I orbitMilliAU=1000;
     I eccentricityPermille=17;
+    I nightPermille=1000;        // light of its nights on the mean of a month, Earth 1000: its moons and the stars (Senses.h)
 };
 
 // ---- integer trigonometry (angles in tenths of a degree, values x 1e6) -------
@@ -709,15 +710,15 @@ struct PlaceYear {
     int dryMonths=0;                 // with less than a third of the wettest
     daily::Rains years;              // how one year differs from another
 };
-/// rainMm, meanC: what is known of the place itself; the months keep the shape that the planet gives them. inland: seasons swing half as much again far from the sea.
-inline PlaceYear placeYear(const Planet& p,double latDeg,double meanC,double rainMm,double inland=1) {
+/// rainMm, meanC: what is known of the place itself; the months keep the shape that the planet gives them. inland: seasons swing half as much again far from the sea. seaKm: how far the open sea is, -1: too far or unknown; its air blurs day and night (Daily.h).
+inline PlaceYear placeYear(const Planet& p,double latDeg,double meanC,double rainMm,double inland=1,double seaKm=-1) {
     const auto c=climate(p); const auto yr=year(p,c); const auto wet=rains(p,c,yr); PlaceYear o;
     const double at=std::clamp((latDeg+85)/10,0.,double(bands-1)); const int i=std::min(int(at),bands-2); const double k=at-i; const auto mix=[&](const auto& a,int m) { return double(a[std::size_t(i)][std::size_t(m)])*(1-k)+double(a[std::size_t(i+1)][std::size_t(m)])*k; };
     double t=0, r=0; for (int m=0;m<months;++m) { const auto n=std::size_t(m); o.tempC[n]=mix(yr.land,m)/1000; o.rainMm[n]=mix(wet,m); o.light[n]=mix(yr.flux,m)/1000; t+=o.tempC[n]/months; r+=o.rainMm[n]; }
     double cold=1e9, warm=-1e9, most=0; for (int m=0;m<months;++m) { const auto n=std::size_t(m); o.tempC[n]=meanC+(o.tempC[n]-t)*inland; o.rainMm[n]=r>0 ? o.rainMm[n]*rainMm/r : rainMm/months; cold=std::min(cold,o.tempC[n]); warm=std::max(warm,o.tempC[n]); most=std::max(most,o.rainMm[n]); }
     o.meanC=meanC; o.seasonK=(warm-cold)/2; o.rainMmYear=rainMm; o.wettest=rainMm>0 ? most*months/rainMm : 1; for (const double x:o.rainMm) o.dryMonths+=x*3<most;
     const auto d=dayAt(p,latDeg,meanC,rainMm); const I tilt=p.tiltTenths>900 ? 1800-p.tiltTenths : std::clamp<I>(p.tiltTenths,0,900);
-    for (int m=0;m<months;++m) { const auto n=std::size_t(m); o.dayMonthK[n]=daily::swing(dayAt(p,latDeg,o.tempC[n],rainMm,false,double(detail::declination(tilt,m))/10,slope(yr,latDeg,m))).air; o.dayK+=o.dayMonthK[n]/months; }
+    for (int m=0;m<months;++m) { const auto n=std::size_t(m); auto here=dayAt(p,latDeg,o.tempC[n],rainMm,false,double(detail::declination(tilt,m))/10,slope(yr,latDeg,m)); here.seaC=mix(yr.sea,m)/1000; here.seaKm=here.seaC>-2 ? seaKm : -1; o.dayMonthK[n]=daily::swing(here).air; o.dayK+=o.dayMonthK[n]/months; }
     o.years=daily::rains(d,double(c.yearDays)*double(std::max<I>(p.dayHours,1))); return o;
 }
 

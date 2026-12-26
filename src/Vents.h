@@ -28,12 +28,12 @@ struct VentLiving {
 /// Does an ocean under ice keep oxygen: more is born than the springs eat. fallsMol: what comes down through the ice, mol a m2 a year (World::fallsMol).
 inline bool oxygenUnderIce(const World& w, const UnderIce& ice) { constexpr double earthM2=5.1e14; return 2.7e9*ice.waterKm+w.fallsMol*earthM2>.5*2.7e11*ice.heatWm2/.087; }
 inline double radiusByPull(double gravityG) { return std::pow(std::max(gravityG,.003),.69); }      // in ours, where nobody says it: true of the Earth, Europa and Enceladus within a tenth or so
-/// air: the oxygen of an open sky gets into the water, whatever the springs eat.
-inline VentLiving ventLiving(const World& w, const UnderIce& ice, double radiusEarth, double bodyKg=60, bool air=false) {
+/// air: the oxygen of an open sky gets into the water, whatever the springs eat. waterC: of the water by the springs; a floor of a hot sea is hotter than ten degrees, and bodies burn more there.
+inline VentLiving ventLiving(const World& w, const UnderIce& ice, double radiusEarth, double bodyKg=60, bool air=false, double waterC=10) {
     VentLiving o; constexpr double year=3.156e7; const double hot=ice.heatWm2/.087, size=radiusEarth*radiusEarth; o.oxygen=air || oxygenUnderIce(w,ice);
     const double hydrogen=2.7e11*size*hot, foodJkg=o.oxygen ? 16e6 : 2.3e6, worthJ=o.oxygen ? 237e3*.1 : .75e-3*foodJkg; o.foodW=hydrogen*worthJ/year;
     // As in Adrift.h: a cold-blooded body spends half as much for every ten degrees less, a brain five watts, and in twenty years one of them has to have made one more.
-    const double warm=ice.roof ? 0 : 10; o.needW=5+.4*std::pow(bodyKg,.75)*std::pow(2,(warm-25)/10)+bodyKg*3*foodJkg/(20*year);
+    const double warm=ice.roof ? 0 : waterC; o.needW=5+.4*std::pow(bodyKg,.75)*std::pow(2,(warm-25)/10)+bodyKg*3*foodJkg/(20*year);
     // GIVEN(net): who gathers what grows wild gets a twentieth of it, who hangs nets for it into the rising water a quarter; the rest goes with the stream.
     // GIVEN(fields): the springs of the Earth lie in some 1300 fields (Beaulieu and others 2015, doi:10.1016/j.dsr2.2015.05.001); elsewhere as many by the surface and the heat, each as large.
     constexpr double wild=.05, tended=.25; o.fields=1300*size*hot; o.fieldW=o.foodW/std::max(o.fields,1e-9);

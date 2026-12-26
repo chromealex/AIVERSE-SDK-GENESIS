@@ -2,6 +2,7 @@
 // GENESIS, a people of many bodies that decide as one (docs/hive.md): what physics lets such a people be, and what it does not. No engine, no renderer, no chance.
 //
 //   const auto l=hive::limits({gravityG, fluxEarth, starK, radiusKm, land});      // l.people, l.fullYears, l.towerMPa, l.cityS, l.planetH, l.oneMind, ...
+//   const auto h=hive::hall({people, lieM2, hoursW});                             // h.heads, h.halfM, h.hours: the hall that is worth its price
 //
 // The mind itself is an invention. What is counted here is right to a factor of some: how many can be fed, how high a grown tower stands, how fast a word goes round and how
 // much of a mind fits into it, what a kilogram brought from another star costs. The numbers of life are those of Earth.
@@ -40,4 +41,27 @@ inline Limits limits(const Place& p) {
     const double v=2.998e7; o.oreJ=v*v; o.homeJ=5e8;      // up to speed and down again, half of v squared each, with a perfect engine
     (void)kYear; return o;
 }
+
+// ---- where they gather
+/// Those who gather. people: of the town; lieM2: ground one lies or stands on; hoursW: hours of work a year that a watt of food costs (mat::detail::price); mps: how fast they walk; stormMps: the worst wind of a lifetime.
+struct Crowd { double people=1000, lieM2=1.2, hoursW=3, mps=1.2, gravityG=1, airKg=1.2, stormMps=28; };
+struct Hall { double heads=0, halfM=0, highM=0, thickM=0, tissueKg=0, rounds=0; double hours=0, wordHours=0; };      // hours: tissue and its keep, wordHours: walking there and sitting, each a year for one of them
+// GIVEN(hall-word): once a week all have to come to one mind; a round of it lasts an hour. By how often bees and people do; to come out of what a town has to settle (City.h).
+inline constexpr double kRoundsYear=52, kRoundH=1;
+// GIVEN(hall-tissue): a kilogram of grown shell takes 20 MJ of food to lay down, lasts fifty years and burns a hundredth of a watt; it is laid by feet no thinner than three centimetres. By bone and coral.
+inline constexpr double kTissueJ=20e6, kTissueYears=50, kTissueW=.01, kTissueThin=.03;
+/// How large a hall is worth it. All of a town have to agree. Those who fit under one roof do so in one round; a town of many halls sends speakers from each to the next round, and so on, ln people / ln heads rounds in all.
+/// A larger hall saves rounds, and every body in it pays for more shell: it grows thicker with its width, for storm and weight. What is least for one of them stands.
+inline Hall hall(const Crowd& c) {
+    constexpr double kPi=3.14159265358979, kDense=1900, kPress=150e6/3, kStiff=1e10; const double g=9.80665*c.gravityG, all=std::max(c.people,2.); Hall best; best.hours=1e300;
+    for (int i=0;i<=240;++i) { Hall h; h.heads=std::min(dmath::exp(dmath::log(8.)+i*(dmath::log(std::max(all,8.01))-dmath::log(8.))/240),all); h.halfM=std::sqrt(h.heads*c.lieM2*1.2/kPi); h.highM=std::max(.84*h.halfM,2.5);      // as high for its width as the vault that is drawn
+        // The storm leans on one side: it bends by a sixty-fourth of load and span squared, a rim held all round leaves a quarter of that. Too thin a shell buckles; half of what theory gives is counted on, and threefold is asked.
+        const double storm=.35*c.airKg*c.stormMps*c.stormMps*dmath::pow(std::max(h.highM,3.)/10,.3), bend=storm*(4*h.halfM*h.halfM+4*h.highM*h.highM)/64*.25; double t=kTissueThin; for (int k=0;k<30;++k) { const double load=kDense*t*g+storm; t=std::max({kTissueThin,std::sqrt(6*bend/kPress),h.halfM*std::sqrt(3*load/(.3*kStiff)),t*kDense*g*h.halfM/kPress}); } h.thickM=t;
+        h.tissueKg=2*kPi*h.halfM*h.highM*t*kDense*1.25;      // a quarter more for ribs
+        h.rounds=std::max(1.,dmath::log(all)/dmath::log(std::max(h.heads,2.))); const double walk=2*(.67*h.halfM)/std::max(c.mps,.05)/3600;
+        h.hours=h.tissueKg/h.heads*(kTissueJ/(kTissueYears*31557600)+kTissueW)*c.hoursW; h.wordHours=kRoundsYear*h.rounds*(kRoundH+walk); if (h.hours+h.wordHours<best.hours+best.wordHours) best=h; }
+    return best;
+}
+/// How many of the bodies of comb the scene has (AbodeHive.h, one cell of its net) a town fills; below one they live in houses. A sleeper has the ground it lies on, a man's height over it, and twice as much again for walls, ways and stores.
+inline double cells(const Crowd& c, double cellM3, double highM) { return c.people*c.lieM2*1.2*highM*3/cellM3; }
 } // namespace aiverse::genesis::hive

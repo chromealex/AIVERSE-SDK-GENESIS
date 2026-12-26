@@ -111,7 +111,9 @@ inline std::string chaptersTold(const nation::History& h) {
 /// they can remake another world.
 /// The numbers of a step are those of its last years (of the last step: of the last year counted). The step "whole" also has "city": the shares, heat and
 /// density of nation::Whole. "chapters": the stages of their own (chaptersTold), where the general model tells them; the steps are the measure by which towns are drawn. "mark" of every step: footprint::Mark, their planet under them; "body": what warmth, weight and air they bear; "power": [[year, people, watts], ...] every fifty years from the first gardens on. The words tell the step as this people went it. Empty: nobody.
-inline std::string nationTold(const nation::History& h) {
+/// extra: what others have to say of every step, ready to stand in it: ",\"name\":..." (CarriedTold.h).
+using Extras=std::array<std::string,std::size_t(nation::kEras)>;
+inline std::string nationTold(const nation::History& h, const Extras& extra={}) {
     if (!h.any) return {}; const auto num=[](double v) { char b[32]; std::snprintf(b,sizeof b,"%.0f",v); return std::string(b); }; const auto part=[](double v) { char b[32]; std::snprintf(b,sizeof b,"%.3f",v); return std::string(b); };
     const auto& w=h.ways; const auto at=[](const auto& names, auto v) { return std::string("\"")+names[std::size_t(v)]+"\""; }; const auto said=[](const nation::Said& s) { return std::string("\"ru\":\"")+s.ru+"\",\"en\":\""+s.en+"\""; };
     std::string o="{\"from\":"+num(h.from)+",\"to\":"+num(h.to)+(h.ended<nation::kNever ? ",\"ended\":"+num(h.ended) : "")+",\"stalled\":"+at(nation::kStallNames,h.stalled)
@@ -120,7 +122,7 @@ inline std::string nationTold(const nation::History& h) {
         double end=h.to; for (std::size_t i=e+1;i<std::size_t(nation::kEras);++i) if (h.since[i]<nation::kNever) { end=h.since[i]; break; }
         const auto n=nation::at(h,std::max(h.since[e],end-1)); const nation::Town* big=nullptr; for (const auto& t:n.towns) if (t.capital) big=&t; const nation::Jobs j=big ? big->jobs : nation::Jobs{}; const auto c=std::size_t(w.craft);
         o+=std::string(first ? "" : ",")+"{\"year\":"+num(h.since[e])+",\"name\":"+at(nation::kEraNames,e)+","+said(nation::stepSaid(w.craft,e,h.abode))+",\"life\":{"+said(nation::lifeSaid(w.craft,e,h.abode))+"},\"people\":"+num(n.population)+",\"watts\":"+num(n.remaking.allW)+",\"towns\":"+std::to_string(n.towns.size())+",\"largest\":"+std::to_string(big ? big->population : 0)
-            +",\"work\":{\"gather\":"+part(j.gather)+",\"hunt\":"+part(j.hunt)+",\"farm\":"+part(j.farm)+",\"craft\":"+part(j.craft)+",\"build\":"+part(j.build)+",\"trade\":"+part(j.trade)+",\"study\":"+part(j.study)+"}";
+            +",\"work\":{\"gather\":"+part(j.gather)+",\"hunt\":"+part(j.hunt)+",\"farm\":"+part(j.farm)+",\"craft\":"+part(j.craft)+",\"build\":"+part(j.build)+",\"trade\":"+part(j.trade)+",\"study\":"+part(j.study)+"}"+extra[e];
         if (nation::Era(e)==nation::Era::Whole) { const auto& q=n.whole; o+=",\"city\":{\"most\":"+num(q.most)+",\"built\":"+part(q.built)+",\"sea\":"+part(q.sea)+",\"perKm2\":"+num(q.perKm2)+",\"wattsEach\":"+num(q.wattsEach)+",\"heatW\":"+num(q.heatW)+",\"shade\":"+part(q.shade)+",\"fields\":"+part(q.fields)+",\"flying\":"+num(q.flying)+",\"orbitsPerDay\":"+num(q.orbitsPerDay)+"}"; }
         auto m=n.mark; if (h.abode!=nation::Abode::Land) m.cleared=0, m.woods=m.soil=1; /* what they till is not seen from above */ o+=",\"mark\":{\"cleared\":"+part(m.cleared)+",\"woods\":"+part(m.woods)+",\"soil\":"+part(m.soil)+",\"kinds\":"+part(m.kinds)+",\"co2Pa\":"+part(m.co2Pa)+",\"warmK\":"+part(m.warmK)+",\"heatWm2\":"+part(m.heatWm2)+",\"ice\":"+part(m.ice)+",\"seaM\":"+part(m.seaM)+",\"tamed\":"+part(m.tamed)+",\"lit\":"+part(m.lit)+",\"mend\":"+part(m.mend)+"}}"; first=false; }
     // Every fifty years from the first gardens on: [year, people, watts], for what they do to their planet and to others.
@@ -156,7 +158,7 @@ inline std::string shellTold(const nation::History& h, const nation::Land& land)
     list("tiers"); for (const auto& t:last.tiers) { row({t.low,t.high,t.share,t.shine}); o+=std::string(",\"")+t.what.ru+"\",\""+t.what.en+"\"]"; } return o+"]}";
 }
 /// All of it for the page in one: nationTold with "shell" and "tree". Empty: nobody.
-inline std::string allTold(const Peopled& p) {
-    auto o=nationTold(p.history); if (o.empty()) return o; const auto put=[&](const char* name, const std::string& v) { if (v.empty()) return; o.pop_back(); o+=std::string(",\"")+name+"\":"+v+"}"; }; if (p.history.abode==nation::Abode::Land) put("shell",shellTold(p.history,p.land)); put("tree",craftTold(p.history)); return o;
+inline std::string allTold(const Peopled& p, const Extras& extra={}) {
+    auto o=nationTold(p.history,extra); if (o.empty()) return o; const auto put=[&](const char* name, const std::string& v) { if (v.empty()) return; o.pop_back(); o+=std::string(",\"")+name+"\":"+v+"}"; }; if (p.history.abode==nation::Abode::Land) put("shell",shellTold(p.history,p.land)); put("tree",craftTold(p.history)); return o;
 }
 } // namespace genesis::world
