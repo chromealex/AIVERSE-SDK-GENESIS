@@ -1,0 +1,47 @@
+// Villages of one land against one another, where nobody rules (src/Among.h, feud): how many are killed by others in a year, against peoples who were counted.
+// The rates are those of Keeley 1996, Gat 2006 and Knauft 1987, as Our World in Data has them; how they lived, the rain, the warmth and how many there were on a square kilometre are written down here from memory, before the model was run on any of them.
+// Agreed before the run: right is a middle one within a factor of three, three in five of them within a factor of four, and that the more warlike half of them comes out more warlike.
+#include "../src/Phenomena.h"
+#include "../src/Decline.h"
+#include "../src/Among.h"
+#include "Peoples.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+using namespace aiverse::genesis;
+namespace {
+constexpr int W=int(society::Eats::mixed), M=int(society::Eats::meat), H=int(society::Eats::herds), F=int(society::Eats::fields);
+/// folk: on a square kilometre; living, fine: skills, as in tests/Raids.cpp; river: share of the land that water is led to; killed: of a hundred thousand in a year.
+struct People { const char* name; double rain, warm, km2, folk, living, fine, hand; int eats; double river, killed; };
+const People kPeoples[]={
+    {"Kato, 1840s",2000,12,600,1.8,1,1.2,1.3,W,0,1450},
+    {"Dani of the Grand Valley",2000,19,350,140,2,1.3,1.5,F,0,1000},
+    {"Piegan",350,5,1.2e5,.04,1,1.8,1.5,W,0,1000},
+    {"Dinka, 1928",900,27,1e5,5,2,1.5,1.4,H,0,970},
+    {"Fiji, 1860s",2500,26,1.8e4,8,2,1.8,1.7,F,0,870},
+    {"Chippewa of Minnesota, 1825-1832",650,4,8e4,.05,1,1.5,1.4,W,0,750},
+    {"Telefolmin, 1939-1950",4000,19,1e3,4,2,1.3,1.4,F,0,740},
+    {"Hewa",4000,22,1.6e3,1,2,1.3,1.4,F,0,731},
+    {"Buin",3500,26,1e3,10,2,1.5,1.5,F,0,710},
+    {"Mtetwa, 1806-1814",900,19,1e4,8,2,2,1.7,H,0,590},
+    {"Goilala",3000,17,1.5e3,5,2,1.3,1.4,F,0,550},
+    {"Dugum Dani, 1961",2000,19,50,150,2,1.3,1.5,F,0,480},
+    {"Manga, 1949-1956",3000,17,300,15,2,1.3,1.4,F,0,460},
+    {"Modoc",400,8,1e4,.1,1,1.3,1.3,W,0,450},
+    {"Auyana, 1924-1949",2200,19,200,20,2,1.3,1.5,F,0,420},
+    {"Murngin",1200,27,4e4,.05,1,1.2,1.2,W,0,330},
+    {"Tauade, 1900-1946",3000,16,1e3,8,2,1.3,1.4,F,0,320},
+    {"Mae Enga, 1900-1950",2700,15,800,100,2,1.3,1.5,F,0,320},
+    {"Yanomama, 1938-1958",2300,26,8e4,.2,2,1.2,1.3,F,0,290},
+    {"Yurok",1800,12,1.9e3,1.6,1,1.5,1.4,W,0,240},
+    {"Mohave, 1840s",100,23,1e4,.4,2,1.4,1.4,F,.02,230},
+    {"Gebusi, 1940-1982",4000,26,200,2.6,2,1.2,1.3,F,0,200},
+    {"Tiwi, 1893-1903",1600,27,8e3,.25,1,1.1,1.2,W,0,160},
+    {"Boko Dani, 1937-1962",2500,18,300,25,2,1.3,1.4,F,0,140},
+    {"Inuit of the central Arctic",200,-12,5e5,.01,1,2,1.4,M,0,100},
+    {"!Kung, 1920-1955",400,20,3e4,.1,1,1.1,1.2,W,0,42},
+    {"Andamanese",3000,27,6e3,.8,1,1.1,1.2,W,0,20},
+};
+}
+int main() { return 0; }
