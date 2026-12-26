@@ -14,6 +14,11 @@ namespace aiverse::genesis::kindred {
 enum class Food { meat, mixed, plants };
 enum class No { none, young, never, limbs, taken };        // why there is nobody: too early, no line came to think, a thinker with other limbs, another folk lives there
 
+/// The share of minds lost when a share `died` of all bodies die: a mind lives in `bodies` of them and is whole while `keeps` are left. One body, one mind: the same share.
+inline double lost(int bodies, int keeps, double died) {
+    if (bodies<=1) return died; const double d=std::clamp(died,0.,1.); double all=0, ways=1; for (int k=0;k<keeps && k<=bodies;++k) { double p=ways; for (int i=0;i<bodies;++i) p*=i<k ? 1-d : d; all+=p; ways*=double(bodies-k)/(k+1); } return std::min(all,1.);      // k: how many are left alive
+}
+
 struct Traits {
     bool present=false; No no=No::never; std::uint64_t seed=0;
     double gravity=1, warmC=15, heightM=1.7, headM=.23, massKg=65;       // of a grown one; warmC: mean of the planet
@@ -22,16 +27,21 @@ struct Traits {
     bool warmBlooded=true, day=true, fire=false, settled=false; Food food=Food::mixed; sapience::Stage stage=sapience::Stage::wild; int band=12;
     double lifeYears=70, grownYears=16, foodKgDay=1.6, loadKg=20, walkMps=1.35, coldC=-20, hotC=42;       // coldC, hotC: what they bear in the clothes they wear
     int awakened=-1, epochs=1024; std::string forebear;       // the epoch of awakening out of all
+    int bodies=1, keeps=1; double mateKg=0; bool rooted=false;       // of one mind (Wits.h): how many bodies that can die apart, and how many of them it needs; mateKg: the second of two kinds, not in massKg; rooted: the grown ones never leave their place
+    bool hive=false;      // many bodies that decide as one (docs/hive.md)
 };
 
 inline constexpr double kOldEnough=4;       // billions of years
 
 /// The people of a planet. taken: another folk already lives there. The same numbers always give the same people.
-inline Traits look(const biome::Planet& planet, std::uint64_t seed, double starK=5772, double ageGyr=4.6, bool taken=false) {
+inline Traits look(const biome::Planet& planet, std::uint64_t seed, double starK=5772, double ageGyr=4.6, bool taken=false, bool hive=false, bool limbs=false) {      // limbs: somebody lives there, whatever their body is and whether or not this life would have come to it: told of as if they walked on two legs, for what they build, never for how they look
     Traits o; o.seed=seed^0x6b1dull; const auto& env=planet.env; o.gravity=double(env.gravity_mg)/1000; o.warmC=double(env.temperature_C);
     if (taken) { o.no=No::taken; return o; } if (ageGyr<kOldEnough) { o.no=No::young; return o; }
-    evolution::Settings s; s.seed=seed; s.epochs=o.epochs; const auto life=evolution::run(env,s); const auto plans=evolution::fauna(env,life); const auto mind=sapience::think(env,life,plans).mind;
-    if (!mind.present) return o; if (!mind.upright || mind.body.legPairs!=1 || mind.body.skeleton!=bodyplan::Skeleton::endo) { o.no=No::limbs; return o; }
+    evolution::Settings s; s.seed=seed; s.epochs=o.epochs; const auto life=evolution::run(env,s); const auto plans=evolution::fauna(env,life); auto mind=sapience::think(env,life,plans).mind;
+    if (limbs && !mind.present) { mind.present=true; mind.awakened=s.epochs; mind.heightMm=1700; mind.culture.stage=sapience::Stage::settler; mind.culture.fire=mind.culture.settled=mind.culture.diurnal=true; mind.culture.band=30; }
+    if (hive) {      // no single beast awoke here but a swarm did, on a planet that has nobody else: an invention, told as one
+        o.hive=true; mind.present=mind.upright=true; mind.body.legPairs=1; mind.body.skeleton=bodyplan::Skeleton::endo; mind.awakened=s.epochs*97/100; mind.age=s.epochs-mind.awakened; mind.heightMm=std::clamp(int(1950*std::pow(std::max(.1,o.gravity),-.25)),1300,2600); mind.culture.stage=sapience::Stage::toolMaker; mind.culture.fire=mind.culture.settled=true; mind.culture.band=400; }
+    if (!mind.present) return o; if (!limbs && (!mind.upright || mind.body.legPairs!=1 || mind.body.skeleton!=bodyplan::Skeleton::endo)) { o.no=No::limbs; return o; }
     o.present=true; o.no=No::none; o.awakened=mind.awakened; o.stage=mind.culture.stage; o.fire=mind.culture.fire; o.settled=mind.culture.settled; o.band=std::max(4,mind.culture.band); o.day=mind.culture.diurnal; o.warmBlooded=mind.body.thermo==bodyplan::Thermo::endotherm; o.forebear=bodyplan::name(mind.ancestor.niche);
     std::uint64_t x=o.seed; const auto roll=[&](double a, double b) { x+=0x9e3779b97f4a7c15ull; std::uint64_t z=x; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; };
     const auto rise=[](double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); };

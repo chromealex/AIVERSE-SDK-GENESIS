@@ -217,6 +217,8 @@ def main():
             else:
                 n = numbers[q["id"]]
                 n["name"] = q["name"]
+                if q["id"] == "life-nox":
+                    n["hive"] = True      # a people of one mind, docs/hive.md
                 if "woods" in q:
                     settle(n, q, **q["woods"])
                     n["dayHours"], n["make"]["env"][11], o["bright"] = q["day"], q["day"], q["bright"]
