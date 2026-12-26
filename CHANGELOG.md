@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- The people of Verna have a road to space of their own: a rocket let go from a craft with wings, and the engine their own history comes to (`examples/world/ChoicePeople.h`).
 - World viewer: a planet with a sea no longer shows the stars through its oceans in the first moments after arrival. Until the sea is built the ground paints its own water.
 - Three peoples start for space by the roads they found themselves: a rocket let go from a craft with two pairs of wings, a rocket thrown up a mountain by steam in tubes, a plain rocket on spirit (`src/Carrier.h`, `src/Rocketry.h`). Their ships are put together in orbit, a part with every start.
 - Rockets, launch places, stations and ships of a people that lays piece on piece (`built`): plates in lapped courses, belts of copper, a station of drums joined by collars with gardens under glass (`examples/world/RocketForm.h`)
