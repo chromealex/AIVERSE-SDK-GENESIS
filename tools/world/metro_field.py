@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # What the model of a great city (src/Metro.h) found for Verna, square by square, written down for the scene: examples/world/AbodeMetro.h.
+# GIVEN(verna-people): the 1,500,000 on 39 km2; src/Nation.h is to tell it for the year of the scene.
 #   ROUND=1 N=48 C=130 metro_told BODY RIDE 1500000 330 6 verna.json;  metro_field.py verna.json examples/world/AbodeMetro.h
 # The piece of a city there is 6.24 km wide and goes on for ever. Nothing is moved or sorted here; the whole is only shifted by some squares, so that the greatest middle lies where the pictures of the city look.
 import json, statistics, sys
