@@ -4,13 +4,16 @@
 // of one room; each step the people build on those where a head costs the fewest hours a year, as high as pays.
 //   Sea sea; sea.current=.2; const auto o=reefs(ground,folk,sea,600,10,{0,200,600});      // o.plans[k].storeys: rooms over each other, column by column
 #include "City.h"
+#include "SeaWeather.h"
 
 namespace aiverse::genesis::city {
 /// The water. clearM: metres in which light falls e times; fetchKm: open water before the storm; foodG: grams of carbon a cubic metre that a sieve can take; lime: how much of it there is to settle, our seas 1; vigour: what a body burns against one of our weight that keeps itself warm.
 struct Sea { double current=.15, windM=25, fetchKm=300, airDense=1.22, airPa=101325, oxygen=.21, warmC=20, light=1, clearM=22, foodG=.1, lime=1, vigour=.52, tideM=1; Spot shore{0,0}; };      // shore: which way it rises; none: asked of the ground
 
-/// The sea of a body's planet; current, storm and how clear it is have to come from elsewhere.
+/// The sea of a body's planet by its air and warmth; current, storm and tide are those of a shoal of ours until the planet is told, below.
 inline Sea sea(const Body& b) { Sea s; s.airPa=b.airPa; s.oxygen=b.oxygen; s.warmC=b.warmC; s.light=b.light; s.airDense=1.22*b.airPa/101325*288/(273+b.warmC); return s; }
+/// With the current, the storm and the tide of that planet too: at.radiusKm, dayHours, oceanM, deepM, locked and pulls are asked of it, the rest is the body's.
+inline Sea sea(const Body& b, SeaPlace at) { Sea s=sea(b); at.gravity=9.81*std::max(.1,b.gravityG); at.warmC=b.warmC; at.airPa=b.airPa; at.light=b.light; const auto w=seaWeather(at); s.current=w.current; s.windM=w.windM; s.fetchKm=w.fetchKm; s.tideM=w.tideM; return s; }
 
 // GIVEN(reef): numbers measured in our own seas; docs/reef-town.md says where each comes from.
 /// layKg: lime a year on a square metre of wall in full light at the best warmth; dense: of it dry and with its pores; press: pascals of bending it bears with all safety; plants: grams of carbon a year a square metre of garden gives; half: the light at which it gives half, against full sun; sieve: share of the food in the water that one row of it takes; renews: metres over which other water takes the place of what has been sieved; mixes: heights of a wall over which the water behind it is fresh again; turns: of what is sieved into flesh.
