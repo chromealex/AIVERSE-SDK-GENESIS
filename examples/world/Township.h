@@ -41,9 +41,9 @@ inline std::string told(const Sod& s) {
 struct Township {
     /// The pit that is worked now, for those who go there.
     Quarry pit() const { for (const auto& d:digs) if (d.crew>0 && d.node>=0 && d.spots>0) return {d.node,d.crew,d.x,d.z,d.rim,d.gateX,d.gateZ,d.heapX,d.heapZ,works[std::size_t(d.heap)].along,d.dug>0 ? d.set/d.dug : 0,d.spots,d.spot}; return {}; }
-    static constexpr std::uint32_t kMark=0x48535754u;      // "TWSH": another one with every change of what is written
+    static constexpr std::uint32_t kMark=0x4A535754u;      // "TWSJ": another one with every change of what is written
     enum Who { Man, Woman, Elder, Child, Tame, kWho };
-    nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false;
+    nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false, castes=false;      // castes: Man, Woman and Elder of kinds are who digs, who guards and who nurses
     abode::Town homes; abode::Land land; abode::Folk build;
     std::array<int,kWho> kinds{-1,-1,-1,-1,-1}; std::array<double,kWho> speeds{1.3,1.3,1,1.2,.8}; double wings=0;      // numbers of the bodies in the bestiary of the planet, gen:PLANET:NUMBER; wings: metres a second through the air (aloft::speed), 0: they have none
     static constexpr int kWorn=1024; static constexpr double kRound=1.15;      // the map of what feet have worn: its side, and its half against the radius of the town
@@ -73,9 +73,9 @@ private:
     template<class P> void each(P& p) {
         const auto all=[&](auto&... v) { (p(v),...); };
         { auto& t=plan; all(t.id,t.body,t.dir,t.founded,t.ended,t.population,t.radius,t.material,t.capital,t.port,t.wealth,t.power,t.stock,t.needs,t.jobs,t.version,t.nodes,t.plots,t.roads,t.walls,t.districts); }
-        { auto& f=folk; all(f.present,f.no,f.seed,f.gravity,f.warmC,f.heightM,f.headM,f.massKg,f.fingers,f.girth,f.limbs,f.fur,f.snout,f.dark,f.bigEyes,f.longEars,f.wideNose,f.warmBlooded,f.day,f.fire,f.settled,f.food,f.stage,f.band,f.lifeYears,f.grownYears,f.foodKgDay,f.loadKg,f.walkMps,f.coldC,f.hotC,f.awakened,f.epochs,f.hive,f.sensed,f.sense.see,f.sense.hear,f.sense.smell,f.sense.touch,f.sense.field,f.sense.need,f.sense.dark); }
+        { auto& f=folk; all(f.present,f.no,f.seed,f.gravity,f.warmC,f.heightM,f.headM,f.massKg,f.fingers,f.girth,f.limbs,f.fur,f.snout,f.dark,f.bigEyes,f.longEars,f.wideNose,f.warmBlooded,f.day,f.fire,f.settled,f.food,f.stage,f.band,f.lifeYears,f.grownYears,f.foodKgDay,f.loadKg,f.walkMps,f.coldC,f.hotC,f.awakened,f.epochs,f.hive,f.oneMother,f.senses.light,f.sensed,f.sense.see,f.sense.hear,f.sense.smell,f.sense.touch,f.sense.field,f.sense.need,f.sense.dark); }
         { auto& t=homes; all(t.id,t.up,t.radius,t.whole,t.population,t.power,t.material,t.era,t.seed,t.version,t.since,t.plots,t.ways,t.walls,t.districts,t.masses,t.raised,t.works,t.trunks,t.hangs,t.away,t.dress); }
-        all(era,ways,year,dayHours,locked,land,build,kinds,speeds,wings,worn,works,digs,house,cart); { auto& s=sod; all(s.any,s.lit,s.why,s.net,s.share,s.wet,s.quick,s.frontM,s.m2,s.years,s.half,s.deepM,s.veinM,s.reachM,s.tideM,s.hours,s.tint,s.map); }
+        all(era,ways,year,dayHours,locked,land,build,kinds,speeds,wings,castes,worn,works,digs,house,cart); { auto& s=sod; all(s.any,s.lit,s.why,s.net,s.share,s.wet,s.quick,s.frontM,s.m2,s.years,s.half,s.deepM,s.veinM,s.reachM,s.tideM,s.hours,s.tint,s.map); }
     }
 };
 

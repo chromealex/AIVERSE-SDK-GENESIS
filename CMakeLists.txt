@@ -428,6 +428,14 @@ foreach(mode IN ITEMS 0 1)
     add_executable(world_lives tests/Lives.cpp)
     target_include_directories(world_lives PRIVATE "${CMAKE_SOURCE_DIR}/src")
     add_test(NAME world_lives COMMAND world_lives)
+    # Why no two of one people look alike: ages, growth, kin, faces, work and wounds (src/Selves.h, docs/selves.md).
+    add_executable(selves tests/Selves.cpp)
+    target_include_directories(selves PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME selves COMMAND selves)
+    # Who of them wears what: heat, rain, work, means (src/Wardrobe.h, docs/selves.md).
+    add_executable(wardrobe tests/Wardrobe.cpp)
+    target_include_directories(wardrobe PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    add_test(NAME wardrobe COMMAND wardrobe)
     # How many live together and how: alone, in packs, in houses with one mother, on the move, by robbing (src/Society.h, docs/society.md).
     add_executable(society tests/Society.cpp)
     add_test(NAME society COMMAND society)
