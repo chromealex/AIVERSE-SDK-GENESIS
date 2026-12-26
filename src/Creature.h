@@ -74,6 +74,8 @@ struct Stand {
     double throat=1, neck=0, shoulder=1, hip=1, belly=0, stoop=0, toe=1, tail=0;
     int ear=0; double point=.6, web=0, mane=0, horns=0, curl=0, gills=0, hood=0, knobs=0;            // ear: 1 a leaf, 2 round, 3 a fin; horns, gills: their length, of the head
     double spots=0, spot=.02, core=0, bands=0, coat=0, veins=0, plates=0, gloss=0, saddle=0, strokes=0, stripe=0, eyeband=0, bib=0, pale=.5, shade=.46;      // the skin
+    // Tresses.h: flesh that grows from the skull in tresses (pairs of them, one at the nape, length and thickness, how far they rise first), a great bare skull (width, height, length, furrow), pleats of loose skin, the marks of the face
+    int locks=0, lockCount=0, ringKind=0, pleats=0; bool nape=false, lockAhead=true; double lock=0, lockFat=.1, rise=0, lockCurl=0, rings=4, ringDark=1, bulb=0, bulbs[4]{1,1,1,1}, veil=0, veils[6]{}; V lockAt[4], lockWay[4], crown{.6,.55,.45};
     Clothes wear;
     wild::Wild wild;      // WildBody.h
 };
@@ -149,7 +151,7 @@ inline constexpr int kKeys=24, kCopies=4;
 
 /// The pupil by the way of life: a slit for hunters and for small ones close to the ground, who judge a jump, a level bar for grazers, who watch the whole horizon, a disc for the tall and for those who fly.
 inline eye::Pupil pupilOf(const Genome& g) {
-    using P=eye::Pupil; if (g.guise>=10) return g.face.kin<3 ? P::wide : g.face.own.pupil==1 ? P::bead : g.face.own.pupil==4 ? P::man : g.face.own.pupil==2 ? P::bar : g.face.own.pupil==3 ? (g.face.own.fangs>0 ? P::stare : P::slit) : P::wide; if (g.guise || g.plan==Plan::upright) return P::bead; if (g.cover==Cover::chitin) return P::facets; if (g.plan==Plan::flyer || g.plan==Plan::floater || g.plan==Plan::whirl) return P::disc;
+    using P=eye::Pupil; if (g.guise>=10) return g.face.kin<3 ? P::wide : g.face.own.pupil==1 ? P::bead : g.face.own.pupil==2 ? P::bar : g.face.own.pupil==3 ? (g.face.own.fangs>0 ? P::stare : P::slit) : g.face.own.pupil==4 ? P::man : P::wide; if (g.guise || g.plan==Plan::upright) return P::bead; if (g.cover==Cover::chitin) return P::facets; if (g.plan==Plan::flyer || g.plan==Plan::floater || g.plan==Plan::whirl) return P::disc;
     if (g.head==Head::maw || g.head==Head::jaw || g.plan==Plan::serpent || (g.fangs>0 && g.hip<1.6)) return P::slit; if (g.cover==Cover::scales && g.hip<.7) return P::slit; if (g.plan==Plan::radial || g.pillar>=.7 || g.head==Head::beak) return P::disc; return P::bar;
 }
 /// Linear colour of the iris: gold to green in those who hunt, brown in those who graze, each with something of the colour its kind is known by.
@@ -477,7 +479,7 @@ struct Maker {
         // The corners of a hunter's eye rise outwards.
         for (const auto& e:eyes) { if (g.guise<10 && e.r<g.eye*.52) continue; V side=unit(cross(std::fabs(e.look.y)<.9 ? V{0,1,0} : V{0,0,1},e.look)), up=cross(e.look,side); eye::Opening o; o.front=side.z>0 ? 1 : -1; if (g.guise>=10) { o.wide=1.04; o.up=g.face.kin>=3 ? g.face.own.lid : g.face.kin==2 ? .50 : .58; o.down=g.face.kin>=3 ? std::min(.70,g.face.own.lid+.08)*(1-.25*std::max(0.,g.face.own.stern)) : .66; o.stern=g.face.kin>=3 ? g.face.own.stern : -.34; if (g.face.kin>=3 && o.stern>0) { o.front=e.at.x>0 ? -1 : 1; const double a=-.42*o.stern*o.front; const V was=side; side=was*std::cos(a)+up*std::sin(a); up=cross(e.look,side); } } if (eats) { o.stern=.62; o.up=.80; o.down=.60; }
             Thin t; t.what=0; t.kind=210; const double raw=g.guise>=10 && g.face.kin>=3 ? g.face.own.fangs : 0; const int n=raw>0 && detail_>1 ? 48 : 24; const auto out=[&](V p, double least) { for (int k=0;k<6;++k) { const double d=flesh.at(p)-least; if (d>=0) break; p=p-flesh.slope(p,e.r*.2)*(d*.9); } return p; }; const auto onto=[&](V p, double at) { for (int k=0;k<8;++k) p=p-flesh.slope(p,e.r*.2)*((flesh.at(p)-at)*.9); return p; };
-            for (int i=-2;i<eye::kLidRows;++i) { std::vector<V> r; for (int j=0;j<=n;++j) { const double c=-2*kPi*(j%n)/n; auto q=eye::lid(std::max(i,0),c,o); if (const double r=std::sqrt(q[0]*q[0]+q[1]*q[1]+q[2]*q[2]);g.guise>=10 && r>1.06) for (auto& k:q) k*=(1.06+(r-1.065)*.42)/r; if (raw>0 && i>0 && i<8) { const double a=std::cos(c), k=1+raw*std::sin(kPi*i/8.)*(.030*std::cos(c*14)*a*a+.012*std::cos(c*9+i*1.3)); for (auto& x:q) x*=k; } V p=e.at+(side*q[0]+up*q[1]+e.look*q[2])*e.r; if (i<0) { const V d=side*std::cos(c)+up*std::sin(c); const double over=std::max(0.,flesh.at(p)/e.r); p=onto(p+d*(e.r*((i<-1 ? .70 : .30)*(g.guise>=10 ? (coat ? .7 : g.face.kin>=3 ? .42 : 1.2) : coat ? .55 : 1.)+over*(i<-1 ? 1.5 : .8))),e.r*(g.guise>=10 ? (i<-1 ? (g.face.kin>=3 ? -.16 : -.10) : .004) : i<-1 ? (coat ? -.95 : -.25) : coat ? -.28 : .01)); } else if (i<6) p=out(p,e.r*(g.guise>=10 ? .022 : i<1 ? .07 : .05));if (const double far=len(p-e.at), most=e.r*(i<0 ? 1.95 : 1.34);g.guise>=10 && g.face.kin>3 && far>most) p=e.at+(p-e.at)*(most/far);      // where the skin falls away beside an eye the ring does not follow it
+            for (int i=-2;i<eye::kLidRows;++i) { std::vector<V> r; for (int j=0;j<=n;++j) { const double c=-2*kPi*(j%n)/n; auto q=eye::lid(std::max(i,0),c,o); if (const double r=std::sqrt(q[0]*q[0]+q[1]*q[1]+q[2]*q[2]);g.guise>=10 && r>1.06) for (auto& k:q) k*=(1.06+(r-1.065)*(g.face.own.pupil==4 ? .24 : .42))/r; if (raw>0 && i>0 && i<8) { const double a=std::cos(c), k=1+raw*std::sin(kPi*i/8.)*(.030*std::cos(c*14)*a*a+.012*std::cos(c*9+i*1.3)); for (auto& x:q) x*=k; } V p=e.at+(side*q[0]+up*q[1]+e.look*q[2])*e.r; if (i<0) { const V d=side*std::cos(c)+up*std::sin(c); const double over=std::max(0.,flesh.at(p)/e.r); p=onto(p+d*(e.r*((i<-1 ? .70 : .30)*(g.guise>=10 ? (coat ? .7 : g.face.kin>=3 ? .42 : 1.2) : coat ? .55 : 1.)+over*(i<-1 ? 1.5 : .8))),e.r*(g.guise>=10 ? (i<-1 ? (g.face.kin>=3 ? -.07 : -.10) : .004) : i<-1 ? (coat ? -.95 : -.25) : coat ? -.28 : .01)); } else if (i<6) p=out(p,e.r*(g.guise>=10 ? .022 : i<1 ? .07 : .05));if (const double far=len(p-e.at), most=e.r*(i<0 ? 1.95 : 1.34);g.guise>=10 && g.face.kin>3 && far>most) p=e.at+(p-e.at)*(most/far);      // where the skin falls away beside an eye the ring does not follow it
                 r.push_back(p); } t.rows.push_back(r); t.weights.push_back({{e.bone,1.}}); }
             thin.push_back(std::move(t));
             // The third lid of a hunter: moist flesh in the corner by the nose.
@@ -727,6 +729,7 @@ struct Maker {
 #include "Nests.h"
 #include "Folk.h"
 #include "Hominid.h"
+#include "Tresses.h"
 #include "UprightBody.h"
 #include "WildBody.h"
 #include "MindBody.h"
