@@ -280,6 +280,12 @@ inline Ground ground(const Input& in) {
     return g;
 }
 
+/// Oxygen and water rust the iron on every grain: sand and dry soil of a living planet are ochre, not grey.
+inline void rust(Ground& g) {
+    const auto to=[](std::array<I,3>& c, std::array<I,3> o, I share) { for (int k=0;k<3;++k) c[std::size_t(k)]+=(o[std::size_t(k)]-c[std::size_t(k)])*share/100; };
+    to(g.sandR,{450,330,165},85); to(g.soilR,{300,205,110},45);
+}
+
 // Frost on the ground (Weather.h `frost`): its colour, as reflectance.
 inline std::array<I,3> frostReflect(bool carbonDioxide) {
     return endmembers()[std::size_t(carbonDioxide ? M::co2Ice : M::waterIce)].reflect;
