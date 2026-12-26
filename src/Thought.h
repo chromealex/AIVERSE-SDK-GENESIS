@@ -102,7 +102,7 @@ inline double fine(const Kind& k, const soma::Limb& l, double G) {
 inline double hold(const Kind& k, double G=1) {
     double best=0; for (const auto& l:k.limbs) { if (!spares(k,l)) continue; const double ends=l.bends ? .9 : l.tips>=3 ? 1 : l.tips==2 ? .6 : .1, strong=strength(k,l), far=l.length>0 && k.mass>0 ? std::min(1.,l.length/(.25*std::cbrt(k.mass/1000))) : 1; best=std::max(best,ends*strong*far*fine(k,l,G)); }      // it reaches its own mouth
     return best; }
-/// Whether one holds while another works: a trunk alone does half of what two hands do.
+/// Whether one holds while another works: a trunk alone does half of what two hands do, in getting at food as in showing a child how.
 inline double both(const Kind& k) { int n=0; for (const auto& l:k.limbs) n+=(l.bends || l.tips>=2) && spares(k,l) && strength(k,l)>.5; return n>1 ? 1 : .5; }
 /// What use of its limbs its place and its food ask for: climbers and those who live among stones hold, runners do not. On the ground it is food that asks: among carnivores the skill of the forelimb goes
 /// with diet, the less the more they live by hunting beasts, and not with climbing (Iwaniuk 2000: cheetah 1, binturong 14, black bears 20). GIVEN(picked): so as far as it eats what is picked, seeds and fruits, it uses its hands, and half as much for bulbs and roots, which paws without a grip dig out as well; grass, leaves, prey and dead matter are taken with the mouth.
@@ -126,20 +126,20 @@ inline double brainW(double kg, double q) { return 15.5*std::pow(kg,.86)*q; }
 /// starves the brain, for cold bodies on land that wake with the sun (GIVEN(basking): a quarter, evenly more the more of its warmth is its own),
 /// and by as much as cold nerves are slower than warm ones: what is thought too late is worth nothing. Beasts of our size that stay cold have some twenty times fewer neurons than warm ones (Kverkova et al. 2022).
 inline double pays(const Kind& k, const Place& p, double hard, double grip) {
-    const double length=std::cbrt(std::max(k.mass,1e-6)/1000)*2; return (kPlain+kWorth*hard*grip)*(.2+.8*detail::ramp(.07,.14,p.oxygenBar))*(.4+.6*detail::ramp(2,20,ahead(k,p).metres/length))*(wet(k) ? 1 : .25+.75*std::clamp(k.life.warm,0.,1.))*std::min(1.,quick(k,p)); }
+    const double length=std::cbrt(std::max(k.mass,1e-6)/1000)*2; return (kPlain+kWorth*hard*grip*both(k))*(.2+.8*detail::ramp(.07,.14,p.oxygenBar))*(.4+.6*detail::ramp(2,20,ahead(k,p).metres/length))*(wet(k) ? 1 : .25+.75*std::clamp(k.life.warm,0.,1.))*std::min(1.,quick(k,p)); }
 
 /// What a branch hands on: brains grow and dwindle by their logarithm, hands by evenness of the years.
 struct State { double share=.01, grip=0; };
 namespace detail {
 inline double toward(double from, double to, double my) { const double a=std::log(std::max(from,1e-5)), b=std::log(std::max(to,1e-5)); return std::exp(a+std::clamp(b-a,-kPace*my,kPace*my)); }
 /// The kind on its ground, reckoned once for all of its years.
-struct Ground { double hands=0, use=0, paws=0, held=0, per=1; bool keeps=false; };
-inline Ground ground(const Kind& k, const Place& p) { Ground g; g.hands=hold(k,p.G); g.use=wants(k); g.paws=hard(k,p,0); g.held=hard(k,p,1); g.per=pays(k,p,0,0)/kPlain; g.keeps=k.realm==Realm::ground && k.meat<.8; return g; }
+struct Ground { double hands=0, use=0, paws=0, held=0, per=1, both=1; bool keeps=false; };
+inline Ground ground(const Kind& k, const Place& p) { Ground g; g.hands=hold(k,p.G); g.use=wants(k); g.paws=hard(k,p,0); g.held=hard(k,p,1); g.per=pays(k,p,0,0)/kPlain; g.both=both(k); g.keeps=k.realm==Realm::ground && k.meat<.8; return g; }
 inline State after(const Ground& g, State s, double my) {      // steps, because the hands lead and the brain follows
     // GIVEN(hands): a paw becomes a hand, or a hand a hoof, in twenty million years
     const int n=std::clamp(int(my/2)+1,1,40); const double dt=my/n; for (int i=0;i<n;++i) {
         // Hands that came down from the trees stay hands while they find food; feet of runners turn to hooves.
-        const bool good=s.grip>.45; const double to=std::min(g.hands,good && g.keeps ? std::max(g.use,s.grip) : g.use), A=(kPlain+kWorth*(good ? g.held : g.paws)*std::min(s.grip,g.hands))*g.per, next=toward(s.share,kPurse*A/(1+A),dt); s.grip+=std::clamp(to-s.grip,-.05*dt,.05*dt); s.share=next; } return s; }
+        const bool good=s.grip>.45; const double to=std::min(g.hands,good && g.keeps ? std::max(g.use,s.grip) : g.use), A=(kPlain+kWorth*(good ? g.held : g.paws)*std::min(s.grip,g.hands)*g.both)*g.per, next=toward(s.share,kPurse*A/(1+A),dt); s.grip+=std::clamp(to-s.grip,-.05*dt,.05*dt); s.share=next; } return s; }
 }
 
 /// A kind with such a brain and such hands, all that follows from them.
