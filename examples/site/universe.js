@@ -184,9 +184,9 @@ async function prepare() {
   // The step before the camera: the ground there, then the animal itself once, further along the trail, so that no print of it lies in the picture before its time.
   // Where most of the time has gone by with the rest it is made ready later: behind the film, between coming up again and the fall.
   const strides = async stop => {
-    if (!await view.march({ file: TREAD.file, ready: true }).catch(() => false) || stop()) return; const at = (t, on = 0) => view.ride(tread(mine, t, on)); at(0, 14); await built(6, 15000); if (stop()) return; await lead(1.5, 14); if (stop()) return;
-    for (const from = performance.now(); performance.now() - from < 12000;) { at(TREAD.land, 14); await wait(100); if (stop()) return; const m = view.marching(); if (!m || m.land < -1.2) break; }
-    if (stop !== gone) mine.steps = true;      // once it has walked it can be shown; behind the film there is no time for more
+    if (!await view.march({ file: TREAD.file, ready: true }).catch(() => false) || stop()) return; const at = (t, on = 0) => view.ride(tread(mine, t, on)); at(0, 14); await built(light ? 3 : 6, 15000); if (stop()) return; await lead(light ? 1 : 1.5, 14); if (stop()) return;
+    for (const from = performance.now(); performance.now() - from < 12000;) { at(TREAD.land, 14); await wait(100); if (stop()) return; const m = view.marching(); if (!m || m.land < (light ? -.3 : -1.2)) break; }
+    if (stop !== gone) { mine.steps = true; mine.strides = false; }      // once it has walked it can be shown; behind the film there is no time for more
     await built(3, 6000); if (stop()) return; at(0); await built(8, 15000); if (!stop()) mine.steps = true; };
   if (past() || !light && (!playing || C.DIVE - s > 45)) { await strides(gone); if (gone()) return; }
   if (!past() && !light) { stand(10); await built(8, 15000); if (gone()) return; }
@@ -364,7 +364,7 @@ function part(quiet) { if (!visit) return; const v = visit; visit = null; if (!v
 let aged = false;
 function rehearse() {
   if (calm || visit) return () => {};
-  if (view.lean) { view.aside(1); return () => { if (!visit) view.aside(0); }; }      // a phone has no memory to spare: only the near ground of the planets, which is the longest of its shaders (World.cpp, curtain)
+  if (view.lean) { view.titles(true); view.aside(1); return () => { view.titles(false); if (!visit) view.aside(0); }; }      // a phone has no memory to spare: only the near ground of the planets, which is the longest of its shaders (World.cpp, curtain)
   const me = opening; let on = true; view.titles(true); (async () => { for (const f of [prepare, gather]) { begin(f); const v = visit; while (on && visit === v && v && !v.ready && !v.never) await wait(100); if (!on || me !== opening || visit !== v) return; aged = f === prepare && v.ready || aged; part(true); } })();
   return () => { on = false; view.titles(false); if (me === opening) part(true); };
 }
