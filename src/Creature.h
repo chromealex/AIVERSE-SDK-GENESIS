@@ -59,11 +59,20 @@ enum class Cover { fur, feathers, scales, skin, chitin, plates };
 enum class Marks { plain, stripes, spots, rings, net, saddle };
 enum class Horn { none, spikes, curved, branched, nose, fan, brow, blade, veil, flags, spiral };      // brow: two over the eyes and one on the nose; blade: one flat crest back from the head; veil: skin between two thin horns; flags: a row of leaves that stand up; spiral: rolled up at the sides of the head
 
-/// What one of a people wears (UprightBody.h): each piece by itself.
-struct Clothes {
-    int legs=0, body=0, low=0, shoulders=0, straps=0, pouches=1;         // legs: 1 breeches, 2 bands; body: 1 a shirt, 2 a coat, 3 a robe, 4 a small waistcoat, 5 a mantle; low: 1 a kilt, 2 leaves, 3 a short cloth; shoulders: 1 a yoke, 2 a shawl, 3 leaves
-    bool boots=false, waistcoat=false, sash=false, collar=false, beads=false, loops=false, cuffs=false; V cloth{.62,.55,.44}, trim{.7,.3,.1};
+/// What cloth is made of, as a body feels it. Metres, kilograms.
+struct Stuff { enum Kind { Linen, Wool, Felt, Leather, Fur, Leaf, Film, kinds }; int kind=Linen; double thick=.0012, weight=.25, stiff=.15, warm=.1, tight=.2; V colour{.62,.55,.44}; };      // stiff: 0 falls like water, 1 stands by itself; warm: clo; tight: how much rain it keeps out
+/// One garment by its measures. Heights along the body: 0 the ankle, 1 the knee, 2 where the legs part, 3 the waist, 4 the neck; along an arm 0 the shoulder, 1 the wrist. Widths beyond the body as shares of it.
+struct Piece {
+    enum Part { Trunk, Skirt, Legs, Cape, Shank, Cuff, Cowl, Blanket }; int part=Trunk, layer=0; Stuff of; V trim{.5,.3,.1};
+    double top=4, hem=2, sleeve=0, ease=.12, flare=0, sleeveEase=.2, sleeveFlare=0, open=0, girt=-1, girtWide=.036, neck=.042, scoop=0, length=.12, taper=0;      // open: half the gap in front, radians; girt: where a belt draws it in; neck: how wide the hole for the head is; scoop: how deep it goes in front
+    bool cuff=false; int close=0, closes=0, band=0, fringe=0, stitch=0;      // close: 1 ties, 2 toggles, 3 a pin, 4 a lace, 5 buckles; band: rows of woven ornament at the hem; fringe: at the hem
 };
+/// A strap: from one place of the body to another; and what hangs on it.
+struct Strap { int way=0; double wide=.02; bool buckle=false, plait=false; V colour{.25,.13,.06}; };      // way: 0 round the waist, 1 over the left shoulder, 2 over the right one, 3 round the chest, 4 and 5 round the thighs, 6 and 7 round a long body, before and behind
+struct Bag { int kind=0; double at=0, size=1; int on=0; V colour{.35,.2,.1}; };       // kind: 0 a pouch, 1 a bag with a flap, 2 a skin for water, 3 a gourd, 4 a sheath with a blade, 5 a roll of bedding, 6 a coil of cord, 7 a row of tubes, 8 a box; at: angle round the body; on: 0 the belt, 1 a strap over the shoulder, 2 and 3 a long back, before and behind
+struct Jewel { int kind=0; double at=0, size=1; int count=1; V colour{.8,.7,.4}, other{.3,.5,.5}; };     // kind: 0 a string of beads, 1 a plate on the chest, 2 rings on an arm, 3 tassels, 4 a band round the head, 5 a pin
+/// What one of a people wears (Attire.h, Tailor.h).
+struct Clothes { std::vector<Piece> pieces; std::vector<Strap> straps; std::vector<Bag> bags; std::vector<Jewel> jewels; bool boots=false; int motif=0; V cloth{.62,.55,.44}, trim{.7,.3,.1}, leather{.30,.17,.09}, metal{0,0,0}; };
 /// One that stands as we do (UprightBody.h), but need not look like us; reckoned in Upright.h. Shares of the height for the body, of the head for the head; about 1 or 0 where nothing is said.
 struct Stand {
     double dome=0, back=0, face=1, jaw=1, chin=.5, brow=.3, muzzle=0;     // how high the skull rises, how far it runs back, how wide face and jaw are, how far the mouth stands out
@@ -74,8 +83,9 @@ struct Stand {
     double throat=1, neck=0, shoulder=1, hip=1, belly=0, stoop=0, toe=1, tail=0;
     int ear=0; double point=.6, web=0, mane=0, horns=0, curl=0, gills=0, hood=0, knobs=0;            // ear: 1 a leaf, 2 round, 3 a fin; horns, gills: their length, of the head
     double spots=0, spot=.02, core=0, bands=0, coat=0, veins=0, plates=0, gloss=0, saddle=0, strokes=0, stripe=0, eyeband=0, bib=0, pale=.5, shade=.46;      // the skin
+    double sip=0, gape=0, sneer=0, tusk=0, tuskUp=1, jowl=0, bristle=0, bend=0, flare=0, hoops=14, span=0, vane=1, ribs=9; int tusks=0;      // one that sips on the wing (HoverBody.h): the mouth, how far it stands open and on which side more; tusks in pairs, the length of the first, whether it stands in the lower jaw; how the trunk bends, widens at its tip and is ringed; a wing: its length in heights, its breadth against the usual, its ribs
     // Tresses.h: flesh that grows from the skull in tresses (pairs of them, one at the nape, length and thickness, how far they rise first), a great bare skull (width, height, length, furrow), pleats of loose skin, the marks of the face
-    int locks=0, lockCount=0, ringKind=0, pleats=0; bool nape=false, lockAhead=true; double lock=0, lockFat=.1, rise=0, lockCurl=0, rings=4, ringDark=1, bulb=0, bulbs[4]{1,1,1,1}, veil=0, veils[6]{}; V lockAt[4], lockWay[4], crown{.6,.55,.45};
+    int locks=0, lockCount=0, ringKind=0, pleats=0; bool nape=false, lockAhead=true; double lock=0, lockFat=.1, rise=0, lockCurl=0, rings=4, ringDark=1, bulb=0, bulbs[4]{1,1,1,1}, veil=0, veils[7]{}, lockFrom=1.02, lockTurn=1.33, lockHigh=.86, lockEven=0; int mids=0, lockForm=0, cap=0, pose=0; V lockAt[6], lockWay[6], crown{.6,.55,.45}, ring{.03,.02,.02}, paint{.6,.55,.45};
     Clothes wear;
     wild::Wild wild;      // WildBody.h
 };
@@ -91,7 +101,6 @@ struct Form {
     double shell=0, crest=0, sac=0, beard=0, vane=0, lift=0;                    // lift: how high it hangs over the ground
     int crests=0, beards=0, vanes=0, leaves=0, swarm=1; bool suckers=false, still=false;      // swarm: of how many bodies one mind is made
     double rock=0; int drums=0, crown=0; bool alike=false;      // rock: a crust of mineral slabs; drums: round skins it hears with; crown: feelers that rise round the top; alike: every limb is a leg and an arm
-    int cloak=0, belts=1, pouches=1; bool harness=false, beads=false, bands=false;      // cloak: 1 a poncho, 2 an apron of leaves
     double mantle=0, mantleLong=1, bag=0, bagLong=1, ruff=0, fin=0, glass=0, glow=0, pattern=0, iron=0; int bags=0, lobes=0, pits=0; bool roof=false; V leaf{.06,.1,.03};      // mantle: half the width of a flat skin that lives on light, lobes: into how many it is cut; bag: radius of the bags of gas it hangs on; ruff: radius of a collar that stands up, in heads; fin: how high a ribbon along the back is; glass, glow, pattern, iron: 0..1, what the skin shows (Minds.h); pits: rows of organs that feel a current; roof: it stands on the lower side of ice
     int wits=0, zooids[4]{}; double bladder=0, unit=0;      // where the mind lives (Minds.h: 1 a pack, 2 a colony, 3 two kinds); of a colony how many bodies think, carry, eat, make; unit: how tall one body is, of the whole
 };
@@ -480,7 +489,7 @@ struct Maker {
         if (g.stalk>0 || g.cover==Cover::chitin || (g.guise<10 && (g.guise || g.plan==Plan::upright))) return; const bool eats=g.guise<10 && pupilOf(g)==eye::Pupil::slit, coat=g.cover==Cover::fur || g.cover==Cover::feathers;      // under a coat the edge of the ring goes down among the roots of the hair
         // The corners of a hunter's eye rise outwards.
         for (const auto& e:eyes) { if (g.guise<10 && e.r<g.eye*.52) continue; V side=unit(cross(std::fabs(e.look.y)<.9 ? V{0,1,0} : V{0,0,1},e.look)), up=cross(e.look,side); eye::Opening o; o.front=side.z>0 ? 1 : -1; if (g.guise>=10) { o.wide=1.04; o.up=g.face.kin>3 ? g.face.own.lid : g.face.kin==2 ? .50 : .58; o.down=g.face.kin>3 ? std::min(.70,g.face.own.lid+.08)*(1-.25*std::max(0.,g.face.own.stern)) : .66; o.stern=g.face.kin>3 ? g.face.own.stern : -.34; if (g.face.kin>3 && o.stern>0) { o.front=e.at.x>0 ? -1 : 1; const double a=-.42*o.stern*o.front; const V was=side; side=was*std::cos(a)+up*std::sin(a); up=cross(e.look,side); } } if (eats) { o.stern=.62; o.up=.80; o.down=.60; }
-            Thin t; t.what=0; t.kind=210; const double raw=g.guise>=10 && g.face.kin>3 ? g.face.own.fangs : 0; const bool hill=g.guise>=10 && g.face.own.wild.frog>0; const int n=(raw>0 || hill) && detail_>1 ? 48 : 24; const auto out=[&](V p, double least) { for (int k=0;k<6;++k) { const double d=flesh.at(p)-least; if (d>=0) break; p=p-flesh.slope(p,e.r*.2)*(d*.9); } return p; }; const auto onto=[&](V p, double at) { for (int k=0;k<8;++k) p=p-flesh.slope(p,e.r*.2)*((flesh.at(p)-at)*.9); return p; };
+            Thin t; t.what=0; t.kind=210; const double raw=g.guise>=10 && g.face.kin>3 ? std::max(g.face.own.fangs,.75*g.face.own.sip) : 0; const bool hill=g.guise>=10 && g.face.own.wild.frog>0; const int n=(raw>0 || hill) && detail_>1 ? 48 : 24; const auto out=[&](V p, double least) { for (int k=0;k<6;++k) { const double d=flesh.at(p)-least; if (d>=0) break; p=p-flesh.slope(p,e.r*.2)*(d*.9); } return p; }; const auto onto=[&](V p, double at) { for (int k=0;k<8;++k) p=p-flesh.slope(p,e.r*.2)*((flesh.at(p)-at)*.9); return p; };
             for (int i=-2;i<eye::kLidRows;++i) { std::vector<V> r; for (int j=0;j<=n;++j) { const double c=-2*kPi*(j%n)/n; auto q=eye::lid(std::max(i,0),c,o); if (const double r=std::sqrt(q[0]*q[0]+q[1]*q[1]+q[2]*q[2]);g.guise>=10 && r>1.06) for (auto& k:q) k*=(1.06+(r-1.065)*(g.face.own.pupil==4 ? .24 : .42))/r; if (raw>0 && i>0 && i<8) { const double a=std::cos(c), k=1+raw*std::sin(kPi*i/8.)*(.030*std::cos(c*14)*a*a+.012*std::cos(c*9+i*1.3)); for (auto& x:q) x*=k; } V p=e.at+(side*q[0]+up*q[1]+e.look*q[2])*e.r; if (i<0) { const V d=side*std::cos(c)+up*std::sin(c); const double over=std::max(0.,flesh.at(p)/e.r); p=onto(p+d*(e.r*((i<-1 ? .70 : .30)*(g.guise>=10 ? (coat ? .7 : hill ? .16 : g.face.kin>3 ? .42 : 1.2) : coat ? .55 : 1.)+over*(i<-1 ? 1.5 : .8))),e.r*(g.guise>=10 ? (i<-1 ? (hill ? -.16 : g.face.kin>3 ? -.07 : -.10) : .004) : i<-1 ? (coat ? -.95 : -.25) : coat ? -.28 : .01)); } else if (i<6) p=out(p,e.r*(g.guise>=10 ? .022 : i<1 ? .07 : .05));if (const double far=len(p-e.at), most=e.r*(i<0 ? 1.95 : 1.34);g.guise>=10 && g.face.kin>4 && far>most) p=e.at+(p-e.at)*(most/far);      // where the skin falls away beside an eye the ring does not follow it
                 r.push_back(p); } t.rows.push_back(r); t.weights.push_back({{e.bone,1.}}); }
             thin.push_back(std::move(t));
@@ -731,7 +740,9 @@ struct Maker {
 #include "Nests.h"
 #include "Folk.h"
 #include "Hominid.h"
+#include "HoverBody.h"
 #include "Tresses.h"
+#include "Tailor.h"
 #include "UprightBody.h"
 #include "WildBody.h"
 #include "MindBody.h"
