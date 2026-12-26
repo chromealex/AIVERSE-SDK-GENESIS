@@ -129,10 +129,12 @@ inline void Maker::also() {
 
 /// Where a dark smooth hide is thin, light goes in and comes back paler and bluer: the colour of what lies under it.
 inline V sheer(const Genome& g) { const V k=mix(g.belly,g.base,.5); return mix(k*(.135/std::max(1e-3,.3*k.x+.6*k.y+.1*k.z)),V{.105,.135,.340},.68); }
+/// Turned out of the axes of the body, or the cells of the noise would be seen as squares on it.
+inline V askew(V p) { return {.80*p.x+.48*p.y-.36*p.z,-.60*p.x+.64*p.y-.48*p.z,.60*p.y+.80*p.z}; }
 /// No such hide is of one colour: clouds of warm brown and of green in the blue, a few darker islands.
 inline void mottle(const Body& b, V P, float big, float mid, double much, V& C) {
-    const double H=b.genome.trunk; const std::uint32_t n=std::uint32_t(b.genome.seed); const auto cloud=[&](double k, std::uint32_t i) { return double(detail::noise(float(P.x/H*k),float(P.y/H*k*.8),float(P.z/H*k),n+i)); }; const double l=.3*C.x+.6*C.y+.1*C.z;
-    C=mix(C,V{1.65,.86,.62}*l,much*.55*smooth(.05,.50,cloud(9,51)+.35*mid)); C=mix(C,V{.62,1.18,.92}*l,much*.50*smooth(.08,.50,cloud(13,52)+.30*mid)); C=C*(1-much*.50*smooth(.05,.40,cloud(38,53)+.25*big))*(1+much*.45*smooth(.10,.45,cloud(60,54)));
+    const double H=b.genome.trunk; const std::uint32_t n=std::uint32_t(b.genome.seed); const V q=askew(P)*(1/H); const auto cloud=[&](double k, std::uint32_t i) { const auto at=[&](double k, std::uint32_t i) { return double(detail::noise(float(q.x*k+.3*mid),float(q.y*k*.8+.3*big),float(q.z*k),n+i)); }; return .68*at(k,i)+.45*at(k*2.3,i+20); }; const double l=.3*C.x+.6*C.y+.1*C.z;
+    C=mix(C,V{1.65,.86,.62}*l,much*.55*smooth(.05,.50,cloud(9,51)+.35*mid)); C=mix(C,V{.62,1.12,1.10}*l,much*.36*smooth(.08,.50,cloud(13,52)+.30*mid)); C=C*(1-much*.50*smooth(.05,.40,cloud(38,53)+.25*big))*(1+much*.45*smooth(.10,.45,cloud(60,54)));
 }
 /// The hide of a hunter below the head: ribs, breastbone, fibres of the muscles, the cords of the neck and of the limbs under a wet skin.
 inline void under(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine, V& C, Dot& o) {
@@ -152,7 +154,7 @@ inline void under(const Body& b, V P, V N, const Sheet& s, double u, double v, f
         fold(low*std::pow(cord,4.),5.5,0); fold(low*std::pow(1-cord,3.),-4.,.40); fold(high*std::pow(wave(e*4+u*11+.7*mid),5.),-5.,.34); fold((low*.5+high)*std::pow(strand,3.),-2.,.16); pale=std::max({pale,.55*smooth(.2,-.6,N.x*(P.x>0 ? 1 : -1)),.45*low*cord}); }
     C=mix(C,sheer(g),raw*.55*pale*std::clamp(.72+.45*mid+.30*big,0.,1.)); mottle(b,P,big,mid,raw,C); C=C*(1-raw*deep);
     const double skin_=H*.0030; float b1=0, b2=0, own=0; detail::cells(float(P.x/skin_),float(P.y/skin_),float(P.z/skin_),std::uint32_t(g.seed)+61,b1,b2,own); const double grain=smooth(.02,.24,b2-b1); h+=.75*grain+.30*(own-.5)+.4*fine; C=C*(1-raw*.16*(1-grain))*(1+raw*.14*(own-.5));
-    o.high+=float(raw*h); o.rough=float(mix(o.rough,.21+.10*deep+.05*(1-grain)+.05*mid,raw*std::min(1.,w.gloss)));
+    h*=mix(.35,1.,smooth(.03,.07,P.y/H)); o.high+=float(raw*h); o.rough=float(mix(o.rough,.21+.10*deep+.05*(1-grain)+.05*mid,raw*std::min(1.,w.gloss)));
 }
 /// The skin of them: what the light of the planet and the life of the forebears laid on it.
 inline Dot tan(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine) {
@@ -178,11 +180,11 @@ inline Dot tan(const Body& b, V P, V N, const Sheet& s, double u, double v, floa
     if (s.limb==234) { const double ring=.5+.5*std::sin(u*46); mark(.35*smooth(.35,-.4,N.z)); C=mix(C,g.accent,.45*smooth(.45,1.,u)); C=mix(C,blood,.30*smooth(.7,1.,u)); C=C*(.72+.32*ring)*(1-.75*smooth(.955,.985,u)*smooth(.1,.5,N.z)); o.high=float(2.6*ring)+plate+.6f*fine; o.rough=.55f; o.colour=C; return o; }
     if (s.limb==240) { const double in=smooth(.0,.5,N.z); C=mix(C,blood,.62*in+.25*smooth(.72,1.,u)); mark(.65*w.strokes*smooth(.78,.97,u+.04*mid)); mark(.55*w.coat*(1-in)); const double vein=smooth(.12,.03,std::fabs(std::sin(v*21+std::sin(u*7)*1.4)))*in; C=C*(1-.22*vein); o.high=float(1.4*vein)+.5f*fine; o.open=float(1-.45*in*smooth(.75,.05,u)); o.rough=.52f; o.colour=C; return o; }
     if (s.limb==246) { const double in=smooth(-.05,.5,N.z)*(v>.5 ? 1 : .2); mark(.55*(1-in)); C=mix(C,g.accent,.55*smooth(.13,.04,std::min(std::fabs(v),std::min(std::fabs(v-.5),std::fabs(v-1))))); C=mix(C,g.belly,.5*in); const double fold=std::sin(v*56+2*mid+u*5); mark(.60*smooth(.25,.65,std::sin(u*17+1.2*mid+3*std::fabs(v-.25)))*(1-in)); o.high=float(.8*fold)+1.1f*plate; C=C*(1+.05*fold); o.rough=.62f; o.colour=C; return o; }
-    if (s.limb==230 || s.limb==232) { C=mix(C,mix(g.base,g.mark,.15+.25*std::max(w.spots,w.saddle)),.6); C=mix(C,blood,.35*smooth(.55,.95,u)); const double ring=bell(u-.46,.030)+bell(u-.43,.012)+bell(u-.50,.012)+bell(u-.74,.022); C=C*(1-.20*ring); o.high=float(-1.7*ring)+plate*.8f; const double side_=s.limb==232 ? std::fabs(v-.75) : std::min(std::fabs(v-.5),1.), nail=smooth(.84,.87,u)*smooth(.17,.12,side_); C=mix(C,mix(g.mark,V{.30,.24,.18},.45),.85*nail); o.rough=float(mix(.52,.28,nail)); o.colour=C; return o; }
+    if (s.limb==230 || s.limb==232) { C=mix(C,mix(g.base,g.mark,.15+.25*std::max(w.spots,w.saddle)),.6); C=mix(C,blood,.35*smooth(.55,.95,u)); const double ring=bell(u-.46,.030)+bell(u-.43,.012)+bell(u-.50,.012)+bell(u-.74,.022); C=C*(1-.20*ring); o.high=float(-1.7*ring)+plate*.8f; const double side_=s.limb==232 ? std::fabs(v-.75) : std::min(std::fabs(v-.5),1.), nail=smooth(.84,.87,u)*smooth(.17,.12,side_); C=mix(C,mix(g.mark,V{.30,.24,.18},.45),.85*nail); o.rough=float(mix(.52,.28,nail)); if (raw>.3) { C=mix(C,sheer(g),raw*.30*(1-nail)*smooth(.75,.15,u)); mottle(b,P,big,mid,raw,C); o.rough=float(mix(o.rough,.23+.05*mid,raw*std::min(1.,moist))); } o.colour=C; return o; }
     // Marks: each by itself, one over the other.
     if (w.saddle>0) mark(.95*w.saddle*std::clamp(back_+(limb ? .45*smooth(-.2,.7,up) : 0),0.,1.)*(.75+.25*big));
     if (raw>0) {      // a thin smooth hide shows what lies under it: vessels that stand out, wider ones and their branches, all of one width along their way
-        const auto line=[&](double k, std::uint32_t n) { const auto at=[&](V p) { return double(detail::noise(float(p.x*k),float(p.y*k*.8),float(p.z*k),seed+n)); }; const V p=P*(1/S)+V{.05*mid,.04*fine*.2,0}; const double h=.02, c=at(p); const V d{at(p+V{h,0,0})-c,at(p+V{0,h,0})-c,at(p+V{0,0,h})-c}; return std::fabs(c)/std::max(.35,len(d)/h); };
+        const auto line=[&](double k, std::uint32_t n) { const auto at=[&](V p) { return double(detail::noise(float(p.x*k),float(p.y*k*.8),float(p.z*k),seed+n)); }; const V p=(raw>.3 && !on ? askew(P) : P)*(1/S)+V{.05*mid,.04*fine*.2,0}; const double h=.02, c=at(p); const V d{at(p+V{h,0,0})-c,at(p+V{0,h,0})-c,at(p+V{0,0,h})-c}; return std::fabs(c)/std::max(.35,len(d)/h); };
         const double where=on ? std::max(smooth(.06,.26,y),smooth(.20,.32,x)*smooth(-.20,-.02,y))*(1-.5*smooth(.2,.35,q.z)*smooth(.10,.0,y)) : raw>.3 ? 1. : limb ? .8 : .55, main_=cut(line(3.1,5),.0105), twig=cut(line(6.8,15),.0060)*smooth(-.15,.25,big+.6*mid);
         o.high+=float(raw*where*(4.2*main_+2.2*twig)); C=mix(C,mix(g.base,f.blood,.42)*.95,raw*where*(.42*main_+.22*twig)); if (raw>.3) C=mix(C,V{.030,.040,.115},raw*where*(.50*main_+.45*twig)); }
     else if (w.veins>0) { const double vein=smooth(.030,.006,std::fabs(detail::noise(float(P.x/H*17),float(P.y/H*13),float(P.z/H*17),seed+5))); C=mix(C,g.accent,.34*w.veins*vein*(on ? smooth(.02,.18,y) : .5)); }
