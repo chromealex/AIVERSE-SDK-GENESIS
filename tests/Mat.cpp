@@ -9,7 +9,8 @@ int main() {
     const auto at=[](const mat::Verdict& v, mat::Gain g) { return v.hours[std::size_t(g)]; };
     // The Earth is the one planet where the answer is known: people keep gardens, ants of one mother keep a bed of fungus.
     mat::Folk man; const auto earth=mat::judge(man,place(15,900)); want(!earth.any,"people of the Earth have no such cover"); want(earth.why==mat::Why::Shared,"and that is because everybody feeds only what is theirs");
-    auto hive=man; hive.whole=true; hive.people=1e5; const auto one=mat::judge(hive,place(22,950)); want(one.any && one.why==mat::Why::Food,"a people that eats together feeds itself so"); want(at(one,mat::Gain::Shared)==0,"nobody eats what another one fed there");
+    auto hive=man; hive.whole=true; hive.people=hive.band=1e5; const auto one=mat::judge(hive,place(22,950)); want(one.any && one.why==mat::Why::Food,"a town that is one house of one mother feeds itself so"); want(at(one,mat::Gain::Shared)==0,"nobody eats what another one fed there");
+    { auto houses=hive; houses.band=2000; const auto many=mat::judge(houses,place(22,950)); want(at(many,mat::Gain::Shared)<0 && many.net<one.net,"many such houses in one town are strangers to one another"); }
     auto slug=man; slug.moves=mat::Moves::Crawls; slug.kg=240; slug.foodW=270; slug.loadKg=60; slug.walkMps=.6; const auto crawls=mat::judge(slug,place(25,900)); want(crawls.any && at(crawls,mat::Gain::Drag)>50,"who drags a belly saves strength on slime"); 
     auto tree=man; tree.moves=mat::Moves::Stays; tree.kg=1400; tree.foodW=1000; const auto stays=mat::judge(tree,place(23,900)); want(stays.any && stays.why==mat::Why::Drink,"who never leaves its place drinks through it");
     want(!mat::judge(hive,place(22,40)).any && mat::judge(hive,place(22,40)).why==mat::Why::Dry,"none in a desert"); want(mat::judge(hive,place(-20,300)).why==mat::Why::Cold,"none in the frost"); want(mat::judge(hive,place(60,900)).why==mat::Why::Hot,"none where it cooks");

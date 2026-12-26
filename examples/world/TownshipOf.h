@@ -29,6 +29,8 @@ public:
         const auto all=towns(year); if (index<0 || std::size_t(index)>=all.size()) return false; const auto& t=all[std::size_t(index)]; up=planet::normalize({t.dir.x,t.dir.y,t.dir.z}); now=t.population; before=0; for (const auto& q:towns(year-100)) if (q.id==t.id) before=q.population; return true;
     }
     const planet::Surface& ground() const { return land_; }
+    // GIVEN(hall): a hall of a hive is half a kilometre wide and wants a few thousand of them to grow and heat it; to come out of what their work can raise.
+    static constexpr double kHalled=5000;
     /// index: which of the towns that live in that year, the most peopled first.
     bool of(int index, double year, Township& o, int way=-1, const abode::Found* found=nullptr) const {      // way: abode::Manner of another people, to see what theirs would be built of here; found: houses they came to by themselves, in the years these stand; a whole city of them also where a hive lives (AbodeHive.h)
         if (!any()) return false; const auto& h=people.history; const auto now=nation::at(h,year); std::vector<const nation::Town*> by; for (const auto& t:now.towns) if (t.body==0 && t.population>0) by.push_back(&t);
@@ -36,6 +38,7 @@ public:
         std::size_t life=h.lives.size(); for (std::size_t i=0;i<h.lives.size();++i) if (h.lives[i].id==by[std::size_t(index)]->id) life=i;
         if (life>=h.lives.size() || !nation::plan(h,people.land,life,year,o.plan) || !abode::town(h,people.land,life,year,o.homes)) return false;
         const auto& j=numbers_; o.era=h.era(year); o.ways=h.ways; o.folk=h.folk; o.folk.forebear.clear(); o.year=year; o.locked=j.yes("locked"); o.build=abode::folk(h,o.plan.stock); if (found && o.folk.hive && found->at(year) && found->place.people>0) { o.folk.hive=false; o.build.way=int(abode::Manner::Grown); }
+        if (o.folk.hive && o.homes.population<kHalled) { o.folk.hive=false; o.build.way=int(abode::Manner::Grown); }      // a village of theirs is houses like any other, only grown
         // One city over all the land: AbodeWhole.h, AbodeCarpet.h build it as far as the eye goes. The plan of the old town is of no use in it, nobody walks by those streets any more.
         if (year>=h.since[std::size_t(nation::Era::Whole)]) { o.homes.whole=abode::kWhole; o.plan.plots.clear(); o.plan.roads.clear(); o.plan.walls.clear(); o.plan.districts.clear(); o.plan.nodes.resize(std::min<std::size_t>(o.plan.nodes.size(),1)); }
         made::B::Input in; made::read(j,in); o.dayHours=double(in.planet.dayHours); o.cart=o.plan.plots.empty() ? aiverse::genesis::cart::Cart{} : cartOf(h,year,o.plan); if (o.cart.known && o.cart.on!=aiverse::genesis::cart::On::Backs) o.ways.carry=o.cart.carry;
@@ -49,7 +52,7 @@ public:
           planet::Work look; for (int i=0;i<3;++i) { const auto at=std::size_t(i); look.soil[i]=float(l.soil[at]); look.under[i]=float(std::min(1.35*l.soil[at]+.25*l.rock[at],.6)); look.rock[i]=float(std::clamp(l.leaf[at],0.,1.)); } const auto led=waterings(land_,h,people.land,life,year,o.plan,numbers_,o.digs); for (auto& q:o.homes.plots) if (q.kind==abode::Kind::Field) { q.wealth=.7; for (std::size_t i=0;i<led.plots.size() && i<led.plan.share.size();++i) if (o.plan.plots[std::size_t(led.plots[i])].id==q.id) q.wealth=std::max(led.plan.share[i],0.); } const auto runs=leads(led,o.plan,land_,look); o.works.insert(o.works.end(),runs.begin(),runs.end()); }
         bodies(in,o); o.worn.clear(); if (o.homes.radius<1200 && o.homes.works.empty() && !o.homes.whole) {      // their day still goes by the plan, not by the houses they came to: no trace of it where nothing stands
             Dwellers d; d.dig(o.pit()); d.set(o.plan,o.era,o.folk,Customs::of(o.folk,o.ways,o.dayHours,o.locked),year); o.worn=d.worn(o.homes.radius*Township::kRound,Township::kWorn); }
-        { const auto kinds=made::kinds(in); const int one=o.kinds[std::size_t(Township::Man)]; o.sod=sod(o,h,people.land,numbers_,in.starK,h.folk.hive,one>=0 && std::size_t(one)<kinds.size() ? &kinds[std::size_t(one)].genome : nullptr); } return true;
+        { const auto kinds=made::kinds(in); const int one=o.kinds[std::size_t(Township::Man)]; o.sod=sod(o,h,people.land,numbers_,in.starK,one>=0 && std::size_t(one)<kinds.size() ? &kinds[std::size_t(one)].genome : nullptr); } return true;
     }
     /// What grows the forms of its masses, for any worker: one a mass, empty where the scene finds it at once. Its cells go with it, the town keeps their size.
     static std::vector<std::vector<std::uint8_t>> sow(Township& o, bool lean) {
@@ -74,7 +77,7 @@ private:
     /// Which of the bestiary are its people, and which beast they keep: one that grazes, on four legs, about half again as heavy as one of them.
     static void bodies(const made::B::Input& in, Township& o) {
         const auto all=made::kinds(in); double best=1e9; const double want=std::log(std::clamp(o.folk.massKg*1.6,40.,220.)); namespace P=aiverse::genesis::creature; int castes=0;
-        for (int i=0;i<int(all.size());++i) { const auto& s=all[std::size_t(i)]; const auto& g=s.genome; if (g.guise>=10 && g.guise<14) { static constexpr int as[]{Township::Man,Township::Woman,Township::Elder,Township::Child}; const auto k=std::size_t(o.folk.hive && g.guise==10 ? std::min(castes++,2) : as[g.guise-10]); /* a house with one mother: those who dig, those who guard, those who nurse, as Bestiary.h tells them */ o.kinds[k]=i; o.speeds[k]=g.speed; if (g.wings>0 && k==std::size_t(Township::Man)) o.wings=aloft::speed(s.massKg,g.trunk,g.wings,g.gravity,in.airKg); continue; }
+        for (int i=0;i<int(all.size());++i) { const auto& s=all[std::size_t(i)]; const auto& g=s.genome; if (g.guise>=10 && g.guise<14) { static constexpr int as[]{Township::Man,Township::Woman,Township::Elder,Township::Child}; const auto k=std::size_t(o.folk.oneMother && g.guise==10 ? std::min(castes++,2) : as[g.guise-10]); /* a house with one mother: those who dig, those who guard, those who nurse, as Bestiary.h tells them */ o.kinds[k]=i; o.speeds[k]=g.speed; if (g.wings>0 && k==std::size_t(Township::Man)) o.wings=aloft::speed(s.massKg,g.trunk,g.wings,g.gravity,in.airKg); continue; }
             if (s.hunts || s.top>0 || g.guise || (s.way!=made::B::Way::herd && s.way!=made::B::Way::small) || g.legs!=2 || g.plan==P::Plan::radial) continue; const double off=std::fabs(std::log(std::max(s.massKg,1.))-want); if (off<best) { best=off; o.kinds[Township::Tame]=i; o.speeds[Township::Tame]=g.speed; } }
     }
 };
