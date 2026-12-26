@@ -123,8 +123,8 @@ struct Maker : detail::Maker {
     // ---- hands, feet, ears, fronds, feathers
     /// A finger or a toe: a tube whose rows hang on the bones given, one after the other; slim: how thin its end is, claw: the last part is one.
     void digit(V at, V way, V bend, double L, double r, std::vector<int> own, int kind, double slim=.80) {
-        Thin t; t.what=0; t.kind=kind; way=unit(way); V p=at-way*(r*1.4); const double all=L+r*1.4; const int n=12;
-        for (int i=0;i<=n;++i) { const double q=double(i)/n, pad=.10*std::exp(-std::pow((q-.46)/.07,2.))+.14*std::exp(-std::pow((q-.74)/.09,2.)), k=r*(mix(1.04,slim,q)+pad)*(q<.84 ? 1 : mix(1,.12,std::pow((q-.84)/.16,1.3))); const V x=unit(cross(way,std::fabs(way.z)<.9 ? V{0,0,1} : V{0,1,0})), y=cross(x,way); std::vector<V> o; for (int j=0;j<=10;++j) { const double a=-2*kPi*j/10; o.push_back(p+x*(std::cos(a)*k)+y*(std::sin(a)*k)); } t.rows.push_back(o);
+        Thin t; t.what=0; t.kind=kind; way=unit(way); const bool sunk=f.kin==Upright; const double root=r*(sunk ? 2.5 : 1.4); V p=at-way*root; const double all=L+root; const int n=sunk ? 14 : 12;      // the root of an upright one is a round knuckle sunk in the palm
+        for (int i=0;i<=n;++i) { const double q=double(i)/n, pad=.10*std::exp(-std::pow((q-.46)/.07,2.))+.14*std::exp(-std::pow((q-.74)/.09,2.)), k=r*(mix(1.04,slim,q)+pad)*(q<.84 ? 1 : mix(1,.12,std::pow((q-.84)/.16,1.3)))*(sunk && q<.15 ? mix(.45,1.06,std::sqrt(q/.15)) : 1); const V x=unit(cross(way,std::fabs(way.z)<.9 ? V{0,0,1} : V{0,1,0})), y=cross(x,way); std::vector<V> o; for (int j=0;j<=10;++j) { const double a=-2*kPi*j/10; o.push_back(p+x*(std::cos(a)*k)+y*(std::sin(a)*k)); } t.rows.push_back(o);
             if (own.size()<2) t.weights.push_back({{own[0],1.}}); else { const double w=q*3.05; const int a=q<.10 ? 0 : w<1.4 ? 1 : 2, b=std::min(a+1,2); const double m=a==0 ? smooth(.0,.10,q) : a==1 ? smooth(1.1,1.4,w) : 0; if (a==b || m<=0) t.weights.push_back({{own[std::size_t(a)],1.}}); else t.weights.push_back({{own[std::size_t(a)],1-m},{own[std::size_t(b)],m}}); }
             p=p+way*(all/n); way=unit(way+bend*(1./n)); }
         thin.push_back(std::move(t)); }
