@@ -3,7 +3,7 @@
 // what they eat, how long they live and grow, what weather they bear, how many stand by one another. The bodies are of three kinds (Kindred.h, Upright.h, Minds.h); here they are read alike.
 //
 //   const auto k=kinfolk::of(in,beasts);      // in: bestiary::Input; beasts: bestiary::make(in), wanted only where wantsBeasts(in)
-//   if (k.traits.present && !k.under) nation::history(land,k.traits);
+//   if (k.traits.present) nation::history(land,k.traits);      // the land of those not ashore(): floorOf(), roofOf(), cloudsOf() of examples/world/NationLand.h
 #include "Bestiary.h"
 #include "Own.h"
 
@@ -11,7 +11,7 @@ namespace aiverse::genesis::kinfolk {
 
 struct Kin {
     kindred::Traits traits; minds::Home home=minds::Home::land;
-    bool like=true, under=false, afloat=false;      // like: they stand as we do; under: they live on the floor of the sea or on the lower side of its ice, where no history of towns on land is theirs; afloat: they hang in the air and hardly tread the ground
+    bool like=true, under=false, afloat=false; double iceKm=0;      // iceKm: of the ice over them, 0: none; like: they stand as we do; under: they live on the floor of the sea or on the lower side of its ice, where their towns are not on land; afloat: they hang in the air and hardly tread the ground
     /// Whether towns on land can be theirs at all: not under water, not under ice, not in the clouds of a giant that has no ground.
     bool ashore() const { return !under && home!=minds::Home::clouds; }
 };
@@ -49,7 +49,7 @@ inline void minded(kindred::Traits& t, const minds::Shape& m, double cold, doubl
 }
 /// Those nothing like us: what they come of says how warm their blood is and how many keep together.
 inline kindred::Traits traits(const bestiary::Input& in, const minds::Shape& m) {
-    using namespace detail; auto t=begun(in,m.seed); if (!m.present) { t.present=false; t.no=m.no==upright::No::young ? kindred::No::young : kindred::No::never; return t; } const auto& w=m.ways; const double cold=ramp(14,-4,t.warmC);
+    using namespace detail; auto t=begun(in,m.seed); if (m.iceKm>0) t.warmC=2; else if (m.home==minds::Home::clouds) t.warmC=15; /* the water under ice, and the level of the clouds where water is liquid */ if (!m.present) { t.present=false; t.no=m.no==upright::No::young ? kindred::No::young : kindred::No::never; return t; } const auto& w=m.ways; const double cold=ramp(14,-4,t.warmC);
     t.heightM=m.heightM; t.massKg=m.massKg; t.limbs=m.arm/.44; t.headM=2*m.dome*m.heightM; t.fingers=m.tips; t.warmBlooded=std::max(w.herd,w.wing)>.99; t.forebear=w.sea>.99 ? "swimmer" : w.ring>.99 ? "radial" : w.herd>.99 ? "grazer" : w.hard>.99 ? "crawler" : w.crawl>.99 ? "serpent" : w.wing>.99 ? "flyer" : w.root>.99 ? "rooted" : w.bag>.99 ? "floater" : w.mat>.99 ? "mat" : "swarm";
     t.food=std::max(w.herd,w.root)>.99 ? kindred::Food::plants : kindred::Food::mixed; t.band=band(w.swarm>.99 ? 60 : w.herd>.99 ? 48 : w.wing>.99 ? 44 : w.hard>.99 ? 34 : w.ring>.99 ? 36 : w.bag>.99 ? 32 : w.root>.99 ? 40 : 24); t.fire=m.craft.heat==minds::Heat::fire;
     t.rooted=m.still; const double real=t.gravity; if (m.home==minds::Home::seabed || m.home==minds::Home::ice) t.gravity=std::max(.1,.25*real); minded(t,m,cold,roll(m.seed,.92,1.12)); t.gravity=real; return t;      // water bears three quarters of a body and of its load
@@ -61,7 +61,7 @@ inline bool wantsBeasts(const bestiary::Input& in) { return in.strange && !(in.u
 inline Kin of(const bestiary::Input& in, const std::vector<bestiary::Species>& beasts={}) {
     Kin k; const auto seed=own::seed(in.seed,in.who);
     if (const auto t=bestiary::risen(in);t.present) { k.traits=t; return k; }
-    if (wantsBeasts(in)) { const auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,bestiary::forebears(beasts),in.world); k.traits=traits(in,m); k.like=false; k.home=m.home; k.under=m.home==minds::Home::seabed || m.home==minds::Home::ice; k.afloat=m.home==minds::Home::air || m.home==minds::Home::clouds; return k; }
+    if (wantsBeasts(in)) { const auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,bestiary::forebears(beasts),in.world); k.traits=traits(in,m); k.iceKm=m.iceKm; k.like=false; k.home=m.home; k.under=m.home==minds::Home::seabed || m.home==minds::Home::ice; k.afloat=m.home==minds::Home::air || m.home==minds::Home::clouds; return k; }
     if (in.upright) { k.traits=traits(in,upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg)); return k; }
     k.traits=kindred::look(in.planet,in.seed,in.starK,in.ageGyr,in.folk || in.small || !in.cast.empty(),in.hive); return k;
 }

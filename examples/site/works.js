@@ -23,31 +23,48 @@ let once_ = null; const whole = r => { if (!once_) { once_ = new Map(); setTimeo
 const rows = w => { const r = root(w), q = r && r.system && whole(r); if (!q) return null; for (const p of q.planets) for (const b of [p, ...p.moons || []]) if (b.id === w.id) return { star: q.star, planet: p, body: b }; return null; };
 /// The numbers of its ground; a planet of «Мои системы» has them with its globe. null: not drawn yet.
 const nums = b => b.numbers || b.globe && b.globe.info || null;
+/// Those whose towns no scene shows, by the place they live in (Abode of src/Craftwork.h).
+const AWAY = { floor: 'Их города стоят на дне моря, сверху их не видно.', springs: 'Их города стоят на дне подо льдом, сверху их не видно.', roof: 'Их города висят на нижней стороне льда, сверху их не видно.', clouds: 'Их города плывут глубоко в облаках, отсюда их не видно.' }, FAR = 'Народ и его годы вывела модель из тяжести, тепла и состава планеты. Его самого и его города сцена пока не показывает.';
+/// Under ice or in clouds: nothing they do is to be seen on the ground.
+const hidden = n => ['springs', 'roof', 'clouds'].includes(n.abode);
 const home = w => !w ? null : w.nation ? w : w.years || null;
 
 // ---- who lives here ----
 /// The numbers of a body as this visitor meets it, and whether its people is his alone.
-const met = n => n && window.GenesisOwn ? window.GenesisOwn.numbers(n) : n, his = w => { if (w.set === 'mine') return true; if (w.set !== 'life') return false; const r = rows(w), n = r && nums(r.body); return !!n && met(n) !== n; };
+const met = n => n && window.GenesisOwn ? window.GenesisOwn.numbers(n) : n;
+/// The numbers of an ice planet or a gas planet of the invented systems for those who live under its ice or in its clouds (far() of own.js); null: neither, or a moon. A gas planet waits for world/gas.js, which tells how warm its gas is.
+const deeps = new Map(), airs = () => !!window.GenesisGas, far = (w, r) => {
+  if (w.set !== 'life' || !r || !window.GenesisOwn || !window.GenesisOwn.far) return null; const { star, planet, body: b } = r; if (b.gas && !airs()) return null; if (deeps.has(b.id)) return deeps.get(b.id);
+  const kin = whole(root(w)).planets.map(nums).find(n => n && n.make && n.make.ageGyr), f = window.GenesisOwn.far({ star: { ageGyr: kin && kin.make.ageGyr, ...star }, planet, body: b }, b.gas && window.GenesisGas.barK(b.gas, b.id)); deeps.set(b.id, f); return f;
+};
+const his = w => { if (w.set === 'mine') return true; if (w.set !== 'life') return false; const r = rows(w), n = r && nums(r.body); return !!r && (!!far(w, r) || !!n && met(n) !== n); };
+/// Can somebody live here whose history is reckoned on the page?
+const thinks = (w, r = rows(w)) => !!r && his(w) && (w.set !== 'mine' || !!r.body.animals);
 /// {planet: its people with their whole history}, worked out ahead (tools/world/nations.py), for the planets whose people is the same for all.
 let book = null; const peoples = () => book = book || fetch('alien/nations.json' + V).then(r => { if (!r.ok) throw new Error('nations: ' + r.status); return r.json(); }).catch(e => { book = null; throw e; });
 async function look(w) {
-  if (!w || w.kind === 'star') return; if (w.set !== 'mine' && w.set !== 'life') return; if (around(w).some(his)) own(w); if (w.set === 'mine' || around(w).every(his)) return; let all; try { all = await peoples(); } catch (e) { console.warn('works: ' + e.message); return; }
+  if (!w || w.kind === 'star') return; if (w.set !== 'mine' && w.set !== 'life') return;
+  if (w.set === 'life' && !airs() && window.GENESIS_LOAD && around(w).some(q => q.gassy)) await window.GENESIS_LOAD('world/gas.js', 'GenesisGas').catch(e => console.warn('works: ' + e.message));
+  if (around(w).some(his)) own(w); if (w.set === 'mine' || around(w).every(his)) return; let all; try { all = await peoples(); } catch (e) { console.warn('works: ' + e.message); return; }
   for (const h of around(w)) if (all[h.id] && !h.nation && !his(h)) settle(h, all[h.id]);
 }
 addEventListener('genesis:land', e => { look(e.detail.world); lights(); show(); });
-function settle(h, nation) { h.nation = nation; if (nation.remakes != null) for (const q of around(h)) if (q !== h && !q.gassy && !q.nation) q.years = q.years || h; send('genesis:nation', { world: h }); }
+function settle(h, nation) { h.nation = nation; if (h.years) { delete h.years; drop(h); } share(h); send('genesis:nation', { world: h }); }
+/// A neighbour is remade only where nobody lives: one whose own people is still being counted waits for that.
+const waits = q => { const f = folk.get(q.id); return !(f && (f.no || f.failed)) && thinks(q); };
+function share(w) { const all = around(w); for (const h of all) if (h.nation && h.nation.remakes != null) for (const q of all) if (q !== h && !q.gassy && !q.nation && !q.years && !waits(q)) q.years = h; }
 
 // The people of this visitor, and those of planets put together on the page (forge/): the model says at once whether there is a people, its history takes some ten seconds in a worker (view.nation()) and is kept in the browser. Whoever moves
-// a slider stops the work; it begins again when the hand has rested. One history at a time, first of the planet one looks at.
+// a slider or flies to another star stops the work; it begins again when the hand has rested. One history at a time, first of the planet one looks at.
 const folk = new Map(); let count = null, later = 0;      // folk: {sign, no | nation} by the id of the body
 const hash = s => { let a = 2166136261, b = 5381; for (let i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 16777619); b = Math.imul(b, 33) + s.charCodeAt(i) | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
 /// What a history is made of. The rest comes to the page later than the planet or by its own ways, and no history reads it: what falls from the sky, the heat of the volcanoes, the haze.
-const reads = b => { const { precipitation, heatMw, meltSea, air, ...n } = met(nums(b)); if (!air) return n; const { miePermille, mieHeightM, mieTint, ...a } = air; return { ...n, air: a }; };
-const signed = w => { const r = rows(w), n = r && nums(r.body); return n ? hash(JSON.stringify([reads(r.body), r.body.globe && r.body.globe.posed, (r.body.moons || []).length, r.planet.au, r.star.kelvin, r.star.radiusSun, r.star.massSun])) : ''; };
+const reads = (w, r) => { const { precipitation, heatMw, meltSea, air, ...n } = far(w, r) || met(nums(r.body)); if (!air) return n; const { miePermille, mieHeightM, mieTint, ...a } = air; return { ...n, air: a }; };
+const signed = w => { const r = rows(w); return r && (far(w, r) || nums(r.body)) ? hash(JSON.stringify([reads(w, r), r.body.globe && r.body.globe.posed, (r.body.moons || []).length, r.planet.au, r.star.kelvin, r.star.radiusSun, r.star.massSun])) : ''; };
 const SHELF = 'genesis-nations', shelf = async () => { try { return await caches.open(SHELF); } catch (e) { return null; } }, place = k => location.origin + '/' + SHELF + '/' + (V.replace(/\W/g, '') || '0') + '/' + k;
 async function keep(key, nation) {
   const c = await shelf(); if (!c) return; try { const mine = place(''); for (const q of await c.keys()) if (!q.url.startsWith(mine)) await c.delete(q);      // of a site before this one: its laws were others
-    const l = await c.keys(); for (const q of l.slice(0, Math.max(0, l.length - 39))) await c.delete(q); await c.put(place(key), new Response(JSON.stringify(nation))); } catch (e) { console.warn('works: ' + e.message); }
+    const l = await c.keys(); for (const q of l.slice(0, Math.max(0, l.length - 119))) await c.delete(q); await c.put(place(key), new Response(JSON.stringify(nation))); } catch (e) { console.warn('works: ' + e.message); }
 }
 const kept = async key => { const c = await shelf(), r = c && await c.match(place(key)).catch(() => null); return r ? r.json().catch(() => null) : null; };
 function drop(w) { const it = plans.get(w.id); if (it && it.story) it.story.made.stop(); plans.delete(w.id); }
@@ -60,17 +77,17 @@ function forget(all) {
   for (const w of all) if (w.years && (!w.years.nation || !all.includes(w.years))) { delete w.years; drop(w); }
 }
 function own(w) {
-  const all = around(w); forget(all); if (count && (folk.get(count.id) || {}).sign !== count.sign) { count.stop.abort(); count = null; } clearTimeout(later); later = setTimeout(() => next(w).catch(e => console.warn('works: ' + e.message)), lean ? 6000 : 2500);
+  const all = around(w); forget(all); if (count && ((folk.get(count.id) || {}).sign !== count.sign || !all.some(q => q.id === count.id))) { count.stop.abort(); count = null; } clearTimeout(later); later = setTimeout(() => next(w).catch(e => console.warn('works: ' + e.message)), lean ? 6000 : 2500);
 }
 async function next(w) {
   if (count) return; const at = window.GENESIS_EXPLORE.at, now = worlds().find(q => q.id === at), view = scene(); if (!view || !view.nation || !now || root(now) !== root(w)) return;
-  const all = around(now), h = [now, ...all].find(q => { const f = folk.get(q.id), r = f && f.sign && !f.no && !f.failed && !q.nation && rows(q); return r && his(q) && (q.set === 'mine' ? r.body.animals : nums(r.body).stage === 'animals'); }); if (!h) return;
-  const { sign } = folk.get(h.id), { body: b } = rows(h), me = count = { id: h.id, sign, stop: new AbortController() }; let got = null;
-  try { got = await kept(sign); if (!got) { got = await view.nation(reads(b), (b.moons || []).length, me.stop.signal); if (!got.no) keep(sign, got); } } catch (e) { if (count === me) { count = null; folk.get(h.id).failed = true; console.warn('works: ' + e.message); } return; }
-  if (count !== me) return; count = null; const f = folk.get(h.id); if (!f || f.sign !== sign) return; if (got.no) { f.no = got.no; send('genesis:nation', { world: h }); } else settle(h, got); next(h).catch(e => console.warn('works: ' + e.message));
+  const all = around(now), h = [now, ...all].find(q => { const f = folk.get(q.id); return f && f.sign && !f.no && !f.failed && !q.nation && thinks(q); }); if (!h) return;
+  const { sign } = folk.get(h.id), r = rows(h), { body: b } = r, me = count = { id: h.id, sign, stop: new AbortController() }; let got = null;
+  try { got = await kept(sign); if (!got) { got = await view.nation(reads(h, r), (b.moons || []).length, me.stop.signal); if (!got.no) keep(sign, got); } } catch (e) { if (count === me) { count = null; folk.get(h.id).failed = true; share(h); console.warn('works: ' + e.message); } return; }
+  if (count !== me) return; count = null; const f = folk.get(h.id); if (!f || f.sign !== sign) return; if (got.no) { f.no = got.no; share(h); send('genesis:nation', { world: h }); } else settle(h, got); next(h).catch(e => console.warn('works: ' + e.message));
 }
 /// What is known of the people of a body whose history is reckoned here: {nation}, {no: why}, {} while it is counted; null: not asked yet.
-function people(id) { const f = folk.get(id), w = worlds().find(q => q.id === id); return !f || !f.sign || f.failed ? null : w && w.nation ? { nation: w.nation } : f.no ? { no: f.no } : {}; }
+function people(id) { const f = folk.get(id); if (!f || !f.sign || f.failed) return null; const w = worlds().find(q => q.id === id); return w && w.nation ? { nation: w.nation } : f.no ? { no: f.no } : {}; }
 addEventListener('genesis:stands', e => { const w = e.detail.world; if (w && w.kind !== 'star') look(w); });
 
 // ---- the work on a neighbour ----
@@ -125,7 +142,7 @@ let year = null, shown = null, busy = false, again = false;
 async function show() {
   if (busy) { again = true; return; } busy = true;
   try { do { again = false; const view = scene(), E = window.GenesisEpochs, w = E && E.world; if (!view) break;
-    const want = w && year != null && home(w) && (home(w) === w ? marked(w.nation)(year) : year > home(w).nation.remakes) ? w : null;
+    const want = w && year != null && home(w) && (home(w) === w ? !hidden(w.nation) && marked(w.nation)(year) : year > home(w).nation.remakes) ? w : null;
     if (shown && shown !== want) { if (view.state().flying) { await wait(300); again = true; continue; } await view.age(null, null, '', shown.id); if (E && E.world === shown) send('genesis:world'); shown = null; }
     if (!want) continue; const s = await story(want), y = year; if (again || !s || y == null || E.world !== want) continue; const t = s.when(y); if (view.state().body !== want.id) continue; shown = want; await view.age(s, t, s.made.base, want.id); tell(want, y);
     if (!s.busy) { s.busy = true; s.made.onpaint(() => { if (shown === want) show(); }); if (!few) s.made.ahead(); } } while (again); }
@@ -147,7 +164,9 @@ const num = (x, d = 0) => T.num(x, d), over = (a, b, k) => a + (b - a) * k;
 function mark(n, y) { const i = n.steps.reduce((k, s, j) => s.year <= y ? j : k, 0), a = i ? n.steps[i - 1].mark : null, b = n.steps[i].mark, from = n.steps[i].year, to = i + 1 < n.steps.length ? n.steps[i + 1].year : n.to, k = to > from ? clamp((y - from) / (to - from), 0, 1) : 1, o = {}; if (!b) return null; for (const q in b) o[q] = over(a ? a[q] : /^(woods|soil|kinds|ice)$/.test(q) ? 1 : 0, b[q], k); return o; }
 function line(w, y) {
   const h = home(w); if (!h) return null; const n = h.nation;
-  if (h === w) { const m = mark(n, y || 0); if (!m) return null; const l = [], deep = n.under ? T('Их города стоят на дне моря, сверху их не видно.') + ' ' : ''; if (m.woods < .985) l.push(T('лесов и трав меньше на {n} %', { n: num(100 * (1 - m.woods)) })); if (Math.abs(m.warmK) >= .1) l.push(T('теплее на {n} °C', { n: num(m.warmK, 1) })); if (m.seaM >= .3) l.push(T('море выше на {n} м', { n: num(m.seaM, 1) })); if (m.kinds < .97) l.push(T('диких видов осталось {n} %', { n: num(100 * m.kinds) }));
+  if (h === w) { const m = mark(n, y || 0); if (!m) return null; const l = [], deep = AWAY[n.abode] ? T(AWAY[n.abode]) + ' ' : '';
+    if (hidden(n)) { const s = n.steps.reduce((a, b) => b.year <= (y || 0) ? b : a, n.steps[0]); return { title: '', text: [s.life && T(s.life.ru), s.largest >= 1000 && deep.trim()].filter(Boolean).join(' '), more: T(FAR) }; }
+    if (m.woods < .985) l.push(T('лесов и трав меньше на {n} %', { n: num(100 * (1 - m.woods)) })); if (Math.abs(m.warmK) >= .1) l.push(T('теплее на {n} °C', { n: num(m.warmK, 1) })); if (m.seaM >= .3) l.push(T('море выше на {n} м', { n: num(m.seaM, 1) })); if (m.kinds < .97) l.push(T('диких видов осталось {n} %', { n: num(100 * m.kinds) }));
     return { title: '', text: deep + (l.length ? T('След на планете: {list}.', { list: l.join(', ') }) : T('Планета почти такая, какой была до них.')), more: T('Земля на одного жителя, износ почвы и забота о природе приняты нами, остальное посчитано. Где именно расчищена земля, показано условно, снег по временам года в другие годы не показан.') }; }
   if ((y || 0) < n.remakes) return { title: T('Сюда ещё никто не добрался'), text: T('Народ с планеты «{name}» сможет взяться за этот мир: {when}.', { name: h.title, when: T('Через {n} лет', { n: num(Math.round(n.remakes / 10) * 10) }) }) };
   const it = plan(w), p = it && it.plan; if (!p) return { title: T('Считаю, что здесь можно сделать…'), text: '' };
