@@ -3690,6 +3690,7 @@ std::unique_ptr<World> app;
 extern "C" {
 /// For pictures and checks: the clouds are finished in one frame instead of a second.
 EMSCRIPTEN_KEEPALIVE void world_layer(const char* name, int on) { app->layer(name,on); }
+EMSCRIPTEN_KEEPALIVE void world_trial(int bits) { Abodes::trial=bits; app->dirty=true; }
 /// Neutron stars: how many times slower than in truth the body is shown turning; are beams and fields drawn, which no eye would see.
 EMSCRIPTEN_KEEPALIVE double world_slower(int body) { return app->neutrons ? app->neutrons->slower(body) : 1; }
 EMSCRIPTEN_KEEPALIVE void world_unseen(int on) { app->unseen=on; app->dirty=true; if (app->neutrons) app->neutrons->unseen(on); }
