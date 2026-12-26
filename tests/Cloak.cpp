@@ -27,6 +27,18 @@ static std::vector<Known> earth() {
     put("eel",body(1,0,1,.3,.5),water(14,5),bare(),"slime")->p.open=0; { auto* k=put("carp",body(2,0,2,0,.7),water(15,2),bare(),"slime scales"); k->b.years=5; k->p.open=0; } put("mackerel",body(.5,0,6,0,.9),water(14,15),bare(),"slime scales skin");
     return a; }
 
+/// Fifteen more, written down on 26 December 2026 before the rule was first asked about them; nothing in Cloak.h was set by them. How many come out right is told, not asked for.
+static std::vector<Known> held() {
+    std::vector<Known> a; const auto put=[&](const char* n, Beast b, Place p, Hide f, const char* c) { b.seed=std::uint64_t(a.size()+101)*7919; a.push_back({n,b,p,f,c}); return &a.back(); };
+    const Place savanna=land(25,.6,3,.1,.7), jungle=land(26,0,1,.85,.3), wood=land(9,.2,10,.6,.4), tundra=land(-12,.4,16,0,.3,.7), desert=land(24,1,9,0,.05), soil=land(29,.3,1,0,0);
+    put("reindeer",body(100,1,20,0,.5),tundra,beast(),"fur"); put("camel",body(500,1,16,0,.2),desert,beast(),"fur"); put("giraffe",body(1000,1,15,0,.2),savanna,beast(),"fur"); put("warthog",body(75,1,14,.1,.6),savanna,beast(),"skin");
+    { auto* k=put("naked mole-rat",body(.035,1,.8,.7,.1),soil,beast(),"skin"); k->b.bodyC=32; k->b.night=1; k->p.day=.5; k->p.wind=.1; }
+    { auto* k=put("man",body(65,1,7,0,.2),savanna,beast(),"skin"); k->b.fat=.006; } { auto* k=put("fur seal",body(50,1,5,.1,.3),water(8,15),beast(),"fur"); k->p.shore=.7; k->b.fat=.02; k->b.seeks=1; } { auto* k=put("manatee",body(500,1,4,0,.05),water(26,3),beast(),"skin slime"); k->b.fat=.02; k->p.open=0; }
+    { Beast b=body(1.1,1,20,0,.7); b.flies=true; b.bodyC=41; Place p=wood; p.shore=.5; put("mallard",b,p,bird(),"feathers"); }
+    { auto* k=put("gecko",body(.03,0,2,.1,.8),jungle,reptile(),"scales"); k->b.night=1; k->b.leaves=.8; } { auto* k=put("sea turtle",body(130,0,4,.05,.4),water(25,8),reptile(),"plates"); k->b.years=20; k->b.hunterKg=500; } { auto* k=put("monitor",body(60,0,5,.4,.1),savanna,reptile(),"scales plates"); k->b.seeks=1; }
+    { auto* k=put("toad",body(.08,0,.5,.1,.7),wood,bare(),"skin slime"); k->b.night=.9; } { auto* k=put("pangolin",body(10,1,1.5,.4,.6),savanna,beast(),"plates scales"); k->b.night=.9; k->b.hunterKg=150; } { auto* k=put("shark",body(100,0,8,0,.1),water(18,20),bare(),"scales"); k->b.seeks=1; }
+    return a; }
+
 int main(int argc, char**) {
     int wrong=0, all=0; for (const auto& k:earth()) { const Hide h=grow(k.from,k.b,k.p,80); const auto own=std::string(name(kind(h,k.b))); const bool ok=std::string(k.cover).find(own)!=std::string::npos; ++all; wrong+=!ok; const Loss l=loss(h,k.b,k.p);
         std::printf("%-18s %-8s %s hair %6.2f mm dense %.4f branch %.2f horn %7.1f um wax %.2f slime %5.1f um | heat %.2f water %.2f breath %.2f rubs %.2f germs %.2f bites %.2f weight %.2f drag %.2f grown %.2f sun %.2f\n",k.name,own.c_str(),ok ? "  " : "??",h.hair*1e3,h.dense,h.branch,h.horn*1e6,h.wax,h.slime*1e6,l.heat,l.water,l.breath,l.rubs,l.germs,l.bites,l.weight,l.drag,l.grown,l.sun); }
