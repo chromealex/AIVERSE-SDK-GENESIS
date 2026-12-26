@@ -1,7 +1,7 @@
 #pragma once
 // The last metres to a door: nobody lays these, feet do. From every street the walk spreads over the ground between the houses, and each door goes back the way it was reached; where many go the same way it grows wide (docs/lots.md).
 //   trails(town, lots, year)   appends the paths to town.ways: from every house of its own that does not stand right at a street to the next one
-//   strolls(town, plan, year)  the nodes, roads and doors the residents walk by (Dwellers.h), out of the same streets, paths and houses; what was planned there before is gone
+//   strolls(town, lots, plan, year)  the nodes, roads and doors the residents walk by (Dwellers.h), out of the same streets, paths and houses; what was planned there before is gone
 #include "Found.h"
 #include "../../src/Nation.h"
 #include <queue>
@@ -22,7 +22,7 @@ inline void trails(Town& t, const Lots& lots, double body=1) {
     for (int k=0;k<int(N);++k) if (flow[std::size_t(k)] && from[std::size_t(k)]>=0 && (end[std::size_t(k)] || kids[std::size_t(k)]>1)) { Way w; w.line.push_back({mid(k%n),mid(k/n)}); int q=from[std::size_t(k)], since=0; for (;;q=from[std::size_t(q)]) { const bool stop=from[std::size_t(q)]<0 || kids[std::size_t(q)]>1 || end[std::size_t(q)]; if (stop || ++since>=3) { w.line.push_back({mid(q%n),mid(q/n)}); since=0; } if (stop) break; } double l=0; for (std::size_t i=1;i<w.line.size();++i) l+=std::hypot(w.line[i][0]-w.line[i-1][0],w.line[i][1]-w.line[i-1][1]); w.width=std::min(.9+.25*std::sqrt(double(flow[std::size_t(k)])),2.4)*body; w.grade=0; t.ways.push_back(std::move(w)); }
 }
 
-inline void strolls(const Town& t, nation::Town& plan, double year) {
+inline void strolls(const Town& t, const Lots& lots, nation::Town& plan, double year) {
     plan.nodes.clear(); plan.roads.clear(); plan.plots.clear(); plan.walls.clear(); std::map<std::pair<int,int>,int> knots; const auto key=[](double v) { return int(std::lround(v)); }; constexpr double kNear=620;      // residents are met round the middle only
     const auto knot=[&](const std::array<double,2>& p) { const auto [at,fresh]=knots.try_emplace({key(p[0]),key(p[1])},int(plan.nodes.size())); if (fresh) plan.nodes.push_back({p[0],p[1]}); return at->second; };
     // Every bend of a street is a node, so a path may meet it anywhere near one.
@@ -30,7 +30,7 @@ inline void strolls(const Town& t, nation::Town& plan, double year) {
     if (plan.nodes.empty()) return; const auto nearest=[&](double x, double y) { int best=0; double d=1e18; for (std::size_t i=0;i<plan.nodes.size();++i) if (const double e=std::hypot(plan.nodes[i].x-x,plan.nodes[i].z-y);e<d) { d=e; best=int(i); } return best; };
     // A path ends where it meets the middle of a street: it is tied to the next node there.
     std::vector<int> ties(plan.nodes.size(),0); for (const auto& r:plan.roads) { ++ties[std::size_t(r.from)]; ++ties[std::size_t(r.to)]; } const std::size_t all=plan.roads.size(); for (std::size_t i=0;i<all;++i) { if (plan.roads[i].grade) continue; const int e=plan.roads[i].to; if (ties[std::size_t(e)]!=1) continue; int best=-1; double d=30; for (std::size_t k=0;k<all;++k) if (plan.roads[k].width>plan.roads[i].width || plan.roads[k].grade) for (int q:{plan.roads[k].from,plan.roads[k].to}) if (const double l=std::hypot(plan.nodes[std::size_t(q)].x-plan.nodes[std::size_t(e)].x,plan.nodes[std::size_t(q)].z-plan.nodes[std::size_t(e)].z);q!=e && l<d) { d=l; best=q; } if (best<0) continue; nation::Road r; r.from=e; r.to=best; r.way={plan.nodes[std::size_t(e)],plan.nodes[std::size_t(best)]}; r.width=1.2; plan.roads.push_back(std::move(r)); }
-    std::uint32_t id=1; for (const auto& w:t.works) { if (std::hypot(w.x,w.y)>kNear) continue; const auto f=front(t,w); nation::Plot p; p.id=id++; p.seed=p.id*2654435761u; p.kind=nation::Kind::Home; p.x=w.x; p.z=w.y; p.width=p.depth=broad(t,w); p.heading=std::atan2(std::cos(w.turn),std::sin(w.turn)); p.built=-1e9; p.door={f[0],f[1]}; p.node=nearest(f[0],f[1]); p.sleepers=p.beds=6; plan.plots.push_back(p); }
+    std::uint32_t id=1; for (const auto& w:t.works) { if (std::hypot(w.x,w.y)>kNear) continue; const auto f=front(t,w); nation::Plot p; p.id=id++; p.seed=p.id*2654435761u; const bool lives=std::find(lots.bare.begin(),lots.bare.end(),w.mass)==lots.bare.end(); p.kind=lives ? nation::Kind::Home : nation::Kind::Workshop; p.x=w.x; p.z=w.y; p.width=p.depth=broad(t,w); p.heading=std::atan2(std::cos(w.turn),std::sin(w.turn)); p.built=-1e9; p.door={f[0],f[1]}; p.node=nearest(f[0],f[1]); if (lives) p.sleepers=p.beds=6; else p.workers=p.jobs=4; plan.plots.push_back(p); }
     plan.radius=t.radius; ++plan.version;
 }
 } // namespace genesis::world::abode

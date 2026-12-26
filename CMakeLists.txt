@@ -1441,6 +1441,7 @@ add_test(NAME things COMMAND things)
 # What stands on the ground beside it, if it pays (src/Yard.h, src/YardCast.h, docs/yard.md).
 add_executable(yard tests/Yard.cpp)
 target_include_directories(yard PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(yard PRIVATE Threads::Threads)
 add_test(NAME yard COMMAND yard)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
