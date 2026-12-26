@@ -27,11 +27,11 @@ struct Traits {
 inline constexpr double kOldEnough=4;       // billions of years
 
 /// The people of a planet. taken: another folk already lives there. The same numbers always give the same people.
-inline Traits look(const biome::Planet& planet, std::uint64_t seed, double starK=5772, double ageGyr=4.6, bool taken=false) {
+inline Traits look(const biome::Planet& planet, std::uint64_t seed, double starK=5772, double ageGyr=4.6, bool taken=false, bool limbs=false) {      // limbs: somebody lives there, whatever their body is and whether or not this life would have come to it: told of as if they walked on two legs, for what they build, never for how they look
     Traits o; o.seed=seed^0x6b1dull; const auto& env=planet.env; o.gravity=double(env.gravity_mg)/1000; o.warmC=double(env.temperature_C);
     if (taken) { o.no=No::taken; return o; } if (ageGyr<kOldEnough) { o.no=No::young; return o; }
-    evolution::Settings s; s.seed=seed; s.epochs=o.epochs; const auto life=evolution::run(env,s); const auto plans=evolution::fauna(env,life); const auto mind=sapience::think(env,life,plans).mind;
-    if (!mind.present) return o; if (!mind.upright || mind.body.legPairs!=1 || mind.body.skeleton!=bodyplan::Skeleton::endo) { o.no=No::limbs; return o; }
+    evolution::Settings s; s.seed=seed; s.epochs=o.epochs; const auto life=evolution::run(env,s); const auto plans=evolution::fauna(env,life); auto mind=sapience::think(env,life,plans).mind; if (limbs && !mind.present) { mind.present=true; mind.awakened=s.epochs; mind.heightMm=1700; mind.culture.stage=sapience::Stage::settler; mind.culture.fire=mind.culture.settled=mind.culture.diurnal=true; mind.culture.band=30; }
+    if (!mind.present) return o; if (!limbs && (!mind.upright || mind.body.legPairs!=1 || mind.body.skeleton!=bodyplan::Skeleton::endo)) { o.no=No::limbs; return o; }
     o.present=true; o.no=No::none; o.awakened=mind.awakened; o.stage=mind.culture.stage; o.fire=mind.culture.fire; o.settled=mind.culture.settled; o.band=std::max(4,mind.culture.band); o.day=mind.culture.diurnal; o.warmBlooded=mind.body.thermo==bodyplan::Thermo::endotherm; o.forebear=bodyplan::name(mind.ancestor.niche);
     std::uint64_t x=o.seed; const auto roll=[&](double a, double b) { x+=0x9e3779b97f4a7c15ull; std::uint64_t z=x; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; };
     const auto rise=[](double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); };

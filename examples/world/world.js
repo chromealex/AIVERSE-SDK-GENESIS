@@ -1148,7 +1148,8 @@ async function mount(canvas, o) {
   const walls = async () => { for (const n of M.UTF8ToString(M._world_settle_sheets()).split('\n').filter(Boolean)) try { const [form, look] = await Promise.all(['_form', '_look'].map(k => pixels(o.materials + n + k + '.webp'))); heap(new TextEncoder().encode(n + '\0'), a => heap(form.data, f => heap(look.data, l => M._world_settle_sheet(a, f, l)))); } catch (e) { console.warn('world: wall ' + n + ': ' + e.message); } };
   const seeds = new Map(), seed = id => { if (!seeds.has(id)) seeds.set(id, (async () => {
     const [, p] = await planetOf(id); if (!p || p.globe || p.gas) return; const numbers = p.numbers || (await worlds())[id]; if (!numbers) return;      // an invented planet brings its own numbers
-    try { const { info, relief, pictures, clouds } = await imagine(flowering(p, numbers)); if (p.camp) info.camp = p.camp; if (p.moonbase) info.moonbase = p.moonbase; made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); }
+    try { const { info, relief, pictures, clouds } = await imagine(flowering(p, numbers), p.city || !o.lean ? 1024 : 512);      // a city was laid out on the wide map: on the narrow one of a phone its shore is elsewhere, some places 150 m higher or lower
+      if (p.camp) info.camp = p.camp; if (p.moonbase) info.moonbase = p.moonbase; made[id] = { info, files: { ready: { relief, pictures, clouds } } }; } catch (e) { console.warn('world: ' + id + ': ' + e.message); }
   })()); return seeds.get(id); };
   async function sow(id) {
     await seed(id); if (!made[id]) return null;

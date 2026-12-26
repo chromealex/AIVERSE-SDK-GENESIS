@@ -16,8 +16,8 @@ namespace genesis::world {
 
 class Townships {
 public:
-    Townships(const planet::Surface& s, const std::string& numbers, int moons=0) : text(numbers), numbers_(text), land_(planet::Delve::untouched(s)), people(peopled(land_,text,moons)) {}
-    const std::string text;
+    Townships(const planet::Surface& s, const std::string& numbers, int moons=0, bool limbs_=false) : text(numbers), limbs(limbs_), numbers_(text), land_(planet::Delve::untouched(s)), people(peopled(land_,text,moons,limbs_)) {}      // limbs: a city of theirs is shown, whatever body they have
+    const std::string text; const bool limbs=false;
     bool any() const { return people.history.any; }
     /// index: which of the towns that live in that year, the most peopled first.
     bool of(int index, double year, Township& o, int way=-1, const abode::Found* found=nullptr) const {      // way: abode::Manner of another people, to see what theirs would be built of here; found: houses they came to by themselves, in the years these stand
