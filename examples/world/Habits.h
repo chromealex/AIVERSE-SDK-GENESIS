@@ -19,11 +19,13 @@ struct Habits {
     enum class Mood : std::uint8_t { Feed, March, Alarm, Flee, Rest, Stalk, Chase };
     enum class Role : std::uint8_t { None, Leads, Chases, Spars, Hunts };
     /// What a kind can do. run: metres a second, 0: it only walks.
-    struct Ways { double speed=1, run=0, stride=1, runStride=1, length=1; bool hunts=false, lies=false, folk=false; const Room* room=nullptr; bool guards=false; Rolling::Ways wheel{}; double tall=1; };
+    struct Ways { double speed=1, run=0, stride=1, runStride=1, length=1; bool hunts=false, lies=false, folk=false; const Room* room=nullptr; bool guards=false; Rolling::Ways wheel{}; double tall=1;
+        double kg=0; bool threat=false; };      // kg: of a grown one; threat: its body has a movement to threaten with
     /// What is lower it steps over, metres; stones and trunks that are higher it goes round (Rocks.h).
     static double step(double tall) { return std::min(.13*tall,.4); }
     /// Of one animal, beside its place and pose.
-    struct Own { int band=0, mate=-1; Role role=Role::None; bool task=false, fast=false, calf=false, placed=false; double wait=0, haste=1, spent=0, pace=1;
+    struct Own { int dam=-1, facing=-1; double tends=0, faces=0; std::uint32_t heard=0;      // dam: whose young it is; tends: seconds until it looks after its own again; facing, faces: whom it stares down and for how many seconds more; heard: calls of its young it has answered
+        int band=0, mate=-1; Role role=Role::None; bool task=false, fast=false, calf=false, placed=false; double wait=0, haste=1, spent=0, pace=1;
         double calls=-1, voice=1, gape=0, butts=1; std::uint32_t cry=0; float force=1; Rolling::Ride ride; int side=0; double around=0, wide=0; double spin=0, veers=0, still=0; int veer=0, stops=0; };       // spin: radians a second it turns; veer, veers: the way round it has taken because the other is shut, and for how many seconds more; still: seconds it does not try to turn; stops: how often somebody halted it on its way; side: on which it goes round what stands before it; calls: seconds since it began to call, below 0: it is still; voice: seconds the call lasts; around, wide: metres beyond which nothing of its body lies, and no less than its length
     /// Animals that keep together: a herd is one, the game a pack is after is another.
     struct Band { double goalX=0, goalY=0, room=0, face=0, left=20, spark=8, fear=0; Mood mood=Mood::Feed; int count=0; };
@@ -36,7 +38,7 @@ struct Habits {
         if (!h.awake) { h.awake=true; for (auto& b:h.bands) { b.left=6+9*h.roll(); b.spark=3+6*h.roll(); } }       // something goes on soon after one comes
         for (int b=0;b<2;++b) { auto& g=h.bands[b]; if (!g.count) continue; g.left-=dt; if (g.left<0) next(h,b,ways,dry,light); if ((g.spark-=dt)<0) spark(h,b,ways,dry); }
         if (h.bands[0].mood==Mood::Stalk || h.bands[0].mood==Mood::Chase) hunt(h,ways,dry);
-        for (std::size_t i=0;i<h.all.size();++i) { auto& m=h.all[i]; const Ways k=ways(m); auto& o=m.own; auto& g=h.bands[o.band];
+        for (std::size_t i=0;i<h.all.size();++i) { auto& m=h.all[i]; const Ways k=ways(m); auto& o=m.own; auto& g=h.bands[o.band]; if ((o.tends-=dt)<0) { o.tends=.7+.6*h.roll(); if (o.calf) follows(h,int(i),k,ways,dry); } if (o.faces>0) stares(h,m,dt,ways);
             if (k.wheel.as==Rolling::As::Ball) { blown(h,m,k,dt,ways,dry,slope); continue; }
             slides(h,m,k,dt,ways); m.left-=dt; m.blend=std::min(1.0,m.blend+dt/change(m.was,m.act)); if (o.wait>0) o.wait-=dt; if (o.role!=Role::None) pair(h,m,k,dt,ways,dry); voice(m,dt);
             if (k.wheel.as==Rolling::As::Hoop && m.act==Deed::Walk && o.task && o.role==Role::None && m.blend>=1 && std::hypot(m.toX-m.x,m.toY-m.y)>4*Rolling::round(k.wheel.radius*m.size)) { const auto s=under(m,slope); if (s.x*std::sin(m.yaw)+s.y*std::cos(m.yaw)<-.08) go(m,Deed::Run,40); }      // downhill it need not walk
@@ -190,9 +192,10 @@ private:
     template<class Flock, class One, class Can> static void settle(Flock& h, One& m, const Ways& k, const Can& ways) {
         const Band& g=h.bands[m.own.band]; const double r=h.roll();
         if (k.folk) { r<.30 ? eases(h,m,Deed::Graze,3+5*h.roll(),ways) : eases(h,m,r<.65 ? Deed::Look : r<.85 ? Deed::Alert : Deed::Stand,2+4*h.roll(),ways); return; }       // they gather, look round, listen
+        if (const double v=watch(h,m,k); v>0 && (h.roll()<2*v/(1+v) || (g.mood==Mood::Rest && wakes(h,m,k)))) { eases(h,m,h.roll()<.7 ? Deed::Alert : Deed::Look,2+3*h.roll(),ways); return; }      // it looks up for half as long as it feeds
         if (g.mood==Mood::Rest && k.lies && r<(k.hunts ? .75 : .55)) { eases(h,m,Deed::Lie,20+45*h.roll(),ways); return; }
         if (k.hunts) { if (r<.26 && k.lies) eases(h,m,Deed::Lie,14+22*h.roll(),ways); else if (r<.46) eases(h,m,Deed::Groom,3+4*h.roll(),ways); else if (r<.56) eases(h,m,Deed::Shake,1+.6*h.roll(),ways); else eases(h,m,r<.78 ? Deed::Alert : Deed::Look,1.5+3*h.roll(),ways); return; }
-        if (r<.70) eases(h,m,Deed::Graze,3+6*h.roll(),ways); else if (r<.80) eases(h,m,Deed::Look,1.5+2.5*h.roll(),ways); else if (r<.86) eases(h,m,Deed::Alert,1.5+2.5*h.roll(),ways); else if (r<.92) eases(h,m,Deed::Shake,1+.6*h.roll(),ways); else if (r<.97) eases(h,m,Deed::Groom,3+4*h.roll(),ways); else eases(h,m,Deed::Stand,1.5+2*h.roll(),ways);
+        if (r<.80) eases(h,m,Deed::Graze,3+6*h.roll(),ways); else if (r<.86) eases(h,m,Deed::Look,1.5+2.5*h.roll(),ways); else if (r<.92) eases(h,m,Deed::Shake,1+.6*h.roll(),ways); else if (r<.97) eases(h,m,Deed::Groom,3+4*h.roll(),ways); else eases(h,m,Deed::Stand,1.5+2*h.roll(),ways);
     }
     /// And what comes after it.
     template<class Flock, class One, class Can, class Dry> static void after(Flock& h, Band& g, One& m, const Ways& k, const Can& ways, const Dry& dry) {
@@ -243,6 +246,38 @@ private:
         of(Mood::Feed,12+18*h.roll());
     }
 
+    // ---- who keeps watch, whose young it is, who yields
+    /// GIVEN(watch): one alone with nobody to rely on has its head up half of the time; in a herd each looks up the less the more there are, so that at any moment somebody of them sees as much (Pulliam 1973). By the hunters of its land.
+    static constexpr double kWatch=.5;
+    /// Share of its time a grown animal of this band looks out for hunters. A hunter has nobody to look out for.
+    template<class Flock, class One> static double watch(const Flock& h, const One& m, const Ways& k) { if (k.hunts || k.folk || m.own.calf || (k.run<=0 && !k.guards)) return 0; int n=0; for (const auto& p:h.all) n+=!p.own.calf && p.own.band==m.own.band; return 1-std::pow(1-kWatch,1./std::max(1,n)); }
+    /// While the others lie one of them stays up.
+    template<class Flock, class One> static bool wakes(const Flock& h, const One& m, const Ways& k) { if (watch(h,m,k)<=0) return false; int down=0; for (const auto& p:h.all) if (&p!=&m && !p.own.calf && p.own.band==m.own.band) { if (p.act!=Deed::Lie) return false; ++down; } return down>0; }
+    /// Ground is worth holding for whoever can go round it: whose way of a day is as long as its range is wide (Mitani & Rodman 1979). Way of a day: .875 kg^.22 km, of hunters 3.87 (Garland 1983); range: .002 g^1.02 ha, of hunters .11 g^1.36 (Harestad & Bunnell 1979).
+    static bool holds(double kg, bool hunts) { if (kg<=0) return false; const double day=(hunts ? 3.87 : .875)*std::pow(kg,.22), ha=(hunts ? .11 : .002)*std::pow(kg*1000,hunts ? 1.36 : 1.02); return day>=2*std::sqrt(ha*.01/planet::kPi); }
+    /// The young keep by the side of a grown one: they walk when it has gone too far, run at its flank when it flees, lie down where it lies. It comes when they call from afar, and cleans them while they are near.
+    template<class Flock, class Can, class Dry> static void follows(Flock& h, int i, const Ways& k, const Can& ways, const Dry& dry) {
+        auto& m=h.all[std::size_t(i)]; auto& o=m.own; if (k.wheel.as!=Rolling::As::None || k.folk) return;
+        if (o.dam<0 || o.dam>=int(h.all.size()) || h.all[std::size_t(o.dam)].own.calf || h.all[std::size_t(o.dam)].kind!=m.kind || h.all[std::size_t(o.dam)].own.band!=o.band) { o.dam=-1; double best=1e30; for (std::size_t j=0;j<h.all.size();++j) { const auto& p=h.all[j]; if (p.own.calf || p.kind!=m.kind || p.own.band!=o.band) continue; const double d=std::hypot(p.x-m.x,p.y-m.y); if (d<best) { best=d; o.dam=int(j); } } }
+        if (o.dam<0) return; auto& d=h.all[std::size_t(o.dam)]; const double l=std::max(between(ways,m,d),.6*k.length), off=std::hypot(d.x-m.x,d.y-m.y); const Mood mood=h.bands[o.band].mood; const bool flees=mood==Mood::Flee, idle=!strides(d.act) && d.own.role==Role::None && !d.own.task && d.blend>=1;
+        if (o.cry!=o.heard) { o.heard=o.cry; if (idle && off>2*l && dry(d.x,d.y,m.x,m.y)) { const double q=1-1.3*l/off; send(d,d.x+(m.x-d.x)*q,d.y+(m.y-d.y)*q,off>8*l && k.run>0,.3); return; } }
+        if (o.role!=Role::None || m.blend<1) return;
+        // Beside her, or beside where she goes; the side it is on already first.
+        const bool goes=d.own.task && strides(d.act); const double to=goes ? std::atan2(d.toX-d.x,d.toY-d.y) : d.yaw, own=(m.x-d.x)*std::cos(to)-(m.y-d.y)*std::sin(to)>=0 ? 1 : -1, x0=goes ? d.toX : d.x, y0=goes ? d.toY : d.y;
+        if (goes ? o.task || off<1.5*l : off>2.2*l) { for (const double side:{own,-own}) { const double x=x0+std::cos(to)*side*1.25*l-std::sin(to)*.3*l, y=y0-std::sin(to)*side*1.25*l-std::cos(to)*.3*l; if (!clear(h,m,x,y,ways) || !dry(m.x,m.y,x,y)) continue; if (strides(m.act) && o.task) { m.toX=x; m.toY=y; } else if (m.act!=Deed::Guard) send(m,x,y,k.run>0 && (flees || off>7*l),.3*h.roll()); break; } return; }
+        if (off<1.8*l && !strides(m.act) && !o.task) { if (d.act==Deed::Lie && m.act!=Deed::Lie && k.lies && h.roll()<.4) go(m,Deed::Lie,10+15*h.roll()); else if (idle && (d.act==Deed::Graze || d.act==Deed::Look || d.act==Deed::Stand) && h.roll()<.05) eases(h,d,Deed::Groom,3+3*h.roll(),ways); }
+    }
+    /// It keeps its eyes on the other and shows what it has.
+    template<class Flock, class One, class Can> static void stares(Flock& h, One& m, double dt, const Can& ways) {
+        auto& o=m.own; o.faces-=dt; if (o.facing<0 || o.facing>=int(h.all.size()) || strides(m.act) || o.role!=Role::None || o.task) { o.faces=0; return; } const auto& p=h.all[std::size_t(o.facing)]; const double off=turned(std::atan2(p.x-m.x,p.y-m.y)-m.yaw); if (m.blend>=1) turns(h,m,std::clamp(off,-.9*dt,.9*dt),ways);
+        if (std::fabs(off)<.25 && m.act==Deed::Alert && m.blend>=1 && ways(m).threat) go(m,Deed::Threat,o.faces); }
+    /// Nobody fights whom he sees to be stronger (Enquist & Leimar 1983). The larger one shows itself and the smaller one goes: out of the way, or off the ground of whoever holds it. False: neither sees a difference, and strength has to be tried.
+    // GIVEN(match): a tenth of the weight is seen; by the eye and by how much a posture hides.
+    template<class Flock, class Can, class Dry> static bool yields(Flock& h, int a, int b, const Can& ways, const Dry& dry) {
+        auto *big=&h.all[std::size_t(a)], *less=&h.all[std::size_t(b)]; int of=b; if (less->size>big->size) { std::swap(big,less); of=a; } if (std::pow(double(big->size)/less->size,3)<1.1) return false;
+        const Ways k=ways(*less); big->own.facing=of; big->own.faces=4+2*h.roll(); go(*big,Deed::Alert,big->own.faces); const double away=std::atan2(less->x-big->x,less->y-big->y), far=k.length*(holds(k.kg,k.hunts) ? 7+4*h.roll() : 3+2*h.roll());
+        for (int i=0;i<4;++i) { const double q=away+(h.roll()-.5)*(.6+.5*i), x=less->x+std::sin(q)*far*(1-.2*i), y=less->y+std::cos(q)*far*(1-.2*i); if (std::hypot(x,y)<h.reach+k.length*3 && clear(h,*less,x,y,ways) && dry(less->x,less->y,x,y)) { send(*less,x,y,false,1+1.5*h.roll()); return true; } } eases(h,*less,Deed::Graze,3,ways); return true; }
+
     // ---- two together
     template<class Flock, class Can, class Dry> static void spark(Flock& h, int band, const Can& ways, const Dry& dry) {
         Band& g=h.bands[band]; g.spark=6+10*h.roll(); if (g.mood==Mood::Alarm || g.mood==Mood::Flee || g.mood==Mood::Stalk || g.mood==Mood::Chase) return; (void)dry;
@@ -251,7 +286,7 @@ private:
         // Play is for the young, and for the grown now and then; strength is tried by the grown of one kind.
         for (int i=0;i<n;++i) for (int j=0;j<i;++j) { const auto &p=h.all[std::size_t(i)], &q=h.all[std::size_t(j)]; if (p.kind!=q.kind || !open(p) || !open(q)) continue; const Ways k=ways(p); if (k.wheel.as!=Rolling::As::None) continue; const double l=std::hypot(p.x-q.x,p.y-q.y)/k.length, near=gap(ways,p,q)/k.length; const int calves=p.own.calf+q.own.calf;
             if (play ? k.run<=0 || l>9 : k.hunts || k.folk || calves || l>near+4.5 || l<near || stony(h,p.x,p.y,q.x,q.y,half(k,p)*1.3,step(k.tall)*p.size,k.length*.5)) continue; const double score=l*(.6+.8*h.roll())+(play ? (2-calves)*5 : 0); if (score<best) { best=score; a=i; b=j; } }
-        if (a<0) return;
+        if (a<0 || (!play && yields(h,a,b,ways,dry))) return;
         auto &p=h.all[std::size_t(a)], &q=h.all[std::size_t(b)]; const Role first=play ? Role::Leads : Role::Spars, second=play ? Role::Chases : Role::Spars; const double long_=play ? 9+9*h.roll() : 18+8*h.roll();
         for (auto* m:{&p,&q}) { m->own.role=m==&p ? first : second; m->own.mate=m==&p ? b : a; m->own.spent=-long_; m->own.task=true; m->own.fast=play; m->own.wait=m==&p ? 0 : .5; m->own.haste=play ? (m==&p ? .92 : .86) : 1; m->toX=m->x; m->toY=m->y; }
         if (play) leads(h,p,ways,dry); else { const double x=(p.x+q.x)/2, y=(p.y+q.y)/2, d=std::hypot(p.x-q.x,p.y-q.y), half=gap(ways,p,q)*.5; for (auto* m:{&p,&q}) { m->toX=x+(m->x-x)/d*half; m->toY=y+(m->y-y)/d*half; } }

@@ -144,6 +144,7 @@ public:
     double runs(int kind) const { const auto& k=*kinds_[std::size_t(kind)]; const auto& v=k.moves; return k.as==Rolling::As::Hoop ? Rolling::kPush : k.as==Rolling::As::Rider ? k.speed*2.2 : v.clip<0 ? 0 : v.speed; }
     double runStride(int kind) const { const auto& v=kinds_[std::size_t(kind)]->moves; return v.clip<0 ? stride(kind) : v.stride; }
     bool guards(int kind) const { return kinds_[std::size_t(kind)]->guard.any(); }
+    bool threatens(int kind) const { return kinds_[std::size_t(kind)]->busy[int(Deed::Threat)-int(Deed::Carry)]>=0; }
     bool mouthed(int kind) const { return kinds_[std::size_t(kind)]->jaw.node>=0; }
     /// What a body of it takes of the ground, in all its poses.
     const Room& room(int kind) const { return kinds_[std::size_t(kind)]->room; }

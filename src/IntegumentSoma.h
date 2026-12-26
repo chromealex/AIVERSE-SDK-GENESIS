@@ -4,6 +4,7 @@
 #include "Integument.h"
 #include "Skeleton.h"
 #include "LocomotionPose.h"
+#include "MoodSoma.h"
 #include "SkeletonHead.h"
 
 namespace aiverse::genesis::integument {
@@ -64,9 +65,10 @@ struct Reader {
         const double l=std::sqrt(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w); return {q.x/l,q.y/l,q.z/l,q.w/l}; }
     static creature::Q between_(creature::Q a, creature::Q b, double t) { const double s=a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w<0 ? -1 : 1; creature::Q q{mix(a.x,s*b.x,t),mix(a.y,s*b.y,t),mix(a.z,s*b.z,t),mix(a.w,s*b.w,t)}; const double l=std::max(1e-12,std::sqrt(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w)); return {q.x/l,q.y/l,q.z/l,q.w/l}; }
     /// A movement of the rods as one of the bones: a rod of several bones turns over all of them.
-    void tell(const char* name, const locomotion::Motion& m) {
-        if (!m.can || !(m.seconds>0) || !std::isfinite(m.seconds)) return; Told t; t.name=name; t.seconds=m.seconds; t.turns.assign(f.bones.size(),std::vector<creature::Q>(creature::kKeys)); t.root.assign(creature::kKeys,{}); std::vector<int> rod(f.bones.size(),0), part(f.bones.size(),0); for (std::size_t i=0;i<of.size();++i) { auto o=of[i]; if (turned[i]) std::reverse(o.begin(),o.end()); for (std::size_t j=0;j<o.size();++j) { rod[std::size_t(o[j])]=int(i); part[std::size_t(o[j])]=int(j)+1; } }
-        std::vector<locomotion::Placed> at; for (int k=0;k<creature::kKeys;++k) { locomotion::place(b,m,m.seconds*k/creature::kKeys,at); std::vector<creature::Q> whole(f.bones.size()); const auto K=std::size_t(k); for (std::size_t i=0;i<whole.size();++i) { const int r=rod[i], up=f.bones[i].parent; const creature::Q own=of_(at[std::size_t(r)].turn); const int n=int(of[std::size_t(r)].size()); const int from=parent[std::size_t(r)]; whole[i]=from<0 || n==1 ? own : between_(of_(at[std::size_t(from)].turn),own,double(part[i])/n); t.turns[i][K]=up<0 ? whole[i] : creature::back(whole[std::size_t(up)])*whole[i]; }
+    void tell(const char* name, const locomotion::Motion& m) { if (m.can && m.seconds>0 && std::isfinite(m.seconds)) tell(name,m.seconds,[&](int k, std::vector<locomotion::Placed>& at) { locomotion::place(b,m,m.seconds*k/creature::kKeys,at); }); }
+    template<class Where> void tell(const char* name, double seconds, const Where& where) {
+        Told t; t.name=name; t.seconds=seconds; t.turns.assign(f.bones.size(),std::vector<creature::Q>(creature::kKeys)); t.root.assign(creature::kKeys,{}); std::vector<int> rod(f.bones.size(),0), part(f.bones.size(),0); for (std::size_t i=0;i<of.size();++i) { auto o=of[i]; if (turned[i]) std::reverse(o.begin(),o.end()); for (std::size_t j=0;j<o.size();++j) { rod[std::size_t(o[j])]=int(i); part[std::size_t(o[j])]=int(j)+1; } }
+        std::vector<locomotion::Placed> at; for (int k=0;k<creature::kKeys;++k) { where(k,at); std::vector<creature::Q> whole(f.bones.size()); const auto K=std::size_t(k); for (std::size_t i=0;i<whole.size();++i) { const int r=rod[i], up=f.bones[i].parent; const creature::Q own=of_(at[std::size_t(r)].turn); const int n=int(of[std::size_t(r)].size()); const int from=parent[std::size_t(r)]; whole[i]=from<0 || n==1 ? own : between_(of_(at[std::size_t(from)].turn),own,double(part[i])/n); t.turns[i][K]=up<0 ? whole[i] : creature::back(whole[std::size_t(up)])*whole[i]; }
             const int r=rod[0]; t.root[K]=vec(turned[std::size_t(r)] ? at[std::size_t(r)].b : at[std::size_t(r)].a)-f.bones[0].a; }
         f.told.push_back(std::move(t)); }
     void moves(const locomotion::World& w) {
@@ -74,10 +76,12 @@ struct Reader {
         if (const auto g=lo::stroll(q,w);g.can && g.speed>0) { say("Walk",lo::step(b,q,w,g),g.speed,!wet); if (!wet) if (const auto fast=lo::run(q,w,g);fast.can) say("Run",lo::step(b,q,w,fast),fast.speed,false); } if (way.swim.can && way.swim.speed>0) say("Swim",lo::swim(b,q,w,way.swim.speed),way.swim.speed,wet); if (way.crawl.can && way.crawl.speed>0) say("Walk",lo::crawl(b,q,way.crawl.speed),way.crawl.speed,true);
         if (way.fly.can && way.fly.speed>0) { f.flies=true; auto m=lo::fly(b,q,way.fly.speed); if (m.can) { tell("Fly",m); for (auto& k:m.key) k=m.key[0]; for (auto& r:m.root) r={}; m.seconds=4; } }
     }
+    /// How it shows what it feels (MoodSoma.h).
+    void feels(const Manner& m, bool ground, unsigned which) { static_assert(moodsoma::kKeys==creature::kKeys); for (const auto& q:moodsoma::moods(b,m,ground,which)) tell(q.name.c_str(),q.seconds,[&](int k, std::vector<locomotion::Placed>& at) { at=q.at[std::size_t(k)]; }); }
 };
 } // namespace detail
 
-/// What the scene draws of a grown body, with its gait where it has legs that carry it.
-inline Form form(const soma::Body& b, const locomotion::World& w={}) { if (const auto e=soma::wrong(b);!e.empty()) throw std::invalid_argument("body: "+e); detail::Reader r(b); r.root(); r.bones(); r.organs(); skeleton::headed(r.f,b); r.looks(); r.moves(w); return std::move(r.f); }
+/// What the scene draws of a grown body, with its gait where it has legs that carry it, and with what it shows of itself where its manner is known.
+inline Form form(const soma::Body& b, const locomotion::World& w={}, const Manner& manner={}, bool ground=true, unsigned moods=moodsoma::kAll) { if (const auto e=soma::wrong(b);!e.empty()) throw std::invalid_argument("body: "+e); detail::Reader r(b); r.root(); r.bones(); r.organs(); skeleton::headed(r.f,b); r.looks(); r.moves(w); if (manner.known) r.feels(manner,ground,moods); return std::move(r.f); }
 
 } // namespace aiverse::genesis::integument

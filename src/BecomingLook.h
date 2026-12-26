@@ -13,11 +13,12 @@ struct Look { cloak::Hide hide; cloak::Colours colours; senses::Senses feels; in
 /// Its home, as an ear and an eye know it.
 inline senses::Site site(const cloak::Place& p, const biome::Planet& planet, double airKg) {
     const auto& e=planet.env; senses::Site s; s.water=p.depth>=0; s.light=std::max(double(e.light_permille)/1000,1e-6); s.dark=e.locked ? 0 : .5; s.C=p.C; s.air=s.water ? 1025 : airKg; s.bar=double(e.pressure_Pa)/1e5; s.sound=s.water ? 1500 : std::sqrt(1.4*std::max(double(e.pressure_Pa),1.)/std::max(airKg,1e-6)); s.wind=p.wind; s.trees=std::clamp(p.trees,.02,.8); s.g=planet.env.gravity_mg/1000.; s.depth=std::max(0.,p.depth); return s; }
-/// Its days.
+/// Its days, and those of any beast of its tree.
 // GIVEN(finds): what it looks for weighs a tenth of itself where it lives by flesh, a three hundredth where it lives by what grows; by apes and their fruit, wolves and hares. Looking for food is worth six tenths, as in Upright.h.
-inline senses::Life life(const People& p, const cloak::Beast& b) {
-    senses::Life w; w.kg=p.kind.mass; w.head=headM(p); w.speed=std::max(b.run,.01); if (b.hunted>0) { w.foeKg=b.hunterKg>0 ? b.hunterKg : 10*w.kg; w.foeSpeed=std::max(w.speed*1.2,.1); } const double flesh=p.kin.diet[descent::flesh]; w.foodKg=w.kg*(flesh*.1+(1-flesh)*.0033); w.search=.6; w.apart=std::clamp(500/std::sqrt(std::max(p.kin.many*1e6,1e-4)),10.,5000.); w.eyes=p.kind.eyes;
-    w.warm=p.kind.life.warm>.5; w.facets=p.kind.chitin; w.flies=p.trait.fly>0; w.clear=w.flies || p.kind.realm==soma::Realm::open; w.round=p.kind.fold>1; w.night=b.night; return w; }
+inline senses::Life life(const descent::Kin& k, const soma::Life& own, double kg, double head, int eyes, bool facets, bool flies, bool open, bool round, const cloak::Beast& b) {
+    senses::Life w; w.kg=kg; w.head=head; w.speed=std::max(b.run,.01); if (b.hunted>0) { w.foeKg=b.hunterKg>0 ? b.hunterKg : 10*w.kg; w.foeSpeed=std::max(w.speed*1.2,.1); } const double flesh=k.diet[descent::flesh]; w.foodKg=w.kg*(flesh*.1+(1-flesh)*.0033); w.search=.6; w.apart=std::clamp(500/std::sqrt(std::max(k.many*1e6,1e-4)),10.,5000.); w.eyes=eyes;
+    w.warm=own.warm>.5; w.facets=facets; w.flies=flies; w.clear=flies || open; w.round=round; w.night=b.night; return w; }
+inline senses::Life life(const People& p, const cloak::Beast& b) { return life(p.kin,p.kind.life,p.kind.mass,headM(p),p.kind.eyes,p.kind.chitin,p.trait.fly>0,p.kind.realm==soma::Realm::open,p.kind.fold>1,b); }
 
 namespace detail {
 /// Leaves of thin flesh on the rod the brain lies in: two, or as many as the body has sides.
