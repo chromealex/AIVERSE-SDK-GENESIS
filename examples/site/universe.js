@@ -382,6 +382,7 @@ function descend() {
   if (visit && visit.late && !visit.anew && dives() > BACK) { visit.anew = true; visit.late = visit.held = 0; }      // given up for the way down, not for the fall
   if (eyes > 0 && eyes < C.CATCHES && playing && lost(visit)) { leap(C.EYES + C.CATCHES); return false; }      // no glade: the film goes on beside the stone, and the blow is seen from space
   if (visit && eyes > -LEADS && eyes < C.EYED) return beheld(visit, eyes); if (visit && visit.eyes) forgo(visit);
+  if (visit && visit.goes) ahead('earth', q => beside(visit, q), dives(), STAY);
   const v = visit, wants = !!v && !!v.goes && diving(), stand = () => { graze(v, dives()); view.ride(beside(v, dives())); lowers(); assure(); }; if (v) {
     const d = dives(), k = 1 - even(LEAVES, LEAVES + MELTS, d) + even(BACK - MELTS, BACK, d); if (v.seen) stand(); if (lies(v, wants, k)) { if (wants) { serene(); stand(); } else { lower(false); view.drove('triceratops', []); } view.aside(wants ? 2 : 0); } if (v.seen && k > 0) C.SEES.earth = beside(v, d); }
   return !!v && !!v.seen;
@@ -454,9 +455,13 @@ async function near() {
 }
 const lacks = (v, id) => (v.rest[id] || []).some(q => v.must[id].includes(q));
 const now_ = () => performance.now(), there = () => { const q = view.state(); return q.share >= .97 && !view.building; };
+/// What is left of a way down is told to the scene beforehand, so it gets the ground of it ready behind the picture that is seen. at(t): the spot of a second of it, long: how long it is; it is said again every ten seconds.
+let told_ = -1e9; function ahead(id, at, t, long) {
+  if (!view.route || !playing || t < -28 || t > long || now_() - told_ < 1e4) return; told_ = now_(); const way = []; for (let q = Math.max(t, 0); q < long; q += 1.5) way.push(at(q)); view.route(id, way);
+}
 function neighbours() {
   const id = Object.keys(NEAR).find(k => s < C.TODAY[k][0] + C.TODAY[k][1]); if (!id) { part(); return false; } if (visit && (visit.kind !== 'near' || visit.made && !visit.made.includes(id))) part(); if (!visit && !calm && settled()) begin(near); const v = visit, [at, long] = C.TODAY[id], t = s - at, w = $('.mist'); if (w.style.opacity !== '0') w.style.opacity = '0';
-  if (v && v.ready && (t < .1 || !playing)) v.goes = true;
+  if (v && v.ready && (t < .1 || !playing)) v.goes = true; if (v && v.goes) ahead(id, q => flown(id, q), t, long);
   if (t > 0 && playing && lost(v)) { leap(at + long + C.later_[id]); return false; }
   const wants = !!v && !!v.goes && t >= 1.8 && t < long - .3; if (!v) return false;
   const rest = !v.seen && t < -.6 && v.rest[id] || []; if (rest.length && v.at === id && (there() && now_() - v.since > 250 || now_() - v.since > (view.lean ? 4000 : 1200))) { rest.shift(); v.since = now_(); }
