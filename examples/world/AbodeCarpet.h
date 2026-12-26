@@ -14,7 +14,7 @@ inline constexpr double kPiece=520;                        // metres of a piece 
 inline constexpr int kCoarse=4;                            // so many of them, across, one coarse piece stands for
 inline constexpr double kPlainFrom=850, kCoarseFrom=3300; // metres
 /// Stuffs of AbodesLook.inc that are only here: a wall of storeys, a roof, a sign, the bottom of a street, a craft that flies along x.
-inline constexpr Stuff kStack=Stuff(101), kTop=Stuff(102), kSign=Stuff(103), kDeep=Stuff(104), kFlyer=Stuff(105), kPad=Stuff(106), kLawn=Stuff(107);      // clear of the stuffs of the planet, which go up to kStuffs
+inline constexpr Stuff kStack=Stuff(101), kTop=Stuff(102), kSign=Stuff(103), kDeep=Stuff(104), kFlyer=Stuff(105), kPad=Stuff(106), kLawn=Stuff(107), kBand=Stuff(108);      // clear of the stuffs of the planet, which go up to kStuffs
 static_assert(int(kStack)>=int(kStuffs) && int(kLawn)<128,"a number means one stuff to the shaders");
 
 /// The edge of a piece goes down as a wall, so where the land falls away the city stands in terraces.
@@ -47,11 +47,12 @@ inline auto ellipse(double a, double b) { return [=](double t) { return std::arr
 
 /// Craft one behind another, moved along x by the shader: uv.x: where along the lane one belongs, uv.y: how long the lane is.
 inline Form lane(const Tint& c, unsigned seed) {
-    Form f; const double L=kPiece*2; for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; const bool fine=!far; const int n=46; m.lit(1,0,0,.3); for (int i=0;i<n;++i) { const auto q=[&](unsigned k) { return chance(seed*733ull+unsigned(i)*19,k); }; if (q(1)<.12) continue; const double x=L*((i+.8*q(2))/n-.5), y=26*(q(3)-.5), z=20*(q(4)-.5), l=(q(5)<.14 ? 15 : q(5)<.4 ? 7 : 4.2)*(1+.5*q(6)), w=l*.36, h=l*.22; const auto from=m.points.size(); const Colour k=tone(q(7)<.5 ? times(c.dark,.8) : q(7)<.8 ? c.stone : c.paint,.6);
+    Form f; const double L=kPiece*2; for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; const bool fine=!far; const int n=46; m.lit(1,0,0,.3); for (int i=0;i<n;++i) { const auto q=[&](unsigned k) { return chance(seed*733ull+unsigned(i)*19,k); }; if (q(1)<.12) continue; const double x=L*((i+.8*q(2))/n-.5), y=26*(q(3)-.5), z=20*(q(4)-.5), l=(q(5)<.14 ? 15 : q(5)<.4 ? 7 : 4.2)*(1+.5*q(6)), w=l*.27, h=l*.17; const auto from=m.points.size(); const Colour k=tone(q(7)<.5 ? times(c.dark,.9) : q(7)<.86 ? mix(c.stone,c.dark,.6*q(8)) : mix(c.paint,c.dark,.5),.6);
             // A hull with a pointed nose, a cabin, two pods.
             const V nose{x+l,y,z-h*.2}, tail{x-l,y,z}; const V A{x+l*.1,y-w,z}, B{x+l*.1,y+w,z}, T{x-l*.1,y,z+h}, D{x,y,z-h*.7}; const auto tri=[&](V p, V r, V s) { const V N=unit(cross(r-p,s-p)); const auto g=m.point(p,N,k,as(kFlyer),0,0); m.point(r,N,k,as(kFlyer),0,0); m.point(s,N,k,as(kFlyer),0,0); m.index.insert(m.index.end(),{g,g+1,g+2}); }; if (!fine) { tri(nose,B,T); tri(nose,T,A); tri(tail,T,B); tri(tail,A,T); tri(nose,D,B); tri(nose,A,D); tri(tail,B,D); tri(tail,D,A); }
-            else { m.turned({x-l,y,z},{1,0,0},{{w*.10,0},{w*.62,l*.06},{w*.96,l*.55},{w,l*.95},{w*.78,l*1.45},{w*.34,l*1.85},{.02,l*2}},8,k,as(kFlyer)); m.turned({x-l*.15,y,z+h*.5},{1,0,0},{{.02,0},{w*.42,l*.16},{w*.44,l*.40},{w*.16,l*.70},{.02,l*.80}},6,tone(times(c.dark,.35),.9),as(kFlyer)); for (std::size_t j=from;j<m.points.size();++j) { auto& p=m.points[j]; p.z=float(z+(p.z-z)*.62); } }
-            if (fine) for (int g:{-1,1}) { m.turned({x-l*.98,y+g*w*1.02,z-h*.12},{1,0,0},{{w*.14,0},{w*.22,l*.10},{w*.21,l*.52},{.02,l*.86}},6,k,as(kFlyer)); }
+            else { m.turned({x-l,y,z},{1,0,0},{{w*.52,0},{w*.60,l*.03},{w*.90,l*.40},{w,l*.80},{w*.82,l*1.25},{w*.48,l*1.65},{w*.18,l*1.92},{.02,l*2}},12,k,as(kFlyer)); m.turned({x-l*.15,y,z+h*.5},{1,0,0},{{.02,0},{w*.50,l*.22},{w*.56,l*.48},{w*.26,l*.95},{.02,l*1.12}},8,tone(times(c.dark,.35),.9),as(kFlyer)); for (std::size_t j=from;j<m.points.size();++j) { auto& p=m.points[j]; p.z=float(z+(p.z-z)*.55); } }
+            // Two slim drives, each held away by a blade that grows out of the hull.
+            if (fine) for (int g:{-1,1}) { const double Y=y+g*w*1.75; m.turned({x-l*1.05,Y,z-h*.1},{1,0,0},{{w*.17,0},{w*.22,l*.08},{w*.20,l*.55},{w*.09,l*.95},{.02,l*1.05}},8,k,as(kFlyer)); const V a{x+l*.35,y+g*w*.7,z}, b{x-l*.62,y+g*w*.6,z}, d{x-l*.70,Y,z-h*.1}, e{x-l*.28,Y,z-h*.1}, up{0,0,h*.10}; if (g>0) { m.quad(a+up,e+up,d+up,b+up,k,as(kFlyer)); m.quad(a-up,b-up,d-up,e-up,k,as(kFlyer)); } else { m.quad(a+up,b+up,d+up,e+up,k,as(kFlyer)); m.quad(a-up,e-up,d-up,b-up,k,as(kFlyer)); } }
             for (std::size_t j=from;j<m.points.size();++j) { m.points[j].u=float(x); m.points[j].v=float((m.points[j].x-x)/l); } }
         m.settle(); } f.high=20; f.until=420; f.roots=false; f.least=2; return f;
 }
