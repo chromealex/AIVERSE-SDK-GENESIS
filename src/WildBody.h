@@ -17,8 +17,8 @@ inline double frogHead(const Stand& u, V p) {
     d=melt(d,rod(q,{.055,.075-.03*F,.190},{.075,-.030,.345+M},.090,.060),.09);                                                                    // two low ridges from the eyes to the nose
     d=melt(d,egg(p,{0,u.low-.085,.075+.4*M},{.355*W,.125,.330+.6*M}),.060); d=melt(d,egg(p,{0,-.330,-.060},{.300*W,.230,.270}),.15);                 // the lower jaw, and the throat behind it
     if (w.sac>0) d=melt(d,egg(p,{0,u.low-.215-.035*w.sac,.110},{(.215+.080*w.sac)*W,.110+.085*w.sac,.165+.095*w.sac}),.070);                        // the bag he calls with
-    d=melt(d,egg(q,{e.x-.012,e.y-.020,e.z-.015},{B*1.58,B*(1.46+.16*w.domes),B*1.66}),.060);                                                         // the hill an eye sits on
-    d=melt(d,rod(q,{e.x-B*.9,e.y+B*.95,e.z+B*.9},{e.x+B*1.25,e.y+B*.80,e.z-B*.4},.012+.020*std::max(0.,u.stern),.012),.045);                          // its upper rim
+    d=melt(d,egg(q,{e.x-.012,e.y-.020,e.z-.015},{B*1.62,B*(1.56+.10*w.domes),B*1.70}),.060);                                                         // the hill an eye sits on
+    { const double r=.010+.018*std::max(0.,u.stern); const V top{e.x-B*.10,e.y+B*.98,e.z+B*.66}; d=melt(d,rod(q,{e.x-B*.95,e.y+B*.62,e.z+B*.62},top,.006,r),.050); d=melt(d,rod(q,top,{e.x+B*1.05,e.y+B*.62,e.z+B*.05},r,.006),.050); }                  // its upper rim
     if (w.glands>0) d=melt(d,egg(q,{.275*W,.045,-.235},V{.068,.056,.165}*(.7+.45*w.glands)),.040);
     if (w.ridges>0) d=melt(d,rod(q,{e.x-.02,e.y-.03,e.z-B*1.5},{.165*W,-.02,-.440},.020*w.ridges,.026*w.ridges),.045);
     d=carve(d,egg(q,{.356*W,-.040,-.085},{.020,.066,.060}),.022);                                                                                  // the hollow of the ear drum
