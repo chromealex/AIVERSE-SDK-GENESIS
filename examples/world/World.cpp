@@ -2433,7 +2433,8 @@ public:
     void aside(int k) { if (cosmos.on() && k!=aside_) { aside_=k; behind_=0; turn_=0; every_=3; dirty=true; } }
     /// The film stands, or waits for the place: nobody sees a late picture, so the place gets every second one. While it plays the pictures behind it may take a quarter of the time:
     /// where one costs much they come less often. short_ and long_: the quickest and the slowest picture since the last one behind, ms.
-    bool paused_=false; int every_=3; double short_=1e9, long_=0;
+    bool paused_=false, titled_=false; int every_=3;      // titled_: the words before the film stand on a black screen
+    double short_=1e9, long_=0;
     bool behind(double gap) {
         if (gap>0 && gap<1500) { short_=std::min(short_,gap); long_=std::max(long_,gap); }
         if (++turn_<(paused_ ? 2 : every_)) return false;
@@ -3025,7 +3026,8 @@ public:
         ground.begin(seconds);
         // Where each new program holds the page for seconds, none is built while the eye moves if anything can stand in; and the ground one flies down to
         // is made ready while the whole planet is still looked at.
-        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; } ground.above=altitude;
+        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; ground.patient=[](bool on) { pagePatient(on); }; } ground.above=altitude; ground.broad=cosmos.on();      // the film has shown the wet sorts of the near ground under its first words, and needs no others
+       
         // A finger that zooms goes past the course: what counts is that the eye is elsewhere than in the last picture.
         const bool strode=std::fabs(altitude-stood_)>std::max(std::fabs(altitude),1.0)*2e-3; stood_=altitude; if (course.moving() || dive.on() || strode) moved_=seconds;
         const bool rested=blunt_<0 || seconds-moved_>1 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested); const bool stands=frames>60 && share>=1 && seconds-moved_>1.5; if (sea) sea->rests(stands);
@@ -3041,8 +3043,10 @@ public:
         // Behind the film of the Universe nobody sees the picture stand: what waits there for the eye to rest would be drawn first at the landing.
         // A phone has no rest of that kind. The words before the film stand on a black screen: there the near ground draws for the first time, or the film stops for it before Mars.
         const bool curtain=lean && cosmos.on() && aside_==1 && airy && frames>60 && altitude>=2e5 && ground.has(near) && ground.untried(true);
-        const bool rehearse=unready || part || other || curtain; if (rehearse || (quiet && build)) tuning_+=dt; ground.rest(still>1.5 || (cosmos.on() && aside_ && aside_!=2),rehearse && paced); if (ground.rehearses()) { last_=seconds; played_at_=dev->gpuSubmissionFence(); }
-        pageDemand(1); const bool more=frames>20 && (rested || build) && (altitude<2e5 || early || rehearse || build || ground.bare()) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse || build) dirty=true;
+        // On a computer the glade of the film is made ready there too, and its four longest programs draw first: each holds a Mac that has never seen it for one to two seconds, once in the middle of the film.
+        const bool titles=titled_ && blunt_<0 && !lean && airy && cosmos.on() && aside_ && aside_!=2 && frames>60 && ground.has(near) && ground.unseen();
+        const bool rehearse=unready || part || other || curtain || titles; if (rehearse || (quiet && build)) tuning_+=dt; ground.rest(still>1.5 || (cosmos.on() && aside_ && aside_!=2),rehearse && paced); if (ground.rehearses()) { last_=seconds; played_at_=dev->gpuSubmissionFence(); }
+        pageDemand(1); const bool more=frames>20 && (rested || build || titles) && (altitude<2e5 || early || rehearse || build || ground.bare()) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse || build) dirty=true;
         if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (extra[std::size_t(next)].globe) ground.expect(next);
         if (awaited>=0 && awaited<int(extra.size())) { ground.expect(awaited); dirty=true; }
@@ -4173,6 +4177,8 @@ EMSCRIPTEN_KEEPALIVE void world_lower(double share) { app->lowered=share; app->d
 EMSCRIPTEN_KEEPALIVE void world_cosmos_aside(int k) { app->aside(k); }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_warm() { app->cosmos.warm(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_stands(int on) { app->paused_=on!=0; }
+/// The words before the film stand on a black screen: what holds the picture may draw for the first time.
+EMSCRIPTEN_KEEPALIVE void world_cosmos_titles(int on) { app->titled_=on!=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int size, int w, int h) {
     auto& c=app->cosmos; auto& d=*app->device(); if (!c.on()) return 0; app->dirty=true; if (what==0) return c.web(d,p,std::size_t(size));
     if (what==5) c.past(d,w,h,p); else if (what>0 && what<=genesis::world::Cosmos::kPictures) c.picture(d,genesis::world::Cosmos::Picture(what-1),w,h,p); else return 0;

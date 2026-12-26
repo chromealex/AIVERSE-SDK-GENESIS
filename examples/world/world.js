@@ -2115,6 +2115,8 @@ async function mount(canvas, o) {
     aside(k) { M._world_cosmos_aside(k); if (k !== 1 && k !== 3) { const g = canvas.getContext('webgl2'); if (g) g.held = 0; } return this; },
     /// The film stands or waits: a late picture is not seen, and the place behind it may have more of the card.
     stands(on) { M._world_cosmos_stands(on ? 1 : 0); return this; },
+    /// The words before the film are read on a black screen: there the longest programs of the ground draw for the first time.
+    titles(on) { M._world_cosmos_titles(on ? 1 : 0); return this; },
     /// The picture as it stands, laid over the scene: { fade() } lets it go once what is under it has been drawn. null: there is none.
     async melt() { const c = await still_(); if (c) c.lay(); return c; },
     /// No clouds over a place and `km` round it, whatever the age: { body, lat, lon, km }; null: the sky as it is.
