@@ -1,9 +1,10 @@
 #pragma once
 // The history of a planet's towns (src/Nation.h) by the course that its people takes in the general model: src/Choice.h weighs what pays, src/Phenomena.h what nature shows them,
 // src/Course.h tells what changed and when. From it come the years in which they live by fields or herds, count in marks, have a force that does more than their bodies, one that does ten times
-// as much, and leave their planet. Half a second for a people, so where the history is made: in a worker. For those who live on land. No renderer.
+// as much, and leave their planet; and the tree of what they came upon (src/Discoveries.h). Half a second for a people, so where the history is made: in a worker. For those who live on land. No renderer.
 //   land.course=coursed;
 #include "../../src/Course.h"
+#include "../../src/Discoveries.h"
 #include "../../src/Nation.h"
 #include <algorithm>
 
@@ -26,6 +27,7 @@ inline aiverse::genesis::nation::Told coursed(const aiverse::genesis::nation::Hi
         Era asks=Era::Wander; const auto want=[&](Era e) { asks=std::max(asks,e); }; for (const auto& t:s.turns) switch (t.side) { case course::Side::Food: if (t.is>=0 && ((t.is>>5)&15)) want(Era::Rooted); break; case course::Side::Work: if (t.is>1) want(Era::Driven); break; case course::Side::Home: if (t.is) want(Era::Leap); break; default: break; }
         o.chapters.push_back({s.from-from,course::said(s),asks});
     }
+    o.finds=aiverse::genesis::discoveries::of(home,story,h.seed); for (auto& f:o.finds) if (f.year<nation::kNever) f.year-=from;
     return o;
 }
 } // namespace genesis::world

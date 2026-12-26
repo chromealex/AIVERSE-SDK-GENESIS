@@ -146,7 +146,7 @@ struct Life {
             const double keep=l.words ? l.reads*lore::kept(high,clerks*l.reads,m) : 0; double w=0, some=0;
             for (std::size_t s=0;s<std::size_t(kSkills);++s) { double& h=l.head[s]; const double was=h; const bool leads=was>=top[s]-1e-9;
                 if (leads && in.level[s]>top[s]) h+=in.level[s]-top[s];      // what is new is found by those who already know the most
-                if (among && (s==fine || s==std::size_t(Skill::Heat)) && h<6) h+=got[std::size_t(i)].arms*dt*.002*pace*3/(2500*pow(4,h)*1.386);      // arms are practice of the same crafts, no more and no less than other work (Choice.h)
+                if (among && (s==fine || s==std::size_t(Skill::Heat)) && h<6) h+=got[std::size_t(i)].arms*dt*.556*pace*3/(2500*pow(4,h)*1.386);      // arms are practice of the same crafts, no more and no less than other work (Choice.h)
                 h-=lore::fades(h,holds,dt,gen);
                 // Learnt again from those next to them, or out of old marks.
                 double from=0, near_=0; for (std::size_t e=0;e<near.size();++e) { if (near[e].a!=i && near[e].b!=i) continue; const int j=near[e].a==i ? near[e].b : near[e].a; const double has=old[std::size_t(j)].head[s]; if (among) { if (has>h && holds>h) near_=std::max(near_,std::min({has-h,holds-h,(.05*bool(among->open[e])+.95*among->tells(int(e),h,gen))*dt/gen})); } else from=std::max(from,has); } if (from>h && holds>h) h+=std::min({from-h,holds-h,reach*dt/gen}); h+=near_;

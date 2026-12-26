@@ -353,7 +353,7 @@ inline choice::Skies skies(const choice::Home& home, std::uint64_t seed) {
         starwork::Can o; o.mirrors=k(Turn::Mirror); o.drops=k(Turn::Drop); o.seams=k(Turn::Seam); o.frees=k(Turn::Free); o.leaves=k(Turn::Leaf); o.magnets=k(Turn::Induce) && k(Turn::Drive); return o; };
 }
 /// The home with chains of phenomena in place of the list of machines, roads off the planet out of Upways.h, and the pace of learning that goes with them (set on Earth, off its planet about 1950).
-inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.skies=skies(home,seed); home.ways=upways::ways(home,seed); home.pace=.0092; return home; }
+inline choice::Home with(choice::Home home, std::uint64_t seed) { home.sources=sources(home,seed); home.skies=skies(home,seed); home.ways=upways::ways(home,seed); home.pace=3.31e-5; return home; }
 /// Goes through the years of a story of Choice.h: people, craft and force are taken from there, and what leads it too if the story was lived with with(); else that is found here. Give the same home
 /// and seed: a story lived without with() has its people and years out of the list of machines in Choice.h.
 inline Tale unfold(const choice::Home& home, const choice::Story& story, std::uint64_t seed, double to=1e9) {
