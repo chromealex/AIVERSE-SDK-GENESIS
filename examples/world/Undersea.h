@@ -121,10 +121,10 @@ public:
         const std::string bubbleV=std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kBubbleVertex; bubble_=shader(bubbleV,light+kBubble,map+1,"sea bubbles");
         litter_=shader(std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kMurkVertex,light+kMurk,map+1,"sea litter");
         if (!life3d_.valid() || !castShader_.valid() || !flake_.valid() || !bubble_.valid() || !litter_.valid()) return false;
-        gfx::PipelineDesc p; p.shader=life3d_; p.stride=16; p.attrCount=4; p.cull=gfx::CullMode::None; p.label="sea life";
+        gfx::PipelineDesc p; p.shader=life3d_; p.stride=16; p.attrCount=4; p.label="sea life";
         for (std::uint32_t i=0;i<4;++i) p.attrs[i]={i,gfx::VertexFormat::UByte4,i*4};
         solid_=dev.createPipeline(p);
-        auto q=p; q.blend=gfx::BlendMode::Premultiplied; clear_=dev.createPipeline(q);
+        auto q=p; q.cull=gfx::CullMode::None; q.blend=gfx::BlendMode::Premultiplied; clear_=dev.createPipeline(q);
         q=p; q.shader=castShader_; q.depthOnly=true; q.depthBiasConstant=2; q.depthBiasSlope=2.5f; cast_=dev.createPipeline(q);
         q={}; q.shader=flake_; q.indexType=gfx::IndexType::None; q.cull=gfx::CullMode::None; q.blend=gfx::BlendMode::Additive; q.depthWrite=false; q.label="sea flakes"; flakes_=dev.createPipeline(q);
         q.shader=bubble_; q.blend=gfx::BlendMode::Premultiplied; q.label="sea bubbles"; bubbles_=dev.createPipeline(q);

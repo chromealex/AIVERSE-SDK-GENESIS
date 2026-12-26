@@ -106,6 +106,8 @@ public:
                card_.init(dev,"forest cards",lit+kAirOn+kCardVs,lit+kCardIn+kDither+kCardFs,card,error_) &&
                cardCast_.init(dev,"forest card shadows",wood+kAirOff+kCardVs,wood+kCardIn+kDither+kCardCastFs,cardCast,error_) &&
                (q_.leaves<=0 || close_.init(dev,lit+kAirOn,lit+kLeafLight+kDither,error_));
+        // Bark is closed: its back is never seen. Leaves are sheets.
+        if (ready) { p.cull=cast.cull=gfx::CullMode::Back; p.shader=model_.shader; p.label="forest bark"; wood_=dev.createPipeline(p); cast.shader=modelCast_.shader; cast.label="forest bark shadows"; woodCast_=dev.createPipeline(cast); ready=wood_.valid() && woodCast_.valid(); }
         if (ready && q_.shoots>0) { auto s=p; s.shader=model_.shader; s.indexType=gfx::IndexType::UInt32; s.label="forest shoots"; shoots_=dev.createPipeline(s); ready=shoots_.valid(); }
         return ready;
     }
@@ -348,7 +350,7 @@ public:
         for (auto& [i,l]:lands_) l->shutdown(dev);
         lands_.clear(); felled={}; strip(dev);
         close_.shutdown(dev); for (auto& b:picked_) if (b.valid()) { dev.destroyBuffer(b); b={}; }
-        if (shoots_.valid()) dev.destroyPipeline(shoots_); shoots_={};
+        for (auto* p:{&shoots_,&wood_,&woodCast_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&model_,&modelCast_,&card_,&cardCast_,&snap_}) s->shutdown(dev);
         hollow_.shutdown(dev); half_.shutdown(dev);
     }
@@ -381,7 +383,7 @@ private:
     }
     static constexpr int kSides=8, kRises=3, kInRow=512, kMost=4096;       // trees in a row of a data texture; rows
     struct Vertex { float at[4], uv[2]; std::uint8_t normal[4], top[4]; };  // at.w: phase of the spray, +2 on leaves
-    struct Mesh { gfx::BufferHandle vertices, indices; std::uint32_t count=0; };
+    struct Mesh { gfx::BufferHandle vertices, indices; std::uint32_t count=0, wood=0; };      // wood: the bark comes first in the indices, so many of them; then the leaves
     /// What Closeup.h stands on: corners of the cards (below left and right, above left and right) and of the bark, shares of height and crown.
     struct Twig { float at[4][3], hang[3], bow[3][3]; float phase, sway[2], open; int cell; bool turned; };
     struct Skin { float at[3], normal[3], open, radius, turn[2], along; };
@@ -546,17 +548,39 @@ private:
                 if (making.spare) undress(w); else { lump(w,0); w.dressed=true; }
                 if (making.dress) return true;
             }
-            if (l==1) { w.half=halved(dev,to,index,w.palm,out.own,2); if (!w.palm) w.few=halved(dev,to,index,w.palm,out.own,4); }
-            Mesh& mesh=w.level[l]; mesh.count=std::uint32_t(index.size());
+            if (l==1) { w.half=halved(dev,to,index,w,w.palm,out.own,2); if (!w.palm) w.few=halved(dev,to,index,w,w.palm,out.own,4); }
+            Mesh& mesh=w.level[l]; mesh.wood=barkFirst(to,index,w,true); mesh.count=std::uint32_t(index.size());
             gfx::BufferDesc d; d.label="tree"; d.size=to.size()*sizeof(Vertex); d.data=to.data(); mesh.vertices=dev.createBuffer(d);
             d.type=gfx::BufferType::Index; d.size=index.size()*2; d.data=index.data(); mesh.indices=dev.createBuffer(d);
             if (!mesh.vertices.valid() || !mesh.indices.valid()) return false;
         }
         return true;
     }
+    /// Bark, then leaves, so that each has a call of its own: the back of bark is not drawn. axes() of the shader mirror a tree, so bark is wound the other way than its
+    /// normals say. whole: the open ends of trunks and branches get a lid, or one would look through them. Returns the indices of bark.
+    template<class Index> static std::uint32_t barkFirst(const std::vector<Vertex>& v, std::vector<Index>& index, const Variant& w, bool whole) {
+        const auto place=[&](std::size_t i) { return Vec{v[i].at[0]*w.crown,v[i].at[1]*w.height,v[i].at[2]*w.crown}; }; const auto n=[](std::uint8_t b) { return b*2.0079/255-1.0079; };
+        std::vector<Index> bark, leaves; for (std::size_t i=0;i+2<index.size();i+=3) {
+            Index a=index[i], b=index[i+1], c=index[i+2]; if (v[a].at[3]>1.5f) { leaves.insert(leaves.end(),{a,b,c}); continue; }
+            const Vec o=place(a), across=planet::cross(place(b)-o,place(c)-o); double out=0; for (const auto k:{a,b,c}) out+=across.x*n(v[k].normal[0])+across.y*n(v[k].normal[1])+across.z*n(v[k].normal[2]);
+            if (out>0) std::swap(b,c); bark.insert(bark.end(),{a,b,c});
+        }
+        if (whole && !bark.empty()) {
+            // Corners at one place are one, a seam of the picture is no edge. An edge that no neighbour walks back belongs to a rim.
+            std::map<std::array<float,3>,int> places; std::vector<int> as(v.size(),-1); std::vector<Index> one; for (const auto i:bark) if (as[i]<0) { const auto [at,fresh]=places.try_emplace({v[i].at[0],v[i].at[1],v[i].at[2]},int(one.size())); if (fresh) one.push_back(i); as[i]=at->second; }
+            std::vector<std::uint64_t> edges; const auto edge=[](int a, int b) { return std::uint64_t(a)<<32|std::uint32_t(b); };
+            for (std::size_t i=0;i<bark.size();i+=3) for (std::size_t k=0;k<3;++k) if (const int a=as[bark[i+k]], b=as[bark[i+(k+1)%3]]; a!=b) edges.push_back(edge(a,b)); std::sort(edges.begin(),edges.end());
+            std::vector<int> next(one.size(),-1); for (const auto e:edges) if (const int a=int(e>>32), b=int(std::uint32_t(e)); !std::binary_search(edges.begin(),edges.end(),edge(b,a))) next[std::size_t(b)]=next[std::size_t(b)]==-1 ? a : -2;
+            std::vector<int> rim; for (std::size_t s=0;s<next.size();++s) {
+                rim.clear(); int x=int(s); while (x>=0 && next[std::size_t(x)]>=0) { rim.push_back(x); x=std::exchange(next[std::size_t(x)],-1); } if (x!=int(s)) continue;
+                for (std::size_t i=2;i<rim.size();++i) for (const int k:{rim[0],rim[i-1],rim[i]}) bark.push_back(one[std::size_t(k)]);
+            }
+        }
+        const auto count=std::uint32_t(bark.size()); index=std::move(bark); index.insert(index.end(),leaves.begin(),leaves.end()); return count;
+    }
     /// The same crown of half the sprays, each larger, for trees so far that nobody can tell: half the triangles.
     /// One spray of `of` stays, 2 or 4, and grows.
-    static Mesh halved(gfx::Device& dev, const std::vector<Vertex>& v, const std::vector<std::uint16_t>& index, bool& palm, bool own, int of) {
+    static Mesh halved(gfx::Device& dev, const std::vector<Vertex>& v, const std::vector<std::uint16_t>& index, const Variant& w, bool& palm, bool own, int of) {
         std::vector<int> root(v.size()); std::iota(root.begin(),root.end(),0);
         const auto top=[&](int i) { while (root[std::size_t(i)]!=i) i=root[std::size_t(i)]=root[std::size_t(root[std::size_t(i)])]; return i; };
         for (std::size_t i=0;i+2<index.size();i+=3) for (int k=1;k<3;++k) root[std::size_t(top(index[i+std::size_t(k)]))]=top(index[i]);
@@ -575,7 +599,7 @@ private:
             if (as[i]==65535) { as[i]=std::uint16_t(out.size()); auto q=v[i]; if (part!=parts.end() && small(part->second)) for (int a=0;a<3;++a) { const float m=part->second.middle[a]/float(part->second.count); q.at[a]=m+(q.at[a]-m)*wider; } out.push_back(q); }
             ix.push_back(as[i]);
         }
-        Mesh m; m.count=std::uint32_t(ix.size()); if (ix.size()&1) ix.push_back(0); gfx::BufferDesc d; d.label="tree, thin"; d.size=out.size()*sizeof(Vertex); d.data=out.data(); m.vertices=dev.createBuffer(d);
+        Mesh m; m.wood=barkFirst(out,ix,w,true); m.count=std::uint32_t(ix.size()); if (ix.size()&1) ix.push_back(0); gfx::BufferDesc d; d.label="tree, thin"; d.size=out.size()*sizeof(Vertex); d.data=out.data(); m.vertices=dev.createBuffer(d);
         d.type=gfx::BufferType::Index; d.size=ix.size()*2; d.data=ix.data(); m.indices=dev.createBuffer(d); return m;
     }
     static std::vector<Wooden> wooden(const std::uint8_t* b, std::size_t size) {
@@ -692,7 +716,7 @@ private:
     }
     /// The shoots of a tree that somebody comes close to: made then, most trees never need them.
     static void shoot(gfx::Device& dev, Variant& w) {
-        std::vector<Vertex> v; std::vector<std::uint32_t> index; sprouts(w,v,index); drain(w.wood.points); drain(w.wood.strands); w.shoots.count=std::uint32_t(index.size()); if (index.empty()) return;
+        std::vector<Vertex> v; std::vector<std::uint32_t> index; sprouts(w,v,index); drain(w.wood.points); drain(w.wood.strands); w.shoots.wood=barkFirst(v,index,w,false); w.shoots.count=std::uint32_t(index.size()); if (index.empty()) return;
         gfx::BufferDesc d; d.label="shoots"; d.size=v.size()*sizeof(Vertex); d.data=v.data(); w.shoots.vertices=dev.createBuffer(d); d.type=gfx::BufferType::Index; d.size=index.size()*4; d.data=index.data(); w.shoots.indices=dev.createBuffer(d);
     }
     static void sprouts(Variant& w, std::vector<Vertex>& v, std::vector<std::uint32_t>& index) {
@@ -1315,12 +1339,14 @@ private:
         const auto light=[&] { dev.setUniforms(4,&b,sizeof b); if (cast) return; if (light_.bind) light_.bind(dev,f.body); l.air.bind(dev,5); };
         if (!cast) drawnTriangles_=0;
         if (!runs.empty()) {
-            dev.setPipeline(models.pipe); light(); dev.setTexture(4,l.trees); const Species* last=nullptr; bool thin=false;
-            for (const auto& r:runs) {
-                const Form& form=l.forms[std::size_t(r.form)]; const Variant& v=form.species->variants[std::size_t(form.variant)]; const bool shoots=r.level==3; const Mesh& m=shoots ? v.shoots : r.level==4 ? v.few : cast || r.level<2 || q_.coarse || v.palm ? v.level[r.level] : v.half.count ? v.half : v.level[1]; if (shoots!=thin) { thin=shoots; dev.setPipeline(thin ? shoots_ : models.pipe); light(); dev.setTexture(4,l.trees); last=nullptr; }
+            const gfx::PipelineHandle pipes[3]={models.pipe,cast ? woodCast_ : wood_,shoots_}; const Species* last=nullptr; int now=-1;
+            for (const bool leaves:{false,true}) for (const auto& r:runs) {
+                const Form& form=l.forms[std::size_t(r.form)]; const Variant& v=form.species->variants[std::size_t(form.variant)]; const bool shoots=r.level==3; const Mesh& m=shoots ? v.shoots : r.level==4 ? v.few : cast || r.level<2 || q_.coarse || v.palm ? v.level[r.level] : v.half.count ? v.half : v.level[1];
+                const std::uint32_t count=leaves ? m.count-m.wood : m.wood; if (!count) continue;
+                if (const int pipe=leaves ? 0 : shoots ? 2 : 1; pipe!=now) { now=pipe; dev.setPipeline(pipes[pipe]); light(); dev.setTexture(4,l.trees); last=nullptr; }
                 if (form.species!=last) { last=form.species; for (int s=0;s<4;++s) dev.setTexture(s<3 ? 1+s : 8,last->skin[s]); }
                 const float4 u[3]={{float(v.height),float(v.crown),form.size.w,float(v.low)},{cast || !form.species->leaves.valid() || bald(form,l) ? 0.f : form.species->leaves.kind==Closeup::kNeedle ? l.needles : l.leaves,cast ? 0.f : shoots ? l.round : l.rind,shoots ? float(q_.shoots) : 0.f,flag(form)},{float(r.first),form.species->own ? 1.f : 0.f,form.species->glow[0],form.species->glow[1]}};
-                dev.setUniforms(0,u,sizeof u); if (!cast) dev.setUniforms(3,form.species->coat,sizeof form.species->coat); dev.setVertexBuffer(m.vertices); dev.setIndexBuffer(m.indices); dev.drawIndexed(m.count,0,0,r.count); if (!cast) drawnTriangles_+=std::size_t(m.count/3)*r.count;
+                dev.setUniforms(0,u,sizeof u); if (!cast) dev.setUniforms(3,form.species->coat,sizeof form.species->coat); dev.setVertexBuffer(m.vertices); dev.setIndexBuffer(m.indices); dev.drawIndexed(count,leaves ? m.wood : 0,0,r.count); if (!cast) drawnTriangles_+=std::size_t(count/3)*r.count;
             }
         }
         if (!cast && close_.any()) {
@@ -1345,7 +1371,7 @@ private:
     /// Metres from a place to the middle line of a glade, heights left out.
     static double apart(const Glade& g, Vec at) { const double r=planet::length(g.a); const Vec p=planet::normalize(at)*r, a=g.a, e=planet::normalize(g.b)*r-a; return planet::length(p-a-e*std::clamp(planet::dot(p-a,e)/std::max(planet::dot(e,e),1e-9),0.,1.)); }
     std::vector<Glade> glades_; int gladeOf_=-1; Vec stood; float band_=1;
-    Closeup close_; int beside_=-1; Vec besideEye_; Shader model_, modelCast_, card_, cardCast_, snap_; gfx::PipelineHandle shoots_; Program hollow_, half_;
+    Closeup close_; int beside_=-1; Vec besideEye_; Shader model_, modelCast_, card_, cardCast_, snap_; gfx::PipelineHandle shoots_, wood_, woodCast_; Program hollow_, half_;
     double share_=1, part_=1;                // share(), and where it has come to: little by little, no leaf jumps
     double leaf_=1e300, floor_=0;            // metres from the eye of near() to the nearest leaf beside() found; to which the floor of a wood is drawn
     double now_=0, shadowReach_=400, fixed_=0, all_=1000; bool instant_=false, clipZero_=false, wide_=false; int drawnModels_=0, drawnCards_=0; std::size_t drawnTriangles_=0;

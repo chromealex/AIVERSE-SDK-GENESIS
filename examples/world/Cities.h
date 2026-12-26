@@ -247,10 +247,9 @@ public:
         h.attrs[0]={0,gfx::VertexFormat::Float3,0}; h.attrs[1]={1,gfx::VertexFormat::UByte4,12}; h.attrs[2]={2,gfx::VertexFormat::Float2,16}; h.attrs[3]={3,gfx::VertexFormat::UByte4,24}; h.attrs[4]={4,gfx::VertexFormat::UByte4,28}; h.attrCount=6;
         // `deep` is read as the second half of a pair: there is no single float.
         h.attrs[5]={5,gfx::VertexFormat::Float2,28};
-        housePipe_=dev.createPipeline(h); h.shader=wallShader_; h.cull=gfx::CullMode::Back; h.label="Cities houses, outside"; if (!lean) wallPipe_=dev.createPipeline(h);      // a program of its own for the card: a phone stands still for each, a second and more
-        h.cull=gfx::CullMode::None;
-        h.shader=castShader_; h.depthOnly=true; h.depthBiasConstant=2; h.depthBiasSlope=2.5f; h.label="Cities shadow"; castPipe_=dev.createPipeline(h);
-        if (!housePipe_.valid() || (!lean && !wallPipe_.valid()) || !castPipe_.valid()) return fail("cities: house pipelines");
+        housePipe_=dev.createPipeline(h); if (!lean) h.shader=wallShader_; h.cull=gfx::CullMode::Back; h.label="Cities houses, outside"; wallPipe_=dev.createPipeline(h);      // a program of its own for the card; a phone stands still for each, a second and more, and takes the same one
+        h.shader=castShader_; h.depthOnly=true; h.depthBiasConstant=2; h.depthBiasSlope=2.5f; h.label="Cities shadow"; wallCastPipe_=dev.createPipeline(h); h.cull=gfx::CullMode::None; castPipe_=dev.createPipeline(h);
+        if (!housePipe_.valid() || !wallPipe_.valid() || !castPipe_.valid() || !wallCastPipe_.valid()) return fail("cities: house pipelines");
         street_.side=side*2; street_.packed=packed; if (!street_.init(dev,kShared)) { error_=street_.error(); return false; } if (!people_.init(dev,kShared)) { error_=people_.error(); return false; }
         light_.on=!lean && side>256; if (!light_.init(dev)) return fail("cities: light of the streets");
         const std::uint8_t none[4]={0,0,0,255}; gfx::TextureDesc one; one.width=one.height=1; one.data=none; empty_=dev.createTexture(one);
@@ -338,6 +337,7 @@ public:
         // ---- the light between the houses
         const double mu=f.sun.y, dusk=std::clamp((.05-mu)/.12,0.,1.);
         lampGlow=float(dusk*dusk*(3-2*dusk)*shared_.more.x*60); if (const Air* air=air_(body_)) light_.follow(dev,f,air->block,dusk*dusk*(3-2*dusk),shared_.more.x,instant);
+        // Seen in a mirror there, so nothing is culled.
         light_.above(dev,f,houses(),[&](const Frame& g) { dev.setPipeline(castPipe_); for (const auto& d:draw_) { if (d.distance>700) break; HouseBlock h=block(g,*d.part); std::memcpy(h.clip,g.sunClip.m,sizeof h.clip); put(dev,d,h); } });
         street_.seconds=now_; street_.begin(f); street_.floor=people_.floor=floor ? [this,floor=floor(f)](Vec d, double& h, Vec* n) { return floor(d,h,n); } : std::function<bool(Vec, double&, Vec*)>{};
         if (street_.ready() && f.altitude<2000) for (const auto& d:draw_) if (!d.part->stands.empty()) street_.add(f,d.part->centre,d.part->stands);
@@ -359,8 +359,10 @@ public:
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || draw_.empty() || f.altitude>9000 || f.column.moving) return;
-        dev.setPipeline(castPipe_);
-        for (const auto& d:draw_) { if (d.distance>(f.column.pages ? SunShade::kReach : std::max(f.altitude*8,1500.))) break; if (!f.column.meets(d.part->centre-f.eye,d.part->reach)) continue; HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); const double far=lean ? std::max(f.altitude*5,600.) : 1e9; pieces(d,[&](Vec p, double r) { return planet::length(p-f.eye)-r<far && f.column.meets(p-f.eye,r); },[&](const Shown& s) { put(dev,s,h); }); }
+        dev.setPipeline(wallCastPipe_); std::vector<Shown> both; const double far=lean ? std::max(f.altitude*5,600.) : 1e9;
+        const auto cast=[&](const Shown& d) { HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); pieces(d,[&](Vec p, double r) { return planet::length(p-f.eye)-r<far && f.column.meets(p-f.eye,r); },[&](const Shown& s) { put(dev,s,h); }); };
+        for (const auto& d:draw_) { if (d.distance>(f.column.pages ? SunShade::kReach : std::max(f.altitude*8,1500.))) break; if (!f.column.meets(d.part->centre-f.eye,d.part->reach)) continue; cast(walls(d,both)); }
+        if (!both.empty()) { dev.setPipeline(castPipe_); for (const auto& d:both) cast(d); }
         if (f.column.pages) return;     // nobody walks or drives there: streets() keeps the virtual maps away from them
         street_.draw(dev,f,Street::Cast,nullptr,0,[]{}); people_.draw(dev,f,true,nullptr,0,[]{});
     }
@@ -374,12 +376,9 @@ public:
         const Air* air=air_(body_); if (!air || !air->sheets) return;
         lay(dev,f); kerbs(dev,f);
         if (!draw_.empty()) {
-            dev.setPipeline(wallPipe_.valid() ? wallPipe_ : housePipe_);
+            dev.setPipeline(wallPipe_);
             looks(dev,*air);
-            // Houses are closed: half of their triangles look away. Bridges and railways, at the end of the middle detail, are seen from both sides.
-            std::vector<Shown> both; for (const auto& d:draw_) if (inView(f,*d.part)) {
-                Shown walls=d; if (const auto end=d.part->squares[16]; end && d.from+d.count>end) { Shown rest=d; rest.from=std::max(d.from,end); rest.count=d.from+d.count-rest.from; both.push_back(rest); walls.count=end>d.from ? end-d.from : 0; }
-                pieces(walls,[&](Vec p, double r) { return seen(f,p,r); },[&](const Shown& s) { put(dev,s,block(f,*d.part)); }); }
+            std::vector<Shown> both; for (const auto& d:draw_) if (inView(f,*d.part)) pieces(walls(d,both),[&](Vec p, double r) { return seen(f,p,r); },[&](const Shown& s) { put(dev,s,block(f,*d.part)); });
             if (!both.empty()) { dev.setPipeline(housePipe_); for (const auto& d:both) put(dev,d,block(f,*d.part)); }
             const auto bind=[&] { bindSun(renderer_); air->bind(dev,1); light_.bind(dev,6,7); }; const auto folk=[&] { bindSun(renderer_); air->bind(dev,1); light_.bind(dev,5,6); }; street_.draw(dev,f,Street::Under,&shared_,sizeof shared_,bind); street_.draw(dev,f,Street::Solid,&shared_,sizeof shared_,bind); people_.draw(dev,f,false,&shared_,sizeof shared_,folk); street_.draw(dev,f,Street::Sparks,nullptr,0,bind);
         }
@@ -482,7 +481,7 @@ public:
         fronts(dev);
         for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_,&world_,&builtWorld_,&window_,&empty_}) drop(dev,*t);
         light_.shutdown(dev); street_.shutdown(dev); people_.shutdown(dev); resolve_.shutdown(dev); over_.shutdown(dev); lay_.shutdown(dev); whole_.shutdown(dev); drop(dev,hidden_); hiddenW_=hiddenH_=0; spread_.shutdown(dev); thin_.shutdown(dev); mid_.shutdown(dev);
-        for (auto* p:{&haloPipe_,&kerbPipe_,&flowPipe_,&skyPipe_,&flatPipe_,&lightPipe_,&linePipe_,&housePipe_,&wallPipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
+        for (auto* p:{&haloPipe_,&kerbPipe_,&flowPipe_,&skyPipe_,&flatPipe_,&lightPipe_,&linePipe_,&housePipe_,&wallPipe_,&castPipe_,&wallCastPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&haloShader_,&kerbShader_,&flowShader_,&skyShader_,&flatShader_,&lightShader_,&lineShader_,&houseShader_,&wallShader_,&castShader_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
         for (auto* b:{&kerbPoints_,&kerbIndex_,&quads_,&square_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; }
     }
@@ -520,7 +519,7 @@ private:
     std::string error_; double now_=0, share_=1, began_=-1; bool shown_=false; unsigned worldHas_=0; int worldSide_[2]{}; double worldAsked_[10]{}; std::vector<std::pair<double,Wish>> open_;  std::size_t held_=0, missing_=0;
     std::map<std::int64_t,int> known_; std::map<std::int64_t,Cell> cells_; std::map<int,Sheet6> sheets_; std::map<std::int64_t,Block> blocks_; std::map<std::int64_t,Main> nets_; std::vector<Shown> draw_; std::array<Level,kLevels> levels_;
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
-    EtcStack stack_; gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint64_t frontHas_=0; double frontAsked_=0, low_=0; gfx::PipelineHandle flowPipe_; gfx::ShaderHandle flowShader_, flatShader_, lightShader_, lineShader_, wallShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, wallPipe_, castPipe_; gfx::BufferHandle quads_, square_;
+    EtcStack stack_; gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint64_t frontHas_=0; double frontAsked_=0, low_=0; gfx::PipelineHandle flowPipe_; gfx::ShaderHandle flowShader_, flatShader_, lightShader_, lineShader_, wallShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, wallPipe_, castPipe_, wallCastPipe_; gfx::BufferHandle quads_, square_;
     static constexpr int kKerbs=96; static constexpr double kKerbFar=90; gfx::ShaderHandle kerbShader_, haloShader_; gfx::PipelineHandle kerbPipe_, haloPipe_; gfx::BufferHandle kerbPoints_, kerbIndex_;
     static constexpr double kHides=2500;            // metres up to which the ground is told where streets hide it; higher it is cheap
     Program whole_; gfx::TextureHandle hidden_; int hiddenW_=0, hiddenH_=0; bool hides_=false;
@@ -661,6 +660,11 @@ private:
         const auto c=f.toScene(at); const auto v=f.camera.view(); const float r=float(reach/f.unit); const float z=-(v.at(2,0)*c.x+v.at(2,1)*c.y+v.at(2,2)*c.z); if (z<-r) return false;
         const float th=std::tan(f.camera.fovY*.5f)*1.3f, as=float(f.width)/float(f.height), x=std::fabs(v.at(0,0)*c.x+v.at(0,1)*c.y+v.at(0,2)*c.z), y=std::fabs(v.at(1,0)*c.x+v.at(1,1)*c.y+v.at(1,2)*c.z);
         const float tx=th*as*(1+std::fabs(f.camera.lensShift.x)), ty=th*(1+std::fabs(f.camera.lensShift.y)); return x<z*tx+r*std::sqrt(1+tx*tx) && y<z*ty+r*std::sqrt(1+ty*ty);
+    }
+    /// Houses are closed: half of their triangles look away. Bridges and railways, at the end of the middle detail, are seen from both sides: they go to `both`.
+    static Shown walls(const Shown& d, std::vector<Shown>& both) {
+        Shown to=d; const auto end=d.part->squares[16]; if (!end || d.from+d.count<=end) return to;
+        Shown rest=d; rest.from=std::max(d.from,end); rest.count=d.from+d.count-rest.from; both.push_back(rest); to.count=end>d.from ? end-d.from : 0; return to;
     }
     /// The middle detail of a cell has up to a million corners and a camera under a kilometre looks at a sixteenth of them: only the squares that
     /// `in` lets through, neighbours in one call. What follows the squares, bridges and railways, always goes.

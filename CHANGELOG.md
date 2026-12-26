@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- What is closed is drawn from one side, in the picture and in the shadows: people, cars and things of the streets, trains and planes, life of the sea, the bark of trees, shadows of houses and animals, and houses on phones. Models wound inside out are turned round (`tools/world/sides.py`): some freight cars, the barrel sponge, sardines, sharks and other fish, parts of robes and of far cars.
 - The engine of the cards (`examples/stage`) builds its programs behind the page, and the portraits of who lives on a planet keep it for three minutes: on Windows without a card each planet with animals stopped the page for 12 to 36 s.
 - Doors and windows of the houses a people comes to: a lip round every gap and, by the stuff the model closes it with, a curtain in folds, a skin on ribs or scales that turn in from the rim (`examples/world/AbodeGaps.h`).
 - Settlements on the pages of the planets: a button among the places leads to the biggest one of the people in the year of the scale (`examples/site/towns.js`). Not on phones yet. The browser looks for houses of one skin (`src/SkinsCast.h`), walls are laid of combs, scales, broken stone, lozenges, wedges and waves, and the middle of a town in a forest is a clearing. See docs/folk-houses.md. The page does not load it for now: its speed on a real card is still to be measured.

@@ -120,7 +120,7 @@ public:
         const auto shader=[&](gfx::ShaderHandle& s, const std::string& v, const std::string& f, const char* label) { gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=3; d.textureSlots=7; d.label=label; s=dev.createShader(d); if (!s.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return s.valid(); };
         if (!shader(shader_,air+kPlaceGlsl+kModel+kVertex,air+kShadowGlsl+kFragment,"traffic") || !shader(cast_,std::string(kBlock)+kModel+"void main() { vec3 n; vec3 p=body(n); gl_Position=t_clip*vec4(p,1.0); }\n","void main() {}\n","traffic, shadow")
             || !shader(signs_,air+kPlaceGlsl+kSignVertex,air+kSignFragment,"traffic, signs") || !shader(trails_,air+kPlaceGlsl+kTrailVertex,air+kTrailFragment,"traffic, trails")) return false;
-        gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="traffic";
+        gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(Point); p.indexType=gfx::IndexType::UInt32; p.label="traffic";
         p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::Float2,16}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,24}; p.attrCount=3; pipe_=dev.createPipeline(p);
         p.shader=cast_; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; castPipe_=dev.createPipeline(p);
         gfx::PipelineDesc q; q.stride=8; q.indexType=gfx::IndexType::UInt16; q.cull=gfx::CullMode::None; q.blend=gfx::BlendMode::Premultiplied; q.depthWrite=false; q.attrs[0]={0,gfx::VertexFormat::Float2,0}; q.attrCount=1;
