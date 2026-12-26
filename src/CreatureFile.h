@@ -21,7 +21,7 @@ inline std::string hideOf(const Body& b) {
     const Genome& g=b.genome; if (g.guise>=10) return "hide bare"; if (g.plan==Plan::home || g.plan==Plan::seed || g.plan==Plan::whirl) return {}; const double S=std::cbrt(g.trunk*g.wide*g.deep), m=std::pow(S,.7); const char* w="skin"; double size=std::clamp(.0045*m,.0008,.012);
     if (!g.guise) switch (g.cover) { case Cover::fur: w="fur"; size=std::clamp(.0004*S,.00010,.00020); break; case Cover::feathers: w="feathers"; size=std::clamp(.037*std::pow(S,.4),.008,.050); break; case Cover::scales: w="scales"; size=std::clamp(.0110*m,.0012,.026); break;
         case Cover::plates: w="scales"; size=std::clamp(.0150*m,.0020,.034); break; case Cover::chitin: w="shell"; size=std::clamp(.0030*std::sqrt(S),.0006,.006); break; case Cover::skin: break; }
-    char t[64]; std::snprintf(t,sizeof t,"hide %s %.5f",w,size); return t;
+    char t[64]; std::snprintf(t,sizeof t,"hide %s %.5f%s",w,size,b.grown ? " grown" : ""); return t;
 }
 
 /// What one of them can put on or leave at home, for the scene (Wardrobe.h).
@@ -39,7 +39,7 @@ inline std::string glb(const Body& b) {
     const auto put=[&](const void* p, std::size_t bytes, int target) { while (bin.size()%4) bin.push_back('\0'); views+=(nv ? ",{\"buffer\":0,\"byteOffset\":" : "{\"buffer\":0,\"byteOffset\":")+std::to_string(bin.size())+",\"byteLength\":"+std::to_string(bytes)+(target ? ",\"target\":"+std::to_string(target) : "")+"}"; bin.append(static_cast<const char*>(p),bytes); return nv++; };
     const auto accessor=[&](int view, int type, std::size_t count, const char* kind, const std::string& more="") { access+=(na ? ",{" : "{")+std::string("\"bufferView\":")+std::to_string(view)+",\"componentType\":"+std::to_string(type)+",\"count\":"+std::to_string(count)+",\"type\":\""+kind+"\""+more+"}"; return na++; };
     const auto floats=[&](const std::vector<float>& v, int wide, const char* kind, int target, bool bounds=false) { std::string more; if (bounds) { std::string lo, hi; for (int c=0;c<wide;++c) { float a=1e30f, z=-1e30f; for (std::size_t i=std::size_t(c);i<v.size();i+=std::size_t(wide)) { a=std::min(a,v[i]); z=std::max(z,v[i]); } char t[32]; std::snprintf(t,sizeof t,"%.9g",double(a)); lo+=(c ? "," : "")+std::string(t); std::snprintf(t,sizeof t,"%.9g",double(z)); hi+=(c ? "," : "")+std::string(t); } more=",\"min\":["+lo+"],\"max\":["+hi+"]"; } return accessor(put(v.data(),v.size()*4,target),5126,v.size()/std::size_t(wide),kind,more); };
-    const bool tinted=b.genome.plan==Plan::home || b.genome.guise>0;      // the vertices hold shade and moss that the pictures, used many times over, cannot
+    const bool tinted=b.genome.plan==Plan::home || b.genome.guise>0 || !b.genome.face.own.wear.pieces.empty() || !b.genome.face.own.wear.straps.empty();      // the vertices hold shade and moss that the pictures, used many times over, cannot
     // What light goes through is drawn after all the rest (examples/world/Herd.h): the blue of its third picture says how much it hides.
     const bool sheer=b.genome.guise>=10 && std::any_of(b.copies.begin(),b.copies.end(),[](const auto& c) { return std::any_of(c.begin(),c.end(),[](const Sheet& s) { return s.limb==hominid::kMembrane; }); }); const int wing=2+(hair.length>0)+!hideOf(b).empty()+(b.genome.dye.x>0);
     static constexpr const char* names[]{"near","middle","far","mark"};
