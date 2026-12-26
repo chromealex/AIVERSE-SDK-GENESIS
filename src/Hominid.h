@@ -10,6 +10,9 @@
 // Included by Creature.h.
 
 namespace aiverse::genesis::creature::hominid {
+
+/// The number of a sheet light goes through: a wing of thin skin (HoverBody.h).
+inline constexpr int kMembrane=267;
 using detail::Thin; using detail::Leg; using detail::Chain; using detail::Node; using detail::Flesh;
 
 enum Guise { Man=10, Woman, Elder, Child };

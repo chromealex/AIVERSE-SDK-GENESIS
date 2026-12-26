@@ -100,7 +100,7 @@ int main(int argc, char** argv) {
     const std::string stood=std::getenv("PLACE") ? std::getenv("PLACE") : ""; const float where=stood=="deep" ? 1.f : stood=="clouds" ? 2.f : 0.f; if (where==2) herd.bounce={1.5f,1.35f,1.15f}; if (where==1) herd.life={float(env("GLOW",1.2)),0,float(f.seconds),0};
     std::vector<std::uint8_t> pixels; const auto draw=[&] { gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; dev->beginPass(p);
         { const float ty=std::tan(f.camera.fovY*.5f), tx=ty*float(W)/float(H); const auto v=f.camera.view(); const float u[16]={tx,ty,where,0,v.at(0,0),v.at(0,1),v.at(0,2),0,v.at(1,0),v.at(1,1),v.at(1,2),0,-v.at(2,0),-v.at(2,1),-v.at(2,2),0}; sky.use(*dev); sheetsOfAir.bind(*dev,1); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
-        herd.opaque(*dev,f); dev->endPass();
+        herd.opaque(*dev,f); herd.blend(*dev,f); dev->endPass();
         p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float gain[4]={float(env("GAIN",2.35)),where==1 ? 1.f : 0.f,0,0}; dev->setUniforms(0,gain,sizeof gain); dev->draw(3); dev->endPass(); dev->captureTexture(shot,[&](int,int,std::vector<std::uint8_t> q) { pixels=std::move(q); }); };
     draw(); if (std::getenv("TIME")) { const auto t=std::chrono::steady_clock::now(); for (int i=0;i<3;++i) draw(); std::printf("%.0f ms a frame on this processor\n",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count()/3); }
     dev->endFrame(); const bool saved=!pixels.empty() && stbi_write_jpg(argv[2],W,H,4,pixels.data(),93);
