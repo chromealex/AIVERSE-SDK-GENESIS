@@ -7448,7 +7448,7 @@ GENESIS_LANG({
 "Идёт своей силой: народ уже умеет делать двигатели.":"Er fährt aus eigener Kraft: dieses Volk kann schon Motoren bauen.",
 "Кто-то идёт рядом и ведёт: двигателей у народа ещё нет.":"Jemand geht daneben und führt ihn: Motoren hat dieses Volk noch nicht.",
 "Двигателей у народа ещё нет.":"Motoren hat dieses Volk noch nicht.",
-"Дорога":"Weg",
+"Дорога":"Straße",
 "Откуда: {a}. Куда: {b}.":"Von: {a}. Nach: {b}.",
 "Груз":"Last",
 "загружено на {x}":"zu {x} beladen",
@@ -7748,5 +7748,11 @@ GENESIS_LANG({
 "Красная свеча поднята над листьями: у земли ветра нет, и пыльцу уносят те, кто летает.":"Die rote Kerze steht über den Blättern: am Boden gibt es keinen Wind, und den Pollen tragen fliegende Tiere fort.",
 "Пурпурный куст":"Purpurbusch",
 "Цветёт весь сразу: куст заметен среди зелени, и опылителям незачем искать другой.":"Er blüht ganz auf einmal: der Busch fällt im Grün auf, und Bestäuber müssen keinen anderen suchen.",
-"Бирюзовник":"Türkiskraut"
+"Бирюзовник":"Türkiskraut",
+"Что растёт":"Was wächst",
+"Сейчас холодное время года, и здесь лежит снег. К теплу он растает.":"Jetzt ist die kalte Jahreszeit, und hier liegt Schnee. Mit der Wärme schmilzt er.",
+"Ширина кроны":"Breite der Krone",
+"{a}: ширина {b}, высота {c}. Рядом для сравнения {d}.":"{a}: Breite {b}, Höhe {c}. Daneben zum Vergleich: {d}.",
+"ширина {a}, высота {b}":"Breite {a}, Höhe {b}",
+"Откуда и куда":"Woher und wohin"
 });

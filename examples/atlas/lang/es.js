@@ -7748,5 +7748,11 @@ GENESIS_LANG({
 "Красная свеча поднята над листьями: у земли ветра нет, и пыльцу уносят те, кто летает.":"La candela roja se alza sobre las hojas: junto al suelo no hay viento, y el polen se lo llevan los que vuelan.",
 "Пурпурный куст":"Arbusto púrpura",
 "Цветёт весь сразу: куст заметен среди зелени, и опылителям незачем искать другой.":"Florece entero a la vez: el arbusto destaca en el verde y los polinizadores no tienen que buscar otro.",
-"Бирюзовник":"Planta turquesa"
+"Бирюзовник":"Planta turquesa",
+"Что растёт":"Qué crece",
+"Сейчас холодное время года, и здесь лежит снег. К теплу он растает.":"Ahora es la estación fría y aquí hay nieve. Con el calor se derretirá.",
+"Ширина кроны":"Ancho de la copa",
+"{a}: ширина {b}, высота {c}. Рядом для сравнения {d}.":"{a}: ancho {b}, alto {c}. Al lado para comparar: {d}.",
+"ширина {a}, высота {b}":"ancho {a}, alto {b}",
+"Откуда и куда":"De dónde a dónde"
 });

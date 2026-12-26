@@ -1,7 +1,7 @@
 // How large a thing is, seen at once: its outline from the side, out of the very model in the scene (examples/world/Outline.h), and beside it, at the same scale, a person of 1.75 m.
 // What is smaller than a forearm stands beside a hand, what is smaller than a finger is wide beside a fingertip.
 //
-//   GenesisBeside.draw({outline, along, up}, name)     // markup of one <figure>; '' where there is no outline. along, up: metres of its picture
+//   GenesisBeside.draw({outline, along, up, wide}, name)     // wide: say its width, not its length. Markup of one <figure>; '' where there is no outline. along, up: metres of its picture
 //   GenesisBeside.plan(along, up)                      // {with: 'person' | 'hand' | 'finger', ...}: what stands where, in the units of the drawing
 (() => {
 'use strict';
@@ -30,10 +30,10 @@ window.GenesisBeside = {
   draw(side, name) {
     if (!side || !side.outline || side.outline.length * 4 !== SIDE * SIDE || !(side.along > 0) || !(side.up > 0)) return '';
     const p = plan(side.along, side.up), [d, , , word] = MATES[p.with], t = p.thing, m = p.mate, f = x => x.toFixed(2), speck = m.h < 7;
-    const word_ = T(word), said = T('{a}: длина {b}, высота {c}. Рядом для сравнения {d}.', { a: name || '', b: length(side.along), c: length(side.up), d: word_ });
+    const word_ = T(word), said = T(side.wide ? '{a}: ширина {b}, высота {c}. Рядом для сравнения {d}.' : '{a}: длина {b}, высота {c}. Рядом для сравнения {d}.', { a: name || '', b: length(side.along), c: length(side.up), d: word_ });
     return `<figure class="beside" role="img" aria-label="${esc(said)}"><svg viewBox="0 0 ${W} ${H - 4}" aria-hidden="true"><path class="beside-ground" d="M6 ${GROUND + .5}H${W - 6}"/>`
       + `<g class="beside-thing" transform="translate(${f(t.x)} ${f(t.y)}) scale(${(t.w / SIDE).toFixed(5)} ${(t.h / SIDE).toFixed(5)})"><path d="${path(side.outline)}"/></g><path class="beside-mate" transform="translate(${f(m.x)} ${GROUND}) scale(${(m.h).toFixed(4)})" d="${d}"/>`
-      + (speck ? `<path class="beside-point" d="M${f(m.x)} ${f(GROUND - m.h - 22)}V${f(GROUND - m.h - 5)}m-4-5 4 5 4-5"/>` : '') + `</svg><figcaption><span>${esc(T('длина {a}, высота {b}', { a: length(side.along), b: length(side.up) }))}</span><span>${esc(word_)}</span></figcaption></figure>`;
+      + (speck ? `<path class="beside-point" d="M${f(m.x)} ${f(GROUND - m.h - 22)}V${f(GROUND - m.h - 5)}m-4-5 4 5 4-5"/>` : '') + `</svg><figcaption><span>${esc(T(side.wide ? 'ширина {a}, высота {b}' : 'длина {a}, высота {b}', { a: length(side.along), b: length(side.up) }))}</span><span>${esc(word_)}</span></figcaption></figure>`;
   },
 };
 })();

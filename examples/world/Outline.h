@@ -32,6 +32,13 @@ public:
                 if (b<a) continue; for (int c=std::clamp(int(a),0,kSide-1), e=std::clamp(int(b),0,kSide-1);c<=e;++c) o.bits_[std::size_t(r*kSide+c)]=1; } }
         return o;
     }
+    /// Is a point of its plane inside of the outline, or within `near` of it?
+    bool covers(double x, double y, double near=0) const {
+        if (empty()) return false; const double sx=kSide/wide(), sy=kSide/tall(); const auto cell=[](double v) { return int(std::floor(std::clamp(v,-1e6,1e6))); };
+        const int c0=std::max(cell((x-near-left)*sx),0), c1=std::min(cell((x+near-left)*sx),kSide-1), r0=std::max(cell((high-y-near)*sy),0), r1=std::min(cell((high-y+near)*sy),kSide-1);
+        for (int r=r0;r<=r1;++r) for (int c=c0;c<=c1;++c) if (bits_[std::size_t(r*kSide+c)]) return true;
+        return false;
+    }
     /// Rows from the top, four cells to a digit of 16.
     std::string text() const { std::string s; s.reserve(bits_.size()/4); for (std::size_t i=0;i+3<bits_.size();i+=4) s+="0123456789abcdef"[bits_[i]*8+bits_[i+1]*4+bits_[i+2]*2+bits_[i+3]]; return s; }
 private:

@@ -238,7 +238,7 @@ public:
         }
         return false;
     }
-    /// A plant by its trunk and by the ball of its crown, as hides() has it.
+    /// A plant by the outline of its model, stood across the way one looks; from above, where that is an edge, by its trunk and the ball of its crown, as hides() has it.
     double told(int body, Vec eye, Vec dir, double far, Told& out) const override {
         const auto i=lands_.find(body); if (i==lands_.end() || !i->second->drawn || i->second->forms.empty()) return -1; const Land& l=*i->second; const Vec up=planet::normalize(eye); const auto dot=[](Vec a, Vec b) { return planet::dot(a,b); };
         double best=std::min(far,4000.); const planet::Tree* hit=nullptr; double high=0, wide=0;
@@ -249,7 +249,9 @@ public:
                 const Form& form=l.forms[std::size_t(t.model)]; const Shape own=shape(t,form.low()); const bool street=t.keep>=kStreet, low=planet::storeyOf(t.age)>0; const double H=street ? t.keep-kStreet : form.size.x*own.high, W=street ? t.age*10 : form.size.y*own.wide; if (planet::dot(off,off)-along*along>(H+W)*(H+W)*1.2) continue;
                 // A thing a few pixels wide is pressed with a finger as well as a wide one.
                 const double slack=std::max(along,0.)*.004, crown=balloon(eye,dir,foot+up*(H*(low ? .5 : .65)),up,std::max(W*(low ? .85 : .75),slack),std::max(H*(low ? .5 : .33),slack),dot), stem=post(eye,dir,foot,up,std::max(low ? .02 : H*.02,slack),H*.6,dot);
-                for (const double q:{crown,stem}) if (q>0 && q<best) { best=q; hit=&t; high=H; wide=W; }
+                double flat=-1; const Vec level=dir-up*planet::dot(dir,up); const double bent=planet::dot(level,level);
+                if (form.species && bent>.09) if (const double q=planet::dot(off,level)/bent;q>0 && q<best) { const Vec p=dir*q-off; const double y=planet::dot(p,up), x=planet::length(p-up*y); const auto& side=form.species->variants[std::size_t(form.variant)].side; for (const double e:{x,-x}) if (W>0 && H>0 && side.covers(e/W,y/H,slack/std::max(W,H))) flat=q; }
+                for (const double q:{crown,stem,flat}) if (q>0 && q<best) { best=q; hit=&t; high=H; wide=W; }
             }
         }
         if (!hit) return -1; const auto& t=*hit; const bool street=t.keep>=kStreet; const int form=int(t.model); std::string_view name; const planet::WoodKind* kind=nullptr; bool dead=false;

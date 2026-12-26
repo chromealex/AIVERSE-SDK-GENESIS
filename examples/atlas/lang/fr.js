@@ -7448,7 +7448,7 @@ GENESIS_LANG({
 "Идёт своей силой: народ уже умеет делать двигатели.":"Il avance par sa propre force : ce peuple sait déjà faire des moteurs.",
 "Кто-то идёт рядом и ведёт: двигателей у народа ещё нет.":"Quelqu’un marche à côté et le guide : ce peuple n’a pas encore de moteurs.",
 "Двигателей у народа ещё нет.":"Ce peuple n’a pas encore de moteurs.",
-"Дорога":"Trajet",
+"Дорога":"Route",
 "Откуда: {a}. Куда: {b}.":"De : {a}. Vers : {b}.",
 "Груз":"Charge",
 "загружено на {x}":"chargé à {x}",
@@ -7748,5 +7748,11 @@ GENESIS_LANG({
 "Красная свеча поднята над листьями: у земли ветра нет, и пыльцу уносят те, кто летает.":"Le cierge rouge s’élève au-dessus des feuilles : près du sol il n’y a pas de vent, et ceux qui volent emportent le pollen.",
 "Пурпурный куст":"Buisson pourpre",
 "Цветёт весь сразу: куст заметен среди зелени, и опылителям незачем искать другой.":"Il fleurit tout d’un coup : le buisson se voit dans la verdure et les pollinisateurs n’ont pas à en chercher un autre.",
-"Бирюзовник":"Plante turquoise"
+"Бирюзовник":"Plante turquoise",
+"Что растёт":"Ce qui pousse",
+"Сейчас холодное время года, и здесь лежит снег. К теплу он растает.":"C’est la saison froide et la neige couvre le sol. Elle fondra avec la chaleur.",
+"Ширина кроны":"Largeur de la cime",
+"{a}: ширина {b}, высота {c}. Рядом для сравнения {d}.":"{a} : largeur {b}, hauteur {c}. À côté pour comparer : {d}.",
+"ширина {a}, высота {b}":"largeur {a}, hauteur {b}",
+"Откуда и куда":"D’où et vers où"
 });

@@ -22,7 +22,7 @@ const has = x => typeof x === 'number' && isFinite(x);
 const TREES = {
   oak: ['Дуб', 'Quercus robur', [['Древесина', 'Дуб растёт медленно и живёт сотни лет, поэтому древесина у него плотная и крепкая.'], ['Жёлуди', 'Сойки зарывают жёлуди про запас и находят не все. Так дуб попадает на новые места.']]],
   spruce: ['Ель', 'Picea abies', [['Форма', 'Ветви наклонены вниз, и снег съезжает с них, не ломая.'], ['Хвоя', 'Хвоя узкая и покрыта воском: зимой, когда земля замёрзла, она почти не теряет воду.']]],
-  pine: ['Сосна', 'Pinus sylvestris', [['Крона', 'Сосне нужно много света. Нижние ветви в тени отмирают, поэтому ствол внизу голый.'], ['Кора', 'Толстая кора у земли защищает ствол, когда по лесу проходит слабый пожар.']]],
+  pine: ['Сосна', 'Pinus sylvestris', [['Форма', 'Сосне нужно много света. Нижние ветви в тени отмирают, поэтому ствол внизу голый.'], ['Кора', 'Толстая кора у земли защищает ствол, когда по лесу проходит слабый пожар.']]],
   birch: ['Берёза', 'Betula pendula', [['Кора', 'Белая кора отражает свет, и ствол меньше трескается, когда зимой солнце греет его с одного бока.'], ['Семена', 'Семена такие лёгкие, что ветер уносит их далеко. Берёза одной из первых занимает пустую землю.']]],
   cocos: ['Кокосовая пальма', 'Cocos nucifera', [['Орех', 'Орех может долго плыть по морю и прорасти на другом берегу.'], ['Листья', 'Лист разрезан на узкие полосы, и сильный ветер проходит сквозь него.']]],
   'umbrella-acacia': ['Зонтичная акация', 'Vachellia tortilis', [['Корни', 'Корни уходят глубоко и достают воду в сухое время года.'], ['Шипы', 'Длинные шипы мешают животным объедать листья.']]],
@@ -62,7 +62,7 @@ function plant(t, w) {
   if (t.bare) why.push(line('Листья', 'Сейчас холодное время года, и листья опали.'));
   if (earth && !t.street) why.push(line('Место', 'Сколько здесь леса, известно по спутниковым снимкам. Где стоит каждое дерево, решила программа.', 'made'));
   const grown = t.grown, age = !has(grown) ? '' : T(grown < .3 ? 'молодое' : grown < .75 ? 'взрослое' : 'старое');
-  return { name, sub, facts: [['Высота', metres(t.high)], ['Крона', metres(t.wide)], ['Возраст', age], ['Доля в лесу', has(t.share) && t.share < .995 ? share(Math.max(t.share, .01)) : '']], why };
+  return { name, sub, facts: [['Высота', metres(t.high)], ['Ширина кроны', metres(t.wide)], ['Возраст', age], ['Доля в лесу', has(t.share) && t.share < .995 ? share(Math.max(t.share, .01)) : '']], why };
 }
 
 // ---- stones
@@ -85,7 +85,7 @@ const BUILT = {
   workshop: ['Мастерская', 'Здесь делают вещи и инструменты.'], smithy: ['Горячая мастерская', 'Здесь делают главный материал этого народа.'], hall: ['Дом собраний', 'Здесь решают общие дела.'], market: ['Рынок', 'Сюда приносят то, что меняют друг у друга.'], mill: ['Мельница', 'Здесь готовят еду к хранению.'],
   factory: ['Фабрика', 'Здесь делают много одинаковых вещей для всего города.'], power: ['Силовая станция', 'Отсюда идёт сила, которая крутит машины.'], mast: ['Мачта связи', 'Отсюда расходятся вести в другие города.'], pad: ['Стартовая площадка', 'Отсюда поднимаются корабли.'], yard: ['Верфь', 'Здесь собирают ракеты.'], dock: ['Причал', 'Здесь грузят лодки.'], shrine: ['Святилище', 'Сюда приходят побыть вместе с тем, что считают важным.'], tower: ['Башня', 'Сверху видно всё вокруг.'],
 };
-const PIECE = { fence: ['Ограда', 'Она закрывает поселение, проходы оставлены у дорог.'], light: ['Фонарь', 'Стоит у дороги и светится сам.'], trunk: ['Опорное дерево', 'На его стволе держится дом.'], way: ['Подвесная дорога', 'В лесу проще пройти от дерева к дереву, чем по земле.'], heart: BUILT.hearth, hood: ['Спуск в дом', 'Отсюда спускаются в комнаты под землёй.'], court: ['Двор под землёй', 'Комнаты выходят в этот двор: под землёй теплее зимой и прохладнее летом.'] };
+const WALL = ['Ограда', 'Она закрывает поселение, проходы оставлены у дорог.'], LAMP = ['Фонарь', 'Стоит у дороги и светится сам.'], PIECE = { fence: WALL, light: LAMP, lamp: LAMP, wall: WALL, gate: WALL, tree: ['Дерево', 'Дерево посажено жителями.'], car: ['Повозка', 'Едет на колёсах по дороге.'], trunk: ['Опорное дерево', 'На его стволе держится дом.'], way: ['Подвесная дорога', 'В лесу проще пройти от дерева к дереву, чем по земле.'], heart: BUILT.hearth, hood: ['Спуск в дом', 'Отсюда спускаются в комнаты под землёй.'], court: ['Двор под землёй', 'Комнаты выходят в этот двор: под землёй теплее зимой и прохладнее летом.'] };
 const ERA = ['кочевье', 'первые деревни', 'ремесло', 'машины', 'связь', 'первые полёты', 'жизнь на орбите', 'высадка на луну', 'межпланетные корабли', 'единый город'];
 const town = t => has(t.people) ? T('поселение, жителей: {n}', { n: whole(t.people) }) : '';
 function building(t) {
@@ -110,7 +110,7 @@ function carrier(t, w) {
   const c = CARRY[t.carry]; if (!c) return null; const n = w.numbers || {}, air = n.air && n.air.densityPermille * 1.225 / 1000, why = [line('Что это', c[1])];
   if (!/\{r\}/.test(c[2]) && !/\{[ga]\}/.test(c[2]) || /\{r\}/.test(c[2]) && has(n.rainMm) || /\{g\}/.test(c[2]) && has(n.gravityG) && (!/\{a\}/.test(c[2]) || air)) why.push(line('Почему так возят', c[2], 'model', { r: whole(n.rainMm || 0), g: num(n.gravityG || 1, 2), a: num(air || 0, 2) }));
   why.push(line('Что движет', t.driven ? 'Идёт своей силой: народ уже умеет делать двигатели.' : t.led ? 'Кто-то идёт рядом и ведёт: двигателей у народа ещё нет.' : 'Двигателей у народа ещё нет.'));
-  if (BUILT[t.from] && BUILT[t.to] && t.from !== t.to) why.push(line('Дорога', 'Откуда: {a}. Куда: {b}.', 'model', { a: T(BUILT[t.from][0]), b: T(BUILT[t.to][0]) }));
+  if (BUILT[t.from] && BUILT[t.to] && t.from !== t.to) why.push(line('Откуда и куда', 'Откуда: {a}. Куда: {b}.', 'model', { a: T(BUILT[t.from][0]), b: T(BUILT[t.to][0]) }));
   return { name: T(c[0]), sub: town(t), facts: [['Груз', t.load > .02 ? T('загружено на {x}', { x: share(t.load) }) : T('пусто')], ['Скорость сейчас', has(t.pace) ? T('{x} км/ч', { x: num(t.pace * 3.6) }) : ''], ['Высота полёта', t.lift > 1 ? metres(t.lift) : '']], why };
 }
 const HELD = { jar: ['Кувшин', 'В нём несут воду или припасы.'], bundle: ['Связка', 'Груз связан, чтобы нести его одному.'], basket: ['Корзина', 'В ней несут собранную еду.'], poles: ['Жерди', 'Их несут на стройку или для огня.'] };
@@ -123,10 +123,12 @@ function ground(t, w) {
   const name = T(TOWN[t.town] || (t.mire > .5 ? 'Болото' : NAME[top] || 'Грунт')); if (!t.town && !t.place && !(t.mire > .5)) why.push(line('Что это', 'Поверхность планеты в этом месте.'));
   if (t.town === 'road') why.push(line('Дорога', ['Тропа: её протоптали жители.', 'Грунтовая дорога.', 'Мощёная дорога.', 'Большая дорога для машин.'][t.grade] || 'Дорога между домами.')); if (t.town === 'yard') why.push(line('Двор', 'Земля у домов: её вытоптали или расчистили, поэтому здесь ничего не растёт.'));
   if (t.town === 'field') why.push(line('Поле', has(t.bears) ? 'Здесь растят еду. Земля даёт {x} полного урожая.' : 'Здесь растят еду.', 'model', { x: share(t.bears || 0) })); if (t.town === 'pit') why.push(line('Карьер', 'Отсюда берут материал для домов, рядом лежит отвал.')); if (/^(hard|lawn|park)$/.test(t.town)) why.push(line('Откуда известно', 'Улицы и дома взяты с карты OpenStreetMap.', 'known'));
-  if (parts.length && !(t.town && t.town !== 'field')) why.push(line('Из чего', '{list}.', earth ? 'known' : 'model', { list: parts.map(k => T(LAND[k === 'grass' && mats ? 'grass' : k]) + ' ' + share(p[k])).join(', ').replace(/^./, c => c.toUpperCase()) }));
+  const mix = keys => parts.filter(k => /^(grass|trees)$/.test(k) === keys).map(k => T(LAND[k]) + ' ' + share(p[k])).join(', ').replace(/^./, c => c.toUpperCase());      // what grows stands on the ground: two sums, not one
+  if (!(t.town && t.town !== 'field')) for (const [topic, list] of [['Из чего', mix(false)], ['Что растёт', mix(true)]]) if (list && !(mats && topic === 'Что растёт')) why.push(line(topic, '{list}.', 'model', { list }));
   if (!(t.town && t.town !== 'field')) {
     const year = has(p.year) ? p.year : NaN, rain = n && n.rainMm;
-    if (top === 'snow' || top === 'ice') why.push(line('Почему', has(p.warmth) && p.warmth < 3 ? 'Здесь {t} в тёплое время года, поэтому снег и лёд не успевают растаять.' : 'Снега выпадает больше, чем успевает растаять.', 'model', { t: degrees(p.warmth || 0) }));
+    if (t.white > .5 && !(p.snow > .5)) why.push(line('Почему', 'Сейчас холодное время года, и здесь лежит снег. К теплу он растает.'));
+    else if (top === 'snow' || top === 'ice') why.push(line('Почему', has(p.warmth) && p.warmth < 3 ? 'Здесь {t} в тёплое время года, поэтому снег и лёд не успевают растаять.' : 'Снега выпадает больше, чем успевает растаять.', 'model', { t: degrees(p.warmth || 0) }));
     else if (top === 'sand' && has(rain) && rain < 500) why.push(line('Почему', 'Осадков на планете всего {r} мм в год: растениям не хватает воды, и ветер гонит песок.', 'model', { r: whole(rain) }));
     else if (top === 'rock' && t.slope > 25) why.push(line('Почему', 'Склон крутой, {s}°: почва с него осыпается.', 'model', { s: whole(t.slope) }));
     else if (top === 'grass' && has(p.wood) && p.wood < .5 && !earth && has(p.warmth)) why.push(line('Почему', 'Света и тепла для травы хватает, {t} в тёплое время года, а деревья стоят редко.', 'model', { t: degrees(p.warmth) }));
@@ -169,7 +171,7 @@ const made = t => { const m = MADE[t.layer]; return m ? { name: T(m[0]), sub: ''
 window.GenesisThings = {
   of(t, world) {
     if (!t) return null; const w = world || {}, q = { ...t, built_: t.fabric }, r = { plant, stone, building, carrier, ground, water, sky, disc, made, mast: t => small('Мачта с нитью', 'Она держит нить, по которой ходят грузы. Дороги по земле не нужны.', t, [['Высота', metres(t.high)]]), mouth: t => small('Вход в подземную дорогу', 'Отсюда грузы уходят под землю и выходят в другом месте поселения.', t), held: t => HELD[t.what] ? small(...HELD[t.what], t) : null }[t.kind];
-    const c = r && r(q, w); if (!c) return null; return { ...c, side: t.outline ? { outline: t.outline, along: t.along, up: t.up } : null, facts: c.facts.filter(f => f[1]).map(([a, b]) => [T(a), b]), why: c.why.filter(q => q.text) };
+    const c = r && r(q, w); if (!c) return null; return { ...c, side: t.outline ? { outline: t.outline, along: t.along, up: t.up, wide: t.kind !== 'carrier' } : null, facts: c.facts.filter(f => f[1]).map(([a, b]) => [T(a), b]), why: c.why.filter(q => q.text) };
   }, TREES, FORMS, BUILT, CARRY, MADE,
 };
 
