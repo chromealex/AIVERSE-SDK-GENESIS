@@ -23,7 +23,7 @@ using soma::kPi;
 
 // ---- Genes --------------------------------------------------------------------------------------------------------------------------------------------
 /// Genes of the whole body; what they mean is in Whole.
-enum Gene : int { gMass, gAspect, gClock, gBelly, gSide, gStance, gReach, gTips, gChitin, gGut, gBreath, gLung, gWarm, gCoat, gSeal, gBrain, gEye, gMouth, gYoung, gRoam, gHue, gPale, gMarks, gTune, gZone1, gZone2, gZone3, wholeGenes };
+enum Gene : int { gMass, gAspect, gClock, gBelly, gSide, gStance, gReach, gTips, gChitin, gGut, gBreath, gLung, gWarm, gCoat, gSeal, gBrain, gEye, gStalk, gStem, gMouth, gYoung, gRoam, gHue, gPale, gMarks, gTune, gZone1, gZone2, gZone3, wholeGenes };
 /// What cells can read, and what they do about it.
 // GIVEN(reads): eight things a cell can read and sixteen it can do; by a net whose own parts multiply and are lost.
 enum Reads : int { rAlong, rBack, rFlank, rRight, rFront, rOut, rTrunk, rOne, rZone1, rZone2, rZone3, reads };
@@ -78,13 +78,13 @@ inline double tens(double x) { return dmath::exp(2.302585092994046*x); }
 inline constexpr int kParts=7;
 /// The genes of the whole, as sizes and shares.
 struct Whole {
-    double kg, aspect, belly, side, stance, reach, tips, gut, breath, lung, warm, coat, seal, brain, eye, mouth, young, roam, tune; bool chitin; int segments; double zone[3]; viscera::Asks inside;
+    double kg, aspect, belly, side, stance, reach, tips, gut, breath, lung, warm, coat, seal, brain, eye, stalk, stem, mouth, young, roam, tune; bool chitin; int segments; double zone[3]; viscera::Asks inside;
     explicit Whole(const Genome& g) {
         const auto w=[&](int k) { return g.whole(k); }; const auto share=[&](int k) { return std::max(0.,w(k)); };       // share: a gene of nought leaves the thing out
         kg=tens(-1+6*w(gMass)); aspect=dmath::exp(2.2*w(gAspect));             // 0.1 mg to 100 t; length of the trunk against its girth
         for (int k=0;k<3;++k) zone[k]=std::clamp(.5*(k-1)+w(gZone1+k),-1.,1.); segments=kParts+int((19-kParts)*share(gClock)*(.3+.7*share(gClock))); belly=std::min(1.,share(gBelly)*2); side=w(gSide)*std::fabs(w(gSide)); stance=w(gStance)*kPi/2;
         reach=.12*dmath::exp(1.6*w(gReach)); tips=.35*dmath::exp(1.2*w(gTips)); chitin=w(gChitin)>0; gut=.04+.30*upTo(2*w(gGut)); breath=.05*share(gBreath)*share(gBreath); lung=share(gLung); warm=share(gWarm);
-        coat=share(gCoat); seal=share(gSeal); brain=share(gBrain); eye=share(gEye); mouth=.15+.8*upTo(3*w(gMouth)); young=tens(-3+2.9*w(gYoung)); roam=share(gRoam); tune=w(gTune); inside=viscera::asks(kg,warm,breath,lung,gut,brain); }
+        coat=share(gCoat); seal=share(gSeal); brain=share(gBrain); eye=share(gEye); stalk=.6*share(gStalk)*share(gStalk); stem=.09*dmath::exp(1.3*w(gStem)); mouth=.15+.8*upTo(3*w(gMouth)); young=tens(-3+2.9*w(gYoung)); roam=share(gRoam); tune=w(gTune); inside=viscera::asks(kg,warm,breath,lung,gut,brain); }
 };
 
 /// A rod while it is judged: numbers only, of a fixed size, so that tens of thousands of bodies need no memory. The full one is soma::Rod.
@@ -96,7 +96,7 @@ struct Bit {
     double kg=0, hardKg=0, muscleKg=0, fatKg=0;
 };
 struct Limb { int first=0, links=0, ends=0, row=0, twin=-1; double angle=0, length=0; };       // ends: rods it splits into after its links; angle: round the trunk from the back
-struct Eye { int row=0; double angle=0, radius=0; int twin=-1; };
+struct Eye { int row=0; double angle=0, radius=0; int twin=-1, stalk=-1; };       // stalk: the rod at whose end it sits, -1: in the skin of the trunk
 struct Small {
     static constexpr int kBits=160, kLimbs=40, kEyes=8;
     std::array<Bit,kBits> bits; int n=0, trunk=0; std::array<double,20> breathes{}, digests{}; std::array<Limb,kLimbs> limbs; int limbCount=0; std::array<Eye,kEyes> eyes; int eyeCount=0;
@@ -252,9 +252,16 @@ inline void grow(const Genome& genome, const Whole& w, Small& o) {
     // Eyes are buds of another kind.
     if (w.eye>0) {
         Row best, r; int seg=-1; for (int i=0;i<S;++i) { ring(net,w,o.bits[std::size_t(i)],along(i),dSee,w.reach*1.5,Small::kEyes,r); if (r.best>0 && (seg<0 || r.best>best.best+1e-9)) { best=r; seg=i; } }
-        if (seg>=0) for (int k=0;k<best.count;++k) o.eyes[std::size_t(o.eyeCount++)]={seg,best.angle[k],0,-1};
+        if (seg>=0) for (int k=0;k<best.count;++k) o.eyes[std::size_t(o.eyeCount++)]={seg,best.angle[k],0,-1,-1};
         for (int p=0;p<o.eyeCount;++p) for (int q=p+1;q<o.eyeCount;++q) if (mirrored(Angle{o.eyes[std::size_t(p)].angle},Angle{o.eyes[std::size_t(q)].angle})) { o.eyes[std::size_t(p)].twin=q; o.eyes[std::size_t(q)].twin=p; } }
+    // An eye may stand on a stalk, as in crabs, snails and stalk-eyed flies: an outgrowth like any other, of what the net says grows there, but as long and as thick as two genes of its own ask for.
+    if (w.stalk>.002 && o.eyeCount && o.n+o.eyeCount<=Small::kBits) for (int k=0;k<o.eyeCount;++k) {
+        auto& e=o.eyes[std::size_t(k)]; const Bit& t=o.bits[std::size_t(e.row)]; double c, s; dmath::sincos(e.angle,s,c); if (std::fabs(s)<1e-9) s=0; const V n=t.up*c+X*s, from=(t.a+t.b)*.5+t.up*(c*t.h*.9)+X*(s*t.w*.9);
+        auto& b=o.bits[std::size_t(o.n)]; b=Bit{}; place(w,along(e.row),c,s,1,false,x); net.all(x,y); flesh(y,b,false); b.parent=e.row; b.chain=o.limbCount+1+k; b.order=1; b.L=w.stalk; b.w=b.h=std::min(w.stem*w.stalk,.5*mean(t.w,t.h)); b.way=n; b.a=from; b.b=from+n*b.L; b.up=t.way*-1; b.side=soma::unit(soma::cross(b.up,b.way)); e.stalk=o.n++; if (e.twin>=0 && e.twin<k) { b.twin=o.eyes[std::size_t(e.twin)].stalk; o.bits[std::size_t(b.twin)].twin=e.stalk; } }
     // To the weight the genes ask for.
+    // The trunk is as large beside the limbs as the genes of both say. What is neither organ, bone nor fat in it is muscle: no place in a body lies idle, so more gut is less muscle.
+    const auto weighs=[&](int from, int to, bool rest) { double sum=0; for (int i=from;i<to;++i) { const auto& b=o.bits[std::size_t(i)]; const double free=(1-b.q-b.muscle-b.fat-b.air)*kFleshKg; sum+=kPi*b.w*b.h*b.L*(rest ? free : b.q*denseHard(b.mineral)+b.muscle*kMuscleKg+b.fat*kFatKg+free); } return sum; };
+    { const double has=weighs(0,S,true), idle=1-(w.inside.all()+viscera::kLining)*weighs(0,o.n,false)/std::max(has,1e-30); if (idle>0) for (int i=0;i<S;++i) { auto& b=o.bits[std::size_t(i)]; b.muscle+=(1-b.q-b.muscle-b.fat-b.air)*idle; } }
     double unit=0; for (int i=0;i<o.n;++i) { const auto& b=o.bits[std::size_t(i)]; unit+=kPi*b.w*b.h*b.L*(b.q*denseHard(b.mineral)+b.muscle*kMuscleKg+b.fat*kFatKg+(1-b.q-b.muscle-b.fat-b.air)*kFleshKg); }
     const double k=power(w.kg/unit,1./3); o.kg=0; o.L=k; o.low=1e18; o.high=-1e18; o.wide=0; o.area=0; o.sheets=0; o.centre={}; double ends=0;
     for (int i=0;i<o.n;++i) {
