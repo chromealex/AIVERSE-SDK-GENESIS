@@ -1,0 +1,35 @@
+// Places of the Earth by which nothing in src/Among.h was set: do those who live there rob those who live here, by the reckoning, and did they? A place that comes out wrong is told, not mended.
+//   raids        prints them all; what was so on the Earth stands beside each, written down before the reckoning was run for the first time (docs/society.md)
+#include "../src/Among.h"
+#include "../src/Larder.h"
+#include "Peoples.h"
+#include <cstdio>
+#include <cstring>
+using namespace aiverse::genesis;
+
+namespace {
+/// folk: on a square kilometre; living, fine, reckon: levels of Weigh.h; hand: against bare hands. Rough counts, good to a factor of two or three.
+struct Place { double rain, warm, km2, folk, living, fine, reckon, hand; bool words; };
+struct Case { const char* name; Place robbers, robbed; double gapKm; bool robbedThem; const char* earth; };
+struct Out { double robbed=0, takers=0, years=0; bool gives=false, mutual=false; society::Eats a{}, b{}; double bought=0; };
+Out run(const Case& c) {
+    auto home=larder::with(peoples::all()[3].home); among::Met met; among::Lands l(home,1,&met); barter::Border b; b.a=0; b.b=1; b.km=.5*(std::sqrt(c.robbers.km2)+std::sqrt(c.robbed.km2)); b.gap=c.gapKm; b.coast=c.gapKm>0; l.borders={b}; for (auto* v:{&l.foe,&l.tried,&l.robbed}) v->assign(1,-1e9); l.walk.assign(1,0); l.march.assign(1,0); l.open.assign(1,false); l.guess.assign(1,{0,0}); l.area.fill(1e6); l.area[0]=c.robbers.km2*1e6; l.area[1]=c.robbed.km2*1e6;
+    Out o; for (int k=0;k<60;++k) { among::Asked in; in.year=k*5.; in.dt=5; in.kg.fill(1); const Place* p[2]={&c.robbers,&c.robbed}; for (int i=0;i<2;++i) { auto& s=in.lands[std::size_t(i)]; const auto& q=*p[i]; s.people=s.eats=q.folk*q.km2; s.hand=q.hand; s.idle=std::max(1-.9/q.hand,.02); s.warmC=q.warm; s.rain=q.rain; s.wet=society::ramp(150,700,q.rain); s.words=q.words; s.level.fill(q.fine); s.level[std::size_t(weigh::Skill::Living)]=q.living; s.level[std::size_t(weigh::Skill::Reckon)]=q.reckon; }
+        l.realm[0]=0; l.realm[1]=1; const auto got=l.step(in); if (k<20) continue; const double all=in.lands[0].people+in.lands[1].people, r=met.rows.back().robbed*all; o.robbed+=r/in.lands[1].people/40; o.takers+=got[0].food/in.lands[0].people/40; o.years+=r>1e-4*in.lands[0].people; o.bought+=met.rows.back().bought/40; }
+    o.years/=40; o.a=l.lives_[0].eats; o.b=l.lives_[1].eats; for (const auto& e:met.events) o.gives=o.gives || (e.what==among::What::Gives && e.land==1); return o;
+}
+}
+int main() {
+    const Case all[]={
+        {"Sahara and Sahel, 1800",{110,27,1.5e6,.15,2.7,2,2,1.6,true},{550,28,8e5,8,2.4,2,1.5,1.4,false},0,true,"Tuareg rob those who sow and take dues from them, till the French came about 1900 to 1917"},
+        {"Sahara and Sahel, 1950",{110,27,1.5e6,.3,4.5,5,5,3,true},{550,28,8e5,15,4.5,5,5,3,true},0,false,"none: one who rules both forbids it"},
+        {"Arabia, camps among themselves, 1850",{100,25,1e6,.6,2.7,2,2,1.6,true},{110,24,8e5,.6,2.7,2,2,1.6,true},0,true,"camel raids on one another every year, few dead, till about 1930"},
+        {"Arabia and Mesopotamia, 1850",{100,25,1e6,.6,2.7,2,2,1.6,true},{180,22,3e5,5,3,3,3,2,true},0,true,"villages at the edge rob and pay dues, till about 1930"},
+        {"Mongolia and north China, 100 BC",{230,1,1.5e6,.7,1.9,2,1.5,1.2,false},{520,11,1e6,30,2.2,2.5,2.5,1.5,true},0,true,"raids for centuries, gifts paid to keep them off"},
+        {"Mongolia and north China, 1550",{230,1,1.5e6,.7,2.7,2.5,2,1.8,true},{520,11,1e6,60,3.3,3.5,3.5,3,true},0,true,"raids nearly every year, till trade was allowed in 1571"},
+        {"Mongolia and north China, 1750",{230,1,1.5e6,.7,2.9,3,2.5,2,true},{520,11,1e6,120,3.6,4,4,3.5,true},0,false,"none: one rules both"},
+        {"Denmark and England, 850",{750,8,4e4,10,2.6,3,2,2,false},{750,9,1.3e5,10,2.6,2.5,2.5,2,true},500,true,"raids over the sea 793 to 1066, great sums paid to be left alone"},
+        {"Denmark and England, 1300",{750,8,4e4,25,3,3.5,3.5,4,true},{750,9,1.3e5,35,3,3.5,3.5,4.5,true},500,false,"none"}};
+    const char* eats[]={"mixed","meat","leaves","herds","fields"}; int right=0, n=0; for (const auto& c:all) { const auto o=run(c); const bool robs=o.years>.3; ++n; right+=robs==c.robbedThem; std::printf("%-40s %s: %s rob %s, %.2f %% of the food of the robbed, %.1f %% of that of the robbers, %.0f %% of the years%s; on the Earth %s\n",c.name,robs==c.robbedThem ? "as it was " : "NOT as it was",eats[int(o.a)],eats[int(o.b)],100*o.robbed,100*o.takers,100*o.years,o.gives ? ", dues are paid" : "",c.earth); }
+    std::printf("%d of %d as they were\n",right,n); return 0;
+}
