@@ -1483,6 +1483,14 @@ add_test(NAME ride COMMAND ride)
 # What carries the loads of a settlement, out of its streets and what its people can make (src/CartOf.h, docs/cart.md).
 add_executable(cart tests/Cart.cpp)
 add_test(NAME cart COMMAND cart)
+# The machines a people works with on the field, in the pit, in the workshop and on the building ground (src/Labour.h, src/LabourForm.h, docs/labour.md).
+add_executable(labour tests/Labour.cpp)
+target_link_libraries(labour PRIVATE Threads::Threads)
+add_test(NAME labour COMMAND labour)
+add_executable(labour_parts tests/LabourParts.cpp)
+target_include_directories(labour_parts PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+target_link_libraries(labour_parts PRIVATE Threads::Threads)
+add_test(NAME labour_parts COMMAND labour_parts)
 add_executable(errand tests/Errand.cpp)
 add_test(NAME errand COMMAND errand)
 # The form of what flies, found by trying, and the small parts of whatever they make (src/Craft.h, docs/flyer.md; src/Fittings.h, docs/fittings.md).

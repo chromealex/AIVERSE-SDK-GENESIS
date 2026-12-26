@@ -97,6 +97,8 @@ Labels:
 | Ways off a planet, put together out of parts | `src/Upways.h`, `src/Fuels.h` | experimental | [upways.md](upways.md) *RU* |
 | What a people rides in its towns: seats, pace, blades, wings, tubes and how many fly | `src/Ride.h`, `src/RideOf.h` | experimental | [ride.md](ride.md) *RU* |
 | What carries the loads of a settlement: pack beasts, carts, cabins on a thread, of what form, how large and how many | `src/Cart.h`, `src/CartOf.h`, `src/Errand.h`, `src/Cabin.h`, `src/Under.h` | experimental | [cart.md](cart.md) *RU* |
+| Machines that till, reap, grind, dig, mine, crush, shape, press, lift and scoop, what drives their limbs, and their form | `src/Labour.h`, `src/LabourForm.h`, `src/LabourStand.h`, `src/Actuate.h` | experimental | [labour.md](labour.md) *RU* |
+| What a people can put into a machine: seals, liquids, steam, motors, and their limits | `src/Mechanism.h` | experimental | [mechanism.md](mechanism.md) *RU* |
 | The form of what flies: rounds, blades, arms, wing, hull, legs | `src/Craft.h` | experimental | [flyer.md](flyer.md) |
 | Small parts of whatever they make: seams, ribs, springs, drives, bearings, seats, hatches, guards | `src/Fittings.h` | experimental | [fittings.md](fittings.md) |
 | Tools, clothes and carriage a people comes to by itself | `src/Goods.h`, `src/Carriage.h` | experimental | [goods.md](goods.md) *RU* |
