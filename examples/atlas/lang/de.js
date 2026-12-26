@@ -6992,6 +6992,7 @@ GENESIS_LANG({
 "малые глаза смотрят в стороны и вверх: на открытом месте беда приходит отовсюду":"kleine Augen blicken zur Seite und nach oben: Im Offenen kommt Gefahr von überall",
 "медь носит кислород на холоде лучше железа":"Kupfer trägt Sauerstoff in der Kälte besser als Eisen",
 "медь удерживает кислород там, где его мало":"Kupfer hält Sauerstoff fest, wo es wenig davon gibt",
+"меди в здешней породе больше, чем железа, по земной мерке":"nach irdischem Maß hat das Gestein hier mehr Kupfer als Eisen",
 "меньший мешок не поднял бы мозга, который умеет думать":"ein kleinerer Sack könnte kein denkendes Gehirn heben",
 "можно выглянуть, не показав себя, и рассмотреть работу с двух сторон":"man kann hinausspähen, ohne gesehen zu werden, und die Arbeit von zwei Seiten betrachten",
 "мозг каждого мал, но вместе они думают как один и держат орудие вместе":"jedes Gehirn ist klein, doch zusammen denken sie wie eines und halten gemeinsam ein Werkzeug",
