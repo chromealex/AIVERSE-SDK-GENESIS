@@ -210,7 +210,7 @@ void main(){
 #ifdef SUNS
   c+=base*(1.-metal)*moreLight(v_pos,n,face,v,.12,1.,1.)*smoothstep(.02,.2,open);
 #endif
-  vec3 warm=mix(vec3(1.,.60,.27),cGlow.rgb,step(.5,cFace[0].w)), street=cFace[4].rgb*cFace[4].w; if(s!=17&&s<25&&s!=23) c+=base*warm*v_l.g*(.10+.8*night)*.5; if(s==21) c+=gloom(warm,seed,night,v_l.g*2.)*.42; if(made&&v_l.g>.05&&v_l.g<.45) c+=base*(1.-metal)*gloom(warm,seed,night,v_l.g*2.9)*1.5*smoothstep(.7,.4,lift);      // the walls of a room round its lamp
+  vec3 warm=mix(vec3(1.,.60,.27),cGlow.rgb,step(.5,cFace[0].w)), street=cFace[4].rgb*cFace[4].w; if(s!=17&&s<25&&s!=23) c+=base*warm*v_l.g*(.10+.8*night)*.5; if(s==21) c+=gloom(warm,seed,night,v_l.g*2.)*.42; if(made&&v_l.g>.2&&v_l.g<.45) c+=base*(1.-metal)*gloom(warm,seed,night,v_l.g*2.9)*1.5*smoothstep(.7,.4,lift);      // the walls of a room round its lamp
  
   if(s==17){ float lit=step(fract(v_l.g*17.31+seed*.731),cMore.y); vec2 e=q-.5; float room=1.-.55*smoothstep(.1,.6,length(e))+.15*sin(q.x*9.+seed); c+=(cGlow.w>-.5?cGlow.rgb:mix(warm,cFace[6].rgb*cFace[12].z,fract(v_l.g*7.7+seed)))*lit*night*.55*room; }
   if(s>=100) night=max(smoothstep(.24,-.04,mu),aMist.w>0.?.85*smoothstep(.80,.30,aMist.w)*smoothstep(.70,.25,mu):0.);      // here the lamps go on as soon as the streets lie in shadow, under thick clouds earlier
@@ -247,7 +247,7 @@ void main(){
 #ifdef SUNS
   c+=base*moreLight(v_pos,n,n,v,.12,1.,1.)*smoothstep(.02,.2,open);
 #endif
-  vec3 warm=mix(vec3(1.,.60,.27),cGlow.rgb,step(.5,cFace[0].w)); if(s==17){ float lit=step(fract(v_l.g*17.31+seed*.731),cMore.y); c+=(cGlow.w>-.5?cGlow.rgb:mix(warm,cFace[6].rgb*cFace[12].z,fract(v_l.g*7.7+seed)))*lit*night*.55*.72; } else if(s<25&&s!=23) c+=base*warm*v_l.g*(.10+.8*night)*.5+(s==21?gloom(warm,seed,night,v_l.g*2.)*.42:vec3(0.)); if(made&&v_l.g>.05&&v_l.g<.45) c+=base*gloom(warm,seed,night,v_l.g*2.9)*1.5*smoothstep(.7,.4,lift);
+  vec3 warm=mix(vec3(1.,.60,.27),cGlow.rgb,step(.5,cFace[0].w)); if(s==17){ float lit=step(fract(v_l.g*17.31+seed*.731),cMore.y); c+=(cGlow.w>-.5?cGlow.rgb:mix(warm,cFace[6].rgb*cFace[12].z,fract(v_l.g*7.7+seed)))*lit*night*.55*.72; } else if(s<25&&s!=23) c+=base*warm*v_l.g*(.10+.8*night)*.5+(s==21?gloom(warm,seed,night,v_l.g*2.)*.42:vec3(0.)); if(made&&v_l.g>.2&&v_l.g<.45) c+=base*gloom(warm,seed,night,v_l.g*2.9)*1.5*smoothstep(.7,.4,lift);
   if(s==19||s==20) c=v_c.rgb*(.35+2.4*night); o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }
 )";

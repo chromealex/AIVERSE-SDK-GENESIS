@@ -24,8 +24,8 @@ inline constexpr double kPi=3.14159265358979323846;
 
 /// light: of the star, the Earth 1; bars: of the air; latDeg, tiltDeg: how high the star climbs and how that changes; locked: it stands still, sunHigh degrees up, towards `to` (of the axes of whoever asks).
 struct Sky { double starK=5772, light=1, bars=1, latDeg=40, tiltDeg=23, dayHours=24, warmC=20, coldC=3, swingC=8, cloud=.5, rainMm=800, stormMps=35, gravity=9.81; bool locked=false; double sunHigh=30; std::array<double,3> to{0,0,0}; };
-/// need: of the light our eye asks for the same work; wake: hours of 24 they are up. hear, touch, smell, field: 0..1. sharp: lines in a degree.
-struct Folk { taste::Senses eye{3,{430,530,570,0},40,.5,.5}; bool sees=true, day=true; double hear=.5, need=1, wake=16, heightM=1.7, watts=95, comfortC=21, bears=4, smell=.4, field=0, plants=.5, charm=.1, comeMps=1.3; bool water=false; double callerHours=160; };
+/// need: of the light our eye asks for the same work; wake: hours of 24 they are up; both: as much of it by night as by day, from the afternoon into the small hours. hear, touch, smell, field: 0..1. sharp: lines in a degree.
+struct Folk { taste::Senses eye{3,{430,530,570,0},40,.5,.5}; bool sees=true, day=true, both=false; double hear=.5, need=1, wake=16, heightM=1.7, watts=95, comfortC=21, bears=4, smell=.4, field=0, plants=.5, charm=.1, comeMps=1.3; bool water=false; double callerHours=160; };
 /// What a wall can be covered with. hours: work for a m2; lasts: years; liked: 0..1 (Taste.h, Liking.h); dye: it is there for its colour alone.
 struct Coat { Rgb colour{.4,.38,.34}; double hours=1, lasts=30, liked=.5, gloss=0; bool dye=false; };
 /// mjHours: work for a megajoule; floor: hours a year a m2 of good floor is worth, dark: what is left of that without day (Rise.h). lines: they can make light of any one wavelength; else something hot glows.
@@ -58,7 +58,7 @@ struct Air { Spectrum top; std::array<double,kN> tau{}, eye{}; double unit=1;
 
 /// One moment of a day: where the star stands against every side, and what it sends there. share: hours of a year.
 struct Hour { double hours=0, outC=0, awake=0, level=0; Beam beam; std::array<double,3> on{}, rise{}, off{}; };      // on: straight light on a wall against level ground; rise: tangent of its height as the wall has it; off: how far sideways
-inline double up(const Place& p, double hour) { const double noon=p.folk.day ? 1 : 13, half=p.folk.wake/2, d=std::fabs(hour-noon), far=std::min(d,24-d); return std::clamp((half+.75-far)/1.5,0.,1.); }      // their day is long or short as the planet's; GIVEN(facade-noon): the middle of it an hour after noon or midnight
+inline double up(const Place& p, double hour) { const double noon=p.folk.both ? 7 : p.folk.day ? 1 : 13, half=p.folk.wake/2, d=std::fabs(hour-noon), far=std::min(d,24-d); return std::clamp((half+.75-far)/1.5,0.,1.); }      // their day is long or short as the planet's; GIVEN(facade-noon): the middle of it an hour after noon or midnight
 inline std::vector<Hour> year(const Place& p, const Air& air) {
     std::vector<Hour> o; const auto& s=p.sky; const double lat=std::fabs(s.latDeg)*kPi/180; for (int season=0;season<3;++season) { const double dec=(1-season)*s.tiltDeg*.85*kPi/180, mean=season==0 ? s.warmC : season==2 ? s.coldC : (s.warmC+s.coldC)/2; for (int h=0;h<12;++h) { const double hour=2*h+1., a=(hour-12)*kPi/12; Hour e; e.hours=8766./36*(season==1 ? 2 : 1)*.75; e.outC=mean+s.swingC/2*dmath::cos((hour-15)*kPi/12); e.awake=up(p,hour-12<0 ? hour+12 : hour-12); 
             double sinH, x, y; if (s.locked) { const double k=s.sunHigh*kPi/180; sinH=dmath::sin(k); x=0; y=-dmath::cos(k); e.outC=mean; e.awake=p.folk.wake/24; } else { sinH=dmath::sin(lat)*dmath::sin(dec)+dmath::cos(lat)*dmath::cos(dec)*dmath::cos(a); x=dmath::cos(dec)*dmath::sin(a); y=dmath::sin(lat)*dmath::cos(dec)*dmath::cos(a)-dmath::cos(lat)*dmath::sin(dec); y=-y; }      // y<0: towards the star at noon

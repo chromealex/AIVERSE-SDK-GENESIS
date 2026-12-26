@@ -30,6 +30,7 @@ struct Traits {
     int awakened=-1, epochs=1024; std::string forebear;       // the epoch of awakening out of all
     int bodies=1, keeps=1; double mateKg=0; bool rooted=false;       // of one mind (Wits.h): how many bodies that can die apart, and how many of them it needs; mateKg: the second of two kinds, not in massKg; rooted: the grown ones never leave their place
     bool sensed=false; senses::Share sense;       // what they notice the world with, for bodies out of Upright.h and Minds.h; see 0: who has no eyes
+    bool both() const { return sensed && sense.dark>1/3. && sense.dark<2/3.; }       // they live in both halves of the day
     bool hive=false;      // many bodies that decide as one (docs/hive.md)
 };
 
