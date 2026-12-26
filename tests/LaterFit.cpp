@@ -8,10 +8,10 @@
 using namespace aiverse::genesis; using fit::What;
 static int bad=0; static void check(bool ok, const char* what, const char* who) { if (!ok) { ++bad; std::printf("FAIL %s: %s\n",who,what); } }
 struct Told { bool any=false, sea=false; fit::Fits f; double rent=0; int n(What w) const { return f.why[std::size_t(w)].n; } };
-/// One building, quickly found and not proved: what sits on it asks only where its walls are. ride: what comes down there, else what the town flies.
-static Told look(const char* id, int engines, const fit::Craft* ride=nullptr) {
+/// One building, quickly found and not proved: what sits on it asks only where its walls are. ride: what comes down there, else what the town flies; ropes: no engine lifts anybody yet.
+static Told look(const char* id, int engines, const fit::Craft* ride=nullptr, bool ropes=false) {
     const peoples::Row* r=nullptr; for (const auto& q:peoples::rows()) if (std::string(q.id)==id) r=&q; if (!r) { std::printf("no such people: %s\n",id); std::exit(2); }
-    Told o; const auto st=peoples::story(*r,7); const double y=peoples::when(*r,*st,engines ? 18 : 3,engines); if (y>1e8) return o; const auto s=later::amid(later::site(peoples::folk(*r,*st,y),{}),7,1500); o.sea=s.sea; o.rent=s.rent;
+    Told o; const auto st=peoples::story(*r,7); const double y=peoples::when(*r,*st,engines ? 18 : 3,engines); if (y>1e8) return o; auto s=later::amid(later::site(peoples::folk(*r,*st,y),{}),7,1500); if (ropes) s.liftMps=0; o.sea=s.sea; o.rent=s.rent;
     later::Sought seek(s,7,250); while (!seek.step(200)) {} const auto k=seek.kept; if (!k.any) return o; o.any=true;
     const auto craft=ride ? *ride : later::craft(later::rides(*st,y),s,k.plan,k.sum,7); later::Body b(s,k.plan,k.sum), c(s,k.plan,k.sum); o.f=fit::fits(s,k.plan,k.sum,b,craft); const auto twice=fit::fits(s,k.plan,k.sum,c,craft);
     check(twice.parts.size()==o.f.parts.size() && twice.kg==o.f.kg && b.holes.size()==c.holes.size(),"the same question has the same answer",id); check(o.f.kg<=k.sum.kg/30+1e-6,"all of it is a thirtieth of the building at most",id);
@@ -24,7 +24,7 @@ int main() {
     check(winged.n(What::Perch)>0,"who flies has something to sit down on before the door","winged"); for (const auto* q:{&lizards,&moros,&clawed}) check(q->n(What::Perch)==0,"who walks has not","walkers");
     check(moros.n(What::Porch)==0,"no second door where it is warm","moros"); check(birds.n(What::Porch)>0,"but one where the air is cold to them","birds");  check(seafloor.any && seafloor.f.parts.empty(),"no roof against rain in the sea","seafloor");
     // A small craft that comes often is let down on the house; one that never comes is not; where one hangs in the air it is held by a mast.
-    const fit::Craft often{5,400,400,1.3,38,false}, never{5,400,0,1.3,38,false}, hangs{5,400,400,1.3,38,true}; const auto a=look("moros",1,&often), b=look("moros",1,&never), c=look("moros",1,&hangs); check(b.n(What::Hoist)==0 && birds.n(What::Hoist)>0,"a rope lifts wares only until engines do","moros");
+    const fit::Craft often{5,400,400,1.3,38,false}, never{5,400,0,1.3,38,false}, hangs{5,400,400,1.3,38,true}; const auto a=look("moros",1,&often), b=look("moros",1,&never), c=look("moros",1,&hangs); check(b.n(What::Hoist)==0 && look("lizards",0,nullptr,true).n(What::Hoist)>0,"a rope lifts wares only until engines do","moros");
     check(a.n(What::Deck)>0 && a.f.berths.size()==std::size_t(a.n(What::Deck)) && a.f.berths[0].z>5 && a.f.berths[0].r>=2.5,"what comes often gets a deck","moros"); check(b.n(What::Deck)+b.n(What::Arm)==0 && b.f.berths.empty(),"what never comes gets none","moros"); check(c.n(What::Deck)==0 && c.n(What::Arm)==1 && c.f.berths.size()==1 && c.f.berths[0].hangs,"what hangs in the air gets a mast","moros");
     if (!bad) std::puts("ok"); return bad!=0;
 }
