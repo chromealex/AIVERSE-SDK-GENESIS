@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <utility>
 
 namespace genesis::world {
 
@@ -30,6 +31,8 @@ public:
     double stood(double now) const { return since_<0 ? 0 : now-since_; }
     /// The card has not finished the frames before.
     void wait(double now) { if (since_<0) since_=now; }
+    /// Something is on its way: programs being built, pieces of the place coming. The card has that to do as well, so pictures late meanwhile say little about how fast it is. Told before every draw().
+    void loading(bool on) { loads_=on; }
     /// A frame is drawn now. True when the size of the picture has just changed. own: ms of the page the scene spent on the frame before.
     /// Safari calls no frame while the card is behind, and a browser that hands a picture on slowly holds the page itself: the scene never stands there, and no timer finds the page free.
     /// So all of a late frame that the scene has not worked itself counts as waiting. For a phone too: Safari on an iPhone is the same, and there the picture never got smaller.
@@ -93,22 +96,29 @@ private:
     // make the picture smaller, at once by as much as is needed: every change is seen a little, so there should be few. Back up only after eight good seconds and where the
     // sum says that it will hold; a step that did not hold is tried again later and later.
     static constexpr double kFloor=34.5, kAim=27, kLook=1500, kCalm=8000;      // ms; the floor: 30 a second and what a clock trembles, so a screen of 30 Hz is not slow
+    static constexpr double kProbe=180000; static constexpr int kLoading=5;      // ms; slow windows in a row it takes while something loads
+    bool loads_=false, loaded_=false, gave_=false; int lent_=-1; double sure_=0, even2_=0, probe_=kProbe;      // lent_: the step before the loading took from it
     static constexpr int kMost=160; std::array<double,kMost> gaps_{}; int seen_=0, bad_=0; double long2_=0, waited_=0, good_=0, since2_=1e9, wait2_=kCalm;
     bool floor(double gap, double waited) {
         if (gap>3000) return false;      // the page was hidden, or something was built
-        if (gap<=0 || rest_) { seen_=0; long2_=waited_=0; bad_=0; good_=0; return false; }
-        since2_+=gap; long2_+=gap; waited_+=std::min(gap,std::max(waited,0.0)); if (seen_<kMost) gaps_[std::size_t(seen_++)]=gap;
+        if (gap<=0 || rest_) { seen_=0; long2_=waited_=0; bad_=0; loaded_=false; return false; }      // good_ stays: whoever looks in short turns also gets the pixels back
+        since2_+=gap; long2_+=gap; loaded_|=loads_; waited_+=std::min(gap,std::max(waited,0.0)); if (seen_<kMost) gaps_[std::size_t(seen_++)]=gap;
         if (long2_<kLook || seen_<4) return false;
         std::sort(gaps_.begin(),gaps_.begin()+seen_); const int n=seen_-std::max(1,seen_/10); double mean=0; for (int i=0;i<n;++i) mean+=gaps_[std::size_t(i)]; mean/=n;
-        const double all=long2_; const bool card=waited_>all*.3; seen_=0; long2_=waited_=0;
+        const double all=long2_; const bool card=waited_>all*.3, loaded=std::exchange(loaded_,loads_); seen_=0; long2_=waited_=0;
+        // What was taken while things came is given back as soon as they are here, and the card is judged alone. Once it has failed that, not again soon.
+        if (!loaded && lent_>=0) { const int to=std::exchange(lent_,-1); if (to<step_ && sure_<=0) { gave_=true; since2_=0; bad_=0; good_=0; return set(to); } } sure_=std::max(0.,sure_-all);
         if (mean>kFloor) {
-            good_=0; if (!card) { bad_=0; return false; } if (++bad_<2) return false; bad_=0;
+            good_=0; if (!card) { bad_=0; return false; } if (++bad_<(loaded ? kLoading : 2)) return false; bad_=0;
+            if (loaded) { if (lent_<0) lent_=step_; } else { lent_=-1; if (gave_ && since2_<20000) sure_=600000; gave_=false; }
             const int last=int(kSteps.size())-1; if (step_>=last) { spare_=std::max(.4,spare_*std::clamp(kAim/mean,.6,.95)); return false; }
             const double want=kSteps[std::size_t(step_)]*std::sqrt(kAim/mean); int to=step_+1; while (to<last && kSteps[std::size_t(to)]>want) ++to;
             wait2_=rose_ && since2_<20000 ? std::min(wait2_*2,120000.0) : since2_>120000 ? kCalm : wait2_; rose_=false; since2_=0; return set(to);
         }
         bad_=0; if (step_==0 && spare_>=1) return false;
-        const double k=step_>0 && spare_>=1 ? kSteps[std::size_t(step_-1)]/kSteps[std::size_t(step_)] : 1.1; good_=mean*k*k<29 ? good_+all : 0; if (good_<wait2_) return false; good_=0;
+        const double k=step_>0 && spare_>=1 ? kSteps[std::size_t(step_-1)]/kSteps[std::size_t(step_)] : 1.1; good_=mean*k*k<29 ? good_+all : 0;
+        // On a screen of 30 Hz, or in a browser that saves the battery, every picture takes a tick, whatever room the card has: there it is tried, seldom.
+        even2_=good_>0 ? 0 : even2_+all; if (good_<wait2_ && even2_<probe_) return false; if (even2_>=probe_) probe_=std::min(probe_*2,kProbe*4); good_=even2_=0;
         if (spare_<1) { spare_=std::min(1.0,spare_+.2); return false; }
         rose_=true; since2_=0; return set(step_-1);
     }

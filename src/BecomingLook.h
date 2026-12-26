@@ -33,9 +33,11 @@ inline int ears(soma::Body& b, double far) {
     return n; }
 }
 
+// GIVEN(folk-hunted): a tenth of the deaths of a people that lives by its hands are the doing of hunters, as in Bestiary.h: its colours go by the sun, by germs and by what its own know each other by more than by hiding; by the lives Thought.h follows.
+inline constexpr double kFolkHunted=.10;
 /// Dresses it. The wardrobe is that of its tree and can dress its beasts as well.
-inline Look dress(cloak::Wardrobe& w, People& p, const biome::Planet& planet, double airKg) {
-    Look o; if (!p.present) return o; w.dress(p.body,p.kin); o.hide=w.worn[p.kin.number]; o.colours=w.colours[p.kin.number]; const auto b=w.beast(p.kin); o.feels=senses::wakes(site(w.places[std::size_t(p.place)],planet,airKg),life(p,b)); if (o.feels.ear>.15*headM(p)) o.ears=detail::ears(p.body,o.feels.ear);
+inline Look dress(cloak::Wardrobe& w, People& p, const biome::Planet& planet, double airKg, const cloak::Guise& who={}) {
+    Look o; if (!p.present) return o; auto guise=who; if (guise.help<0) guise.help=p.wit.help; if (guise.grown<0 && p.wit.spanY>0) guise.grown=p.wit.grownY/p.wit.spanY; w.dress(p.body,p.kin,p.wit.group,kFolkHunted,guise); o.hide=w.worn[p.kin.number]; o.colours=w.colours[p.kin.number]; const auto b=w.beast(p.kin); o.feels=senses::wakes(site(w.places[std::size_t(p.place)],planet,airKg),life(p,b)); if (o.feels.ear>.15*headM(p)) o.ears=detail::ears(p.body,o.feels.ear);
     if (p.skull>0) face::eyes(p.body,p.hands,o.feels.aside,o.feels.eye);
     // As large as such days ask for (Senses.h), if there is room: no more than half of the head round them. The genes of the tree stay behind what pays, for it is young.
     for (auto& q:p.body.senses) if (q.what==soma::Feels::light && q.radius>0) { const auto& r=p.body.rods[std::size_t(q.rod)]; const double big=std::min(o.feels.eye,face::room(r)); if (big>q.radius) { q.radius=big; q.finest=senses::detail::fine(big,p.kind.chitin); } }

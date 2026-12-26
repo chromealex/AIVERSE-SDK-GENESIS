@@ -16,9 +16,10 @@ struct Site {
     float height=0, rise=0;                 // metres over the radius; how uneven it is within 70 m
     float warm=0;                           // mean of the year, degrees
     std::uint8_t trees=0, grass=0, ice=0, sand=0;   // shares, 0..255
-    std::uint8_t dry=0, whole=0, spare[2]{};        // whole: looked at with care, not one of many
+    std::uint8_t dry=0, whole=0;                 // whole: looked at with care, not one of many
+    std::uint8_t soil[3]{}, shore=0, spare[2]{};    // the bare ground, as Cover has its colours; share of it that lies wet by a water: what they get dirty with
 };
-static_assert(sizeof(Site)==28);
+static_assert(sizeof(Site)==32);
 
 /// Between the herds stand smaller groups, one in each of sixteen squares of a tile.
 inline constexpr int kFewer=2;
@@ -46,9 +47,9 @@ inline void growFauna(const planet::Surface& s, const planet::Tile& t, std::vect
         if (q.dry) {    // what covers it: the mean of a patch of some eighty metres
             constexpr int n=8, W=n+3; double heights[W*W]; planet::Cover cover[W*W]; double a, b; const int face=planet::faceOf(dir,a,b), fine=std::min(level+4,24); const double m=std::ldexp(1.0,fine);
             const auto at=[&](double v) { return std::int32_t(std::clamp((v+1)/2*m,0.0,m-1)); };
-            s.fill({face,fine,at(a),at(b)},n,heights,cover); unsigned sum[4]{};
-            for (const auto& p:cover) { sum[0]+=p.trees; sum[1]+=p.grass; sum[2]+=std::max(p.ice,p.snow); sum[3]+=p.sand; }
-            q.trees=std::uint8_t(sum[0]/(W*W)); q.grass=std::uint8_t(sum[1]/(W*W)); q.ice=std::uint8_t(sum[2]/(W*W)); q.sand=std::uint8_t(sum[3]/(W*W));
+            s.fill({face,fine,at(a),at(b)},n,heights,cover); unsigned sum[4]{}, soil[3]{}, shore=0;
+            for (const auto& p:cover) { sum[0]+=p.trees; sum[1]+=p.grass; sum[2]+=std::max(p.ice,p.snow); sum[3]+=p.sand; const auto* c=p.stone[0]+p.stone[1]+p.stone[2] ? p.stone : p.color; for (int k=0;k<3;++k) soil[k]+=c[k]; shore+=p.wet; }
+            q.trees=std::uint8_t(sum[0]/(W*W)); q.grass=std::uint8_t(sum[1]/(W*W)); q.ice=std::uint8_t(sum[2]/(W*W)); q.sand=std::uint8_t(sum[3]/(W*W)); for (int k=0;k<3;++k) q.soil[k]=std::uint8_t(soil[k]/(W*W)); q.shore=std::uint8_t(shore/(W*W));
         }
         const auto from=out.size(); out.resize(from+sizeof q); std::memcpy(out.data()+from,&q,sizeof q);
     }
