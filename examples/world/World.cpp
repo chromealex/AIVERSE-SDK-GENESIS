@@ -217,7 +217,7 @@ class World {
     std::set<int> bygone_;                      // bodies whose animals belong to another age
     Trample trample;      // what the herd has laid down; grass and forest ask it
     std::unique_ptr<Prints> prints;      // and what it has left in the snow; the ground draws it
-    Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Moss* moss=nullptr; Fallen* fallen=nullptr;
+    Herd* herd=nullptr; bool shaggy=false; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Moss* moss=nullptr; Fallen* fallen=nullptr;
     std::vector<Name> labels;
     std::vector<Extra> extra;
     std::vector<Ground::View> views;
@@ -588,6 +588,7 @@ public:
     double tracing=-1; bool corners=true;       // for checks: ms a frame for the light between a craft and its ground, -1: as the machine has it; shade in corners
     /// For checks: a layer by its name, off or on again (then the last one).
     void layer(std::string_view name, bool on) {
+        if (name=="fur") { shaggy=on; if (herd) herd->shag(on); dirty=true; return; }      // no layer of its own: the locks on grown bodies (Herd.h)
         if (clouds && (name=="cloudlight" || name==clouds->name())) clouds->through(on);       // what is not drawn throws no shade
         auto &from=on ? asleep : layers, &to=on ? layers : asleep;
         for (std::size_t i=0;i<from.size();++i) if (name==from[i]->name()) { to.push_back(std::move(from[i])); from.erase(from.begin()+std::ptrdiff_t(i)); break; }
@@ -1091,7 +1092,7 @@ public:
         co_yield 0;
         auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); },lean},
             [this] { bindSun(renderer); },pagedShadowGlsl(),[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
-        if (herd=a.get(); !add(std::move(a))) herd=nullptr;
+        if (herd=a.get(); !add(std::move(a))) herd=nullptr; else if (shaggy) herd->shag(true);
         co_yield 0;
         if (herd) herd->stones=[this](int i, Vec at, double reach, double least, std::vector<Boulder>& out) { standing(i,at,reach,least,out); };
         if (herd) { herd->trample=&trample; if (forest) forest->trample=&trample; }

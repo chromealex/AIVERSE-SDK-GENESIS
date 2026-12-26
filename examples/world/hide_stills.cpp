@@ -4,7 +4,7 @@
 //   genesis_hide_stills BODY OUT.jpg [METRES AROUND UP ALONG SLANT WIDTH HEIGHT]
 // BODY: FOLDER/NAME, files NAME.glb, NAME.0, NAME.1, NAME.2 (width, height as 32-bit numbers, then RGBA), or systems.json#PLANET#NUMBER, a body made from the numbers of a
 // planet. METRES: from the eye to the hide. AROUND: degrees from the left flank to the face. UP, ALONG: which place is looked at, shares of the height and of the length from
-// the tail. SLANT: degrees between the look and the upright on the hide. In the environment: SUN=degrees of height, SIDE=degrees from the look, PHONE=1, BARE=1 without hair, TIME=1,
+// the tail. SLANT: degrees between the look and the upright on the hide. In the environment: SUN=degrees of height, SIDE=degrees from the look, PHONE=1, BARE=1 without hair, LOCKS=0 without locks on a grown body, TIME=1,
 // WET=0..1, SNOW=0..1, MANY=how many of them stand in rows behind and beside the first, KIN=years or 0: each of them one of its people and no copy, AIR=degrees and RAIN=0..1: each has dressed for that, by work, age and means (src/Wardrobe.h), WHO=number of the first, GO=metres a second it walked here, STRIDE of its step in 1/25 s.
 // FACE=head or FACE=eye looks at that instead, METRES is then in lengths of the head or radii of the eye; FACE=toe0 or any other bone: at its joint, METRES in lengths from the one above it; GAPE=0..1 opens the mouth, DEED=n and PHASE=0..1 is what it does (Beast.h), SECONDS=n is the time shown, RISE=degrees from which a whole body is looked down at.
 // PLACE=deep stands it in dark water, where its own lights show (GLOW=how bright), PLACE=clouds among the clouds of a giant.
@@ -97,6 +97,7 @@ int main(int argc, char** argv) {
 
     gw::Herd herd({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& g, int n) { sheetsOfAir.bind(g,n); },phone},[&] { dev->setTexture(0,shade); dev->setUniforms(1,frame.data(),sizeof frame); },gw::kShadowGlsl,[](int, Vec, double& h) { h=0; return true; });
     if (!herd.init(*dev)) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return 1; }
+    herd.shag(env("LOCKS",1)>0);
     if (std::getenv("BARE")) name="bare"; const int kind=herd.kind(*dev,name,glb,1); if (kind<0) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return 1; } for (int i=0;i<3;++i) if (sheets[i].w && !herd.picture(*dev,kind,i,sheets[i].w,sheets[i].h,sheets[i].rgba.data())) { std::fprintf(stderr,"picture %d\n",i); return 1; }
     one.id=1; one.kind=kind; one.size=float(env("SIZE",1)); one.gape=float(env("GAPE",0)); one.act=one.was=gw::Deed(int(env("DEED",0))); one.phase=env("PHASE",0); herd.settling(true); if (std::getenv("SNOW")) herd.snow=[&](Vec) { return env("SNOW",0); }; 
     namespace selves=aiverse::genesis::selves; selves::People kin; kin.seed=7; selves::grow(kin); const char* wear=std::getenv("KIN");      // each a self of its own (src/Selves.h): KIN=age of all of them, KIN=0 the ages of a village; five to a house
