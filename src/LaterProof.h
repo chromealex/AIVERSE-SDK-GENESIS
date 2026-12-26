@@ -16,7 +16,7 @@ inline constexpr int kTurns=6000;
 class Question {
 public:
     Question(const Site& s, const Plan& p, const Sum& o, const Body& b) {
-        const auto& m=s.have[std::size_t(p.bear)]; const auto& tie=s.have[std::size_t(p.tie)]; E=m.stiff*1e9; H=b.stemUp; const double W=2*b.wide; a.said=o.stem.sway; a.bearPress=m.press*1e0/detail::safe(m); a.bearPull=m.pull/detail::safe(m); if (b.heap.any() && m.weak && !tie.weak) a.bearPull=a.bearPress;      /* where bays are pulled a tie lies that was made for it (heaped) */ const double c=std::max(H/150,W/44); a.c=c; const int n=std::max(4,int(W/c)+2), up=int(H/c+.999); const double lo=-n*c/2; q.shape(n,n,up);
+        const auto& m=s.have[std::size_t(p.bear)]; const auto& tie=s.have[std::size_t(p.tie)]; E=m.stiff*1e9; H=b.stemUp; const double W=2*b.wide; a.said=o.stem.sway; a.bearPress=m.press*1e0/detail::safe(m); a.bearPull=m.pull/detail::safe(m); if (b.heap.any() && m.weak && !tie.weak) a.bearPull=a.bearPress;      /* where bays are pulled a tie lies that was made for it (heaped) */ const double c=std::max(H/107,W/31); a.c=c; /* half as fine again finds the same things to bear a tenth to a half more and takes four times as long */ const int n=std::max(4,int(W/c)+2), up=int(H/c+.999); const double lo=-n*c/2; q.shape(n,n,up);
         std::vector<int> tier(q.nodes,-1); std::vector<int> count(std::size_t(p.tiers),0); fabric::Kind k; real.assign(q.nodes,0);
         if (b.heap.any()) {      // bays: matter spread through each room as thick as its floor of the house has it on the mean, and bare posts as bars
             const auto& g=b.heap; const auto put=[&](std::size_t i, double stiff, int t) { q.stiff[i]=std::max(q.stiff[i],float(stiff)); if (tier[i]<0) ++count[std::size_t(t)]; real[i]=1; tier[i]=t; };
