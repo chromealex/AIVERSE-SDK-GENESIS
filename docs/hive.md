@@ -12,6 +12,7 @@
 | `src/Bestiary.h`, `Input::hive` | четыре касты: строитель, говорящий, хранитель, носильщик |
 | `examples/world/AbodeHive.h` | город: соты из ячеек по 430 м, одиннадцать видов построек, пол |
 | `examples/world/AbodeHall.h` | большой зал с причалами и висячим кварталом, кабина |
+| `src/Mat.h`, `examples/world/MatLayer.h` | живой покров на земле вокруг улья ([docs/mat.md](mat.md)) |
 | `examples/world/HiveFolk.h` | кто где стоит и идёт: считается по часам и месту, ничего не хранит |
 | `examples/world/TownshipOf.h` | город из истории народа: размер по эпохе и числу жителей |
 
