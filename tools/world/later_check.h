@@ -3,6 +3,9 @@
 // Matter that is thinner than a cell is spread over it: right for how a thing sways and is pressed as a whole, blind to a wall that folds or a hole that tears.
 #include "../../src/Elastic.h"
 #include "../../src/Later.h"
+#include <algorithm>
+#include <thread>
+#include <vector>
 namespace peoples {
 using namespace aiverse::genesis;
 struct Asked { double sway=0, said=0, press=0, pull=0, bearPress=0, bearPull=0, c=0; int cells=0, turns=0; };      // sway, said: of the top against the height, asked and reckoned; press, pull: the most of it but for one cell in two hundred, in Pa of the matter itself; bearPress, bearPull: what it may bear, safety taken off
@@ -18,4 +21,11 @@ inline Asked ask(const later::Site& s, const later::Plan& p, const later::Sum& o
     a.turns=q.solve(F,u,6000,.002); double most=0; for (int y=0;y<=n;++y) for (int x=0;x<=n;++x) for (int z=up-2;z<=up;++z) most=std::max(most,double(u[q.node(x,y,z)])); a.sway=most/H; std::vector<double> press, pull;
     q.strains(u,u,[&](std::size_t at, const elastic::Strains& g, const elastic::Strains&) { elastic::Four t[6]; g.stress(0,elastic::four(0),t); for (int j=0;j<4;++j) if (at+std::size_t(j)<real.size() && real[at+std::size_t(j)] && q.stiff[at+std::size_t(j)]>0) { const double v=double(t[2][j])*E; press.push_back(-v); pull.push_back(v); } });
     const auto top=[](std::vector<double>& v) { if (v.empty()) return 0.; const std::size_t i=std::size_t(double(v.size()-1)*.995); std::nth_element(v.begin(),v.begin()+std::ptrdiff_t(i),v.end()); return std::max(0.,v[i]); }; a.press=top(press); a.pull=top(pull); return a; }
+/// The best of several searches that the elastic body does not refute: it sways less than a seventy-fifth in the storm and nothing in it is pressed or pulled a tenth beyond what it may bear.
+/// The quick reckoning of Later.h does not see everything: a stack of flat swellings, for one, bends at its waists more than it says. tried, held: how many were asked and how many stood; all_ false: the first that stands is enough.
+struct Proof { later::Kept kept; Asked asked; int tried=0, held=0; };
+inline Proof proved(const later::Site& s, std::uint64_t seed, int trials, int searches=8, bool all_=true) { Proof o; std::vector<later::Kept> all(static_cast<std::size_t>(searches)); { std::vector<std::thread> t; for (int w=0;w<searches;++w) t.emplace_back([&,w] { all[std::size_t(w)]=later::live(s,seed+std::uint64_t(w)*101,trials); }); for (auto& q:t) q.join(); } std::sort(all.begin(),all.end(),[](const later::Kept& a, const later::Kept& b) { return a.sum.net>b.sum.net; });
+    std::erase_if(all,[](const later::Kept& k) { return !k.any; }); constexpr std::size_t four=4;      // side by side, four at a time, the best first
+    for (std::size_t i=0;i<all.size();i+=four) { std::array<Asked,four> said; { std::vector<std::thread> t; for (std::size_t k=i;k<std::min(all.size(),i+four);++k) t.emplace_back([&,k] { const later::Body b(s,all[k].plan,all[k].sum); said[k-i]=ask(s,all[k].plan,all[k].sum,b); }); for (auto& q:t) q.join(); }
+        for (std::size_t k=i;k<std::min(all.size(),i+four);++k) { const auto& a=said[k-i]; ++o.tried; if (!(a.cells>50 && a.turns<6000 && a.sway<1/75. && a.press<=1.1*a.bearPress && a.pull<=1.1*a.bearPull)) continue; if (!o.held++) { o.kept=all[k]; o.asked=a; } } if (o.held && !all_) break; } return o; }
 } // namespace peoples
