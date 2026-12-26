@@ -19,6 +19,20 @@ Assumed: a shield of 4.5 t/m2, 45 t of walls and gardens a head awake and 0.4 t 
 
 The engines are not a list of ours. `src/Fit.h` takes them from `src/Thrust.h` ([engines.md](engines.md)), which derives them from the phenomena a people has met, for the year in which it can first go; for other galaxies, for the year of its greatest power. Pace, pull, tanks and the price of the fuel all come from there. All three peoples end with flashes of fusion in a magnetic throat, 3000 km/s. Before that this file assumed 13 500 km/s, more than fusion gives when a fifth of the fuel burns, so the ships of today are half as fast.
 
+## The ship itself
+
+`src/Farship.h` turns the crossing that won into a thing to be built, and `src/Shipform.h` looks for its form as for every other ship. Nobody chose a city that flies: waking folk would need gardens and rooms for lives on end, so all three peoples send ten thousand sleepers.
+
+| People | At the start | Of it fuel | Long | Under way | The bodies age by | The ring that stops it |
+|---|---|---|---|---|---|---|
+| Vihor | 726 000 t | 89 % | 330 m | 1586 years | 15 years | 1200 km out |
+| Aera | 1 764 000 t | 94 % | 470 m | 4505 years | 44 years | 2080 km |
+| Lethe | 2 225 000 t | 93 % | 510 m | 1408 years | 14 years | 1230 km |
+
+What follows from that: the ship is a bundle of tanks. A body that lives a hundredth as fast still lives years on the way, so the halls go round. The search puts them between the tanks, which keep off rays, and the engines before the tunnel that the tanks leave free. An engine is a cage of coils, for what burns in it may touch no wall, and no bar is laid through its jet. The ring of cold wire lies on drums until the end of the way; once it is laid out the thin gas between the stars stops the ship in ninety years.
+
+Of four forms the lightest with its frame stays (`ship` in `waves.json`). The button «Корабль к звёздам» shows it beside the station of today, though its year has not come. Assumed: fuel of 200 kg/m³, a hundredth of the force of the jet stays as heat, tanks as light as `src/Thrust.h` has them. Left out: rays of the burning fuel on the tanks, how they land, tanks thrown away when empty. Ships that ride a beam are sheets some hundred kilometres wide and have no form yet.
+
 ## The wave
 
 `src/Diaspora.h`, `spread(settings)`. The galaxy is told by 12 000 places; dozens of colonies lie between two of them. A colony grows until going on is soonest for it, so the wave is held by births, not by the speed of ships. Births and the urge drift from colony to colony; some three or four in a hundred have enough and stay, and the wave goes round them. The disc turns meanwhile. A people sends a ship to another galaxy when no star within 500 pc is empty.
@@ -56,4 +70,4 @@ Assumed: one star in four has homes; at the others machines alone gather light, 
 
 ## Checks
 
-`core_fit`: every ship has an engine its people has, no engine means no ship. `core_starfaring`: speeds below light, the rocket equation, a star under its own light, no sleepers between galaxies, nobody before those they come from. `site_waves`: the files agree with the model.
+`core_fit`: every ship has an engine its people has, no engine means no ship. `core_starfaring`: speeds below light, the rocket equation, a star under its own light, no sleepers between galaxies, nobody before those they come from. `core_farship`: masses add up, the tanks hold the fuel, nothing touches, no bar stands in a jet. `site_waves`: the files agree with the model.

@@ -6758,5 +6758,7 @@ GENESIS_LANG({
 "Плавильня":"A fundição",
 "Спутник связи":"Satélite de comunicação",
 "Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"A largura da antena saiu do cálculo: quanto mais larga, menos energia a ligação gasta, mas mais ela pesa.",
-"Жителей здесь {n}, каждый остаётся на {d} дней.":"Aqui vivem {n}; cada um fica {d} dias."
+"Жителей здесь {n}, каждый остаётся на {d} дней.":"Aqui vivem {n}; cada um fica {d} dias.",
+"Корабль к звёздам":"A nave para as estrelas",
+"Таким он уйдёт к другой звезде. На борту {n} спящих. На старте он весит {t} тыс. тонн, из них {p} % топлива. В пути он проведёт {y} лет, а тела спящих постареют на {a}. Сейчас его ещё нет.":"É assim que ela partirá para outra estrela. A bordo vão {n} adormecidos. Na partida pesa {t} mil toneladas, das quais {p} % são combustível. A viagem dura {y} anos e os corpos dos adormecidos envelhecem {a}. Ainda não existe."
 });

@@ -6662,5 +6662,7 @@ GENESIS_LANG({
 "Плавильня":"The smelter",
 "Спутник связи":"A relay satellite",
 "Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"The width of the dish was worked out: the wider it is, the less power a message takes, but the heavier it gets.",
-"Жителей здесь {n}, каждый остаётся на {d} дней.":"{n} live here, each stays for {d} days."
+"Жителей здесь {n}, каждый остаётся на {d} дней.":"{n} live here, each stays for {d} days.",
+"Корабль к звёздам":"The ship to the stars",
+"Таким он уйдёт к другой звезде. На борту {n} спящих. На старте он весит {t} тыс. тонн, из них {p} % топлива. В пути он проведёт {y} лет, а тела спящих постареют на {a}. Сейчас его ещё нет.":"This is how it will leave for another star. {n} sleepers are aboard. It weighs {t} thousand tonnes at the start, {p} % of that is fuel. The way takes {y} years, and the bodies of the sleepers age by {a}. It does not exist yet."
 });
