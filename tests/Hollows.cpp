@@ -10,6 +10,8 @@ int main() {
     using namespace hollows; const auto& earth=row("earth"); const auto m=peoples::made(earth); const auto w=peoples::who(earth); const auto s=site(m.site,w,Life{4,2,1});
     // One hollow: as big and as long round as a circle and a square are.
     { Plan p; Hollow q; q.a=q.b=3; q.r=1; p.all={q}; Desk d; detail::lay(s,p,d); check(std::fabs(d.area[0]/(shelter::kPi*9)-1)<.02,"area of a circle"); check(std::fabs(d.out[0]/(2*shelter::kPi*3)-1)<.02,"rim of a circle"); p.all[0].r=0; detail::lay(s,p,d); check(std::fabs(d.area[0]/36-1)<.03,"area of a square"); check(d.bentOut[0]<.1,"a square has no bends"); }
+    // What parts the rooms stands on their floor: the thicker it is, the less room and the less it is worth; and a strip no wider than a body and a wall is no room to sleep in.
+    { Plan p; Hollow q; q.a=4; q.b=3; q.r=0; q.cuts=4; q.doors=1; q.h=2.4; q.use[0]=1; q.use[1]=2; q.use[2]=4; q.use[3]=8; p.all={q}; auto thin=s, thick=s; p.pick.outer=0; p.pick.inner=1; thin.base.skins[1].thick=.05; thick.base.skins[1].thick=.6; const auto a=judge(thin,p), b=judge(thick,p); check(b.net<a.net,"a thick wall takes no floor"); p.all[0].a=2; p.all[0].b=1.9; const auto c=judge(thin,p), d=judge(thick,p); check(d.over>c.over+.15,"a room as wide as a body will do for a bed"); }
     // Two that touch share a wall, and it lies in the middle.
     { Plan p; Hollow q; q.a=q.b=3; q.r=1; p.all={q,q}; p.all[1].x=5; Desk d; detail::lay(s,p,d); check(d.inner[0]>2 && std::fabs(d.inner[0]-d.inner[1])<.3,"a wall between two belongs to both"); check(d.far[0][0]<2.7,"it lies between them"); }
     // The same numbers, the same house.

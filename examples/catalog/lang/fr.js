@@ -73,7 +73,7 @@ GENESIS_LANG({
 "Таких планет в каталоге нет. Попробуйте убрать часть условий.":"Aucune planète de ce genre dans le catalogue. Essayez de retirer un filtre.",
 "горячее":"plus chaud",
 "холоднее":"plus froid",
-"Микробы возможны под поверхностью":"Des microbes sont possibles sous la surface",
+"Жизнь возможна под поверхностью":"Vie possible sous la surface",
 "Условия допускают микробов":"Les conditions permettent des microbes",
 "Условия допускают растения":"Les conditions permettent des plantes",
 "Условия допускают животных":"Les conditions permettent des animaux",

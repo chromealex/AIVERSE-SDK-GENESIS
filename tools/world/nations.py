@@ -9,16 +9,9 @@ import json
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from decimal import Decimal
 from pathlib import Path
 
 ALIEN = Path(__file__).resolve().parents[2] / "examples/site/alien"
-
-
-def seen(numbers):
-    """The numbers as the browser has them: JSON.parse() rounds a seed of twenty digits, and another seed is another people."""
-    seed = numbers["seed"]
-    return numbers if isinstance(seed, str) else {**numbers, "seed": int(Decimal(repr(float(seed))))}
 
 
 def peoples(exe):
@@ -26,7 +19,7 @@ def peoples(exe):
     planets = [p for p in planets if p.get("numbers", {}).get("stage") == "animals"]
 
     def ask(p):
-        r = subprocess.run([exe, str(len(p.get("moons", [])))], input=json.dumps(seen(p["numbers"]), ensure_ascii=False).encode(), capture_output=True, check=True)
+        r = subprocess.run([exe, str(len(p.get("moons", [])))], input=json.dumps(p["numbers"], ensure_ascii=False).encode(), capture_output=True, check=True)
         return json.loads(r.stdout or b"null") if r.stdout.strip() else None
     with ThreadPoolExecutor(3) as pool:
         return {p["id"]: h for p, h in zip(planets, pool.map(ask, planets)) if h}
