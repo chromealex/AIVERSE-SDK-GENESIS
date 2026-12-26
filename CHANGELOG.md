@@ -6,7 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
-- What stands in a town takes half the memory (`Abodes::One`), and a phone keeps ever fewer plants, street trees and carts away from the middle (`kScant`): the great town of Verna had 294 thousand of them in 82 MB, now 104 thousand in 10.
+- On a phone the leaves and bark of plants made for a planet are in the heap only beside the eye (`Forest::undress`; the page keeps their models packed, `herbarium`), and the mesh of a launch place without fire only within 60 km of it (`Spaceport::stow`): the land round the town of Verna takes the engine to 117 MB instead of 176.
+- What stands in a town takes half the memory (`Abodes::One`), and a phone keeps ever fewer plants of fields and carts away from the middle (`kScant`): the great town of Verna had 294 thousand of them in 82 MB, now 136 thousand in 13.
 - A ground worker that laid out a town before its first piece of ground is let go in a quiet minute as well (`world.js`): on a phone it kept 298 MB after the city of Nox, now 21 MB.
 - Bodies of animals and residents leave nothing of their meshes in the heap of the engine once the card has them (`Herd.h`), and on a phone the next one waits until the pictures of the last are packed: a city of Vihor with twenty kinds takes the heap to 134 MB instead of 193.
 - A house of its own on a slope looks for gentler ground a few steps away, and is not built where it is steep all round (`Found::into` with `drop`, `kGentle`, `kCliff`).
