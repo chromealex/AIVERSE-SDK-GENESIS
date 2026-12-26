@@ -29,7 +29,7 @@ struct Quarry { int node=-1, crew=0; double x=0, z=0, rim=0, gateX=0, gateZ=0, h
 struct Township {
     /// The pit that is worked now, for those who go there.
     Quarry pit() const { for (const auto& d:digs) if (d.crew>0 && d.node>=0 && d.spots>0) return {d.node,d.crew,d.x,d.z,d.rim,d.gateX,d.gateZ,d.heapX,d.heapZ,works[std::size_t(d.heap)].along,d.dug>0 ? d.set/d.dug : 0,d.spots,d.spot}; return {}; }
-    static constexpr std::uint32_t kMark=0x4b535754u;      // "TWSK": another one with every change of what is written
+    static constexpr std::uint32_t kMark=0x4c535754u;      // "TWSL": another one with every change of what is written
     enum Who { Man, Woman, Elder, Child, Tame, kWho };
     nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false;
     abode::Town homes; abode::Land land; abode::Folk build;
@@ -56,7 +56,7 @@ private:
         void operator()(abode::Way& w) { (*this)(w.line); (*this)(w.width); (*this)(w.grade); (*this)(w.bridge); (*this)(w.built); (*this)(w.gone); }
         void operator()(mass::Mass& m) { (*this)(m.seed); (*this)(m.cell); (*this)(m.nx); (*this)(m.ny); (*this)(m.nz); (*this)(m.x0); (*this)(m.y0); (*this)(m.z0); std::vector<std::uint32_t> q; if (out) q=m.packed(); (*this)(q); if (!out && good && !q.empty()) good=m.unpack(q); }      // without cells: away (abode::Town)
         void operator()(mass::Raised& r) { std::vector<std::uint8_t> q; if (out && !r.empty()) r.write(q); (*this)(q); std::size_t from=0; if (!out && good && !q.empty()) good=r.read(q.data(),q.size(),from); }
-        void operator()(works::Model& m) { (*this)(m.points); (*this)(m.index); (*this)(m.pieces); (*this)(m.reach); (*this)(m.stride); }
+        void operator()(works::Model& m) { (*this)(m.points); (*this)(m.index); (*this)(m.pieces); (*this)(m.film); (*this)(m.reach); (*this)(m.stride); (*this)(m.fine); }
         void operator()(abode::Fence& w) { (*this)(w.line); (*this)(w.height); (*this)(w.gates); (*this)(w.built); (*this)(w.gone); }
     };
     template<class P> void each(P& p) {

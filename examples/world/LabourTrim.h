@@ -10,7 +10,7 @@ namespace lb=aiverse::genesis::labour; namespace trim=aiverse::genesis::trim; na
 using lb::Make; using hamlet::Stuff; constexpr double kTurn=2*planet::kPi;
 
 /// Colours and stuffs of one machine.
-struct Ink { Colour body, edge, rope, screw, dark{.030,.029,.028,.3}, stone{.30,.28,.25,.1}, load{.50,.38,.16,.1}, weave{.40,.33,.22,.1}, hot{1,.24,.04,1}; Stuff bo{}, ed{}, ro{}, sc{}, dk{}, st{}, lo{}, we{}, ho{}; int made=0, screws=0; bool metal=false; double flat=.6, bears=5e7; };
+struct Ink { Colour body, edge, rope, screw, dark{.030,.029,.028,.3}, stone{.30,.28,.25,.1}, load{.50,.38,.16,.1}, weave{.40,.33,.22,.1}, hot{1,.24,.04,1}, soil{.27,.19,.13,.05}; Stuff bo{}, ed{}, ro{}, sc{}, dk{}, st{}, lo{}, we{}, ho{}; int made=0, screws=0; bool metal=false; double flat=.6, bears=5e7; };
 /// What iron looks like bare, as it leaves the hammer; the other stuffs as wain::hueOf has them.
 inline Colour bare(int make) { return make==int(Make::Iron) ? Colour{.43,.42,.41,.85} : wain::hueOf(make,{.3,.3,.3,.4}); }
 /// coat: of the people whose machine it is, a. of 0: they leave it bare. Iron gets one where the air holds water, or it is eaten within years.
@@ -65,7 +65,7 @@ struct Shape {
     void rope(V a, V b, double r, double sag, Colour c, Stuff s) { constexpr int N=14; std::vector<V> p; for (int i=0;i<=N;++i) { const double u=double(i)/N; V q=a*(1-u)+b*u; q.z-=sag*4*u*(1-u); p.push_back(q); } tube(p,r,c,s,8); }
     /// A round tube along points, bent without a break.
     void tube(const std::vector<V>& way, double r, Colour c, Stuff s, int sides=10, double broad=1) {
-        if (way.size()<2) return; const int n=int(way.size())-1; const auto base=std::uint32_t(m.points.size()); double l=0; for (int j=0;j<=n;++j) { const V p=way[std::size_t(j)], d=unit(way[std::size_t(std::min(j+1,n))]-way[std::size_t(std::max(j-1,0))]), y=unit(std::fabs(d.z)<.97 ? cross(V{0,0,1},d) : V{0,1,0}), z=cross(d,y); if (j) { const V e=p-way[std::size_t(j-1)]; l+=std::sqrt(dot(e,e)); } for (int i=0;i<=sides;++i) { const double a=kTurn*i/sides; m.point(p+y*(r*broad*std::cos(a))+z*(r*std::sin(a)),unit(y*(std::cos(a)/broad)+z*std::sin(a)),c,camp::Stuff(s),a*r,l); } }
+        if (way.size()<2) return; const int n=int(way.size())-1; const auto base=std::uint32_t(m.points.size()); double l=0; for (int j=0;j<=n;++j) { const V p=way[std::size_t(j)], d=unit(way[std::size_t(std::min(j+1,n))]-way[std::size_t(std::max(j-1,0))]), y=unit(dot(m.lead,m.lead)>0 && std::fabs(dot(m.lead,d))<.97 ? cross(m.lead,d) : std::fabs(d.z)<.97 ? cross(V{0,0,1},d) : V{0,1,0}), z=cross(d,y); if (j) { const V e=p-way[std::size_t(j-1)]; l+=std::sqrt(dot(e,e)); } for (int i=0;i<=sides;++i) { const double a=kTurn*i/sides; m.point(p+y*(r*broad*std::cos(a))+z*(r*std::sin(a)),unit(y*(std::cos(a)/broad)+z*std::sin(a)),c,camp::Stuff(s),a*r,l); } }
         for (int j=0;j<n;++j) for (int i=0;i<sides;++i) { const auto a=base+std::uint32_t(j*(sides+1)+i); m.face(a,a+1,a+std::uint32_t(sides)+2,a+std::uint32_t(sides)+1); }
         for (int e=0;e<2;++e) { const V p=way[std::size_t(e ? n : 0)], d=unit(e ? way[std::size_t(n)]-way[std::size_t(n-1)] : way[0]-way[1]); const auto o=m.point(p,d,c,camp::Stuff(s),0,0); std::uint32_t last=0; for (int i=0;i<=sides;++i) { const auto& q=m.points[base+std::uint32_t(e ? n*(sides+1)+i : i)]; const auto j=m.point({q.x,q.y,q.z},d,c,camp::Stuff(s),0,0); if (i) m.index.insert(m.index.end(),{o,e ? last : j,e ? j : last}); last=j; } }
     }

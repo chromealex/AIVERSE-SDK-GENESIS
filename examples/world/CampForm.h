@@ -27,7 +27,7 @@ static_assert(sizeof(Point)==28);
 struct Colour { double r, g, b, gloss=.4; };
 
 struct Mesh {
-    std::vector<Point> points; std::vector<std::uint32_t> index; V low{1e9,1e9,1e9}, high{-1e9,-1e9,-1e9};
+    std::vector<Point> points; std::vector<std::uint32_t> index; V low{1e9,1e9,1e9}, high{-1e9,-1e9,-1e9}, lead{0,0,0};      // lead: where the seam of a round body lies, square to this and to its axis; nought: as the axis has it. What swings wants the same seam all the way
     std::uint32_t point(V p, V n, Colour c, Stuff s, double u, double v) {
         const auto b=[](double q) { return std::uint8_t(std::lround(std::clamp(q,0.,1.)*255)); };
         points.push_back({float(p.x),float(p.y),float(p.z),{b(n.x*.5+.5),b(n.y*.5+.5),b(n.z*.5+.5),std::uint8_t(s)},{b(std::sqrt(c.r)),b(std::sqrt(c.g)),b(std::sqrt(c.b)),b(c.gloss)},float(u),float(v)});
@@ -57,7 +57,7 @@ struct Mesh {
     }
     /// A round body: pairs of radius and way along the axis. Corners sharper than 35 degrees stay sharp.
     void turned(V at, V axis, std::vector<std::array<double,2>> line, int sides, Colour k, Stuff s) {
-        const V Z=unit(axis), X=unit(cross(std::fabs(Z.z)>.9 ? V{1,0,0} : V{0,0,1},Z)), Y=cross(Z,X); double v=0;
+        const V Z=unit(axis), X=unit(cross(dot(lead,lead)>0 && std::fabs(dot(lead,Z))<.9 ? lead : std::fabs(Z.z)>.9 ? V{1,0,0} : V{0,0,1},Z)), Y=cross(Z,X); double v=0;
         const auto slope=[&](std::size_t i) { const double dr=line[i+1][0]-line[i][0], dz=line[i+1][1]-line[i][1], l=std::max(std::hypot(dr,dz),1e-9); return std::array<double,2>{dz/l,-dr/l}; };
         for (std::size_t i=0;i+1<line.size();++i) {
             const auto m=slope(i); auto a=m, b=m; const auto soft=[&](std::array<double,2>& n, std::size_t j) { const auto o=slope(j); if (o[0]*m[0]+o[1]*m[1]>.82) { n={n[0]+o[0],n[1]+o[1]}; const double l=std::hypot(n[0],n[1]); n={n[0]/l,n[1]/l}; } };

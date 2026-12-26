@@ -12,12 +12,13 @@ namespace genesis::world::works {
 constexpr double kPi=planet::kPi;
 
 /// A piece: points of `index` that move alike, in three levels, the finest first. Turns: rate radians for each radian of work or metre of way, about an axle through `at`. Shifts: by shift[frame].
+/// Swings: with each of kSwings moments of a round of work a place and a way it lies, in Model::film from `axis` on: its three axes, then where its nought is.
 /// Flips: another set of points at each of kFlips moments, `count` each, one behind the other. axis: 0 x, 1 y, 2 z.
 struct Piece {
-    enum How : std::int32_t { Still, Turns, Shifts, Flips }; static constexpr int kFrames=12, kFlips=6, kLevels=3;
+    enum How : std::int32_t { Still, Turns, Shifts, Flips, Swings }; static constexpr int kFrames=12, kFlips=6, kLevels=3, kSwings=48;
     std::int32_t how=Still, axis=1, way=0; float at[3]{}, rate=0; std::uint32_t from[kLevels]{}, count[kLevels]{}; float shift[kFrames][3]{};      // way: 1 where it goes with the way and not with the work
 };
-struct Model { std::vector<hamlet::Point> points; std::vector<std::uint32_t> index; std::vector<Piece> pieces; double reach=0, stride=0, fine=1; };      // stride: metres of way until a step is over, 0: only wheels; fine: how much larger it has to be seen than others for its first level
+struct Model { std::vector<hamlet::Point> points; std::vector<std::uint32_t> index; std::vector<Piece> pieces; std::vector<std::array<float,12>> film; double reach=0, stride=0, fine=1; };      // stride: metres of way until a step is over, 0: only wheels; fine: how much larger it has to be seen than others for its first level
 
 /// Who tends one: ahead of its middle, to its left and up from the ground, metres; turn: where they look against the way it looks.
 struct Hand { enum Does : std::int32_t { Tends, Sits, Walks, Draws }; std::int32_t does=Tends; float ahead=0, left=0, up=0, turn=0; };      // Draws: a beast in front of it

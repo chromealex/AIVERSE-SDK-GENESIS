@@ -4,7 +4,7 @@
 //
 //   act::limb(shape, drive, a, b, near, far, side);      // a: on what holds it, b: on what it moves; near, far: the least and the greatest way between them in a round; side: along the pins
 //   act::tank(shape, drive, at, along);  act::hose(shape, {a, mid, b}, r);
-#include "../../src/Actuate.h"
+#include "../../src/LabourForm.h"
 #include "LabourTrim.h"
 
 namespace genesis::world::works::act {
