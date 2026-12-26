@@ -26,5 +26,9 @@ int main() {
         const int before=p.count(); p.walk(7,at(300,0),way,R,1,11,1.4,0,false,feet,all); check(p.count()==before,"none on bare ground",p.count()-before);
         p.step(1,20); check(p.count()==0,"another planet has none",p.count()); p.walk(7,at(0,0),way,R,1,10,1.4,.05,false,feet,[](Vec) { return 0.; }); check(p.count()==0,"nor does a trail lie where no snow is",p.count());
     }
+    {   // ---- how deep: an African elephant of 2635 kg on river sand left 20 to 26 mm, its foot is as a plate of .32 m [Schanz et al. 2013: PLoS One 8, e77606]
+        const double area=gp::kPi*.16*.16, one=gp::Soil::dense().sinks(gp::Soil::load(2635,9.81,4,.7),area,.16)*1e3, pushed=gp::Soil::dense().sinks(360e3*area,area,.16)*1e3; check(one>10 && one<26,"an elephant in dense sand, mm",one); check(pushed>20 && pushed<40,"the same at the 360 kPa they reckoned, mm",pushed);
+        const auto wades=[](double kg, double half, double leg) { return Prints::depth(gp::Soil::load(kg,9.81,4,.6),half,half*1.2,leg); }; check(wades(3,.035,.2)<wades(40,.045,.7) && wades(40,.045,.7)<=.2,"a hare stays higher in the snow than a wolf, m",wades(3,.035,.2)); check(wades(2635,.16,1.5)==.2,"an elephant treads down to the ground",wades(2635,.16,1.5));
+        check(gp::Soil::loose().sinks(300,.02,.07)>gp::Soil::dense().sinks(300,.02,.07),"loose sand gives way more, mm",gp::Soil::loose().sinks(300,.02,.07)*1e3); }
     std::printf(bad ? "%d failed\n" : "all good\n",bad); return bad!=0;
 }
