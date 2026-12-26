@@ -24,7 +24,7 @@ inline void dress(const Maker& m, Body& b) {
         for (int k=0;k<4;++k) { p.joint[k]=0; p.weight[k]=0; } int n=0; for (const auto& [j,w]:own) { p.joint[n]=std::uint8_t(j); p.weight[n++]=float(double(w)/sum); }
         for (const auto& [j,w]:{std::pair{L.a,legs*one},{R2.a,legs*(1-one)}}) if (w>0) { p.joint[n]=std::uint8_t(j); p.weight[n++]=float(w/sum); }
     };
-    std::unique_ptr<tailor::Shop> shop; if (f.kin==Upright) { shop=std::make_unique<tailor::Shop>(m,b,trunk,f.own.wear,first==0); shop->sew(); }
+    std::unique_ptr<tailor::Shop> shop; if (f.kin==Upright) { shop=std::make_unique<tailor::Shop>(m,b,trunk,f.own.wear,first==0); shop->sew(); for (auto& c:b.copies) shop->yield(c); }
     const V dye=g.accent, plainly=cloth ? mix(V{.95,.86,.70},dye*(1/std::max({dye.x,dye.y,dye.z,1e-3})),.38)*.80 : V{.95,.80,.62}, dark=plainly*.45;
     for (int l=0;l<int(b.copies.size());++l) {
         const int copy=l+first; arbor::Maker a(g); a.copy=copy; a.dice=Dice(g.seed^0x6a1b); const auto fine=[&](int n, int least=3) { return std::max(least,copy==0 ? n : copy==1 ? n/2 : copy==2 ? n/3 : n/5); };
