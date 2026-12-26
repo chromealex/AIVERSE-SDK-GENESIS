@@ -25,7 +25,7 @@ Out run(const Case& c) {
 }
 int main(int argc, char** argv) {      // `raids seen`: only those that have been looked at
     const bool seen=argc>1 && !std::strcmp(argv[1],"seen");
-    constexpr int kSeen=41; const Case all[]={
+    constexpr int kSeen=67; const Case all[]={
         {"Sahara and Sahel, 1800",{110,27,1.5e6,.15,2.7,2,2,1.6,true},{550,28,8e5,8,2.4,2,1.5,1.4,false},0,true,"Tuareg rob those who sow and take dues from them, till the French came about 1900 to 1917",1800},
         {"Sahara and Sahel, 1950",{110,27,1.5e6,.3,4.5,5,5,3,true},{550,28,8e5,15,4.5,5,5,3,true},0,false,"none: one who rules both forbids it",1950},
         {"Arabia, camps among themselves, 1850",{100,25,1e6,.6,2.7,2,2,1.6,true},{110,24,8e5,.6,2.7,2,2,1.6,true},0,true,"camel raids on one another every year, few dead, till about 1930",1850},
@@ -96,7 +96,32 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Flanders and Holland, 1750",{800,10,1.2e4,110,3.8,4.2,4.2,5.2,true},{800,9.5,3e4,62,3.8,4.6,4.6,6.5,true},0,false,"none, they deal",1750},
         {"Mbuti and the villages of the Ituri, 1950",{1800,24,4e4,.3,1,2.2,1,1.2,false},{1800,24,4e4,3,2.4,2.8,2.4,1.8,false},0,false,"none, meat for plantains",1950},
         {"Poland and Russia, 1780",{600,7,5e5,20,3.3,3.8,3.8,3.5,true},{600,4,2e6,12,3.2,3.9,3.9,3.3,true},0,false,"none to live by",1780},
-        {"Khoikhoi and Xhosa, 1700",{350,17,8e4,.7,2.3,2,1.4,1.4,false},{750,17,4e4,3,2.4,2.4,1.6,1.5,false},0,false,"hardly any, they deal and marry",1700}};
+        {"Khoikhoi and Xhosa, 1700",{350,17,8e4,.7,2.3,2,1.4,1.4,false},{750,17,4e4,3,2.4,2.4,1.6,1.5,false},0,false,"hardly any, they deal and marry",1700},
+        // Twenty-four more, written down before the robbed could answer with war; the sixty-seven above were looked at meanwhile, these were not.
+        {"Liguria and Etruria, 200 BC",{1100,13,1e4,12,2.8,2.8,2,2,false},{800,14,3e4,30,3,3,3,2.4,true},60,true,"rob ships and coasts till Rome puts an end to it about 180 BC",-200},
+        {"Danes and Frisia, 850",{650,8,4e4,8,2.7,2.8,2.2,2,false},{780,9,3e4,10,2.8,2.8,2.7,2.1,true},300,true,"Dorestad robbed again and again from 834",850},
+        {"Crete and the Aegean, 900",{600,18,8e3,20,2.9,3,3,2.3,true},{500,17,4e4,18,3,3,3.2,2.5,true},100,true,"corsairs of Crete rob the isles till 961",900},
+        {"Riau and the coast of Siam, 1820",{2500,27,8e3,6,2.4,2.6,2.2,1.7,true},{2200,27,8e4,8,2.6,2.7,2.5,1.8,true},300,true,"sea peoples go for ships and people every year till about 1850",1820},
+        {"Tlingit and the coast of the south, 1800",{2200,6,9e4,.15,1,2.4,1.2,1.3,false},{1500,9,6e4,.4,1,2.4,1.2,1.3,false},100,true,"canoes go for people",1800},
+        {"Kuna and Miskito coasts, 1750",{2600,26,3e4,.7,2,2.3,1.4,1.4,false},{2500,26,5e4,1,2,2.2,1.3,1.4,false},300,true,"Miskito boats go for people every year",1750},
+        {"Sweden and Prussia, 1770",{600,5,3e5,5,3.3,3.9,3.9,3.8,true},{600,8,8e4,35,3.5,4,4,4.2,true},200,false,"none, they deal",1770},
+        {"Rhodes and Egypt, 200 BC",{650,19,1.5e3,60,3,3.1,3.2,2.6,true},{60,22,3e4,130,3,3,3.2,2.4,true,.8},600,false,"none, they deal, Rhodes hunts pirates",-200},
+        {"Gujarat and Oman, 1650",{800,27,1.5e5,40,3.1,3.4,3.4,2.7,true,.05},{120,27,1e5,3,2.8,3,3,2.3,true,.02},1400,false,"none, they deal",1650},
+        {"Naples and Dalmatia, 1780",{700,16,7e4,60,3.4,3.9,3.9,3.8,true},{1000,14,1.2e4,20,3.1,3.6,3.6,3.2,true},200,false,"none, they deal",1780},
+        {"Ireland and France, 1770",{1100,9.5,7e4,55,3.4,3.9,3.9,3.7,true},{750,11,5e5,47,3.6,4.2,4.2,5,true,.01},450,false,"none, they deal in butter and wine",1770},
+        {"Lau and Tonga, 1750",{2000,25,5e2,25,2.4,2.4,1.4,1.4,false},{1800,24,7e2,35,2.4,2.4,1.5,1.4,false},350,false,"hardly any, canoes for cloth and brides",1750},
+        {"Tuareg and Songhai, 1650",{150,28,4e5,.2,2.6,2,2,1.7,true},{350,29,2e5,6,2.5,2.5,2.3,1.6,true,.02},0,true,"raids every year, Timbuktu pays dues",1650},
+        {"Kurds and Armenia, 1880",{600,6,5e4,8,2.8,2.7,2.4,2,true},{550,6,8e4,15,3,3.2,3.2,2.5,true},0,true,"raids for beasts and food, winter quarters taken",1880},
+        {"Masaba Nandi and Luo, 1890",{1500,18,5e3,15,2.4,2.2,1.5,1.4,false},{1400,22,1e4,25,2.4,2.2,1.6,1.4,false},0,true,"raids for beasts",1890},
+        {"Blackfoot and Shoshone, 1800",{400,4,3e5,.05,1.4,2.3,1.5,1.7,false},{300,6,3e5,.03,1.4,2.2,1.4,1.6,false},0,true,"raids for horses every summer",1800},
+        {"Baluch and Sindh, 1830",{150,24,2e5,1.2,2.7,2.5,2.2,1.9,true},{180,27,8e4,20,3,3,3,2.3,true,.25},0,true,"raids on villages and caravans till about 1845",1830},
+        {"Albanian hills and Macedonia, 1800",{1400,9,1.5e4,18,2.9,3,2.7,2.2,false},{600,13,2.5e4,22,3,3.1,3.1,2.4,true},0,true,"bands go down for beasts and ransom",1800},
+        {"Saxony and Bohemia, 1780",{700,8,3.5e4,55,3.6,4.1,4.1,4.8,true},{700,8,5e4,55,3.6,4.1,4.1,4.6,true},0,false,"none to live by",1780},
+        {"Siam and Malaya, 1890",{1500,27,3e5,18,2.9,3.2,3.2,2.4,true,.05},{2500,27,5e4,8,2.7,3,3,2.2,true},0,false,"none to live by",1890},
+        {"Swabia and the Swiss, 1700",{900,8,1e4,45,3.5,4,4,4.4,true},{1300,7,3e4,32,3.5,4,4,4.4,true},0,false,"none, grain for cheese",1700},
+        {"Kikuyu and Kamba, 1850",{1200,17,8e3,30,2.5,2.4,1.6,1.4,false},{800,20,2e4,10,2.4,2.4,1.7,1.4,false},0,false,"hardly any, they deal at markets of the border",1850},
+        {"Agta and the lowlands of Luzon, 1900",{2500,25,1e4,.8,1.2,2.2,1.2,1.3,false},{2200,26,1e4,30,2.8,3,2.9,2.1,true},0,false,"none, meat for rice",1900},
+        {"Bengal and Orissa, 1780",{1800,26,1.5e5,130,3.1,3.4,3.4,2.6,true,.1},{1500,27,8e4,50,3,3.3,3.3,2.5,true,.05},0,false,"none to live by",1780}};
     const char* eats[]={"mixed","meat","leaves","herds","fields"}; int right=0, n=0, unseen=0, told=0; for (const auto& c:all) { if (seen && n>=kSeen) break; const auto o=run(c); const bool robs=o.years>.3; const bool counts=!oneRules(c); ++n; told+=counts; right+=counts && robs==c.robbedThem; if (n>kSeen) unseen+=robs==c.robbedThem; std::printf("%-40s %s: %s rob %s, %.2f %% of the food of the robbed, %.1f %% of that of the robbers, %.0f %% of the years%s; on the Earth %s\n",c.name,!counts ? "one rules both" : robs==c.robbedThem ? "as it was " : "NOT as it was",eats[int(o.a)],eats[int(o.b)],100*o.robbed,100*o.takers,100*o.years,o.gives ? ", dues are paid" : "",c.earth); }
     std::printf("%d of %d as they were; of the last %d, %d\n",right,told,std::max(n-kSeen,0),unseen); return 0;
 }
