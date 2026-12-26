@@ -1291,6 +1291,10 @@ target_include_directories(world_township PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE
 add_executable(world_village examples/world/village_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_village PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_village COMMAND world_village "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
+# What the people of one visitor builds with kilns and with engines, reckoned in the page (examples/world/LaterYard.h, docs/later.md).
+add_executable(world_later_yard examples/world/later_yard_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_later_yard PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_later_yard COMMAND world_later_yard "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor anna 1)
 # Forms of houses grown in a worker (examples/world/AbodeGrown.h).
 add_executable(world_abode_grown examples/world/abode_grown_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_abode_grown PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
