@@ -5,7 +5,7 @@
 // NOW, NEXT: folders laid over --rest, a checkout of the site (gh-pages); a whole site needs no --rest. --from, --to: seconds of the film, --to 0: to its end. NEXT may be left out: then only the limits count.
 // --safari: the engine of Safari on this Mac (webkit_host.swift). --card: the installed Chrome on the real card. Without both SwiftShader draws, and only the difference of the two means something.
 // Ends with 0: may go out, 1: it stands or stands longer, 2: it was not measured.
-import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import readline from 'node:readline'; import { spawn } from 'node:child_process'; import { createRequire } from 'node:module';
+import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { page } from './page.mjs';
 // ms. long: a pause anybody sees; still: one that looks like a crash. over: what a pause is longer than a picture at 30 a second, summed: percent it may grow, and by how much a minute.
 const LIMIT = { long: 100, still: 250, picture: 1000 / 30, over: 10, minute: 300 }, PART = 10;
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; }, wait = ms => new Promise(ok => setTimeout(ok, ms));
@@ -38,19 +38,8 @@ const serve = side => new Promise(ok => { const srv = http.createServer((q, r) =
   srv.listen(0, '127.0.0.1', () => ok({ url: `http://127.0.0.1:${srv.address().port}/${query ? '?' + query : ''}`, stop: () => srv.close() })); });
 /// Runs in the page. what: which place is made ready or seen at that picture; firsts: the programs that drew for the first time (diary() of world.js) and before which picture: a card stands for each, and the page feels it a picture or two later.
 const WATCH = `(() => { const S = window.FILM_GAPS = { gaps: [], firsts: [], errors: [] }; addEventListener('error', e => S.errors.push(e.message)); let last = 0, was = 0; const known = new Set(), canvas = document.querySelector('#sky canvas, #canvas'), gl = canvas && canvas.getContext('webgl2'), first = () => (gl && gl.diary ? gl.diary().first : []).map(x => x.replace(/, [0-9.]+ s ago$/, '')).filter(x => !known.has(x) && known.add(x)); first(); const step = t => { requestAnimationFrame(step); const f = window.GenesisUniverse, s = f && f.on ? f.s : 0, now = performance.now(); if (last && s > 0 && s >= was && document.visibilityState === 'visible') S.gaps.push([+s.toFixed(2), +(now - last).toFixed(1), ((v) => v ? (v.kind || 'dinosaurs') + (v.seen ? ', seen' : v.ready ? ', ready' : ', being made ready') : '')(f.visit)]); if (s > 0) for (const x of first()) S.firsts.push([S.gaps.length, x]); last = now; was = s; }; requestAnimationFrame(step); })(); 1`;
-async function page(url) {
-  if (safari) {
-    const none = out + '.before.js'; fs.writeFileSync(none, '');
-    const host = spawn('swift', [here + '/webkit_host.swift', url, none, String(W), String(H)], { env: { SCALE: String(density), ...process.env }, stdio: ['pipe', 'pipe', 'inherit'] }), lines = readline.createInterface({ input: host.stdout }), queue = [], heard = []; let gone = null;
-    lines.on('line', l => { let m; try { m = JSON.parse(l); } catch { return; } (queue.shift() || (x => heard.push(x)))(m); }); host.on('exit', c => { gone = c ?? -1; for (const q of queue.splice(0)) q({ crashed: true, error: 'the page is gone' }); });
-    const next = () => heard.length ? Promise.resolve(heard.shift()) : gone !== null ? Promise.resolve({ crashed: true, error: 'the page is gone' }) : new Promise(ok => queue.push(ok)); await next();
-    return { ask: async s => { host.stdin.write(s.replace(/\n/g, ' ') + '\n'); const m = await next(); if (m.crashed) throw new Error(m.error); return m.value; }, stop: () => host.kill() };
-  }
-  const { chromium } = createRequire(process.cwd() + '/')('playwright'), b = await chromium.launch(card ? { channel: 'chrome', headless: false } : {}), p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: density }); p.on('pageerror', e => console.log('error: ' + e.message)); p.on('console', m => { if (/GL_INVALID|shader/i.test(m.text())) console.log(m.text().slice(0, 300)); }); await p.goto(url);
-  return { ask: s => p.evaluate(s), stop: () => b.close() };
-}
 async function measure(side) {
-  const srv = await serve(side), p = await page(srv.url); try {
+  const srv = await serve(side), p = await page(srv.url, { safari, card, W, H, density, out }); try {
     for (let i = 0; ; i++) { if (await p.ask('!!(window.GenesisWorld && GenesisWorld.view && window.GENESIS_UNIVERSE && window.GENESIS_EXPLORE && GENESIS_EXPLORE.at)')) break; if (i > 240) throw new Error('the scene did not start'); await wait(1000); }
     const renderer = await p.ask(`(g => { const e = g && g.getExtension('WEBGL_debug_renderer_info'); return String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'); })(document.querySelector('#sky canvas, #canvas').getContext('webgl2'))`); await wait(6000); await p.ask(WATCH); await p.ask(`(GENESIS_UNIVERSE(${from || ''}), 1)`);
     let s = 0, same = 0, end = to; for (let told = 0; ;) { await wait(2000); const q = await p.ask(`(f => ({ s: f ? f.s : 0, on: !!(f && f.on), n: FILM_GAPS.gaps.length }))(window.GenesisUniverse)`); if (q.s >= (end || 1e9)) break; if (!q.on && s > from + 5) break; same = q.s === s ? same + 1 : 0; s = q.s; if (same > 90) throw new Error(`the film stands at ${s.toFixed(1)} s`); if (s - told > 20) { told = s; console.log(`${path.basename(side)}: ${s.toFixed(0)} s, ${q.n} pictures`); } }
