@@ -2,7 +2,7 @@
 
     python3 tools/world/spaceports.py path/to/world_spaceport_told [--check]
 
-Run it after tools/world/alien.py, and when the numbers of a planet, src/Nation.h, src/Craftwork.h, src/Ascent.h, src/Shipwright.h, src/Thrust.h, src/Choice.h, src/Upways.h or src/Vessel.h change; --check says if that was forgotten.
+Run it after tools/world/alien.py, and when the numbers of a planet, src/Nation.h, src/Craftwork.h, src/Ascent.h, src/Shipwright.h, src/Outpost.h, src/Thrust.h, src/Choice.h, src/Upways.h or src/Vessel.h change; --check says if that was forgotten.
 What a hand may set stays as it is: people, satellites, station, everyDays, first, fire; turn where no road of its own gives one.
 """
 import json
@@ -14,7 +14,7 @@ from nations import ALIEN, near, seen
 
 CRAFTS = ("cast", "grown", "spun", "frozen", "carved", "reef", "built")
 # Grown by a long search, which another compiler may end in another place as good: made anew only with the rest, or when these are taken out by hand.
-GROWN = ("form", "near")
+GROWN = ("form", "near", "home", "watch", "relay")
 HAND = {"turn": 90, "satellites": 24, "station": True, "moons": 1, "planets": 0, "everyDays": 5, "first": 2461391.1}
 
 
