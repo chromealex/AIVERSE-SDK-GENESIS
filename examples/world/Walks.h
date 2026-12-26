@@ -22,15 +22,15 @@ struct Spot { float x=0, z=0; };
 struct Link { std::int32_t a=0, b=0; float m=0, wide=2; float feet=0, wheels=0; bool path=false; };      // feet, wheels: of everybody, a day, both ways; path: nobody has laid it, they go there all the same
 /// One need, as plain memory.
 struct Errand { trips::What what=trips::What::Work; trips::Go go=trips::Go::Foot; std::uint8_t pad[2]{}; float thereKg=0, backKg=0, young=0, old=0, mps=1.3f; std::array<float,trips::kHours> leave{}, home{}; };
-/// Numbers of any size in two bytes, right to a part in two thousand.
-inline std::uint16_t squeezed(double v) { return v<=1e-5 ? std::uint16_t(0) : std::uint16_t(std::clamp(std::log(v*1e5)*2000+1,1.,65535.)); }
-inline double loosed(std::uint16_t v) { return v ? std::exp((v-1)/2000.)*1e-5 : 0; }
+/// Numbers of any size in one byte, right to a sixteenth.
+inline std::uint8_t squeezed(double v) { return v<=1e-5 ? std::uint8_t(0) : std::uint8_t(std::clamp(std::round(std::log(v*1e5)*8.4)+1,1.,255.)); }
+inline double loosed(std::uint8_t v) { static const auto all=[] { std::array<double,256> o{}; for (int i=1;i<256;++i) o[std::size_t(i)]=std::exp((i-1)/8.4)*1e-5; return o; }(); return all[v]; }
 /// The ways of one need to one place, or to the nearest of many. next: from each node along which of its links (Paths::star()), 255: there, or nobody goes; out: ways that begin there in a day, by: all that go on from there, squeezed(). Of those whom nobody else tells.
-struct Stream { std::int32_t errand=0; std::vector<std::uint8_t> next; std::vector<std::uint16_t> out, by; };
+struct Stream { std::int32_t errand=0; std::vector<std::uint8_t> next; std::vector<std::uint8_t> out, by; };
 struct Paths { std::vector<Spot> nodes; std::vector<Link> links; std::vector<Errand> errands; std::vector<Stream> streams; double loadKg=20, bodyM=1.7, people=0; bool any() const { return !streams.empty(); }
     struct Star { std::vector<std::int32_t> from, link; };      // the links at each node, one after the other
     Star star() const { Star s; s.from.assign(nodes.size()+1,0); for (const auto& l:links) { ++s.from[std::size_t(l.a)+1]; ++s.from[std::size_t(l.b)+1]; } for (std::size_t i=1;i<s.from.size();++i) s.from[i]+=s.from[i-1]; s.link.resize(links.size()*2); auto at=s.from; for (std::size_t e=0;e<links.size();++e) for (int i:{links[e].a,links[e].b}) s.link[std::size_t(at[std::size_t(i)]++)]=std::int32_t(e); return s; }
-    std::size_t bytes() const { std::size_t n=nodes.size()*sizeof(Spot)+links.size()*sizeof(Link)+errands.size()*sizeof(Errand); for (const auto& s:streams) n+=s.next.size()*5; return n; } };
+    std::size_t bytes() const { std::size_t n=nodes.size()*sizeof(Spot)+links.size()*sizeof(Link)+errands.size()*sizeof(Errand); for (const auto& s:streams) n+=s.next.size()*3; return n; } };
 
 namespace detail {
 inline double dice(std::uint64_t a, std::uint64_t b) { std::uint64_t z=a+0x9e3779b97f4a7c15ull*(b+1); z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return double((z^z>>31)>>11)*0x1p-53; }

@@ -13,6 +13,12 @@
 
 namespace genesis::world::walks {
 namespace detail {
+/// A line with as few points as keep it within `off` metres of where it was: a city of a thousand kilometres of bends is walked in the memory of a phone.
+template<class Line> Line plain(const Line& l, double off) {
+    if (l.size()<3) return l; std::vector<char> keep(l.size(),0); keep.front()=keep.back()=1; std::vector<std::pair<std::size_t,std::size_t>> todo{{0,l.size()-1}};
+    while (!todo.empty()) { const auto [a,b]=todo.back(); todo.pop_back(); const double dx=l[b][0]-l[a][0], dz=l[b][1]-l[a][1], l2=dx*dx+dz*dz; double most=off; std::size_t at=0; for (std::size_t i=a+1;i<b;++i) { const double t=l2>0 ? std::clamp(((l[i][0]-l[a][0])*dx+(l[i][1]-l[a][1])*dz)/l2,0.,1.) : 0, d=std::hypot(l[i][0]-l[a][0]-dx*t,l[i][1]-l[a][1]-dz*t); if (d>most) { most=d; at=i; } } if (at) { keep[at]=1; todo.push_back({a,at}); todo.push_back({at,b}); } }
+    Line o; for (std::size_t i=0;i<l.size();++i) if (keep[i]) o.push_back(l[i]); return o;
+}
 struct Grid { double cell; std::unordered_map<std::int64_t,std::vector<int>> at; explicit Grid(double c) : cell(c) {} static std::int64_t key(int i, int j) { return (std::int64_t(i)<<32)^std::int64_t(std::uint32_t(j)); } int of(double v) const { return int(std::floor(v/cell)); }
     void put(double x, double z, int id) { at[key(of(x),of(z))].push_back(id); }
     template<class F> void near(double x, double z, double r, const F& f) const { for (int j=of(z-r);j<=of(z+r);++j) for (int i=of(x-r);i<=of(x+r);++i) if (const auto q=at.find(key(i,j));q!=at.end()) for (int id:q->second) f(id); } };
@@ -20,7 +26,7 @@ struct Grid { double cell; std::unordered_map<std::int64_t,std::vector<int>> at;
 
 /// The net of all ways that stand in `year`: cut where they cross or end on each other, no piece longer than `step`; what hangs in the air is tied to the rest by the shortest path.
 inline void weave(const std::vector<abode::Way>& ways, double year, double step, std::vector<Spot>& nodes, std::vector<Link>& links) {
-    struct Seg { double ax, az, bx, bz, wide; std::vector<double> cut; }; std::vector<Seg> all; for (const auto& w:ways) if (year>=w.built && year<w.gone) for (std::size_t i=0;i+1<w.line.size();++i) if (std::hypot(w.line[i+1][0]-w.line[i][0],w.line[i+1][1]-w.line[i][1])>.5) all.push_back({w.line[i][0],w.line[i][1],w.line[i+1][0],w.line[i+1][1],w.width,{0,1}});
+    struct Seg { double ax, az, bx, bz, wide; std::vector<double> cut; }; std::vector<Seg> all; for (const auto& w:ways) if (year>=w.built && year<w.gone) { const auto line=detail::plain(w.line,std::clamp(.12*w.width,.2,.9)); for (std::size_t i=0;i+1<line.size();++i) if (std::hypot(line[i+1][0]-line[i][0],line[i+1][1]-line[i][1])>.5) all.push_back({line[i][0],line[i][1],line[i+1][0],line[i+1][1],w.width,{0,1}}); }
     detail::Grid by(40); for (std::size_t k=0;k<all.size();++k) { const auto& s=all[k]; const double l=std::hypot(s.bx-s.ax,s.bz-s.az); const int n=int(l/25)+1; std::int64_t last=-1; for (int i=0;i<=n;++i) { const double x=s.ax+(s.bx-s.ax)*i/n, z=s.az+(s.bz-s.az)*i/n; const auto key=detail::Grid::key(by.of(x),by.of(z)); if (key!=last || !i) by.put(x,z,int(k)); last=key; } }
     std::vector<int> had; for (std::size_t k=0;k<all.size();++k) { auto& s=all[k]; const double dx=s.bx-s.ax, dz=s.bz-s.az, l2=dx*dx+dz*dz, l=std::sqrt(l2); had.clear(); by.near((s.ax+s.bx)/2,(s.az+s.bz)/2,l/2+30,[&](int j) { if (std::size_t(j)!=k) had.push_back(j); }); std::sort(had.begin(),had.end()); had.erase(std::unique(had.begin(),had.end()),had.end());
         for (int j:had) { const auto& o=all[std::size_t(j)]; const double ox=o.bx-o.ax, oz=o.bz-o.az, d=dx*oz-dz*ox; if (std::fabs(d)>1e-6*l) { const double t=((o.ax-s.ax)*oz-(o.az-s.az)*ox)/d, u=((o.ax-s.ax)*dz-(o.az-s.az)*dx)/d; if (t>0 && t<1 && u>=0 && u<=1) s.cut.push_back(t); }
