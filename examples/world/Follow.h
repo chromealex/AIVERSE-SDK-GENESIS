@@ -22,7 +22,7 @@ namespace genesis::world {
 class Follow {
 public:
     struct Skin { bool any=false; Vec at, out; double metres=0; };      // the nearest spot of it, the way out of the body there, metres to the eye; below zero: the eye is inside
-    struct Target { Vec middle; double radius=1; double heading=NAN; bool held=false; Vec grip; Skin skin; double fur=0; };       // heading: radians from north to east
+    struct Target { Vec middle; double radius=1; double heading=NAN; bool held=false; Vec grip; Skin skin; double fur=0, near=0, sight=0; };      // near: metres to its middle, where a ball round it would say too much; sight: how far one sees there       // heading: radians from north to east
     static constexpr double kFar=60, kLeast=300, kClear=.35, kPatience=1;       // how many radii away at most, but so many metres anywhere; metres over the ground; seconds without the animal
 
     bool on() const { return on_; }
@@ -53,13 +53,13 @@ public:
     Axes axes() const { return look_; }
 
     void start(int body, std::uint32_t id, const Target& t, Vec eye, const Axes& look, double half, bool flies) {
-        *this={}; on_=true; body_=body; id_=id; flies_=flies; radius_=t.radius; at_=t.middle; half_=std::max(half,.05);
+        *this={}; on_=true; body_=body; id_=id; flies_=flies; radius_=t.radius; at_=t.middle; half_=std::max(half,.05); near_=t.near; const double seen=t.sight>0 ? std::max(t.near,radius_*.2)+t.sight*.45 : 1e300;
         const Vec up=course::unit(at_), way=eye-at_; const double far=std::max(length(way),radius_*.5), rise=std::asin(course::clamp(dot(way,up)/far,-1,1));
         // Right over it the top of the picture says where ahead is.
         Vec flat=way-up*dot(way,up); if (length(flat)<far*.02) flat=(look.y-up*dot(look.y,up))*-1; if (length(flat)<1e-6) flat=cross(up,look.x); back_=course::unit(flat);
         far_.x=std::log(far); high_.x=rise;
         // Whoever is near enough already stays there; from afar the camera comes until the animal fills a third of the picture, and low enough to see it from the side.
-        const double good=std::log(std::max(radius_/half_*2.6,1.2)); farGoal_=course::clamp(far_.x,std::log(nearest()),good+.5); if (far_.x>good+.5) farGoal_=good;
+        const double good=std::log(std::min(std::max(radius_/half_*2.6,1.2),std::max(seen,nearest()))); farGoal_=course::clamp(far_.x,std::log(nearest()),good+.5); if (far_.x>good+.5) farGoal_=good;
         rest_=highGoal_=course::clamp(rise,flies ? -.5 : .1,flies ? .6 : .5);
         pace_=course::clamp(1.8/(1+.25*std::fabs(farGoal_-far_.x)),.8,1.6);
         place(); was_=course::quat({mine(look.x),mine(look.y),mine(look.z)});
@@ -111,7 +111,7 @@ private:
     using Quat=course::Quat;
     /// Comes to its goal without a jerk and without going past it.
     struct Soft { double x=0, v=0; void to(double goal, double pace, double dt) { const double w=pace*2, e=std::exp(-w*dt), d=x-goal, k=v+w*d; x=goal+(d+k*dt)*e; v=(v-w*k*dt)*e; } };
-    double nearest() const { return held_ ? least_ : std::max(radius_*1.45,.25); }
+    double nearest() const { return held_ ? least_ : near_>0 ? near_ : std::max(radius_*1.45,.25); }
     double farthest() const { return std::max(radius_*kFar,kLeast); }
     double clear() const { const double c=std::min(kClear,radius_*.5); return c+(std::min(c,.02)-c)*grasp(); }
     double lowest() const { return flies_ ? -1.3 : -.35-1.05*grasp(); }
@@ -120,7 +120,7 @@ private:
     void place() { const Vec up=course::unit(at_); const double d=distance(); eye_=focus()+(back_*std::cos(high_.x)+up*std::sin(high_.x))*d; face(); }
     void face() { const Vec up=course::unit(at_), z=course::unit(eye_-focus()), x=course::unit(cross(up,back_)); look_={x,cross(z,x),z}; }
 
-    bool on_=false, flies_=false, touched_=false; int body_=-1; std::uint32_t id_=0; double radius_=1, half_=.3, gone_=0, lift_=0;
+    bool on_=false, flies_=false, touched_=false; int body_=-1; std::uint32_t id_=0; double radius_=1, near_=0, half_=.3, gone_=0, lift_=0;
     bool run_=false; Vec at_, speed_, back_{1,0,0}, eye_, bare_; Axes look_; Soft far_, high_; double farGoal_=0, highGoal_=0, turn_=0, pace_=2, rest_=0, clear_=0, wait_=2;
     Quat was_; double ease_=1, easeTime_=1;
     bool held_=false, fresh_=false, skin_=false; Vec grip_, grips_, shift_, push_; double slid_=1, least_=.005, fur_=0, gap_=0, heading_=NAN, step_=1/60.;

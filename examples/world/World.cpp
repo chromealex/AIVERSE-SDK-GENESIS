@@ -1570,10 +1570,11 @@ public:
         follow.start(i,id,t,pose_.eye,pose_.look,std::tan(camera.fovY*.5),fauna->rules.kind(kind).flies()); herd->watch(id); reached_={}; return dirty=true;
     }
     /// Those of the water and on it are no beasts of the herds: a giant of the deep, a floater, or whoever swims there (SeaLife.h).
+    static constexpr double kGiantRoom=16;       // metres to the skin of a giant; nearer it makes room (LeviathanWay::yield)
     static constexpr std::uint32_t kGiant=0xf0000001, kFloater=0xf0000002, kSwimmer=0xf1000000;
     static bool ofSea(std::uint32_t id) { return id>=0xf0000000; }
     bool seaWhere(std::uint32_t id, Follow::Target& t) const {
-        if (id==kGiant) return leviathans && leviathans->where(t.middle,t.radius);
+        if (id==kGiant) { double thick=0; if (!leviathans || !leviathans->where(t.middle,t.radius,thick)) return false; t.near=thick+kGiantRoom+4; t.sight=undersea ? undersea->sight() : 0; return true; }
         if (id==kFloater) return drifters && drifters->where(follow.on() ? follow.middle() : swim_.on() ? swim_.middle() : pose_.eye,t.middle,t.radius);
         if (id<kSwimmer || !undersea) return false; const auto o=undersea->life().find(id-kSwimmer); if (!o) return false; t.middle=o->at; t.radius=std::max(o->radius,.02);
         const Vec up=normalize(o->at), e=normalize(cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)); t.heading=std::atan2(dot(o->ahead,e),dot(o->ahead,cross(up,e))); return true;
@@ -1602,11 +1603,12 @@ public:
     void swims(double dt) {
         const int i=swim_.body(); if (!dive.on() || dive.body()!=i || dive.air()) { unswim(); return; }
         const double R=space.bodies[std::size_t(i)].radius; Follow::Target t; const bool seen=seaWhere(swim_.id(),t); if (undersea) undersea->life().trust(swim_.id()>=kSwimmer ? swim_.id()-kSwimmer : 0);
+        if (swim_.id()==kGiant && seen) { leviathans->watch(true); t.fur=kGiantRoom; t.skin.any=leviathans->beside(swim_.eye(),t.skin.at,t.skin.out); }
         swim_.step(dt,seen ? &t : nullptr,[&](Vec d, double& h) { if (!floorAt(i,d,R,h)) return false; h+=R; return true; });
         if (swim_.lost()) { told_=swim_.id(); unswim(); return; }
         const Vec eye=swim_.eye(), up=normalize(eye); dive.place(up,std::min(length(eye)-R,-.6)); dive.face(swim_.axes().z*-1); const auto a=dive.axes(); pose_={i,dive.eye(R),{a.right,a.up,a.back}}; dirty=true;
     }
-    void unswim() { swim_.leave(); if (undersea) undersea->life().trust(0); }
+    void unswim() { swim_.leave(); if (leviathans) leviathans->watch(false); if (undersea) undersea->life().trust(0); }
     /// One frame of it. Whatever else takes the camera ends it; an animal that is gone leaves the camera where it is.
     void trail(double dt) {
         const int i=follow.body(); if (course.flying() || course.body()!=i || housed() || fall.on() || dive.on() || foot.on() || raft.on() || (!herd && !ofSea(follow.id()))) { follow.leave(); return; }

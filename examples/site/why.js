@@ -87,7 +87,7 @@ function reasons(k) {
   return [one('Главное', k.line || 'Таких животных никто не видел. Их тело рассчитала модель по тяжести, климату и корму этой планеты.', k.folk ? 'made' : 'model')];
 }
 // Of those of the water the scene gives one line with the kind (SeaMade.h, World::swimmers): why it is so, or whose it is. Of a fish of the Earth nothing is written here yet, so nothing is said.
-const swims = k => k.line ? [{ topic: T('Главное'), text: T(k.line).replace(/([^.!?。])$/, '$1' + (/^(ja|zh)/.test(T.code) ? '。' : '.')), from: k.film ? 'film' : 'model' }] : [];
+const swims = k => k.line ? [{ topic: T('Главное'), text: T(k.line).replace(/([^.!?。])$/, '$1' + (/^(ja|zh)/.test(T.code) ? '。' : '.')), from: k.film ? 'film' : k.file === 'floater' ? 'made' : 'model' }] : [];
 window.GenesisWhy = {
   of(file, kinds) {
     const all = Array.isArray(kinds) ? kinds : kinds && kinds.kinds || (window.GENESIS_HERDS && window.GENESIS_HERDS.herds || { kinds: [] }).kinds, k = file && typeof file === 'object' ? file : all.find(q => (q.id || q.file) === file || q.file === file); if (!k) return null; if (k.sea) return { file: k.file, name: T(k.name), latin: k.latin || null, facts: k.long ? [[T('Размер'), metres(k.long)]] : [], why: swims(k) };
