@@ -60,7 +60,13 @@ public:
         o.brings=std::max(0.,A*dmath::log(std::max(o.wit.share,kReflex)/kReflex)+dmath::log(std::max(.05,1-o.wit.share/purse))); armed(k.trait,grip*(1-o.wit.lost),dmath::exp(o.brings)); meet(o); o.prey*=dmath::exp(o.brings); count(o); return o; }
     /// Descent.h judges it, and one thing more. GIVEN(stiff): legs without a knee cannot be drawn up as they swing, so a way costs up to a quarter more, by the share of such legs; by people who walk with a knee in plaster.
     Trait judged(const Genome& g) {
-        Trait t=descent::judge(world_.world,world_.world.places[std::size_t(where_)],body_,embryo::Whole(g)); int legs=0, stiff=0; for (int i=0;i<body_.limbCount;++i) if (t.steps>>i&1) { ++legs; stiff+=!folds(i); } if (t.stands && legs) t.needW+=.25*stiff/legs*t.cost*t.kg*t.go; return t; }
+        Trait t=descent::judge(world_.world,world_.world.places[std::size_t(where_)],body_,embryo::Whole(g)); int legs=0, stiff=0; for (int i=0;i<body_.limbCount;++i) if (t.steps>>i&1) { ++legs; stiff+=!folds(i); } if (t.stands && legs) t.needW+=.25*stiff/legs*t.cost*t.kg*t.go; if (t.stands) { const double p=pole(t,embryo::Whole(g).chitin); t.break_+=p; t.deaths+=p; } return t; }
+    /// What of the trunk stands out beyond its legs carries itself, as Descent.h asks it of every limb: three times its weight when the body moves, by its hard parts, and once at rest, by its muscles. The share of a year's deaths it brings.
+    double pole(const Trait& t, bool chitin) const {
+        int from=body_.trunk, to=-1; for (int i=0;i<body_.limbCount;++i) if (t.steps>>i&1) { from=std::min(from,body_.limbs[std::size_t(i)].row); to=std::max(to,body_.limbs[std::size_t(i)].row); } if (to<0) return 0;
+        std::vector<double> kg(std::size_t(body_.trunk),0.); for (int i=0;i<body_.trunk;++i) kg[std::size_t(i)]=body_.bits[std::size_t(i)].kg; for (int k=0;k<body_.limbCount;++k) { const auto& l=body_.limbs[std::size_t(k)]; for (int j=0;j<l.links+l.ends;++j) kg[std::size_t(l.row)]+=body_.bits[std::size_t(l.first+j)].kg; }
+        const auto end=[&](int first, int last, int step) { double own=0, moment=0, worst=0; for (int i=first;i!=last;i+=step) { const auto& b=body_.bits[std::size_t(i)]; moment+=(own+.5*kg[std::size_t(i)])*world_.world.g*b.L; own+=kg[std::size_t(i)]; const double r=descent::detail::radius(b), hard=b.q>.01 ? descent::detail::bends(b)*descent::strong(b.mineral,chitin) : 1e30, pulls=descent::kPull*b.muscle*embryo::kPi*b.w*b.h*.25*.7*r; worst=std::max({worst,3*moment/std::max(hard,1e-30),moment/std::max(pulls,1e-30)}); } return std::min(5.,worst*worst); };
+        return end(0,from,1)+end(body_.trunk-1,to,-1); }
     /// Whether a limb has a joint on its way, or bends all along.
     bool folds(int i) const { const auto& l=body_.limbs[std::size_t(i)]; return l.links>1 || body_.bits[std::size_t(l.first)].q<=.01; }
     /// Whether an eye looks to where the limb works: ahead of its root and a little below (rested()).
