@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- A telephone holds the plots of a great town once instead of four times (`Settlers::set`), keeps ever fewer houses of its districts beyond 900 m of the middle (`Townships::sow`), and draws the map of a town 1024 wide: its side was read from itself before it was set.
 - Houses of film, ice, shell, reef, thread and living wood keep their colour and the light that goes through them as the eye draws back (`kDim` in `AbodesLook.inc`); before, amber turned brown at a line.
 - Great towns of peoples who came to houses of their own are full of them: they go on from the old middle into the districts, clear of the great growths there, up to 2600 (`Found::into`), and farther out the planned districts stand again; before, all round the old middle was empty. Verna, whose plan is of streets wall to wall, has twice as many of its own houses in place of tenements.
 - A town of thousands of things comes down to its ground at once when that is drawn finer (`Abodes::settle`); before, 160 a picture were asked again, and on a slow machine its houses hung in the air or stood under the ground for long.
