@@ -1,7 +1,11 @@
 // What a people does when one of them has killed another (src/Laws.h), against peoples of whom it is known: kin take a life, kin take a payment, or a ruler punishes.
 // Written down from memory (Hoebel 1954, Evans-Pritchard 1940, Kroeber 1925, Meggitt 1977 and the law books themselves) before there was a model of it, with what each lived on.
 // Agreed before the run: right is two of three of them, and more than by always naming the commonest answer.
+#include "../src/Phenomena.h"
+#include "../src/Laws.h"
 #include <cstdio>
+#include <iterator>
+using namespace aiverse::genesis;
 namespace {
 enum Does { Life, Pays, Rules };
 enum Lives { Gathers, Hunts, Herds, Fields };
@@ -17,4 +21,7 @@ const People kPeoples[]={
     {"Rome, 100",15,4e6,2.1,Fields,true,true,.6,Rules}, {"China under Tang",10,5e6,2,Fields,true,true,.6,Rules}, {"England, 1300",33,1.3e5,2.1,Fields,true,true,.6,Rules}, {"Inca, 1500",10,1e6,1.8,Fields,true,false,.6,Rules}, {"Aztecs, 1500",30,2e5,1.7,Fields,true,false,.5,Rules},
 };
 }
-int main() { int n=0; for (const auto& p:kPeoples) n+=p.does==Pays; std::printf("%zu peoples, %d of them pay\n",std::size(kPeoples),n); }
+int main() {
+    int right=0; std::array<int,3> each{}; for (const auto& p:kPeoples) { laws::People q; q.folk=p.folk; q.km2=p.km2; q.hand=p.hand; q.stored=p.stored; q.herds=p.lives==Herds; q.fields=p.lives==Fields; q.words=p.words; q.home=p.settled; const auto b=laws::blood(q); ++each[std::size_t(p.does)]; right+=int(b.does)==int(p.does); std::printf("%-30s %-28s known %-28s ruler %5.2f, asks %4.1f, has %6.1f\n",p.name,laws::kDoesSaid[std::size_t(b.does)].en,laws::kDoesSaid[std::size_t(p.does)].en,b.ruled,b.asks,b.has); }
+    const int n=int(std::size(kPeoples)), common=std::max({each[0],each[1],each[2]}); std::printf("right %d of %d; always the commonest: %d\n",right,n,common); const bool ok=right*3>=n*2 && right>common; std::puts(ok ? "laws: ok" : "laws: FAILED"); return !ok;
+}
