@@ -12,7 +12,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const forms={},fmt=(x,d=0)=>(forms[T.locale+d]=forms[T.locale+d]||new Intl.NumberFormat(T.locale,{maximumFractionDigits:d})).format(x).replace('-','\u2212');      // asked for with every frame: one maker of numbers for all
 const near2=x=>fmt(x,Math.max(0,1-Math.floor(Math.log10(Math.abs(x)||1))));                // two figures
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),slim=()=>document.querySelector('#top').classList.contains('slim'),thin=()=>innerWidth<821&&!(slim()&&innerHeight<501);      // slim: the one-screen look of a phone (phone.js); on its side it keeps the arc at the left
-const STAGES={animals:'Условия допускают животных',plants:'Условия допускают растения',microbial:'Условия допускают микробов',subsurface:'Микробы возможны под поверхностью',none:'Условий для жизни нет'},STAGE=k=>T(STAGES[k]);
+const STAGES={animals:'Условия допускают животных',plants:'Условия допускают растения',microbial:'Условия допускают микробов',subsurface:'Жизнь возможна под поверхностью',none:'Условий для жизни нет'},STAGE=k=>T(STAGES[k]);
 // Two answers for one planet: a single world with a switch. The first of each pair is the planet itself.
 const MODES={'proxima-b-infrared':['proxima-b','обычный фотосинтез','в инфракрасном свете'],'trappist-1e-atmosphere-retained':['trappist-1e','почти без атмосферы','с атмосферой']};
 const HOME=['venus','earth','mars'];

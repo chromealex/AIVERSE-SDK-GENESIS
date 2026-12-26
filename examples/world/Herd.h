@@ -494,7 +494,7 @@ private:
     static bool low(Deed d) { return d==Deed::Lie || d==Deed::Guard; }
     /// The body in one deed, `t` seconds of its own life.
     void act(const Kind& k, const Beast& b, Deed d, float t, Pose& p) const {
-        const auto& m=*k.model; p=k.rest; if (k.as==Rolling::As::Hoop && d==Deed::Run) { curls(k,b,1,p); return; } const bool steps=strides(d), lies=low(d) && k.moves.lies(); if (lies) p=k.moves.down; const int own=k.trade(d), clip=own>=0 ? own : d==Deed::Run && k.moves.clip>=0 ? k.moves.clip : steps ? k.walk : d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : lies ? -1 : d==Deed::Work && k.work>=0 ? k.work : k.idle;
+        const auto& m=*k.model; p=k.rest; if (k.as==Rolling::As::Hoop && d==Deed::Run) { curls(k,b,1,p); return; } const bool steps=strides(d), lies=low(d) && k.moves.lies(); if (lies) p=k.moves.down; const int own=k.trade(d), clip=own>=0 ? own : d==Deed::Run && k.moves.clip>=0 ? k.moves.clip : steps ? k.walk : d==Deed::Fly ? (k.fly>=0 ? k.fly : k.idle) : d==Deed::Glide ? (k.glide>=0 ? k.glide : k.idle) : lies ? -1 : d==Deed::Work && k.work>=0 ? k.work : k.idle;
         if (clip>=0) { const auto& c=m.clips[std::size_t(clip)]; const double ph=steps ? b.phase : t/std::max(.05,double(c.duration))+b.id*.37; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*double(c.duration)),p); }
         if (k.as==Rolling::As::Ball || k.as==Rolling::As::Rider) curls(k,b,b.curl,p); if (k.as==Rolling::As::Ball) return;
         const float s=float(b.id%97)*.61f, slow=std::sin(t*.37f+s), quick=std::sin(t*2.3f+s);
@@ -548,7 +548,7 @@ private:
         p.dir=b.dir; p.heading=b.heading; p.asked=f.seconds; return p;
     }
     const std::vector<mat4>& beat(Kind& k, const Beast& b, float t) {
-        Deed d=b.blend<.5f ? b.was : b.act; const bool wheel=k.as==Rolling::As::Ball || (k.as==Rolling::As::Hoop && d==Deed::Run && b.curl>.5f); if (k.as!=Rolling::As::None && d==Deed::Run && !wheel) d=k.as==Rolling::As::Hoop ? Deed::Stand : Deed::Walk; const int clip=d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : d==Deed::Work ? k.work : k.trade(d);
+        Deed d=b.blend<.5f ? b.was : b.act; const bool wheel=k.as==Rolling::As::Ball || (k.as==Rolling::As::Hoop && d==Deed::Run && b.curl>.5f); if (k.as!=Rolling::As::None && d==Deed::Run && !wheel) d=k.as==Rolling::As::Hoop ? Deed::Stand : Deed::Walk; const int clip=d==Deed::Fly ? (k.fly>=0 ? k.fly : k.idle) : d==Deed::Glide ? (k.glide>=0 ? k.glide : k.idle) : d==Deed::Work ? k.work : k.trade(d);      // folk on wings hang in the air when idle
         const double ph=wheel ? b.rolled/Rolling::round(k.wheel) : strides(d) ? b.phase : clip>=0 ? t/std::max(.05,double(k.model->clips[std::size_t(clip)].duration))+b.id*.37 : b.id*.0625; const int i=std::min(kBeats-1,int((ph-std::floor(ph))*kBeats));
         auto& out=k.beats[int(d)][i]; if (!out.empty()) return out;
         Beast q; q.id=std::uint32_t(i); q.phase=(i+.5)/kBeats; q.curl=wheel ? 1.f : 0.f; q.rolled=wheel ? q.phase*Rolling::round(k.wheel) : q.phase*k.stride; const float at=clip>=0 ? float(((i+.5)/kBeats-std::fmod(i*.37,1.0)+1)*double(k.model->clips[std::size_t(clip)].duration)) : float(i)*1.7f;
@@ -761,7 +761,7 @@ void main(){
   // What glows of itself on a body: the blue of the third picture says how much, its own colour whether it is nearer to the sea's blue or to the green of fungi.
   if(aLife.x>0.0 && look==0){ float dark=aLife.x*(1.0-smoothstep(-0.16,0.05,dot(v_up,L))*aLife.y)*(1.0-aLife.w); c+=dark*(lifeTone(clamp(0.42+1.6*(base.g-base.b)/max(base.g+base.b,1e-3),0.0,1.0))*own*own*(2.6+0.4*sin(aLife.z*0.7+v_side))+base*vec3(0.05,0.35,0.42)*0.8*ao); }
   if(aLife.x<=0.0 && look==0 && own>0.0){ float dusk=1.0-smoothstep(-0.10,0.16,dot(v_up,L)); c+=base*vec3(1.25,0.95,0.55)*own*own*dusk*(3.2+0.25*sin(v_pos.x*3.0)); }      // lamps and windows of a village
-  if(v_lamp.r+v_lamp.g+v_lamp.b>0.0){ vec3 to=(vec3(v_left.w,v_sun.w,v_sky.w)-v_pos)*h_misc.w; float far=dot(to,to); to*=inversesqrt(max(far,1e-6)); c+=base*v_lamp.rgb*(max(dot(N,to)*0.88+0.12,0.0)*mix(1.0,ao,0.4)/max(far,0.25)+0.055*ao); }      // the lamp of a room, and what its walls give back
+  if(v_lamp.r+v_lamp.g+v_lamp.b>0.0){ vec3 to=(vec3(v_left.w,v_sun.w,v_sky.w)-v_pos)*h_misc.w; float far=dot(to,to); to*=inversesqrt(max(far,1e-6)); c+=base*v_lamp.rgb*(max(dot(N,to)*0.88+0.12,0.0)*mix(1.0,ao,0.4)/max(far,0.25)+0.055*ao); float wetly=1.0-smoothstep(0.12,0.55,rough); if(wetly>0.0) c+=v_lamp.rgb*wetly*ao*0.9*pow(max(dot(N,normalize(to+V)),0.0),mix(24.0,160.0,wetly))/max(far,0.25); }      // the lamp of a room, and what its walls give back
   if(aTorch.x>0.0) c+=base*torchOn(v_pos,N,flatN,h_misc.w)*ao;
   o_color=vec4(rtsEncodeScene(c*v_left.rgb+v_haze.rgb),1.0);
 }

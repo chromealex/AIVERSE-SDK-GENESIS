@@ -175,7 +175,9 @@ function shades(paint, rgb) {
 // All they ever did is narrower than a hair on the scale of billions, so it has one of its own, under it. The settlements follow genesis:year.
 const stepped = s => s.ru ? T(s.ru) : s.name;      // every people has steps of its own; the words of all of them are kSteps of src/Nation.h
 const STALLS = { time: () => T('Дальше они ещё не продвинулись: нужно больше времени.'), barren: () => T('Дальше не пройти: земля почти ничего не родит.'), heavy: () => T('Дальше не пройти: с этой планеты не взлетит ни один корабль.'), noMoon: () => T('Дальше не пройти: у планеты нет луны, на которой можно поселиться.'),
-  hot: () => T('Дальше не пройти: городу на всю сушу некуда деть тепло.'), narrow: () => T('Дальше не пройти: суши слишком мало для города во всю планету.') };
+  hot: () => T('Дальше не пройти: городу на всю сушу некуда деть тепло.'), narrow: () => T('Дальше не пройти: суши слишком мало для города во всю планету.'),
+  starved: () => T('Дальше не пройти: света хватает на пищу, но не на большее.'), bare: () => T('Дальше не пройти: нет ни металла, ни огня, корабль построить не из чего.'),
+  few: () => T('Дальше не пройти: пищи мало, и на металл, машины и корабль не хватит рук.') };
 const STAGES = ['wander', 'rooted', 'shaped', 'driven', 'woven', 'leap', 'aloft', 'landed', 'ships', 'whole'];      // kEraNames of src/Nation.h
 let year = null; const Y = $('.years'), yearIn = Y.querySelector('input'), works = () => window.GenesisWorks || null, whose = w => works() ? works().home(w) : w && w.nation ? w : null, nation = () => { const h = whose(world), n = h && h.nation; return n && n.steps && n.steps.length && Math.max(n.to || 0, 0) > n.from ? n : null; }, lastOf = n => Math.max(n.to || 0, 0);
 const ago = y => { const n = Math.max(10, Math.round(Math.abs(y) / 10) * 10); return y < 0 ? T('{n} лет назад', { n: num(n, 0) }) : T('Через {n} лет', { n: num(n, 0) }); }, when = y => y ? ago(y) : T('Сегодня');

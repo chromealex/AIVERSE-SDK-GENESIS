@@ -112,7 +112,7 @@ inline Form wholeWay(const Land& l, const Style& s, int kind) {
 enum class Rise { Cast, Grown, Spun };
 inline Rise riseOf(Manner w) { return w==Manner::Grown || w==Manner::Canopy || w==Manner::Reef ? Rise::Grown : w==Manner::Needle || w==Manner::Frozen ? Rise::Spun : Rise::Cast; }
 inline Form wholeRise(Manner way, const Land& l, const Style& s, int kind, unsigned seed) { switch (riseOf(way)) { case Rise::Grown: return wholeGrown(l,s,kind,seed); case Rise::Spun: return wholeSpun(l,s,kind,seed); default: return wholeCast(l,s,kind,seed); } }
-struct Whole { int kind; unsigned own; double x, y, turn, scale, high; };       // kind: 0..4 as above, 5 floor, 6..8 ways, 9 a ship at its mooring, 10 one in the air; high: over the ground
+struct Whole { int kind; unsigned own; double x, y, turn, scale, high, cx=0, cy=0, reach=230; };       // kind: 0..4 as above, 5 floor, 6..8 ways, 9 a ship at its mooring, 10 one in the air; high: over the ground
 /// The districts of the city: how far a place is from the middle of its own, 0..1, and how far into the gorge between two of them, metres; below 0 it is among the buildings.
 struct Quarter { double middle, gorge; };
 inline Quarter quarter(double x, double y, unsigned seed) {
