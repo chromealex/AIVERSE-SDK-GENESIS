@@ -79,9 +79,9 @@ namespace detail { inline void rose(Pace& p, const Stand& was, const Stand& now)
 // GIVEN(high-walk): up to 70 degrees; alligators of 1.4 to 5.6 kg walk with it 55 down on the average, those of .25 kg 42 [Iijima et al. 2021]; by the sockets of the hip and the flanks between the legs.
 inline constexpr double kDown[]{0,.35,.70,.96,1.22};
 /// The posture it walks in: no higher than it takes for the slow half of its muscle to do the walking, for the fast half tires within minutes; else the one that holds most. Lizards and crocodiles rise as they grow for the same reason.
-// GIVEN(ease): four times its weight held standing; of four legs in a walk three stand at a time and press half as hard again at their most, so the load is twice that at rest, and half of the muscle bears it.
-inline constexpr double kEase=4;
-inline double posture(const Stand& s) { if (!splayed(s)) return 0; double best=0, most=-1; for (double down:kDown) { const double h=detail::held(raised(s,down)); if (h>most) { most=h; best=down; } if (h>=kEase) break; } return best; }
+// GIVEN(slow-half): half of the muscle of such a leg is slow; by the fibres themselves, as LocomotionPose.h has them for grown bodies. All feet but one are down in a slow walk.
+inline double eases(const Stand& s) { const double n=std::max<double>(3,double(s.legs.size())); return locomotion::ease((n-1)/n,.5); }
+inline double posture(const Stand& s) { if (!splayed(s)) return 0; double best=0, most=-1; for (double down:kDown) { const double h=detail::held(raised(s,down)); if (h>most) { most=h; best=down; } if (h>=eases(s)) break; } return best; }
 /// The order it tries them in: that one, the higher ones, then the lower ones.
 inline std::vector<double> postures(const Stand& s) { const double own=posture(s); std::vector<double> o{own}; if (!splayed(s)) return o; for (double down:kDown) if (down>own) o.push_back(down); for (int i=int(std::size(kDown));i-->0;) if (kDown[i]<own) o.push_back(kDown[i]); return o; }
 /// How many times its weight the weakest of its legs would hold as all of them stand, drawn in as far as they go: under 1 it cannot get up, and nobody walks long on less than 2.
