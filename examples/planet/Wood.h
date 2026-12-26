@@ -33,6 +33,7 @@ struct WoodKind {
     bool mild=false;                    // of a temperate wood: where the year is hot it stands in closed woods only, never among the thorns of a savanna
     bool yearly=false;                  // the four are means of the year (Climate::yearC), as the herbarium has them, not of the warm month
     double rocks=-1;                    // the share on rocks that float (Isles.h); below 0: as on the ground
+    bool real=false;                    // every individual stands as high as its model says in metres; `metres` is the largest
 };
 
 /// The trees of a planet, from `plants.canopy` of globe.json.

@@ -32,9 +32,9 @@ inline std::string sowing(const green::Verdure& v, int most=kSown) {
 }
 
 /// One of them: what the wood has to know, and what its body is grown from.
-struct Sown { aiverse::genesis::herbarium::Species as; green::Trait trait; shoot::Tint tint; std::uint64_t seed=1; int place=0; double green=0, grown=0, area=0;      // area: share of the planet that is such a place
+struct Sown { aiverse::genesis::herbarium::Species as; green::Trait trait; shoot::Tint tint; std::uint64_t seed=1; int place=0; double green=0, grown=0, area=0, radius=0; int many=1;      // area: share of the planet that is such a place; many: so many of them share one place of the wood, `radius` metres around it
    
-    aiverse::genesis::flora::Model model(int size, int variants) const { return shoot::Body(trait,tint,seed).model(size,variants); } };
+    aiverse::genesis::flora::Model model(int size, int variants) const { return shoot::Body(trait,tint,seed).model(size,variants,many,radius); } };
 
 /// How high the green stands: a metre of height counts by all that hangs there.
 inline double roofOf(const std::vector<Sown>& all) { double sum=0, high=0; for (const auto& s:all) { const double m=s.green*s.area*s.as.tallM; sum+=m; high+=m*s.as.tallM; } return sum>0 ? high/sum : 0; }
@@ -51,8 +51,12 @@ inline std::vector<Sown> sown(const aiverse::genesis::biome::Planet& p, const st
         o.name="Росток "+std::to_string(o.kin+1); o.line="Выведен отбором этой планеты: гены, свет, вода, тяжесть и соседи, без образца с Земли."; all.push_back(std::move(s)); }
     // What stands under a third of the roof lives under it or between. Every land gives each storey as much as there is of that land, and of the kinds of one storey each has its part by how many of it stand there: a wood does not know wet from dry
     // where it is equally warm, and thick low growth would crowd the trees of the next land out.
-    using S=g_::herbarium::Storey; const double roof=roofOf(all); std::map<std::pair<int,int>,double> stems; for (auto& s:all) { s.as.storey=s.as.tallM>=.33*roof ? S::roof : s.as.tallM>=.1*roof ? S::shrub : S::floor; stems[{s.as.land,int(s.as.storey)}]+=s.grown*s.area; }
-    for (auto& s:all) s.as.share=lands[std::size_t(s.as.land)].area*s.grown*s.area/stems[{s.as.land,int(s.as.storey)}];
+    using S=g_::herbarium::Storey; const double roof=roofOf(all); std::map<std::pair<int,int>,double> stems; for (auto& s:all) { s.as.storey=s.as.tallM>=.33*roof ? S::roof : s.as.tallM>=.1*roof ? S::shrub : S::floor; }
+    // The scene has fewer places than such growth has stems: one to two metres of roof at the closest, one to three and a half between. The highest stand as thick there as they do in truth, and those below them share the places that are left.
+    std::vector<Sown*> by; for (auto& s:all) by.push_back(&s); std::stable_sort(by.begin(),by.end(),[](auto* a, auto* b) { return a->as.tallM>b->as.tallM; });
+    std::map<std::pair<int,int>,double> room; for (auto* s:by) { const auto key=std::pair{s->as.land,int(s->as.storey)}; const double land=lands[std::size_t(s->as.land)].area, most=(s->as.storey==S::roof ? .25 : s->as.storey==S::shrub ? .08 : 1.)*land; auto [at,fresh]=room.try_emplace(key,most); (void)fresh; const double n=std::min(s->grown*s->area,std::max(at->second,.02*most)); at->second-=n; s->as.share=n; stems[key]+=n;
+        s->many=std::clamp(int(std::lround(s->grown*s->area/n)),1,s->as.storey==S::roof ? 6 : s->as.storey==S::shrub ? 12 : 48); s->radius=.5/std::sqrt(most/land); }
+    for (auto& s:all) s.as.share*=lands[std::size_t(s.as.land)].area/stems[{s.as.land,int(s.as.storey)}];
     return all;
 }
 /// Metres between the stems of the roof on the land that has most of it, as the reckoning has them; 0: no roof.

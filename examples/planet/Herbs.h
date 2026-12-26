@@ -102,6 +102,7 @@ inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::
 inline void settle(Wood& w, const Json& j, const std::string& id) {
     const auto own=sown(j); settle(w,herbs(j),id,beneath(j),roofOf(own));
     // Those a planet has chosen stand as thick as the reckoning has them, on the land that has most of them.
+    if (!own.empty()) for (auto& k:w.kinds) k.real=true;
     if (const double m=apart(own);m>0) w.crownM=std::clamp(m/.98,2.,24.);
     w.glade=j.number("plants.glade",w.glade); if (j.has("plants.glade")) w.scrub=.9; }
 } // namespace genesis::planet

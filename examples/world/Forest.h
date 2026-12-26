@@ -495,7 +495,7 @@ private:
     /// A tree keeps its proportions, give or take a third for the planet's crown; a plant with a height of its own keeps them as they are.
     static void fit(Form& f, const Species& s, const planet::WoodKind& kind, const planet::Wood& w) {
         f.species=&s; f.variant=std::min(f.variant,int(s.variants.size())-1); const auto& a=s.variants[std::size_t(f.variant)];
-        const double high=kind.metres>0 ? kind.metres : w.heightM*kind.tall, own=high*a.crown/a.height, wish=w.crownM*.54*kind.wide;
+        const double high=kind.metres>0 ? (kind.real ? double(a.height) : kind.metres) : w.heightM*kind.tall, own=high*a.crown/a.height, wish=w.crownM*.54*kind.wide;
         const double wide=kind.bush || kind.metres>0 ? own : std::clamp(std::sqrt(own*wish),own*.75,own*1.35);
         f.size={float(high),float(wide),float(kind.tint),float(kind.hue)};
     }

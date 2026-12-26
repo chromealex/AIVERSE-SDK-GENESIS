@@ -21,6 +21,12 @@ static const Kind kinds[]={
 /// m3 inside a closed skin, cones of stems left open at the ends counted as closed.
 static double inside(const flora::Mesh& m) { double v=0; for (std::size_t i=0;i+2<m.index.size();i+=3) { const auto &a=m.vertices[m.index[i]].p, &b=m.vertices[m.index[i+1]].p, &c=m.vertices[m.index[i+2]].p; v+=dot(a,flora::cross(b,c))/6; } return std::fabs(v); }
 
+/// m2 of green to be seen on the cards of a level: what its pictures leave open does not count.
+static double green_(const flora::Mesh& m, const flora::Image& of) {
+    double all=0; for (std::size_t i=0;i+2<m.index.size();i+=3) { const auto &a=m.vertices[m.index[i]], &b=m.vertices[m.index[i+1]], &c=m.vertices[m.index[i+2]]; int hit=0, n=0;
+        for (int j=0;j<10;++j) for (int k=0;k<10-j;++k) { const double p=(j+.33)/10, q=(k+.33)/10, o=1-p-q; const auto at=[&](double x, int size) { return std::clamp(int(x*size),0,size-1); }; ++n; hit+=of.at(at(a.u*o+b.u*p+c.u*q,of.w),at(a.v*o+b.v*p+c.v*q,of.h))[3]>127; }
+        all+=.5*len(flora::cross(b.p-a.p,c.p-a.p))*hit/n; } return all; }
+
 int main() {
     const g_::biome::Planet earth; const auto w=green::world(earth); std::string lines;
     for (const auto& k:kinds) {
@@ -31,6 +37,9 @@ int main() {
         const auto [high,wide]=body.extent(); check(std::fabs(high-m.variants[0].height)<.25*std::max(high,m.variants[0].height)+.02,"its height without a mesh",high/m.variants[0].height); (void)wide;
         // The wood of a stem alone: what is drawn holds as much as Verdure weighs, its hollow with it.
         if (P.forks==1 && P.stem.length>5) { const double R=t.foot*.5, want=g_::creature::kPi*R*R*P.stem.length*.65, is=inside(m.variants[0].level[0].rind); std::printf(", wood %.4f m3 of %.4f",is,want); check(is>.7*want && is<1.6*want,"wood of the stem, parts of it",is/want); }
+        // Its leaves have the size they live by, near and far. Those that hide one another in a picture are lost to it.
+        { double want=0; if (body.F>1) want=.78*body.all(body.F-1)*body.ends().length*body.ends().wide; else for (const auto& b:P.bough) if (shoot::webbed(b)) want+=.78*b.many*b.length*b.wide;
+          const auto large=body.model(1024,3); for (int l=0;l<flora::kLevels && want>0;++l) { double is=0, all=want; for (int k=0;k+1<body.F;++k) if (const auto& a=P.axis[std::size_t(k)];shoot::webbed(a)) all+=.78*body.all(k)*a.length*a.wide; for (const auto& v:large.variants) is+=green_(v.level[l].leaf,large.leaves.colour)/3; std::printf("%s %.3g",l ? "" : want>0 ? ", leaves" : "",is); check(is>.2*all && is<1.3*all,"m2 of leaves, parts of what was reckoned",is/all); } std::printf(" m2 of %.3g",want); }
         std::puts("");
     }
     // Into the numbers of a planet and out again: its own kinds stand in place of the herbarium, trees first, for the worker and the page alike.
