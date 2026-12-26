@@ -20,6 +20,7 @@ inline std::vector<People> peoples() {
     { auto& g=o[3].home.ground; g.trees=.4; g.mats=0; g.grass=.5; g.sea=.71; g.of(); }
     o[4]={"Verna",{ground(.905,5.98874e6,4.7,102000,214,14,812,.465934,.945,22,2.064,0,1.12e-4,true,29),folk(29,64.3,.917,15.12,36,.905,812,14),starswarm::sunOf(5720,.97,.98),1,.361,{moon("m1",933,.0798,278700,.8,false),world("b",.75,.4,false),world("d",.55,.15,false),moon("e1",1336,.1143,538600,260),moon("e2",1207,.1032,887200,260),moon("e3",1251,.107,1413000,260),moon("e4",1148,.0982,2869000,260),moon("f1",688,.0588,337300,40),moon("f2",743,.0635,517800,40),moon("f3",633,.0541,825100,40),moon("f4",598,.0511,1628000,40),moon("f5",623,.0533,2800000,40),world("e",11.6,260,true),world("f",6.2,40,true)}}};
     { auto& g=o[4].home.ground; g.trees=.849; g.mats=0; g.grass=.795; g.sea=.639; g.of(); }
-    const std::uint64_t seeds[]{4468190397735251018ull,3494234200859727643ull,13215072922352740745ull,1,1574}; for (int i=0;i<5;++i) { o[std::size_t(i)].seed=seeds[i]; ores(o[std::size_t(i)].home,seeds[i]); } return o;
+    const double leans[]{31,18,12,23.4,19};      // tiltDeg of examples/site/alien/systems.json
+    const std::uint64_t seeds[]{4468190397735251018ull,3494234200859727643ull,13215072922352740745ull,1,1574}; for (int i=0;i<5;++i) { o[std::size_t(i)].seed=seeds[i]; o[std::size_t(i)].home.leanDeg=leans[i]; ores(o[std::size_t(i)].home,seeds[i]); } return o;
 }
 } // namespace genesis::world::people

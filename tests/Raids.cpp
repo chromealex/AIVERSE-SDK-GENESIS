@@ -19,7 +19,7 @@ std::array<double,weigh::kStuffs> price(int year) { if (year<0) return {1.1e-4,0
 /// One who rules both sides does not let them: that is a law of Among.h, so such a place says nothing for or against it and is not counted.
 bool oneRules(const Case& c) { return std::strstr(c.earth,"rules both")!=nullptr; }
 Out run(const Case& c) {
-    auto home=larder::with(peoples::all()[3].home); among::Met met; among::Lands l(home,1,&met); barter::Border b; b.a=0; b.b=1; b.km=.5*(std::sqrt(c.robbers.km2)+std::sqrt(c.robbed.km2)); b.gap=c.gapKm; b.coast=c.gapKm>0; l.borders={b}; for (auto* v:{&l.foe,&l.tried,&l.robbed,&l.pact}) v->assign(1,-1e9); for (auto* v:{&l.watch,&l.raided}) v->assign(1,0); l.walk.assign(1,0); l.march.assign(1,0); l.open.assign(1,false); l.guess.assign(1,{0,0}); l.area.fill(1e6); l.area[0]=c.robbers.km2*1e6; l.area[1]=c.robbed.km2*1e6;
+    auto home=larder::with(peoples::all()[3].home); among::Met met; among::Lands l(home,1,&met); barter::Border b; b.a=0; b.b=1; b.km=.5*(std::sqrt(c.robbers.km2)+std::sqrt(c.robbed.km2)); b.gap=c.gapKm; b.coast=c.gapKm>0; l.borders={b}; for (auto* v:{&l.foe,&l.tried,&l.robbed,&l.pact}) v->assign(1,-1e9); for (auto* v:{&l.watch,&l.raided}) v->assign(1,0); l.calm.assign(1,{0,0}); l.walk.assign(1,0); l.march.assign(1,0); l.open.assign(1,false); l.guess.assign(1,{0,0}); l.area.fill(1e6); l.area[0]=c.robbers.km2*1e6; l.area[1]=c.robbed.km2*1e6;
     Out o; for (int k=0;k<60;++k) { among::Asked in; in.year=k*5.; in.dt=5; in.kg=price(c.year); const Place* p[2]={&c.robbers,&c.robbed}; for (int i=0;i<2;++i) { auto& s=in.lands[std::size_t(i)]; const auto& q=*p[i]; s.people=s.eats=q.folk*q.km2; s.hand=q.hand; s.idle=std::max(1-.9/q.hand,.02); s.warmC=q.warm; s.rain=q.rain; s.wet=society::ramp(150,700,q.rain); s.words=q.words; s.river=q.river; s.living=q.eats; s.level.fill(q.fine); s.level[std::size_t(weigh::Skill::Living)]=q.living; s.level[std::size_t(weigh::Skill::Reckon)]=q.reckon; }
         if (c.foes) l.foe[0]=in.year; l.realm[0]=0; l.realm[1]=oneRules(c) ? 0 : 1; const auto got=l.step(in); if (k<20) continue; const double all=in.lands[0].people+in.lands[1].people, r=(met.rows.back().robbed+met.rows.back().booty)*all; o.robbed+=(met.rows.back().robbed+met.rows.back().booty)/40; o.takers+=got[0].food/in.lands[0].people/40; o.years+=r>1e-4*in.lands[0].people; o.bought+=met.rows.back().bought/40; }
     o.years/=40; o.a=l.lives_[0].eats; o.b=l.lives_[1].eats; for (const auto& e:met.events) o.gives=o.gives || (e.what==among::What::Gives && e.land==1); return o;
@@ -27,7 +27,7 @@ Out run(const Case& c) {
 }
 int main(int argc, char** argv) {      // `raids seen`: only those that have been looked at
     const bool seen=argc>1 && !std::strcmp(argv[1],"seen");
-    constexpr int kSeen=188; const Case all[]={
+    constexpr int kSeen=212; const Case all[]={
         {"Sahara and Sahel, 1800",{110,27,1.5e6,.15,2.7,2,2,1.6,true,0,H},{550,28,8e5,8,2.4,2,1.5,1.4,false,0,F},0,true,"Tuareg rob those who sow and take dues from them, till the French came about 1900 to 1917",1800},
         {"Sahara and Sahel, 1950",{110,27,1.5e6,.3,4.5,5,5,3,true,0,H},{550,28,8e5,15,4.5,5,5,3,true,0,F},0,false,"none: one who rules both forbids it",1950},
         {"Arabia, camps among themselves, 1850",{100,25,1e6,.6,2.7,2,2,1.6,true,0,H},{110,24,8e5,.6,2.7,2,2,1.6,true,0,H},0,true,"camel raids on one another every year, few dead, till about 1930",1850},
@@ -224,7 +224,32 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Tuscany and Corsica, 1780",{850,14,2.2e4,45,3.5,4,4,4.2,true},{800,14,8.7e3,15,3.1,3.5,3.4,3,true},80,false,"none, they deal",1780},
         {"Nubia and Egypt, 800",{30,27,5e4,8,2.8,2.8,2.8,2,true,.1},{50,22,3e4,90,3,3.1,3.2,2.3,true,.8},0,false,"few under the treaty: people for grain and cloth each year",800},
         {"Korea and Ming China, 1450",{1200,11,2.2e5,25,3.1,3.4,3.4,2.7,true,.05},{650,9,1.5e5,12,3.2,3.5,3.5,2.8,true},0,false,"none, embassies and dealing",1450},
-        {"Java and Malacca, 1480",{2300,27,1.3e5,25,2.9,3.1,3,2.3,true,.06},{2400,27,3e4,6,2.8,3.1,3,2.3,true},900,false,"none, rice for spices and cloth",1480}};
+        {"Java and Malacca, 1480",{2300,27,1.3e5,25,2.9,3.1,3,2.3,true,.06},{2400,27,3e4,6,2.8,3.1,3,2.3,true},900,false,"none, rice for spices and cloth",1480},
+        // Twenty-four more, written down after a ruler's peace was reckoned instead of laid down (his men, the way, how many rob already), and before that was run on them.
+        {"Lagash and Umma, 2450 BC",{150,22,2e3,60,2.4,2.3,2.2,1.9,true,.8},{150,22,2e3,60,2.4,2.3,2.2,1.9,true,.8},0,true,"fields and grain taken and taken back for a hundred and fifty years",-2450,true},
+        {"Hittites and Egypt, 1230 BC",{450,12,3e5,8,2.6,2.7,2.5,2,true},{100,22,1e5,30,2.7,2.7,2.6,2.1,true,.4},0,false,"none after the treaty of 1259 BC: who flees is sent back",-1230},
+        {"Kaska and the Hittites, 1350 BC",{800,10,6e4,4,2.3,2.2,1.2,1.6,false},{450,11,2e5,9,2.6,2.7,2.5,2,true},0,true,"the hills rob the valleys nearly every year",-1350},
+        {"Amorites and Sumer, 2030 BC",{120,20,3e5,.5,2.3,2,1.2,1.5,false,0,H},{150,22,5e4,30,2.6,2.6,2.5,2,true,.7},0,true,"raids, and a wall against them",-2030},
+        {"Gauls and Roman Italy, 200 BC",{850,12,8e4,8,2.6,2.8,1.5,1.9,false},{800,14,1e5,25,2.8,3,2.9,2.3,true},0,true,"raids over the Po till about 190 BC",-200},
+        {"Parthia and Rome, 50",{250,17,1e6,6,2.8,2.9,2.8,2.1,true,.05},{400,16,5e5,20,3,3.2,3,2.5,true,.03},0,false,"a peace between two wars, silk and dues",50},
+        {"Garamantes and Tripolitania, 20",{30,24,2e5,.4,2.4,2.4,1.5,1.7,false,0,H},{300,20,6e4,8,2.8,3,2.8,2.3,true},0,true,"raids on the coast till about 70",20},
+        {"Gallic provinces among themselves, 150",{800,11,1.5e5,14,2.9,3.2,3,2.5,true},{800,11,1.5e5,14,2.9,3.2,3,2.5,true},0,false,"none; one who rules both forbids it, rules both",150},
+        {"Silla and Tang China, 760",{1200,11,1e5,18,2.9,3,3,2.3,true,.03},{650,10,2e5,15,3,3.2,3.2,2.5,true},150,false,"none, embassies and dealing",760},
+        {"Magyars and Bavaria, 920",{550,10,1.5e5,2,2.6,2.6,1.6,1.8,false,0,H},{900,8,7e4,8,2.8,2.9,2.7,2.1,true},0,true,"riders rob every few years till 955",920},
+        {"Pechenegs and Kiev, 990",{450,9,3e5,.6,2.5,2.4,1.4,1.7,false,0,H},{600,7,2e5,4,2.6,2.8,2.4,2,true},0,true,"raids nearly every year, a line of forts",990},
+        {"Aragon and Castile, 1380",{500,14,1e5,9,3.1,3.3,3.3,2.7,true,.02},{550,13,3.5e5,12,3.1,3.3,3.3,2.7,true,.01},0,false,"none to live by after 1375",1380},
+        {"Bohemia and Saxony, 1590",{600,8,5e4,30,3.2,3.6,3.6,3.2,true},{650,8,3e4,35,3.3,3.7,3.7,3.4,true},0,false,"none, they deal",1590},
+        {"Chile and the Mapuche, 1700",{600,14,1.5e5,1,2.9,3.2,3.1,2.8,true,.02},{1500,11,5e4,4,2.2,2.2,1.3,1.5,false},0,true,"raids for people and beasts both ways, fewer after the parleys",1700},
+        {"Mapuche and Chile, 1650",{1500,11,5e4,4,2.2,2.2,1.3,1.5,false},{600,14,1.5e5,.8,2.8,3.1,3,2.6,true,.02},0,true,"raids for beasts and people",1650},
+        {"Ainu and Matsumae, 1750",{1100,6,8e4,.3,1,2.2,1.2,1.4,false,0,W},{1200,9,1e4,3,3,3.5,3.4,3,true},0,false,"none, furs and fish for rice",1750},
+        {"Zulu and Natal, 1850",{850,19,3e4,8,2.3,2.2,1.4,1.6,false,0,H},{900,18,4e4,3,3,3.6,3.5,3.5,true},0,false,"hardly any, the border river is kept by both",1850},
+        {"Xhosa and the Cape, 1800",{700,17,3e4,4,2.2,2.2,1.4,1.6,false,0,H},{550,17,1e5,.5,2.9,3.4,3.3,3,true,0,H},0,true,"beasts driven off both ways, nine wars",1800},
+        {"Sikkim and Bhutan, 1780",{2500,10,7e3,8,2.6,2.7,2.3,1.9,true},{2000,10,3.8e4,6,2.6,2.7,2.3,1.9,true},0,true,"Bhutan robs and holds the east of it",1780,true},
+        {"Belgium and Holland, 1900",{800,10,3e4,220,5,5.5,5.5,14,true},{800,9.5,3e4,150,5,5.5,5.5,14,true},0,false,"none",1900},
+        {"Sweden and Norway, 1870",{600,4,4e5,10,4.2,5,5,7,true},{1000,3,3e5,5.5,4.2,5,5,7,true},0,false,"none",1870},
+        {"Mexico and Guatemala, 1890",{1500,24,1e5,8,3.7,4.3,4.2,4,true},{1800,22,1e5,13,3.6,4.2,4.1,3.5,true},0,false,"none to live by",1890},
+        {"Faroe and Shetland, 1700",{1400,7,1.4e3,3.5,3,3.4,3.3,2.8,true},{1200,8,1.5e3,10,3,3.5,3.4,2.9,true},300,false,"none",1700},
+        {"Oman and the Swahili coast, 1750",{120,26,1.5e5,4,2.8,3.2,3.1,2.4,true,.05},{1000,26,6e4,6,2.6,2.9,2.6,2.1,true},2500,false,"none to live by, dates and cloth for ivory",1750}};
     const char* eats[]={"mixed","meat","leaves","herds","fields"}; int right=0, n=0, unseen=0, told=0; for (const auto& c:all) { if (seen && n>=kSeen) break; const auto o=run(c); const bool robs=o.years>.3; const bool counts=!oneRules(c); ++n; told+=counts; right+=counts && robs==c.robbedThem; if (n>kSeen) unseen+=robs==c.robbedThem; std::printf("%-40s %s: %s rob %s, %.2f %% of what both live on, %.1f %% of that of the robbers, %.0f %% of the years%s; on the Earth %s\n",c.name,!counts ? "one rules both" : robs==c.robbedThem ? "as it was " : "NOT as it was",eats[int(o.a)],eats[int(o.b)],100*o.robbed,100*o.takers,100*o.years,o.gives ? ", dues are paid" : "",c.earth); }
     std::printf("%d of %d as they were; of the last %d, %d\n",right,told,std::max(n-kSeen,0),unseen); return 0;
 }

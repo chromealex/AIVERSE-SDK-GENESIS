@@ -17,6 +17,7 @@
 //
 // GIVEN marks what is set by hand. Physics and the numbers of the body and the land come from outside. Rough sums: right to a factor of some, so ask which way wins, not by how much.
 // The same on every machine: DetMath only, no dice, no engine, no files.
+#include "Senses.h"
 #include "Strife.h"
 #include <algorithm>
 #include <array>
@@ -126,7 +127,7 @@ inline Found best(const Land& land, const Body& b) {
 /// The land: what grows in a year, dry grams on a square metre; how long nothing grows; whether cold does it or drought; how far it is to where it grows meanwhile.
 struct Ground { double nppGm2=800, rainMm=800, meanC=15, leanDays=0, yearDays=365; bool cold=false; double elsewhereKm=300;
     // What the planet itself says of its food and beasts (Larder.h); below 0: nobody has said, then shares of what grows as on the Earth. MJ on a square kilometre in a day; km a day.
-    double handMJ=-1, gameMJ=-1, leafMJ=-1, herdMJ=-1, fieldMJ=-1, preyKg=-1, foeKg=-1, foes=1, rideKm=-1, packKg=-1, led=0, ledMJ=0, ledLean=0; bool ledCold=false; double airKg=1.2, airPa=1.013e5; bool water=false; };      // hand: what one kind that eats seeds and fruit finds; herd, field: what tame beasts and sown ground give; foes: hunters against those of the Earth; ride, pack: how far a tame beast carries one of them, and what besides, 0: none can; led: share of the land to which water is led, ledMJ: what sown ground gives there, ledLean, ledCold: its season without growth, which is the cold one only; airKg, airPa: of a cubic metre and of the air, for whoever calls in it; water: they call in water
+    double handMJ=-1, gameMJ=-1, leafMJ=-1, herdMJ=-1, fieldMJ=-1, preyKg=-1, foeKg=-1, foes=1, rideKm=-1, packKg=-1, led=0, ledMJ=0, ledLean=0; bool ledCold=false; double ridden=0; double airKg=1.2, airPa=1.013e5; bool water=false; };      // ridden: how many times its wild weight a tame beast has to be before it bears one of them, 0: nobody has said; hand: what one kind that eats seeds and fruit finds; herd, field: what tame beasts and sown ground give; foes: hunters against those of the Earth; ride, pack: how far a tame beast carries one of them, and what besides, 0: none can; led: share of the land to which water is led, ledMJ: what sown ground gives there, ledLean, ledCold: its season without growth, which is the cold one only; airKg, airPa: of a cubic metre and of the air, for whoever calls in it; water: they call in water
 enum class Eats { mixed, meat, leaves, herds, fields };      // the last two are learnt: the milk and flesh of beasts that eat what they cannot, and what they sow
 /// Of a grown one. eggKg: a new-born; care 0..1: how long it is looked after (Lives.h).
 struct Who { double kg=65, eggKg=3.3, care=1, grown=16, lives=60, kin=.5; Eats eats=Eats::mixed; bool warm=true, wings=false, digs=false, still=false; double headM=0; bool shows=false; };      // headM: height of the head, 0: such a one as the body can feed; shows: speaks by light, colour or gesture
@@ -135,7 +136,10 @@ inline double ramp(double a, double b, double v) { const double t=std::clamp((v-
 // GIVEN(larder): of what grows a hundredth of a hundredth is roots, fruit and seeds that a clever hand finds, twice that is game, two hundredths are leaves fit to eat. In dry lands plants keep their food in few large roots that wait for years,
 // in wet ones in many small fruits that rot (Jarvis 1994; Hadza, San and Ache as counted). Roots and nuts last three months of the lean season, game half a year.
 // GIVEN(tamed): herds give fifteen, fields three hundred times what the wild land gives to hand (counts of herders and first farmers); who has herds rides at sixty kilometres a day, five times the load goes with him, and one on a beast fights as two on foot.
-inline constexpr double kRide=60, kPack=5, kMounted=2, kHoofDays=1500;
+// GIVEN(bred): who keeps beasts makes them heavier, e times in two thousand years: 500 darwins, less than pigs and dogs under breeders of our time (700 to 7000 over a century), for nobody then chose with a scale; eight times the wild weight is the end of it.
+inline constexpr double kBred=2000, kGrown=8; inline constexpr double kRide=60, kPack=5, kMounted=2, kHoofDays=1500;
+/// The tame beasts of who has kept them for so many years: none is ridden before it has grown to bear a rider.
+inline void bred(Ground& g, double years) { if (g.ridden<=0) return; const double x=years>=1e5 ? kGrown : std::min(kGrown,dmath::exp(std::max(years,0.)/kBred)); if (x<g.ridden) g.rideKm=0; g.packKg*=pow(x/kGrown,.75); }
 inline Food larder(const Ground& g, const Who& w) {
     Food f; const double MJ=g.nppGm2*1e6*.017/std::max(g.yearDays,1.), dry=ramp(700,120,g.rainMm), open=ramp(1300,300,g.nppGm2), size=w.kg/65; f.elsewhereKm=g.elsewhereKm; f.keeps=g.cold ? 1000 : 15+185*dry;
     if (w.eats==Eats::meat) { const double prey=g.preyKg>0 ? g.preyKg : 100*size; f.dayMJ=g.gameMJ>=0 ? g.gameMJ : MJ*2e-4; f.findMJ=7*prey; f.stays=3000; f.lasts=g.cold ? 30 : 4; f.seenM=50+1000*open; f.gets=.004+.03*(1-open); f.strength=2.5*prey; f.shy=1-open; f.leanDays=std::max(0.,g.leanDays-180); }
@@ -149,15 +153,16 @@ inline Food larder(const Ground& g, const Who& w) {
 inline Danger threat(const Ground& g, const Who& w) { return {.10*pow(65/std::max(w.kg,1e-9),.25)*(.3+.7*ramp(100,1200,g.nppGm2))*g.foes,g.foeKg>0 ? g.foeKg : 2*w.kg}; }
 /// The brain a head can hold and a body can feed, kg.
 // GIVEN(brain): a head of 23 cm holds 1.4 kg; 17 % of the food of those who think goes into it; a brain of m kg takes 15.5 m^0.86 W (Karbowski 2007).
+inline constexpr double kWords=6;      // dB over the noise at which half of the words are told apart, as in Senses.h
 inline double brainKg(double headM, double needMJ) { const double fed=pow(.17*needMJ/.0864/15.5,1/.86); return headM>0 ? std::min(fed,115*headM*headM*headM) : fed; }
 /// How many others one tells apart: neurons of the bark grow as the 0.92 of its weight (Herculano-Houzel 2014), those one knows as the 3/4 of them.
 // GIVEN(kept-in-mind): a hundred and fifty for 1.25 kg (Dunbar 1992; Lindenfors 2021 finds anything from 4 to 520 in the same apes); the 3/4 is the way from macaque over chimpanzee to us.
 inline double acquainted(double brain) { return std::max(2.,150*pow(brain/1.25,.69)); }
-/// How far a call is understood, m: it thins out over a sphere, air and leaves swallow the rest, down to the noise of the wind. A heavier body calls louder and lower, thin air carries less and swallows more.
-// GIVEN(call): 65 dB from the mouth of one of 65 kg down to the noise; power goes as the food one needs, pitch as M^-0.4 (Fletcher 2004) from 500 Hz; air takes .3 dB in a hundred metres there, a wood 7, open ground 1. In water next to nothing is swallowed.
+/// How far a call is understood, m: loudness, pitch, the noise of the wind and what the air swallows are those of Senses.h, at the pitch that carries furthest; leaves swallow the rest.
+// GIVEN(leaves): in a hundred metres a wood takes 7 dB of a deep call, open ground 1.
 inline double called(double kg, double airKg, double airPa, double open, bool water) {
-    const double size=std::max(kg,1e-9)/65, dB=4.342944819; if (!water && airKg<=1e-4) return 1; const double f=pow(size,-.4)*(water ? 1 : pow(airKg/1.2,-.125)), left=65+dB*(.75*ln(size)+(water ? 0 : .5*ln(airKg/1.2*airPa/1.013e5))), takes=water ? 1e-4*f : .003*pow(f,1.6)*1.013e5/std::max(airPa,1.)+(.07-.06*open)*pow(f,.3);      // rho c goes as the root of density times pressure
-    double a=0, b=1e5; for (int i=0;i<40;++i) { const double r=(a+b)/2; (2*dB*ln(std::max(r,1.))+takes*r<left ? a : b)=r; } return std::max(a,1.); }
+    if (!water && airKg<=1e-4) return 1; using namespace senses; Site s; s.water=water; s.air=water ? 1025 : airKg; s.bar=std::max(airPa,1.)/101325; s.sound=water ? 1500 : std::sqrt(1.4*std::max(airPa,1.)/airKg); const double size=std::max(kg,1e-9), low=water ? 300*power(size,-.2) : 600*power(size,-.4)*power(airKg/1.2,-.125), dB=(water ? 110 : 72)+7*lg(size)+detail::loudness(s)-kWords; double far=1;
+    for (int k=0;k<=12;++k) { const double hz=low*power(1.35,k); if (hz>25000) break; far=std::max(far,detail::reaches(dB-1.6*k,detail::noise(s,hz),detail::swallows(s,hz)+(water ? 0 : (.07-.06*open)*power(hz/500,.3)))); } return far; }
 /// How far a sign is seen that one gives with his body: a patch a quarter as long as he is, a two-hundredth of its distance wide; among trees no further than forty metres.
 // GIVEN(sign): these three numbers.
 inline double shown(double kg, double open) { return std::min(.25*1.6*pow(std::max(kg,1e-9)/65,1./3)*200*(1+4*open),40+1e4*open*open); }
