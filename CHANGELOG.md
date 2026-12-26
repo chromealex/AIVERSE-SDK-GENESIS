@@ -7,6 +7,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - Three peoples start for space by the roads they found themselves: a rocket let go from a craft with two pairs of wings, a rocket thrown up a mountain by steam in tubes, a plain rocket on spirit (`src/Carrier.h`, `src/Rocketry.h`). Their ships are put together in orbit, a part with every start.
+- Stations and satellites of four peoples follow from numbers (`src/Outpost.h`): how many live there and how long, whether the rooms go round, what is grown, how wide an eye or an ear is; the forms come from the search that shapes ships, and in the scene the rooms turn
 - Rockets, launch places, stations and ships of a people that lays piece on piece (`built`): plates in lapped courses, belts of copper, a station of drums joined by collars with gardens under glass (`examples/world/RocketForm.h`)
 - Ships whose form nobody drew (`src/Shipform.h`): rooms, tanks, engines and sheets are placed by a search for the least mass, a frame grows out of the loads and loses what carries nothing. Two ships for each of three peoples in the scene.
 - The galaxy darkens as it is settled: the map of a people's wave goes on to a billion years and shows visible light and the infrared (`src/StarWork.h`, [docs/starfaring.md](docs/starfaring.md)).

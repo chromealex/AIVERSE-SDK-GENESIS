@@ -6756,5 +6756,8 @@ GENESIS_LANG({
 "Каюты":"Cabines",
 "Трюм":"Soute",
 "Мастерская":"L’atelier",
-"Плавильня":"La fonderie"
+"Плавильня":"La fonderie",
+"Спутник связи":"Satellite de liaison",
+"Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"La largeur de l’antenne vient du calcul : plus elle est large, moins la liaison demande d’énergie, mais plus elle est lourde.",
+"Жителей здесь {n}, каждый остаётся на {d} дней.":"{n} habitants vivent ici, chacun reste {d} jours."
 });

@@ -53,7 +53,7 @@ Labels:
 | The sound of the worlds on the site: recordings, data turned into sound, calculations | `examples/site/sound.js` | experimental | [sound.md](sound.md) *RU* |
 | Systems people put together on the site: star, planets, moons, orbits that hold or fall apart, links and files | `examples/site/forge` | experimental | [own-system.md](own-system.md) *RU* |
 | A people that settles: places, growth, eras from the first fire to ships, plans of its towns, roads between them | `src/Nation.h` | experimental | [nations.md](nations.md) *RU* |
-| How a people leaves its planet and how large its ships grow | `src/Ascent.h`, `src/Vessel.h` | experimental | [spaceflight.md](spaceflight.md) |
+| How a people leaves its planet and how large its ships grow | `src/Ascent.h`, `src/Vessel.h`, `src/Outpost.h` | experimental | [spaceflight.md](spaceflight.md) |
 | From star to star slower than light, and the wave of a people over the galaxy | `src/Starflight.h`, `src/Diaspora.h` | experimental | [starfaring.md](starfaring.md) |
 | The look of its houses and towns, from huts to a city over a whole planet | `examples/world/Abodes.h` | experimental | [folk-houses.md](folk-houses.md) *RU* |
 | Everyday life of a settlement: a day for everybody, carriers, smoke, sounds, all of it in the viewer | `examples/world/Settlers.h` | experimental | [town-life.md](town-life.md) *RU* |
@@ -86,7 +86,7 @@ Labels:
 | Floaters: animals like jellyfish under a roof of stone, in the seas of our own planets | `examples/planet/Drifter.h`, `examples/world/DrifterLayer.h` | experimental | [drifters.md](drifters.md) *RU* |
 | What a people does to its own planet and to its neighbours: air, warmth, ice, sea, plants, year by year | `src/Footprint.h`, `examples/site/forge/terra.js` | experimental | [terraforming.md](terraforming.md) *RU* |
 | What a people finds beautiful, what it pays for ornament, styles by town and generation | `src/Taste.h` | experimental | [taste.md](taste.md) *RU* |
-| How a people leaves its planet and how large its ships grow | `src/Ascent.h`, `src/Vessel.h` | experimental | [spaceflight.md](spaceflight.md) |
+| How a people leaves its planet and how large its ships grow | `src/Ascent.h`, `src/Vessel.h`, `src/Outpost.h` | experimental | [spaceflight.md](spaceflight.md) |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
 | Eola, an invented gas planet one can breathe on, and Verenitsa, the city that hangs in its clouds: walk the terraces, the market, the hall | `examples/world/Skytown.h` | experimental | [eola.md](eola.md) *RU* |
 | Planets of films built anew from what the film says: the black hole of Interstellar as the light of its system, waves as high as mountains | `examples/site/films`, `examples/world/Surge.h` | experimental | [film-planets.md](film-planets.md) *RU* |

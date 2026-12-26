@@ -47,11 +47,26 @@ All throw water, charged and driven by the light of the star at 120 km/s: an eng
 
 Then the frame: every bar that could join two places is there at first, the forces of a berthing, a turn and the spin go through all of them, and those that carry least are taken away for as long as the whole grows lighter. Long bars that are pressed become cages. What hangs on nothing after that is tied by three bars. No bar goes that would leave a corner of a sheet without a way to the pin, and a hub joins the two wings, which turn on it after the star (`hub()`). The same numbers and seed give the same form; another seed gives another ship that weighs a few parts in a hundred more or less.
 
-Two ships of each people are grown so, one to planets and one to the nearest moon, and kept as rows of numbers with their planet (`form`, `near` in `systems.json`, by `tools/world/spaceports.py`). `examples/world/GrownHull.h` draws the rows and adds nothing but skin: how a wall is put together follows from its thickness and stuff. Assumed: volumes for each person, the jolt of a berthing (0.05 m/s²), safety factors, a room worth twenty tonnes of spare. Not reckoned: heat inside, noise, fatigue. The station, satellites, the great ships of `src/Vessel.h` and the craft of the launch are still drawn shapes.
+Two ships of each people are grown so, one to planets and one to the nearest moon, and kept as rows of numbers with their planet (`form`, `near` in `systems.json`, by `tools/world/spaceports.py`). `examples/world/GrownHull.h` draws the rows and adds nothing but skin: how a wall is put together follows from its thickness and stuff. Assumed: volumes for each person, the jolt of a berthing (0.05 m/s²), safety factors, a room worth twenty tonnes of spare. Not reckoned: heat inside, noise, fatigue. The first satellite, the great ships of `src/Vessel.h` and the craft of the launch are still drawn shapes.
 
 ## Put together in orbit
 
 No start brings a ship whole. The one to the nearest moon takes 159 flights from Vihor, 64 from Aera and 54 from Lethe (`flights`). `rocket::raised()` says what of it is there after so many: the frame from the middle outwards, the great bodies, what sheds heat, and last the sheets. In the scene every start adds a part beside the station (`view.escort('yard')`); a ship that is whole leaves and the next is begun. The order is ours; what goes into the ship is the model's.
+
+## A home in orbit
+
+`src/Outpost.h` works out the station as `src/Shipwright.h` does a ship: every hull, way of giving weight, garden and length of stay with every other, and what costs least in a year stays. What it is for sets its size: a start every five days brings parts, one pair of hands joins 25 t of them a year, six keep the place. Who floats has to go home after half a year, and a new head costs its way up and a year of learning; so all four peoples let their rooms go round.
+
+| People | Folk | Each stays | Rooms | Food grown there | With its stores |
+|---|---|---|---|---|---|
+| Vihor | 14 | 400 days | go round, floor 30 m out | 95 % | 53 t |
+| Aera | 33 | 400 days | go round, 23 m | 95 % | 231 t |
+| Lethe | 34 | 400 days | go round, 13 m | 80 % | 195 t |
+| Verna, from its 68th year from now | 182 | 700 days | go round, 36 m | 80 % | 2 038 t |
+
+The form is grown by `src/Shipform.h`. In the scene the rooms turn at three rounds a minute, the cells follow the star, the store and what sheds heat stay still.
+
+What flies without folk comes from the same file. One looks down: its eye is as wide as the waves of light ask to see half a metre from its height (0.28 m for Verna, 0.74 m for Lethe, which has to fly higher). One passes words on: its ear is as wide as costs least together with the force behind it, 1.5 to 1.7 m. The search knows only things folk walk in, so it shapes them ten times as large and brings them down after. Assumed: masses of the glass and the works, the force a word takes, half of the rays kept off by the planet. The very first satellite is still drawn by hand.
 
 ## The craft of a town
 
