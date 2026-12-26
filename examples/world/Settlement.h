@@ -66,8 +66,11 @@ public:
         if (all>0) share_=known/all;
     }
     void casts(const Frame& f, Casts& out) override {
-        if (f.body!=body_) return; for (int w=0;w<kSites;++w) if (auto& s=sites_[w]; s.shown) { if (s.moved) { log_.again(std::uint64_t(w)); s.moved=false; } if (planet::length(s.at-f.eye)<s.reach+5000 && log_.tell(std::uint64_t(w),f.eye,300)) out.changed.push_back({s.at,s.reach+30}); if (s.steps>1 && s.met && planet::length(s.at-f.eye)<600) out.moving.push_back({s.at+s.x*13.5+s.up*8,9}); }
-        log_.sweep();
+        if (f.body!=body_) return; for (int w=0;w<kSites;++w) if (auto& s=sites_[w]; s.shown) { if (s.moved) { log_.again(std::uint64_t(w)); s.moved=false; } if (planet::length(s.at-f.eye)<s.reach+5000 && log_.tell(std::uint64_t(w),f.eye,300)) out.changed.push_back({s.at,s.reach+30}); }
+        movers(f,out.moving); log_.sweep();
+    }
+    void movers(const Frame& f, std::vector<Casts::Ball>& out) const override {
+        if (f.body==body_) for (const auto& s:sites_) if (s.shown && s.steps>1 && s.met && planet::length(s.at-f.eye)<600) out.push_back({s.at+s.x*13.5+s.up*8,9});
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; dev.setPipeline(castPipe_);

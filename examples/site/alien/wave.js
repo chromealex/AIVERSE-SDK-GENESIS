@@ -1,6 +1,7 @@
 // How a people spreads over the galaxy: a map with years under it. The wave is worked out beforehand (tools/world/waves.py, src/Diaspora.h, docs/starfaring.md);
 // the page only draws it, so a phone has no work with it beyond some thousands of lines.
 //   GenesisWave.has(id)                 is there a wave of the people of this planet; true only after GenesisWave.know()
+//   GenesisWave.ship(id)               the ship that goes first: {heads, aged, tonnes, fuel, long, ringKm, years, form}, or null
 //   GenesisWave.open(id, name)          the map over the page; Escape, the cross or a click beside it closes it
 //   GenesisWave.at(wave, i, year)       kpc: where a place is in that year, x to the left from the Sun's side, y up to the centre (for tests)
 (function () {
@@ -89,5 +90,5 @@
     el.addEventListener('close', close); el.addEventListener('click', e => { if (e.target === el) el.close(); }); el.addEventListener('keydown', e => e.stopPropagation()); s.sky.onload = paint; s.sky.src = here + '../galaxy.webp' + V; document.body.append(el); el.showModal(); sized(); addEventListener('resize', sized); say(); show(0);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) show(.4); else play.click(); return true;
   }
-  window.GenesisWave = { know, has: id => !!(told && told[id]), engine, open, close, at, count, wave, lit, dims };
+  window.GenesisWave = { know, has: id => !!(told && told[id]), ship: id => { const w = told && told[id]; return w && w.ship ? { ...w.ship, years: w.first.years } : null; }, engine, open, close, at, count, wave, lit, dims };
 })();

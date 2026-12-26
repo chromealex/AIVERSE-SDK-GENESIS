@@ -117,12 +117,12 @@ inline Pelt::Bone peltBone(const std::string& name, Pelt::float3 at, Pelt::float
     if (upright && is("tail")) { b.lie={0,.8f,-.6f}; b.part=1.9f; return b; }
     if (upright && is("ear")) { b.lie={0,.4f,-.4f}; b.part=.22f; return b; }
     if (upright && (is("head") || is("jaw"))) { b.lie={0,.25f,-1}; b.part=.42f; return b; }
-    if (upright) { b.lie={0,-1,-.1f}; b.part=is("toe") ? .3f : is("arm") || is("cannon") ? .55f : is("tibia") ? .75f : 1; return b; }
+    if (upright) { b.lie={0,-1,-.1f}; b.part=is("toe") ? .3f : is("arm") || is("cannon") ? .55f : is("tibia") || is("peg") ? .75f : 1; return b; }
     if (is("neck")) { b.lie={0,-.75f,-1}; b.part=1.05f; }
     else if (is("head") || is("jaw")) { const float3 d=head-muzzle; const float l=std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z); b.lie=l>1e-4f ? d*(1/l) : b.lie; b.part=.38f; }
     else if (is("ear")) { b.lie={0,1,-.2f}; b.part=.30f; }
     else if (is("scapula") || is("femur") || is("mfemur")) { b.lie={0,-1,-.45f}; b.part=.9f; }
-    else if (is("humerus") || is("tibia") || is("mtibia")) { b.lie={0,-1,-.30f}; b.part=.66f; }
+    else if (is("humerus") || is("tibia") || is("peg") || is("mtibia")) { b.lie={0,-1,-.30f}; b.part=.66f; }
     else if (is("radius") || is("metatarsus") || is("mmetatarsus")) { b.lie={0,-1,-.12f}; b.part=.38f; }
     else if (is("cannon")) { b.lie={0,-1,0}; b.part=.34f; }
     else if (is("hoof") || is("toe") || is("mtoe")) { b.lie={0,-.7f,.7f}; b.part=.20f; }
@@ -154,7 +154,7 @@ inline Pelt::Style peltIn(const std::string& material) {
     if (!(s.length>0 && s.length<2 && s.width>0 && s.width<1)) return {}; s.locks=s.hang>0 ? 20000 : 28000; return s;
 }
 
-/// How the beasts of a kind differ in colour (src/Pelage.h): a material called "dye R G B BLEACH WINTER". On the Earth the second pigment is rust and nobody turns white here.
+/// How the beasts of a kind differ in colour (src/CloakKin.h): a material called "dye R G B BLEACH WINTER". On the Earth the second pigment is rust and nobody turns white here.
 struct Dye { float take[3]{.30f,.95f,2.0f}, bleach=.10f, winter=0; };      // take: what one measure of it takes of red, green and blue, natural logarithms
 inline bool dyeIn(const std::string& material, Dye& o) {
     if (material.rfind("dye ",0)!=0) return false; char* end=const_cast<char*>(material.c_str())+4; float v[5]; for (float& x:v) x=std::strtof(end,&end);
@@ -175,7 +175,7 @@ inline Paint paintOf(const Dye& d, float size) {
 /// mane: Style::mane; fore: how far to the shoulders this bone is, 0 at the hips, 1 there.
 inline Pelt::Bone peltHang(const std::string& name, Pelt::Bone b, const Pelt::float3* next, float mane=1, float fore=1) {
     const auto is=[&](const char* p) { return name.rfind(p,0)==0; }; b.hang=.85f; if (is("neck")) { b.lie={0,-1,-.35f}; b.hang=.80f; } else if (is("head") || is("jaw")) b.hang=.46f; else if (is("ear")) b.hang=.09f; else if (is("scapula") || is("femur") || is("mfemur")) { b.lie={0,-1,-.20f}; b.hang=.60f; }
-    else if (is("humerus") || is("tibia") || is("mtibia")) { b.lie={0,-1,-.10f}; b.hang=.24f; } else if (is("cannon") || is("radius") || is("metatarsus") || is("mmetatarsus")) { b.lie={0,-1,0}; b.hang=.15f; } else if (is("toe") || is("hoof") || is("mtoe")) { b.lie={0,-1,.2f}; b.hang=.07f; }
+    else if (is("humerus") || is("tibia") || is("peg") || is("mtibia")) { b.lie={0,-1,-.10f}; b.hang=.24f; } else if (is("cannon") || is("radius") || is("metatarsus") || is("mmetatarsus")) { b.lie={0,-1,0}; b.hang=.15f; } else if (is("toe") || is("hoof") || is("mtoe")) { b.lie={0,-1,.2f}; b.hang=.07f; }
     else if (is("tail")) { b.lie={0,-1,-.4f}; b.hang=.34f; } else if (is("nose") || is("feeler")) { b.lie={0,-1,.2f}; b.hang=.11f; if (next) { const Pelt::float3 d=*next-b.at; const float l=std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z); if (l>1e-4f) b.lie=d*(1/l); } } else if (is("wing")) b.hang=0; else b.lie={0,-1,-.30f};
     if (!is("neck") && !is("head") && !is("jaw") && !is("tail")) { const float q=std::clamp((fore-.6f)/.4f,0.f,1.f); b.hang*=mane+(1-mane)*q*q*(3-2*q); }
     return b;

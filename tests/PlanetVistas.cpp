@@ -20,13 +20,13 @@ Baked bake(const Surface& s, Tile t) { Baked b{std::vector<double>(row*row),std:
 }
 
 /// The land goes up and down as steep as it likes, but never breaks: a mesh that crosses a break aslant stands on it with every other point, a row of teeth
-/// along the edge. Walks `far` metres to each side of a direction and halves each steep stretch down to a millimetre. Tells the greatest break, metres.
+/// along the edge. Walks `far` metres to each side of a direction and halves each steep stretch down to a fiftieth of a millimetre: a pile of beds may stand two hundred to one and is whole all the same. Tells the greatest break, metres.
 double breaks(const Surface& s, Vec d, double turn, double far, double clear, Vec& where) {
     const double R=s.radius(), step=3, fine=.05; const Vec east=normalize(cross({0,1,0},d)), way=east*std::cos(turn)+cross(d,east)*std::sin(turn); double worst=0;
     const auto at=[&](double x) { return normalize(d+way*(x/R)); }; double was=s.height(at(-far),fine);
     for (double x=step-far;x<far;x+=step) {
         const double h=s.height(at(x),fine); double a=x-step, b=x, ha=was, hb=h; was=h; if (std::fabs(h-ha)<step || std::fabs(x)<clear) continue;
-        for (int k=0;k<12;++k) { const double m=(a+b)/2, hm=s.height(at(m),fine); if (std::fabs(hm-ha)>std::fabs(hb-hm)) b=m, hb=hm; else a=m, ha=hm; }
+        for (int k=0;k<17;++k) { const double m=(a+b)/2, hm=s.height(at(m),fine); if (std::fabs(hm-ha)>std::fabs(hb-hm)) b=m, hb=hm; else a=m, ha=hm; }
         if (std::fabs(hb-ha)>worst) { worst=std::fabs(hb-ha); where=at(a); }
     }
     return worst;

@@ -32,8 +32,8 @@ const clock = () => {
       pen.globalAlpha = 1; pen.drawImage(from, 0, 0); if (fade) { if (fade.long) fade.t += ms / 1000; const k = fade.long ? Math.min(1, fade.t / fade.long) : 0; if (k >= 1) fade = null; else { pen.globalAlpha = 1 - k * k * (3 - 2 * k); pen.drawImage(fade.c, 0, 0); pen.globalAlpha = 1; } } return { share: view.state().share, size: [from.width, from.height], s: GenesisUniverse.s }; };
     REEL.picture = () => out.toDataURL('image/jpeg', .94);
   });
-  const C = await p.evaluate(() => ({ DIVE: GenesisCosmos.DIVE, LONG: GenesisCosmos.LONG, EYES: GenesisCosmos.EYES, EYED: GenesisCosmos.EYED })), step = 1 / FPS;
-  const parts = [['dive', C.DIVE + .16, C.LONG - .43], ['eyes', C.EYES, C.EYED - .05]]; let first = 0; const told = [];
+  const C = await p.evaluate(() => ({ DIVE: GenesisCosmos.DIVE, LONG: GenesisCosmos.LONG, EYES: GenesisCosmos.EYES, EYED: GenesisCosmos.EYED, DROPS: GenesisCosmos.DROPS })), step = 1 / FPS;
+  const parts = [['dive', C.DIVE + .16, C.LONG - .43], ['eyes', C.EYES + C.DROPS, C.EYED - C.DROPS - .05]]; let first = 0; const told = [];
   for (const [part, from, long] of parts) {
     const count = Math.floor(long * FPS); told.push({ part, from, first, count }); if (ONLY && ONLY !== part) { first += count; continue; }
     // It comes to its first picture standing, and stands there till all of the ground is drawn.

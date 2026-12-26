@@ -181,7 +181,7 @@ private:
     Spot spot(const Slow& s, Vec d, double step, double h) const {
         const Vec p=d*R_; Spot o; o.height=h; o.share=own(s,p,step); if (earth_ && o.share>0) { const double w=land_->water(d,step); if (std::isfinite(w)) o.share*=ramp(.3,1.6,h-w); }      // lakes and rivers of the map stay
         o.level=s.high-.15; if (o.share<=.04) { o.share=0; return o; }
-        o.up=relief(s,p,step); const double bank=ramp(.78,.46,o.share); o.up+=bank*(o.up<0 ? 1.9 : .35);
+        o.up=relief(s,p,step); const double bank=ramp(.78,.46,o.share); o.up=o.up<0 ? std::min(o.up+1.9*bank,.35*bank) : o.up+.35*bank;      // a pool is filled in up to the land beside it, no higher: else a step stands along its shore
         o.height=o.share>.42 && o.up<0 ? o.level : mix(h,o.level+std::max(o.up,.02),ramp(.04,.42,o.share)); if (o.share<=.42) o.up=std::max(o.up,.02); return o;
     }
     void paint(const Slow& s, const Spot& o, Vec p, double step, Cover& c) const {

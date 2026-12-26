@@ -60,7 +60,8 @@ public:
         }
         out_=way_.out(s); middle_=spine_[kSpine/2]; heap(dev,f,s); dust(f); shown_=true;
     }
-    void casts(const Frame& f, Casts& out) override { if (f.body==body_ && shown_ && out_) out.moving.push_back({middle_,planet::SandWorm::kLong*.62}); }
+    void casts(const Frame& f, Casts& out) override { movers(f,out.moving); }
+    void movers(const Frame& f, std::vector<Casts::Ball>& out) const override { if (f.body==body_ && shown_ && out_) out.push_back({middle_,planet::SandWorm::kLong*.62}); }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !shown_ || !out_ || !f.column.moves() || !f.column.meets(middle_-f.eye,planet::SandWorm::kLong*.62)) return;
         dev.setPipeline(castPipe_); body(dev,f,f.sunClip);

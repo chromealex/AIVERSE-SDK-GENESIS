@@ -203,7 +203,7 @@ public:
         u.door={-938,10,10.6f,open_ ? 1.f : 0.f}; u.doorZ={404,408.6f,0,0}; u.bay[0]={134.87f,126.44f,61.82f,-28.1f}; u.bay[1]={429.9f,77.27f,35.12f,-39.34f}; { const auto h=f.toSceneAxis(host_); u.host={h.x,h.y,h.z,float(share_)}; }
         if (f.pixels>f.height*.05) crowd(f,e);
     }
-    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) shape(dev,f.sunClip,cast_,nullptr); }
+    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && f.column.still() && drawn_) shape(dev,f.sunClip,cast_,nullptr); }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const Air* a=f.body==body_ ? air_(body_) : nullptr; if (!a || !a->sheets || !drawn_) return;
         const auto clip=f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(); boxes=0;

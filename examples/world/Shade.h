@@ -4,6 +4,8 @@
 // In the dark the same sheet holds what the searchlight sees: one map from the lamp, torchShade().
 // Low over the ground of a computer the engine's virtual shadow maps can take over: a texel as fine as the pixel everywhere in sight, drawn once
 // and kept until something in it changes. The nested maps then hold only what stands beyond them and the engine's models.
+// A map that waits for its turn would show an animal where it was some pictures ago: its old shadow lies on its own flank, in dark patches that come and go.
+// So what stands still is kept beside such a map (bare_), and what moves is drawn every frame over a copy of it (part()).
 // The engine's one map stays for its own models: they come over from it, and it gets the ground and the layers when a model stands near.
 #include "Layer.h"
 #include "Suns.h"
@@ -82,10 +84,15 @@ float sunSoft(vec2 m,float d,float texel,float deep,ivec2 lo,ivec2 hi,float hard
     }
     if(met<0.5||(met>7.5&&hard<0.01))return hard;
     float wide=min(way/met/lean,SHADE_WIDE); if(wide<1.5)return hard;
-    float lit=0.0; at=first;
+    float lit=0.0,low=0.0; at=first;
     for(int j=0;j<SHADE_DISC;++j) {
-        float r=sqrt((float(j)+0.5)/float(SHADE_DISC))*wide;
-        lit+=step(d-r*lean*0.35,texelFetch(tex0,clamp(ivec2(floor(m+r*at)),lo,hi),0).r); at=kNext*at;
+        float r=sqrt((float(j)+0.5)/float(SHADE_DISC))*wide,h=d-texelFetch(tex0,clamp(ivec2(floor(m+r*at)),lo,hi),0).r; at=kNext*at;
+        if(h<=r*lean*0.35){lit+=1.0; if(h>r*lean*aTo.w*2.0)low+=1.0;}
+    }
+    // Something high above a low thing: the wide look of the high one passes under the low one, whose own shadow has a hard edge there. low: looks that met it, steeper than any ground.
+    if(low>0.0) {
+        float over=d-texelFetch(tex0,clamp(ivec2(floor(m)),lo,hi),0).r;
+        if(over>way/met*0.5)lit=min(lit,float(SHADE_DISC)*(1.0-low/lit)); else if(over>3.0*lean*aTo.w)return hard;
     }
     // The ends of the edge run out softly: a pixel with two looks of sixteen in the light beside one that found none was a grid of bright dots along the shadow.
     return mix(hard,smoothstep(0.1,0.9,lit/float(SHADE_DISC)),smoothstep(1.5,3.0,wide));
@@ -251,12 +258,16 @@ public:
               "  float d=texture(tex0,u).r; if(d>=1.) discard; gl_FragDepth=clamp((d*c_how.y+c_how.z-q.z)/c_z.z,0.,1.); }\n";
         gfx::ShaderDesc s; s.glslVertex=kFullScreen; s.glslFragment=text_.c_str(); s.textureSlots=1; s.uniformSlots=1; s.label="models into the nested shadows"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.depthOnly=true; p.label=s.label; pipe_=dev.createPipeline(p);
-        return shader_.valid() && pipe_.valid();
+        over_="uniform highp sampler2D tex0; layout(std140) uniform U0 { vec4 c_corner; }; in vec2 vUv;\n"
+              "void main(){ float d=texelFetch(tex0,ivec2(gl_FragCoord.xy)-ivec2(c_corner.xy),0).r; if(d>=1.) discard; gl_FragDepth=d; }\n";
+        s.glslFragment=over_.c_str(); s.label="what stands still into the nested shadows"; copyShader_=dev.createShader(s); p.shader=copyShader_; p.label=s.label; copy_=dev.createPipeline(p);
+        return shader_.valid() && pipe_.valid() && copyShader_.valid() && copy_.valid();
     }
     /// Empties a square of the depth target that is bound, corner and size in texels, the first line below. Without it all maps are drawn anew every frame.
     std::function<bool(int,int,int)> wipe;
     void shutdown(gfx::Device& dev) {
         if (pages_) { dev.waitIdle(); pages_->releaseAfterIdle(); pages_.reset(); }
+        bare(); if (copy_.valid()) dev.destroyPipeline(copy_); if (copyShader_.valid()) dev.destroyShader(copyShader_); copy_={}; copyShader_={};
         if (sheet_.valid()) dev.destroyTexture(sheet_); if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); sheet_={}; pipe_={}; shader_={}; live_=false;
     }
 
@@ -265,7 +276,7 @@ public:
     /// they alone used to keep their size. A phone's small ones shrink by a quarter at most.
     void share(double k) {
         k=std::clamp(k,lean_ ? .75 : .5,1.); one_=!lean_ && k<=.76; const int side=std::max(64,int(std::lround(full_*k/64))*64); if (side==side_) return;
-        side_=side; if (sheet_.valid()) dev_->destroyTexture(sheet_); sheet_={}; live_=drawn_=kept_=false; age_=kKeep;
+        side_=side; bare(); if (sheet_.valid()) dev_->destroyTexture(sheet_); sheet_={}; live_=drawn_=kept_=false; age_=kKeep;
     }
     /// Where the maps lie this frame. way: where the eye looks, axes of the scene. on: false when the sun gives no shadows here. near: false where the
     /// virtual maps would not do, as in the streets of a city, whose shaders have no room for them.
@@ -275,10 +286,10 @@ public:
         const bool stood=lean_ && live_ && drawn_ && !lamp_ && ++age_<kKeep && body_==f.body && planet::length(f.eye-eye_)<half_[0]*.15;
         const bool whole=!lean_ && wipe && live_ && drawn_ && !lamp_ && body_==f.body;      // the maps of the frame before are all there
         const Vec went=f.eye-eye_; eye_=f.eye; body_=f.body;
-        live_=drawn_=lamp_=kept_=false; due_=~0u; on_=on && open(); if (!on_) return;
+        live_=drawn_=lamp_=kept_=false; due_=~0u; apart_=0; on_=on && open(); if (!on_) return;
         if (stood) {        // a phone draws the maps of one frame for the next ones too: only the eye has moved in them
             for (int i=0;i<count_;++i) { cx_[i]-=planet::dot(x_,went); cy_[i]-=planet::dot(y_,went); }
-            mid_-=planet::dot(z_,went); place(f); kept_=true; return;
+            mid_-=planet::dot(z_,went); place(f); kept_=true; due_=0; part(f); return;
         }
         age_=0;
         const Vec sun=planet::normalize(f.toBodyAxis(f.sun)), pole=std::fabs(sun.z)>.99 ? Vec{1,0,0} : Vec{0,0,1};
@@ -312,13 +323,39 @@ public:
             if (fresh_) due_=~0u; else if (coarse(0) && !models_) due_=t&1 ? 0u : 1u<<(t&2 ? 1+(t>>2)%(count_-1) : 0); else if (one_) due_=t&1 ? 1u<<(1+(t>>1)%(count_-1)) : 1u; else due_=1u|(coarse(k) && !models_ && t/(count_-1)&1 ? 0u : 1u<<k);
             for (int i=0;i<count_;++i) if (!(due_>>i&1)) { if (std::hypot(cx_[i]-ox[i],cy_[i]-oy[i])>half_[i]*(one_ ? .25 : .1)) due_|=1u<<i; else { cx_[i]=ox[i]; cy_[i]=oy[i]; } }
         }
-        fresh_=false; place(f);
+        fresh_=false; place(f); part(f);
     }
+    /// What moves and throws a shadow near the eye, as the layers told it in the last frame (Layer::movers): part() goes by it.
+    std::vector<Casts::Ball> moving;
     /// The next picture draws all maps: the last ones before the viewer rests.
     void fresh() { fresh_=true; }
     /// Maps of several suns take turns: each starts at another count.
     void turn(int at) { turn_=at; }
+    /// A ball that moves, in the plane of the maps, metres from the eye.
+    struct Mover { double x, y, r; };
+    /// Which maps show something that moves and are not drawn every frame anyway (`always`), a bit for each; half, cx, cy: the maps, `side`: their texels.
+    /// Where a finer map holds a ball whole, short of the edge at which it passes into the next one, nobody looks for it or for its shadow in the wider ones.
+    static unsigned lags(const std::vector<Mover>& moving, const double* half, const double* cx, const double* cy, int count, int side, unsigned always) {
+        unsigned out=0;
+        for (int i=0;i<count;++i) {
+            const double texel=2*half[i]/side; if (texel>kCoarse) break; if (always>>i&1) continue;
+            for (const auto& m:moving) {
+                if (m.r<texel*.75 || std::fabs(m.x-cx[i])>half[i]+m.r || std::fabs(m.y-cy[i])>half[i]+m.r) continue;
+                bool finer=false; for (int k=0;k<i && !finer;++k) finer=std::max(std::fabs(m.x-cx[k]),std::fabs(m.y-cy[k]))+m.r<half[k]*.84; if (!finer) { out|=1u<<i; break; }
+            }
+        }
+        return out;
+    }
+    static constexpr double kCoarse=.25;     // metres in a texel from which on nothing that moves is seen in a map
 private:
+    void part(const Frame& f) {
+        moversFlat_.clear(); if (!paged_ && wipe) for (const auto& m:moving) { const Vec p=m.at-f.eye; moversFlat_.push_back({planet::dot(x_,p),planet::dot(y_,p),m.radius}); }
+        const unsigned want=lags(moversFlat_,half_,cx_,cy_,count_,side_,lean_ || one_ ? 0u : 1u);
+        apart_=want|(want_&stands_); want_=want;      // once more after the last one has gone, or its shadow would stay behind
+        if (kept_) apart_&=stands_; else due_|=apart_&~stands_;      // on the frames between a phone's maps the layers have sorted nothing for one
+    }
+    /// Gives back what stood still.
+    void bare() { for (auto& t:bare_) if (t.valid()) { dev_->destroyTexture(t); t={}; } stands_=want_=apart_=0; }
     void place(const Frame& f) {
         unit_=f.unit; zero_=dev_->info().clipDepthZeroToOne;
         sx_=f.toSceneAxis(x_); sy_=f.toSceneAxis(y_); sz_=f.toSceneAxis(z_);
@@ -381,7 +418,7 @@ public:
         return live_=lamp_=true;
     }
     /// After look() and lamp(): the sheet, up to 67 megabytes, goes when nothing has thrown a shadow for ten seconds.
-    void rest(double seconds) { if (live_) used_=seconds; else if (sheet_.valid() && !held_ && seconds-used_>10) { dev_->destroyTexture(sheet_); sheet_={}; } }
+    void rest(double seconds) { if (apart_) parted_=seconds; else if (seconds-parted_>10 || seconds<parted_) { bare(); parted_=seconds; } if (live_) used_=seconds; else if (sheet_.valid() && !held_ && seconds-used_>10) { dev_->destroyTexture(sheet_); sheet_={}; } }
     /// A phone's card takes a quarter of a second to give a new sheet its memory, at the first clearing: done while the eye rests high above, the sheet then stays.
     void warm() {
         if (!lean_ || sheet_.valid() || !open()) return; held_=true;
@@ -396,32 +433,42 @@ public:
     /// cast(frame): draws everything that throws a shadow with frame.sunClip, what frame.column does not meet may be left out.
     template<class Cast> void draw(gfx::Device& dev, Frame& f, bool models, const Cast& cast) {
         if (!live_) { f.column={}; f.sunClip=renderer_.lightViewProj(); cast(f); return; }
-        if (kept_) { drawn_=true; return; }
+        if (kept_ && !apart_) { drawn_=true; return; }
         // What the virtual maps do not reach: the maps that are wider than they. A narrow one that is wanted again holds nothing yet.
         int first=0; if (whole_ && !lamp_) while (first<count_-1 && half_[first]*1.7<kReach) ++first;
-        if (first<first_ || models!=models_) due_=~0u;
-        first_=first; models_=models; feet_=first>0 && 2*half_[0]/side_<kPage;
-        if (!due_) { f.column={}; drawn_=true; return; }
+        if (!kept_) { if (first<first_ || models!=models_) due_=~0u; first_=first; models_=models; } else models=models_;
+        feet_=first>0 && 2*half_[0]/side_<kPage;
+        if (!due_ && !apart_) { f.column={}; drawn_=true; return; }
         Renderer::CustomSunFrame engine; if (models) renderer_.bindCustomSunFrame(&engine);
         dev.endPass();
+        const bool flip=dev.info().renderTargetFlipY; const mat4 m=renderer_.lightViewProj();
+        const auto craft=[&](int i) {
+            const float h=float(half_[i]/unit_), a=float(cx_[i]/unit_), b=float(cy_[i]/unit_), c=float((mid_+deep_)/unit_), d=float(-2*deep_/unit_);
+            const auto turn=[&](float3 v, float w) { return m*float4{v.x,v.y,v.z,w}; };
+            const float4 u[5]={turn(sx_*a+sy_*b+sz_*c,1),turn(sx_*h,0),turn(sy_*h,0),turn(sz_*d,0),{flip ? 1.f : 0.f,zero_ ? 1.f : 2.f,zero_ ? 0.f : -1.f,0}};
+            dev.setPipeline(pipe_); dev.setTexture(0,engine.shadow); dev.setUniforms(0,u,sizeof u); dev.draw(3);
+        };
+        const auto column=[&](int i) { f.sunClip=clip(i); f.column={i,half_[i],2*half_[i]/side_,cx_[i],cy_[i],x_,y_}; };
+        if (!lamp_) for (int i=0;i<count_;++i) if (due_>>i&1) {
+            stands_&=~(1u<<i); if (!(apart_>>i&1)) continue;
+            auto& t=bare_[i]; if (!t.valid()) { gfx::TextureDesc q; q.width=q.height=side_; q.format=gfx::PixelFormat::Depth; q.renderTarget=true; q.compare=false; q.filter=gfx::Filter::Nearest; q.label="sun shadows of what stands still"; t=dev.createTexture(q); }
+            if (!t.valid()) { apart_&=~(1u<<i); continue; }
+            gfx::PassDesc q; q.depthTarget=t; q.clearColorEnabled=false; dev.beginPass(q); dev.setViewport({0,0,side_,side_});
+            if (models) craft(i); column(i); f.column.apart=true; cast(f); dev.endPass(); stands_|=1u<<i;
+        }
         gfx::PassDesc p; p.depthTarget=sheet_; p.clearColorEnabled=false; p.clearDepthEnabled=lamp_ || due_==~0u; dev.beginPass(p);
-        if (!p.clearDepthEnabled) for (int i=0;i<count_;++i) if (due_>>i&1) wipe((i&1)*side_,(i>>1)*side_,side_);
+        if (!p.clearDepthEnabled) for (int i=0;i<count_;++i) if ((due_|apart_)>>i&1) wipe((i&1)*side_,(i>>1)*side_,side_);
         if (lamp_) {
             dev.setViewport({0,0,side_*2,side_*2});
             f.sunClip=base_; f.column={0,half_[0],within_*wide_*.3,cx_[0],cy_[0],x_,y_,true,z_}; cast(f); f.column={}; drawn_=true; return;
         }
-        const bool flip=dev.info().renderTargetFlipY; const mat4 m=renderer_.lightViewProj();
-        for (int i=0;i<count_;++i) if ((due_>>i&1) && (i>=first || models || (!i && feet_))) {
+        for (int i=0;i<count_;++i) if (((due_|apart_)>>i&1) && (i>=first || models || (!i && feet_))) {
             const int line=flip ? i>>1 : 1-(i>>1); dev.setViewport({(i&1)*side_,line*side_,side_,side_});
-            if (models) {
-                const float h=float(half_[i]/unit_), a=float(cx_[i]/unit_), b=float(cy_[i]/unit_), c=float((mid_+deep_)/unit_), d=float(-2*deep_/unit_);
-                const auto turn=[&](float3 v, float w) { return m*float4{v.x,v.y,v.z,w}; };
-                const float4 u[5]={turn(sx_*a+sy_*b+sz_*c,1),turn(sx_*h,0),turn(sy_*h,0),turn(sz_*d,0),{flip ? 1.f : 0.f,zero_ ? 1.f : 2.f,zero_ ? 0.f : -1.f,0}};
-                dev.setPipeline(pipe_); dev.setTexture(0,engine.shadow); dev.setUniforms(0,u,sizeof u); dev.draw(3);
-            }
-            f.sunClip=clip(i); f.column={i,half_[i],2*half_[i]/side_,cx_[i],cy_[i],x_,y_}; if (i>=first || (!i && feet_)) cast(f);
+            const bool own=apart_>>i&1;
+            if (own) { const float corner[4]={float((i&1)*side_),float((i>>1)*side_),0,0}; dev.setPipeline(copy_); dev.setTexture(0,bare_[i]); dev.setUniforms(0,corner,sizeof corner); dev.draw(3); } else if (models) craft(i);
+            column(i); f.column.apart=f.column.moving=own; if (i>=first || (!i && feet_)) cast(f);
         }
-        if (models && !lean_ && engine.shadow.valid()) {     // a phone's models get no shade of hills
+        if (due_ && models && !lean_ && engine.shadow.valid()) {     // a phone's models get no shade of hills
             dev.endPass(); p.depthTarget=engine.shadow; p.clearDepthEnabled=false; dev.beginPass(p);
             f.sunClip=m; f.column={}; cast(f);
         }
@@ -473,10 +520,10 @@ private:
         return m;
     }
     Renderer& renderer_; bool other_=false; gfx::Device* dev_=nullptr; gfx::TextureHandle sheet_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipe_; std::string text_;
+    gfx::TextureHandle bare_[kLevels]; gfx::ShaderHandle copyShader_; gfx::PipelineHandle copy_; std::string over_; std::vector<Mover> moversFlat_; double parted_=0; unsigned apart_=0, want_=0, stands_=0;      // maps without what moves; apart_: those that are put together this frame, stands_: those whose copy is good
     using Virtual=aiverse::render::SunVirtualShadows; std::unique_ptr<Virtual> pages_; double pagesMost_=1, blunt_=0, eased_=0; std::vector<aiverse::render::SunVirtualShadowMover> movers_;      // blunt_: levels by which all pieces are coarser than the picture could show
     bool paged_=false, was_=false, whole_=false, settled_=false, models_=false, feet_=false; int first_=0;     // whole_: they hold all that is near in this frame
     static constexpr int kKeep=3;        // frames a phone lives on the same maps
-    static constexpr double kCoarse=.25;     // metres in a texel from which on nothing that moves is seen in a map
     unsigned due_=~0u; int turn_=0; bool fresh_=false;       // which maps are drawn this frame
     bool lean_=false, kept_=false; int age_=0, body_=-1; Vec eye_{};
     int count_=kLevels, side_=2048, full_=2048; bool one_=false;      // one_: one map a picture
