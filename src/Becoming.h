@@ -19,6 +19,7 @@
 #include "Fire.h"
 #include "Flesh.h"
 #include "Kindred.h"
+#include "SkeletonLimbs.h"
 #include "SkeletonSoma.h"
 #include "Thought.h"
 
@@ -48,12 +49,12 @@ public:
             for (std::size_t f=0;f<std::size_t(descent::flesh);++f) if (const double gives=d.world.places[std::size_t(place)].gives[f];gives>0) base_[f]=std::min(1.,base_[f]+k.many*k.diet[f]*descent::eats(k.trait,int(f),base_[f])/gives); } }
 
     /// A body in its place with whatever it can do with things in its hands: ln of the grown children each leaves, as Descent.h counts them.
-    struct Try { int parts=0; double crowd=0; descent::Kin kin; soma::Kind kind; thought::Wit wit; double brings=0, prey=0, killed=0, worth=-99; };
+    struct Try { int parts=0; double crowd=0; int idle=0; descent::Kin kin; soma::Kind kind; thought::Wit wit; double brings=0, prey=0, killed=0, worth=-99; };
     Try weigh(Genome g) {
         Try o; auto& k=o.kin; k.place=where_; k.number=0; k.parent=-1; k.many=1; { embryo::grow(g,embryo::Whole(g),body_); k.genome=g; k.trait=judged(g); }
         meet(o); k.worth=eaten(o); if (k.worth<=-19) return o; one_.living[0]=k; o.kind=descent::tree(one_).kinds[0];
         // The brain follows what there is to think about, by Thought.h: the best share of its power is purse A / (1 + A). Where finds gather tools open the food and all help with the young.
-        const double grip=deft(o.kind); o.parts=body_.n; o.crowd=crowd(); double A=thought::pays(o.kind,place_,thought::hard(o.kind,place_,grip),grip), purse=thought::kPurse; o.wit=thought::wit(o.kind,place_,purse*A/(1+A),grip,how_);
+        const double grip=deft(o.kind); o.parts=body_.n; o.crowd=crowd(); o.idle=idle(o.kind,k.trait); double A=thought::pays(o.kind,place_,thought::hard(o.kind,place_,grip),grip), purse=thought::kPurse; o.wit=thought::wit(o.kind,place_,purse*A/(1+A),grip,how_);
         if (o.wit.lost<thought::kGather) { A=thought::pays(o.kind,place_,std::max(.92,o.wit.hard),grip); purse*=thought::kShared; o.wit=thought::wit(o.kind,place_,purse*A/(1+A),grip,how_); o.wit.thinks=o.wit.lost<thought::kGather; }
         g.g[embryo::gBrain]=std::int8_t(std::clamp(int(std::lround(127*o.wit.brainKg/(.06*embryo::power(k.trait.kg,.75)))),1,127)); k.genome=g; k.trait=judged(g); o.kind.life.brainKg=k.trait.brainKg; o.kind.life.fieldW=k.trait.needW; o.kind.life.restW=k.trait.restW;
         o.brings=std::max(0.,A*dmath::log(std::max(o.wit.share,kReflex)/kReflex)+dmath::log(std::max(.05,1-o.wit.share/purse))); armed(k.trait,grip*(1-o.wit.lost),dmath::exp(o.brings)); meet(o); o.prey*=dmath::exp(o.brings); count(o); return o; }
@@ -62,6 +63,8 @@ public:
         Trait t=descent::judge(world_.world,world_.world.places[std::size_t(where_)],body_,embryo::Whole(g)); int legs=0, stiff=0; for (int i=0;i<body_.limbCount;++i) if (t.steps>>i&1) { ++legs; stiff+=!folds(i); } if (t.stands && legs) t.needW+=.25*stiff/legs*t.cost*t.kg*t.go; return t; }
     /// Whether a limb has a joint on its way, or bends all along.
     bool folds(int i) const { const auto& l=body_.limbs[std::size_t(i)]; return l.links>1 || body_.bits[std::size_t(l.first)].q<=.01; }
+    /// Limbs that neither carry nor hold. GIVEN(idle): each costs a hundredth of the children, for what only hangs is caught, bitten and torn.
+    int idle(const soma::Kind& k, const Trait& t) const { int n=0; for (std::size_t i=0;i<k.limbs.size() && int(i)<body_.limbCount;++i) n+=!(t.steps>>i&1) && body_.bits[std::size_t(body_.limbs[i].first)].sheet<=0 && (far(int(i))<.4 || thought::strength(k,k.limbs[i])<.5); return n; }
     /// Two limbs cannot grow out of one place: how much their roots run into each other, in roots. GIVEN(crowd): a root wholly inside another costs three tenths of the children, for neither swings freely.
     double crowd() const {
         double all=0; for (int i=0;i<body_.limbCount;++i) for (int j=0;j<i;++j) { const auto &a=body_.bits[std::size_t(body_.limbs[std::size_t(i)].first)], &b=body_.bits[std::size_t(body_.limbs[std::size_t(j)].first)]; const double r=descent::detail::radius(a)+descent::detail::radius(b), far=soma::len(a.a-b.a); if (far<r) all+=(r-far)/r; } return all; }
@@ -70,7 +73,7 @@ public:
     /// How well it works with its best limb: Thought.h's hold, of which half is left to one that cannot fold (what it holds it cannot bring near, only swing about) and half to who does not see what it does. GIVEN(deft): the halves.
     double deft(const soma::Kind& k) const {
         double best=0; auto one=k; for (std::size_t i=0;i<k.limbs.size() && int(i)<body_.limbCount;++i) { if (!thought::spares(k,k.limbs[i])) continue; one=k; for (std::size_t j=0;j<one.limbs.size();++j) if (j!=i) { one.limbs[j].tips=1; one.limbs[j].bends=false; } best=std::max(best,thought::hold(one)*(folds(int(i)) ? 1 : .5)*far(int(i))); } return best*(k.eyes ? 1 : .5); }
-    void count(Try& o) { o.kin.worth=eaten(o); o.worth=o.kin.worth-.3*o.crowd; }
+    void count(Try& o) { o.kin.worth=eaten(o); o.worth=o.kin.worth-.3*o.crowd-.01*o.idle; }
     /// Whoever does well grows in number until its food feeds each no better than it must: what it lives from goes down, the rest stays as the others left it.
     void settle(Try& o) {
         const auto at=[&](double many) { many_=many; for (std::size_t f=0;f<left_.size();++f) left_[f]=1/(1+many_*load_[f]); count(o); return o.kin.worth; };
@@ -90,7 +93,8 @@ private:
 
 namespace detail {
 /// Takes the ends of one limb away and gives it `e.digits` others; every number that names a rod is put right. pull: N, what closes the hand.
-inline void refit(soma::Body& b, int last, const skeleton::End& e, double pull) {
+/// flat: not a hand but a foot; its digits lie on the ground like a fan, the middle one that way.
+inline void refit(soma::Body& b, int last, const skeleton::End& e, double pull, const V* flat=nullptr) {
     using soma::unit; using soma::cross; const auto gone=[&](int i) { return b.rods[std::size_t(i)].parent==last && b.rods[std::size_t(i)].order==2; }; const int n=int(b.rods.size()); std::vector<int> to(std::size_t(n),-1); std::vector<soma::Rod> rods; std::vector<soma::Coat> coats; int lost=0; for (int i=0;i<n;++i) lost+=gone(i);
     if (n-lost+e.digits>soma::kMostRods) return; soma::Coat coat=b.coats[std::size_t(last)]; if (coat.cover==soma::Cover::fur || coat.cover==soma::Cover::feathers) coat.length*=.2;
     for (int i=0;i<n;++i) { if (gone(i)) { b.mass-=b.rods[std::size_t(i)].mass; continue; } to[std::size_t(i)]=int(rods.size()); rods.push_back(b.rods[std::size_t(i)]); coats.push_back(b.coats[std::size_t(i)]); }
@@ -98,18 +102,25 @@ inline void refit(soma::Body& b, int last, const skeleton::End& e, double pull) 
     std::erase_if(b.muscles,[&](const soma::Muscle& m) { return at(m.from)<0 || at(m.to)<0 || at(m.joint)<0; }); for (auto& m:b.muscles) { m.from=at(m.from); m.to=at(m.to); m.joint=at(m.joint); } std::erase_if(b.senses,[&](const soma::Sense& q) { return at(q.rod)<0; }); for (auto& q:b.senses) q.rod=at(q.rod); std::erase_if(b.ground,[&](const soma::Touch& q) { return at(q.rod)<0; }); for (auto& q:b.ground) q.rod=at(q.rod); for (auto& w:b.membranes) for (int& i:w.rods) i=std::max(0,at(i));
     const int seat=at(last); const soma::Rod palm=b.rods[std::size_t(seat)]; const V way=unit(palm.b-palm.a); const double r=e.thick, L=std::max(e.reach,3*r), wide=std::max(.3*r,std::min(palm.wideB,palm.highB)-.5*r);
     for (int k=0;k<e.digits;++k) {      // round the end, for whatever closes from all sides holds a thing of any shape
-        const double a=2*soma::kPi*(k+.5)/e.digits; const V out=palm.side*dmath::cos(a)+palm.up*dmath::sin(a), dir=unit(way+out*.55); soma::Rod d; d.parent=seat; d.at=1; d.a=palm.b+out*wide-way*(.5*r); d.b=d.a+dir*L; d.side=unit(cross(out,dir)); d.up=unit(cross(dir,d.side)); d.wideA=d.highA=r*1.05; d.wideB=d.highB=r*.75; d.chain=palm.chain; d.link=palm.link+1; d.order=2;
+        const double a=2*soma::kPi*(k+.5)/e.digits; V out=palm.side*dmath::cos(a)+palm.up*dmath::sin(a), dir=unit(way+out*.55); soma::Rod d; d.parent=seat; d.at=1; d.a=palm.b+out*wide-way*(.5*r);
+        if (flat) { const double q=e.digits>1 ? (k/(e.digits-1.)-.5)*std::min(4.5,.45*e.digits) : 0; const V side=cross({0,1,0},*flat); dir=*flat*dmath::cos(q)+side*dmath::sin(q); out={0,1,0}; d.a=palm.b+dir*(.3*wide); } d.b=d.a+dir*L; d.side=unit(cross(out,dir)); d.up=unit(cross(dir,d.side)); d.wideA=d.highA=r*1.05; d.wideB=d.highB=r*.75; d.chain=palm.chain; d.link=palm.link+1; d.order=2;
         const double all=skeleton::kFlesh*soma::kPi*r*r*.81*L, bone=e.hold==skeleton::Hold::shell ? .3 : .25; d.kg[soma::hard]=bone*all; d.kg[soma::muscle]=.25*all; d.kg[soma::soft]=(1-bone-.25)*all; for (double v:d.kg) d.mass+=v; d.centre=(d.a+d.b)*.5; d.inertia={d.mass*L*L/12,d.mass*L*L/12,d.mass*r*r/2}; d.shell=palm.shell; d.hardR=e.hold==skeleton::Hold::shell ? .95*r : .5*r; d.hardT=e.hold==skeleton::Hold::shell ? .2*r : .5*r;
-        d.mineral=palm.mineral; d.stiff=palm.stiff; d.strong=palm.strong; d.dense=palm.dense; d.skin=std::min(palm.skin,.2*r); d.axis=d.side; d.low=-.4; d.high=1.5; d.swing=.3; const int i=int(b.rods.size()); b.mass+=d.mass; b.rods.push_back(d); b.coats.push_back(coat);
+        d.mineral=palm.mineral; d.stiff=palm.stiff; d.strong=palm.strong; d.dense=palm.dense; d.skin=std::min(palm.skin,.2*r); d.axis=d.side; d.low=-.4; d.high=1.5; d.swing=.3; const int i=int(b.rods.size()); if (flat) { const V m=(d.a+d.b)*.5; b.ground.push_back({i,{m.x,0,m.z},1.4*r*L,0}); } b.mass+=d.mass; b.rods.push_back(d); b.coats.push_back(coat);
         soma::Muscle m; m.from=seat; m.to=m.joint=i; m.start=palm.a+(palm.b-palm.a)*.3-out*(.4*wide); m.end=d.a+dir*(.2*L)-out*(.5*r); m.force=pull/e.digits; m.area=m.force/descent::kPull; const double far=soma::len(m.end-m.start); m.fibre=.4*far; m.tendon=far-m.fibre; m.tendonArea=m.force/3e7; m.kg=m.area*m.fibre*embryo::kMuscleKg; m.belly=std::sqrt(m.area/soma::kPi); m.lever=.8*r; m.sign=1; b.muscles.push_back(m); } }
 }
+
+/// Feet for legs that end in a stump: as many toes as the ground under them asks for (Skeleton.h: toes), ahead of the leg, or outwards where the body has no front to speak of.
+inline void footed(People& p, double g, double dry) {
+    auto& b=p.body; if (p.kind.realm==soma::Realm::open || !p.trait.stands) return; std::vector<int> legs; for (const auto& t:b.ground) { const auto& r=b.rods[std::size_t(t.rod)]; if (r.order==1) legs.push_back(r.chain); } std::sort(legs.begin(),legs.end()); legs.erase(std::unique(legs.begin(),legs.end()),legs.end()); V ahead=b.mouth.look; ahead.y=0; const bool front=soma::len(ahead)>.3; if (front) ahead=soma::unit(ahead);
+    const int feet=std::max(1,p.trait.feet); for (const int chain:legs) { int last=-1; for (int i=0;i<int(b.rods.size());++i) { const auto& r=b.rods[std::size_t(i)]; if (r.chain==chain && r.order==1 && (last<0 || r.link>b.rods[std::size_t(last)].link)) last=i; } if (last<0) continue; const auto& shin=b.rods[std::size_t(last)]; const double load=2.5*p.kind.mass*g/std::max(1.,feet*.5); auto e=skeleton::foot(b,chain,load,skeleton::ground(1-dry)); if (e.digits<1 || e.thick<=0) continue; e.thick=std::min(e.thick,.8*std::sqrt(shin.wideB*shin.highB)); e.reach=std::max(e.reach,2.5*e.thick); V way=ahead; if (!front) { way=shin.b-b.centre; way.y=0; way=soma::len(way)<1e-9 ? V{0,0,1} : soma::unit(way); }
+        const int before=int(b.ground.size()); detail::refit(b,last,e,load*.3,&way); if (int(b.ground.size())>before) std::erase_if(b.ground,[&](const soma::Touch& t) { return b.rods[std::size_t(t.rod)].chain==chain && b.rods[std::size_t(t.rod)].order==1; }); } }
 
 /// The hands of a people: how many digits, how thick and how long, by the pull of the limb and the things it handles (SkeletonSoma.h). A limb that bears weight keeps the foot it grew.
 /// GIVEN(things): from the thickness of an awl to that of a haft that its own hand goes round: 8 and 35 mm for a body like ours, by the cube root of the weight for others.
 inline void handed(People& p, std::uint64_t who) {
     embryo::Dice dice(who^0x68616e64ull); const double lot=dice.roll(), size=std::cbrt(p.kind.mass/65); std::vector<std::pair<int,int>> pairs;
     for (const int chain:p.hands) { const auto l=std::find_if(p.kind.limbs.begin(),p.kind.limbs.end(),[&](const soma::Limb& q) { return q.chain==chain; }); if (l==p.kind.limbs.end() || l->bears) continue; auto e=skeleton::hand(p.body,chain,l->grip,.008*size,.035*size,0,lot); if (e.digits<2 || !e.enough) continue;
-        int last=-1; for (int i=0;i<int(p.body.rods.size());++i) { const auto& r=p.body.rods[std::size_t(i)]; if (r.chain==chain && r.order==1 && (last<0 || r.link>p.body.rods[std::size_t(last)].link)) last=i; } if (last<0) continue; const auto& palm=p.body.rods[std::size_t(last)]; e.reach=std::min(e.reach,.45*l->length); e.thick=std::min(e.thick,.7*std::sqrt(palm.wideB*palm.highB)); if (e.thick>0 && e.reach>0) { detail::refit(p.body,last,e,l->grip); l->tips=e.digits; } } }
+        int last=-1; for (int i=0;i<int(p.body.rods.size());++i) { const auto& r=p.body.rods[std::size_t(i)]; if (r.chain==chain && r.order==1 && (last<0 || r.link>p.body.rods[std::size_t(last)].link)) last=i; } if (last<0) continue; const auto& palm=p.body.rods[std::size_t(last)]; e.reach=std::min(e.reach,.28*l->length); e.thick=std::min(e.thick,.7*std::sqrt(palm.wideB*palm.highB)); if (e.thick>0 && e.reach>0) { detail::refit(p.body,last,e,l->grip); l->tips=e.digits; } } }
 
 /// Room for the brain. A body grows its head before anyone knows how much there will be to think about, and Flesh.h lets the brain push the gut aside; here the gut gets its room back and the
 /// brain lies on top of what was there, so the rod with the eyes swells by its volume and by as much hard tissue round it as that rod is made of. The narrow way first, for the
@@ -161,7 +172,7 @@ inline People people(const descent::Descent& d, const soma::Tree& tree, const th
     o.present=best.worth>-19; o.genome=best.kin.genome; o.trait=best.kin.trait; o.kind=best.kind; o.kin=*kin; o.kin.genome=o.genome; o.kin.trait=best.kin.trait; o.kin.diet=best.kin.diet; o.wit=best.wit; o.thinks=o.wit.thinks; o.worth=best.worth; o.kinWorth=best.kin.worth; o.brings=best.brings; for (const auto& l:o.kind.limbs) if (thought::spares(o.kind,l) && (l.tips>1 || l.bends) && thought::strength(o.kind,l)>.5 && l.length>.12*std::cbrt(o.kind.mass/1000)) o.hands.push_back(l.chain);
     if (o.hands.empty() || o.wit.grip<kHand) { o.present=o.thinks=false; o.no=thought::No::hands; return o; }
     if (o.wit.bark<kLeastBark) { o.present=o.thinks=false; o.no=thought::No::brain; return o; }
-    o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; o.body.parent=o.from; skulled(o); rested(o); handed(o,who); return o; }
+    o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; o.body.parent=o.from; const auto& home=d.world.places[std::size_t(o.place)]; { skeleton::Place at; at.g=d.world.g; at.fluid=descent::wet(home.realm) ? 1025 : d.world.air; skeleton::jointed(o.body,at); } skulled(o); rested(o); handed(o,who); footed(o,d.world.g,home.dry); return o; }
 
 /// The people of a visitor. A branch that lost its hands on the way, because on its land they were worth less than they cost, is not the one that came to work: then it was another. None of the first six: nobody on this planet.
 inline People arise(const descent::Descent& d, const soma::Tree& tree, const thought::Place& place, std::uint64_t who, long children=0) {

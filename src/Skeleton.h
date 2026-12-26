@@ -9,12 +9,12 @@
 namespace aiverse::genesis::skeleton {
 
 inline constexpr double kPi=3.14159265358979323846, kG=9.80665, kFlesh=1060;      // kFlesh: kg/m3
-inline constexpr double kMuscle=2e5;        // Pa, what a muscle pulls with
-inline constexpr double kHold=.08;          // W per N m of pull times length: a slow muscle of 15 W/kg that pulls with kMuscle
+inline constexpr double kMuscle=2.5e5;      // Pa, what a muscle pulls with, as in Locomotion.h
+inline constexpr double kHold=.064;         // W per N m of pull times length: a slow muscle of 15 W/kg that pulls with kMuscle
 inline constexpr double kMatrix=29e6, kSalt=1.5e6;      // J/kg of protein or chitin; of lime laid down [Palmer 1992: 1 to 2 J/mg, a twentieth of the matrix]
 
 /// Where it lives. Minerals: how easily the body gets them, 1 as on Earth.
-struct Place { double g=kG, fluid=1.2, lime=1, phosphate=1, teeth=.08; };      // teeth: the share of its living that a body without a hard cover loses to bites, wounds and dry air; GIVEN(skeleton-teeth): .08, chosen so that beetles and coconut crabs, lobsters and sea scorpions come out about where they live; nothing else was fitted
+struct Place { double g=kG, fluid=1.2, lime=1, phosphate=1, hunter=150; };      // hunter: kg, the largest beast that eats others here; 0: nobody does. lime, phosphate: Salts.h
 inline double weighs(const Place& p, double dense=kFlesh) { return p.g*std::max(.03,1-p.fluid/dense); }      // m/s2 that is felt; GIVEN(skeleton-swim): in water a body still feels a thirtieth of its weight, from currents and its own strokes
 
 struct Stuff { double stiff, strong, dense, joules; };      // Pa, Pa, kg/m3, J/kg
@@ -25,10 +25,14 @@ inline Stuff tanned() { return {3.05e9,9.5e7,1250,kMatrix}; }
 /// Chitin with lime, as of a crab [the same: .318 GPa, 9.9 MPa, wet]. Weak for its weight, but a third of the price.
 inline Stuff limed(const Place& p) { return {3.18e8,9.9e6,1800,.30*kMatrix+.70*kSalt/std::max(.05,p.lime)}; }
 
-struct Body { double kg=60, tall=1.6; int legs=2; double leg=.8, thick=.07; };      // tall: how far it falls; leg: length of one; thick: its radius with flesh and all, m
+struct Body { double kg=60, tall=1.6; int legs=2; double leg=.8, thick=.07; bool warm=false; };      // tall: how far it falls; leg: length of one; thick: its radius with flesh and all, m
 
 /// What a body of that weight has for legs if nobody says otherwise: as large as beasts of our own [length .16 M^.35, a trunk about as thick as a third of it].
 inline Body likely(double kg, int legs=4) { Body b; b.kg=kg; b.legs=legs; b.leg=.16*std::pow(kg,.35); b.tall=1.5*b.leg; b.thick=.10*b.leg; return b; }
+
+/// The share of its living that a body without a hard cover loses to those who eat it. What a kind grows in a year is eaten in the end or dies otherwise; what it grows is a tenth of its living for a cold body, a thirtieth for a warm one
+/// [Humphreys 1979: 9.8 % of fish and social insects, 3.1 % of large mammals; insects up to 41 %]. How much of that falls to hunters goes by weight against the largest of them: near all of an oribi and an impala, 23 % of buffaloes, 5 % of giraffes where lions of 150 kg hunt [Sinclair et al. 2003]; the curve goes through those two.
+inline double bitten(const Body& b, const Place& p) { return p.hunter>0 ? (b.warm ? .031 : .098)/(1+std::pow(b.kg/(2.4*p.hunter),3.7)) : 0; }
 
 enum class Hold { bone, shell, fluid };
 struct Support { Hold hold=Hold::bone; bool can=false; double wall=0, core=0, kg=0, watts=0, press=0, softDays=0; bool twofold=false, lime=false, lies=false; };      // wall, core: m, thickness of what is hard and its outer radius; kg: all that is hard; watts: price of it; press: Pa of the fluid; twofold: two walls with struts between; lies: cannot stand after a moult
@@ -41,8 +45,10 @@ inline double carry(const Place& p, double kg) { return .13*std::pow(kg,-.066)*w
 inline double pushes(const Body& b, const Place& p) { return 2.5*b.kg*weighs(p)/std::max(1.,b.legs*.5); }
 inline double bends(const Body& b, const Place& p) { return .10*b.leg*pushes(b,p); }      // GIVEN(skeleton-lean): the pull runs a tenth of the leg's length beside its middle
 
+/// Greatest stress a tube of radius r and wall t takes: what the stuff does, or the dent.
+inline double dents(const Stuff& s, double r, double t) { return t>=r ? s.strong : std::min(s.strong,.5*.605*s.stiff*t/r); }
 /// Greatest stress a tube takes before it dents [Taylor & Dirks 2012: a dent comes at half of the pure value], and the thinnest wall for a bending moment.
-inline double tubeWall(const Stuff& s, double r, double M) { const double need=kSafe*M; double t=std::min(r,need/(kPi*r*r*s.strong)); for (int i=0;i<40;++i) { const double most=std::min(s.strong,.5*.605*s.stiff*t/r); if (kPi*r*r*t*most>=need || t>=r) break; t=std::min(r,t*1.12); } return t; }
+inline double tubeWall(const Stuff& s, double r, double M) { const double need=kSafe*M; double t=std::min(r,need/(kPi*r*r*s.strong)); for (int i=0;i<40;++i) { const double most=dents(s,r,t); if (kPi*r*r*t*most>=need || t>=r) break; t=std::min(r,t*1.12); } return t; }
 /// Wall that is not broken by a blow: a round shell gives way as a spring, 2.4 E t^2/R [Reissner], and under a point the stress is about F/t^2.
 inline double blowWall(const Stuff& s, double R, double joules) { constexpr double wide=.3; return wide*std::sqrt(4.8*joules*s.stiff/R)/s.strong; }      // GIVEN(skeleton-blow): the ground touches a patch and not a point, which leaves three tenths
 
@@ -50,23 +56,27 @@ inline Support bony(const Body& b, const Place& p) {
     Support o; o.hold=Hold::bone; o.can=true; const Stuff s=bone(p); const double M=kSafe*bends(b,p), hollow=.6, z=kPi/4*(1-std::pow(hollow,4)); o.core=std::cbrt(M/(s.strong*z)); o.core=std::max(o.core,1e-5); o.wall=o.core*(1-hollow);
     if (o.core>.9*b.thick) o.can=false; const double limbs=std::max(2,b.legs)*s.dense*kPi*o.core*o.core*(1-hollow*hollow)*b.leg; o.kg=3*limbs+.03*b.kg;      // GIVEN(skeleton-rest): legs are a third of all bone, and three hundredths of the body go into skull and ribs whatever the pull
     const double hide=.10*b.kg*std::pow(b.kg,-.06), life=lifeS(b.kg);      // skin that keeps water in and teeth out: nobody without a shell is without it
-    o.watts=p.teeth*rest(b.kg)+(o.kg+hide)*carry(p,b.kg)+(2*o.kg*s.joules+hide*.35*kMatrix*2)/life; return o; }
+    o.watts=bitten(b,p)*rest(b.kg)+(o.kg+hide)*carry(p,b.kg)+(2*o.kg*s.joules+hide*.35*kMatrix*2)/life; return o; }
+
+/// What it costs that a shell does not grow with the body: it is cast and made anew, two thirds of all that was made in a life is thrown away, and till the new one is hard the body is held by the pressure in it.
+struct Cast { double days=0, danger=0, sinks=0; bool lies=false; };      // days: soft after one cast; danger: how many days of living one of them costs; sinks: the chance that its own weight crushes it before the new shell is hard, 0..1
+inline constexpr double kCasts=8;      // GIVEN(skeleton-moults): in a life
+inline Cast cast(double tall, double wall, const Place& p) { Cast c; c.days=.3+wall/1.5e-4; c.lies=6e3/(kFlesh*weighs(p))<tall; { const double q=kFlesh*weighs(p)*tall/6e3, q3=q*q*q; c.sinks=q3/(1+q3); } c.danger=c.lies ? 6 : 2; return c; }      // .15 mm a day, as a blue crab; 6 kPa: the most a worm presses with [Quillin 1998]; GIVEN(skeleton-soft): a day in a soft skin costs two days' food in danger, six if it cannot stand
 
 inline Support shelly(const Body& b, const Place& p, bool withLime) {
     Support o; o.hold=Hold::shell; o.can=true; o.lime=withLime; const Stuff s=withLime ? limed(p) : tanned(); const double R=.62*std::cbrt(b.kg/kFlesh), g=weighs(p), area=.10*std::pow(b.kg,.667);
     const double own=2*g*b.tall, struck=.5, blow=.5*b.kg*(own+struck*struck); const double limb=tubeWall(s,b.thick,bends(b,p)); double dent=blowWall(s,R,blow);      // GIVEN(skeleton-struck): half a metre a second from waves and rivals, besides a fall from its own height
     { const double t=std::clamp((dent-3e-4)/1.7e-3,0.,1.); o.twofold=t>.5; dent*=1-.6*t*t*(3-2*t); }      // GIVEN(skeleton-struts): from about a millimetre up there is room for two walls with struts between, as in a beetle's wing case, and four tenths of the stuff do
     o.wall=std::max(limb,dent); o.core=b.thick; if (limb>.45*b.thick || o.wall>.5*R) o.can=false; o.kg=s.dense*(area*dent+std::max(2,b.legs)*2*kPi*b.thick*std::max(0.,limb-dent)*b.leg);
-    // It does not grow with the body: cast and made anew. Two thirds of what was made in a life is cast.
-    const double life=lifeS(b.kg); o.softDays=.3+o.wall/1.5e-4; const double held=6e3/(kFlesh*g); o.lies=held<b.tall; const double danger=o.lies ? 6 : 2;      // .15 mm a day, as a blue crab; 6 kPa: the most a worm presses with [Quillin 1998]; GIVEN(skeleton-soft): a day in a soft skin costs two days' food in danger, six if it cannot stand
-    o.watts=o.kg*carry(p,b.kg)+3*o.kg*s.joules/life+rest(b.kg)*danger*8*o.softDays*86400/life; return o; }      // GIVEN(skeleton-moults): eight moults in a life
+    const Cast c=cast(b.tall,o.wall,p); o.softDays=c.days; o.lies=c.lies;
+    o.watts=o.kg*carry(p,b.kg)+3*o.kg*s.joules/lifeS(b.kg)+rest(b.kg)*c.danger*kCasts*o.softDays*86400/lifeS(b.kg); return o; }      // GIVEN(skeleton-moults): eight moults in a life
 inline Support shelly(const Body& b, const Place& p) { const Support a=shelly(b,p,false), c=shelly(b,p,true); return c.can && (!a.can || c.watts<a.watts) ? c : a; }
 
 /// Flesh held by its own pressure. A tube of radius r folds at pi p r^3/2; its wall has to pull with p r round and half of that along.
 /// latched: a muscle that locks and then holds for next to nothing, as a mussel's does; it is slow, so only those who stand and creep have it.
 inline Support wet(const Body& b, const Place& p, bool latched=false) {
     Support o; o.hold=Hold::fluid; const double push=pushes(b,p)/2.5, r=1.5*b.thick, M=bends(b,p)/2.5; o.core=r; o.press=std::max(push/(kPi*r*r),2*M/(kPi*r*r*r)); o.can=o.press<.35*kMuscle;      // a muscle leg is thicker by half: no bone and no gap in it
-    const double hide=.10*b.kg*std::pow(b.kg,-.06), stood=latched ? .12 : .5, legs=std::max(1.,b.legs*.5); o.watts=p.teeth*rest(b.kg)+hide*carry(p,b.kg)+hide*.35*kMatrix*2/lifeS(b.kg)+stood*legs*3*kPi*o.press*r*r*b.leg*kHold; return o; }      // GIVEN(skeleton-stood): it stands half the day, and one with a lock pays for the tenth part of it in which it walks and a little for the rest
+    const double hide=.10*b.kg*std::pow(b.kg,-.06), stood=latched ? .12 : .5, legs=std::max(1.,b.legs*.5); o.watts=bitten(b,p)*rest(b.kg)+hide*carry(p,b.kg)+hide*.35*kMatrix*2/lifeS(b.kg)+stood*legs*3*kPi*o.press*r*r*b.leg*kHold; return o; }      // GIVEN(skeleton-stood): it stands half the day, and one with a lock pays for the tenth part of it in which it walks and a little for the rest
 
 struct Choice { std::array<Support,3> of; Hold best=Hold::bone; double times(Hold h) const { const auto &a=of[std::size_t(h)], &c=of[std::size_t(best)]; return a.can ? a.watts/std::max(1e-12,c.watts) : 1e9; } };
 inline Choice weigh(const Body& b, const Place& p) { Choice c; c.of={bony(b,p),shelly(b,p),wet(b,p)}; double least=1e300; for (const auto& s:c.of) if (s.can && s.watts<least) { least=s.watts; c.best=s.hold; } return c; }
