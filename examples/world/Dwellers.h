@@ -124,8 +124,8 @@ public:
             out.push_back(b); }
         if (look.tame>=0) for (const auto& q:tame_) { Beast b; b.id=kFirst+0x08000000u+(q.id&0x07ffffffu); b.kind=look.tame; b.size=float(q.size); b.was=q.was; b.act=q.act; b.blend=float(q.blend); put(b,q.x,q.z,q.turn,q.walked); out.push_back(b); }
         // Who walks beside a carrier, and the beast that bears or draws it.
-        if (haul) for (const auto& w:haul->all()) { if (!w.led || w.out<=0) continue; Point at; Beast b; b.was=Deed::Stand; b.act=Deed::Walk; b.blend=float(std::clamp(w.pace/.7,0.,1.)); if (haul->walker(w,at)) { b.id=kFirst+0x0c000000u+(w.id*2u&0x03ffffffu); b.kind=look.grown[w.id&1]>=0 ? look.grown[w.id&1] : look.grown[0]; b.size=float(.95+.1*dice(w.id,2)); if (b.kind>=0) { put(b,at.x,at.z,w.turn,w.walked); out.push_back(b); } }
-            if (look.tame>=0 && haul->beast(w,at)) { b.id=kFirst+0x0c000000u+(w.id*2u+1u&0x03ffffffu); b.kind=look.tame; b.size=float(w.size/body_); put(b,at.x,at.z,w.turn,w.walked); out.push_back(b); } }
+        if (haul) for (const auto& w:haul->all()) { if (!w.led || w.out<=0) continue; Point at; Beast b; b.was=Deed::Stand; b.act=Deed::Walk; b.blend=float(std::clamp(w.pace/.7,0.,1.)); for (int k=0;haul->walker(w,at,k);++k) { b.id=kFirst+0x0c000000u+((w.id*8u+std::uint32_t(k))&0x03ffffffu); const auto who=(w.id+std::uint32_t(k))&1; b.kind=look.grown[who]>=0 ? look.grown[who] : look.grown[0]; b.size=float(.95+.1*dice(w.id+std::uint32_t(k)*977u,2)); if (b.kind>=0) { put(b,at.x,at.z,w.turn,w.walked+.37*k); out.push_back(b); } }
+            if (look.tame>=0) for (int k=0;haul->beast(w,at,k);++k) { b.id=kFirst+0x0c000000u+((w.id*8u+4u+std::uint32_t(k))&0x03ffffffu); b.kind=look.tame; b.size=float(haul->cart().known ? 1 : w.size/body_); put(b,at.x,at.z,w.turn,w.walked+.21*k); out.push_back(b); } }
         return out;
     }
     /// Families have their colour: light, dark, red or grey, and everybody a shade of their own; the old turn grey.

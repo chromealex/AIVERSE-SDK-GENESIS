@@ -1,0 +1,20 @@
+// What carries the loads of a settlement, src/CartOf.h: it has room in the street, stops among those who walk, and nobody has more than he has come to. Run with a word to see all of it.
+#include "../src/CartOf.h"
+#include "Peoples.h"
+
+#include <cstdio>
+#include <string>
+
+namespace ca=aiverse::genesis::cart; namespace go=aiverse::genesis::goods; namespace cr=aiverse::genesis::carriage; namespace na=aiverse::genesis::nation;
+
+int main(int argc, char**) {
+    int bad=0, backs=0, beasts=0, driven=0; const auto need=[&](bool ok, const std::string& who, const char* what) { if (!ok) { ++bad; std::printf("FAILED %s: %s\n",who.c_str(),what); } };
+    for (const auto& q:peoples::all()) { const auto home=aiverse::genesis::phenomena::with(q.home,q.seed); const auto story=aiverse::genesis::choice::live(home,-10000,9000); const go::Years years(home,story,q.seed); go::Frame f; f.massKg=q.home.ground.bodyKg; f.heightM=1.7*std::cbrt(f.massKg/65); f.gravityG=q.home.ground.gravityG; const double g=f.gravityG*9.81;
+        for (double year=-9000;year<=8000;year+=1000) { const auto t=years.at(year); const ca::Streets village{300,120,2}, town{20000,900,3.5,0,true}; double had=0; for (const auto& s:{village,town}) {
+            cr::Carrier by; const auto c=ca::cartOf(t,f,s,&by); const std::string who=std::string(q.name)+" "+std::to_string(int(year))+(s.people>1000 ? ", town" : ", village"); if (argc>1) std::printf("%-28s knows %4.1f: %5.0f kg in %.2f x %.2f m at %.1f m/s, %.1f under way, %s\n",who.c_str(),t.craft(),c.loadKg,c.longM,c.wideM,c.mps,c.many,cr::told(by,false).c_str());
+            need(c.known && c.id>0,who,"nothing carries"); backs+=c.on==ca::On::Backs; beasts+=c.beasts>0; driven+=c.driven; if (c.on==ca::On::Backs) continue;
+            need(c.beasts || c.wideM*2<=s.wideM,who,"two of them do not pass in the street"); need((c.on!=ca::On::Ground && c.on!=ca::On::Rail) || c.mps*c.mps<=2*ca::kBrakes*g*2*s.wideM+1e-9,who,"does not stop among those who walk");
+            need(c.driven || c.crew>0,who,"goes by itself"); need(!c.driven || t.craft()>=5,who,"a force nobody has"); need(c.beasts==0 || c.mps<=2.2,who,"a beast that runs all day"); need((c.wheels>0)==(c.wheelM>0) && c.wheelM<c.wideM,who,"wheels"); need(c.many>0 && std::isfinite(c.many+c.tareKg+c.watts),who,"numbers"); need(c.tonsYear>had,who,"a town moves less than a village"); had=c.tonsYear; } } }
+    need(backs>0 && beasts>0 && driven>0,"all","always the same");
+    if (argc<2) std::puts(bad ? "cart: FAILED" : "cart: ok"); return bad ? 1 : 0;
+}
