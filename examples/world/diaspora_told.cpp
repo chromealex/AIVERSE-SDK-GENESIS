@@ -1,13 +1,15 @@
 // The wave of a people over the galaxy for the page (examples/site/alien/wave.js): the places into a file, what there is to say about them as JSON to stdout.
-//   world_diaspora_told OUT.bin NAME RA DEC PC      NAME: Vihor, Aera, Lethe; who they are, when they can go and with what engines the general model of a people says (src/Choice.h, src/Thrust.h)
+//   world_diaspora_told OUT.bin NAME RA DEC PC [TALL CRAFT]      TALL, CRAFT: metres and the word of `spaceport` in systems.json, then the first ship gets its form (src/Farship.h); NAME: Vihor, Aera, Lethe; who they are, when they can go and with what engines the general model of a people says (src/Choice.h, src/Thrust.h)
 // The file, little endian, places in the order they were reached: for all r (u16, pc), then turn (u16, 65536 to a circle), year (u16, 65535 is the last), from (u16), clan (u8).
 #include "../../src/Diaspora.h"
+#include "../../src/Farship.h"
 #include "../../src/Fit.h"
 #include "../../src/StarWork.h"
 #include "ChoicePeople.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <future>
 #include <numeric>
 using namespace aiverse::genesis;
 
@@ -37,6 +39,13 @@ static void dims(const starwork::Can& can, const starwork::Need& need, const Wan
     std::printf(",\"light\":{\"years\":[%s],\"seen\":[%s],\"heat\":[%s],\"kelvin\":[%s]}",at.c_str(),left.c_str(),heat.c_str(),warm.c_str());
 }
 
+/// The first ship that leaves: of four forms that the search finds the one that weighs least with its frame.
+static void ship(const starflight::Front& front, const farship::Folk& folk, const shipform::Matter& of) {
+    const auto s=farship::design(front.way,{front.hop,3e5},folk); if (!s.can) return; std::vector<std::future<shipform::Form>> all; for (int i=1;i<=4;++i) all.push_back(std::async(std::launch::async,[&,i] { return farship::grow(s,folk,of,std::uint64_t(i),9000); }));
+    shipform::Form best; for (auto& q:all) if (auto f=q.get();f.can && (!best.can || f.bill.all()<best.bill.all())) best=std::move(f); if (!best.can) return;
+    std::printf(",\"ship\":{\"heads\":%.0f,\"aged\":%.0f,\"tonnes\":%.4g,\"fuel\":%.3g,\"long\":%.0f,\"ringKm\":%.0f,\"form\":[",s.heads,s.aged,s.start/1000,s.fuel/s.start,shipform::around(best).r*2,s.reach/1000); bool some=false; for (double v:shipform::pack(best)) { std::printf("%s%.4g",some ? "," : "",std::fabs(v)<1e-3 ? 0. : v); some=true; } std::printf("]}");
+}
+
 int main(int argc, char** argv) {
     if (argc<6) { std::fprintf(stderr,"see the head of diaspora_told.cpp\n"); return 2; } const auto n=[&](int i) { return std::atof(argv[i]); }; const auto all=genesis::world::people::peoples(); const genesis::world::people::People* who=nullptr; for (const auto& p:all) if (!std::strcmp(p.name,argv[2])) who=&p; if (!who) return 2;
     const auto life=phenomena::with(who->home,who->seed); const auto story=choice::live(life,-10000,20000); const auto tale=phenomena::unfold(life,story,who->seed); double watts=0, urge=0; const double when=fit::leaves(story,choice::Room::OtherStars); for (const auto& c:story.choices) if (c.year==when) watts=std::max(watts,c.watts);
@@ -54,5 +63,6 @@ int main(int argc, char** argv) {
     for (int i:order) out.push_back(std::uint8_t(w.places[std::size_t(i)].clan));
     std::FILE* f=std::fopen(argv[1],"wb"); if (!f || std::fwrite(out.data(),1,out.size(),f)!=out.size()) return 1; std::fclose(f);
     std::printf("{\"places\":%zu,\"last\":%.0f,\"half\":%.0f,\"hopLy\":%.1f,\"wait\":%.0f,\"quiet\":%.3f,\"first\":{",order.size(),w.last,w.half,w.first.hop/starflight::kLy,w.first.wait,double(w.quiet)/double(w.places.size())); said(w.first.way); std::printf("},\"outside\":[");
-    bool some=false; for (const auto& o:w.outside) if (o.from>=0 && o.way.can) { std::printf("%s{\"name\":\"%s\",\"left\":%.0f,\"year\":%.0f,",some ? "," : "",o.ru,o.left,o.year); said(o.way); std::printf("}"); some=true; } std::printf("]"); starwork::Need need; need.patience=who->home.folk.patience; dims(starwork::canOf<phenomena::Turn>(story.years.back().skill,tale,story.years.back().year),need,wants(choice::live(life,-10000,100000),when,who->home.sun.watts),w.first.way.years,w.first.wait); std::printf("}\n"); return 0;
+    bool some=false; for (const auto& o:w.outside) if (o.from>=0 && o.way.can) { std::printf("%s{\"name\":\"%s\",\"left\":%.0f,\"year\":%.0f,",some ? "," : "",o.ru,o.left,o.year); said(o.way); std::printf("}"); some=true; } std::printf("]"); starwork::Need need; need.patience=who->home.folk.patience; dims(starwork::canOf<phenomena::Turn>(story.years.back().skill,tale,story.years.back().year),need,wants(choice::live(life,-10000,100000),when,who->home.sun.watts),w.first.way.years,w.first.wait);
+    if (argc>7) { const bool grown=!std::strcmp(argv[7],"grown"), spun=!std::strcmp(argv[7],"spun"); farship::Folk f; f.kg=body.kg; f.tall=n(6); f.weight=who->home.ground.gravityG*9.81; f.shieldDense=grown || spun ? 1050 : 2600; ship(w.first,f,grown ? shipform::kWood : spun ? shipform::woven(5.8e9,1560) : shipform::kSteel); } std::printf("}\n"); return 0;
 }

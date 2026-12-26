@@ -1,8 +1,7 @@
 // Where the creatures of the invented planets stand, examples/site/alien/places.json, without a page: the same rules (Fauna.h) on the same ground.
 // tools/world/alien_places.js asks the finished site the same question. After a change of the ground, the plants, the seeds or fauna.json:
 //   c++ -std=c++20 -O2 -I. -Isrc examples/world/alien_places.cpp examples/planet/Open.cpp -lpthread -o alien_places
-//   node -e "console.log(JSON.stringify(JSON.parse(require('fs').readFileSync('examples/site/alien/systems.json'))))" > rounded.json      # a page rounds long seeds
-//   ./alien_places rounded.json examples/world/fauna.json examples/site/alien/places.json life-lethe life-nox ... > rows.json
+//   ./alien_places examples/site/alien/systems.json examples/world/fauna.json examples/site/alien/places.json life-lethe life-nox ... > rows.json
 // Rows [lat, lon, distance, tilt] by the file of the kind; three places for a kind made from the numbers, six for one with a file of its own.
 // The places of before are asked first: a rare kind is found beside them, and a search of the whole planet for it takes many minutes.
 #include "Census.h"

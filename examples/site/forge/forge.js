@@ -20,7 +20,7 @@ window.GenesisForge = async o => {
 const O = GenesisOrbits, S = GenesisSystem, N = GenesisNature, I = GenesisInterior, A = GenesisAir, D = GenesisLava, J = GenesisTasks, W = GenesisUniverse, TAU = 2 * Math.PI, AU = O.AU, HERE = 'forge/', V = window.GENESIS_V || '';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sig = (x, n = 2) => T.num(x, Math.max(0, n - 1 - Math.floor(Math.log10(Math.abs(x) || 1)))), el = (tag, cls, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
-const STAR = 'my-star', KIND = { iron: 'Железная', rock: 'Каменная', water: 'Водная', gas: 'Газовая' }, STAGE = { animals: 'Условия допускают животных', plants: 'Условия допускают растения', microbial: 'Условия допускают микробов', subsurface: 'Микробы возможны под поверхностью', none: 'Условий для жизни нет' }, STAGES = Object.keys(STAGE).reverse();
+const STAR = 'my-star', KIND = { iron: 'Железная', rock: 'Каменная', water: 'Водная', gas: 'Газовая' }, STAGE = { animals: 'Условия допускают животных', plants: 'Условия допускают растения', microbial: 'Условия допускают микробов', subsurface: 'Жизнь возможна под поверхностью', none: 'Условий для жизни нет' }, STAGES = Object.keys(STAGE).reverse();
 
 // ---- the counting beside the page ----------------------------------------------------------------------------------------
 function hand(onfuture) {
