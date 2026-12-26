@@ -18,7 +18,7 @@ inline mat::Folk eaters(const kindred::Traits& t, const aiverse::genesis::creatu
 inline mat::Place spot(const nation::History& h, const planet::Json& numbers, double starK) { mat::Place p; p.ground=h.work.ground; p.starK=starK; p.windMps=aiverse::genesis::shelter::place(p.ground,numbers.number("tiltDeg",23)).windMps; p.under=h.under; return p; }
 /// Those of a town who have to agree, for the hall of a hive (src/Hive.h).
 inline aiverse::genesis::hive::Crowd gathers(const Township& o, const nation::History& h, const nation::Land& land, const planet::Json& numbers) {
-    const auto f=eaters(h.folk,nullptr,false); const auto p=spot(h,numbers,5772); aiverse::genesis::hive::Crowd c; c.people=std::max(o.homes.population,1.); c.lieM2=1.35*h.folk.heightM*f.wideM; c.hoursW=mat::detail::price(f,p); c.mps=f.walkMps; c.gravityG=land.gravityG; c.airKg=1.2*p.ground.airPa/101325; c.stormMps=aiverse::genesis::shelter::place(p.ground,numbers.number("tiltDeg",23)).stormMps; return c;
+    const auto f=eaters(h.folk,nullptr,false); const auto p=spot(h,numbers,5772); aiverse::genesis::hive::Crowd c; c.people=std::max(o.homes.population,1.); c.lieM2=1.35*h.folk.heightM*f.wideM; c.hoursW=mat::detail::price(f,p); c.mps=f.walkMps; c.kg=f.kg; c.gravityG=land.gravityG; c.airKg=1.2*p.ground.airPa/101325; c.stormMps=aiverse::genesis::shelter::place(p.ground,numbers.number("tiltDeg",23)).stormMps; return c;
 }
 inline Sod sod(const Township& o, const nation::History& h, const nation::Land& land, const planet::Json& numbers, double starK, const aiverse::genesis::creature::Genome* body) {
     Sod s; mat::Folk f=eaters(h.folk,body,o.wings>0); f.people=std::max(o.homes.population,1.); const auto p=spot(h,numbers,starK);

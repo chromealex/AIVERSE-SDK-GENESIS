@@ -44,12 +44,17 @@ inline Limits limits(const Place& p) {
 
 // ---- where they gather
 /// Those who gather. people: of the town; lieM2: ground one lies or stands on; hoursW: hours of work a year that a watt of food costs (mat::detail::price); mps: how fast they walk; stormMps: the worst wind of a lifetime.
-struct Crowd { double people=1000, lieM2=1.2, hoursW=3, mps=1.2, gravityG=1, airKg=1.2, stormMps=28; };
+struct Crowd { double people=1000, lieM2=1.2, hoursW=3, mps=1.2, gravityG=1, airKg=1.2, stormMps=28, kg=65; };
 struct Hall { double heads=0, halfM=0, highM=0, thickM=0, tissueKg=0, rounds=0; double hours=0, wordHours=0; };      // hours: tissue and its keep, wordHours: walking there and sitting, each a year for one of them
 // GIVEN(hall-word): once a week all have to come to one mind; a round of it lasts an hour. By how often bees and people do; to come out of what a town has to settle (City.h).
 inline constexpr double kRoundsYear=52, kRoundH=1;
 // GIVEN(hall-tissue): a kilogram of grown shell takes 20 MJ of food to lay down, lasts fifty years and burns a hundredth of a watt; it is laid by feet no thinner than three centimetres. By bone and coral.
 inline constexpr double kTissueJ=20e6, kTissueYears=50, kTissueW=.01, kTissueThin=.03;
+/// How much of what one says in the middle is made out so far away, 0..1. A full voice over a crowd that keeps still; sound thins with the square of the way, larger bodies and denser air carry more.
+// GIVEN(hall-voice): a body of 65 kg calls with a milliwatt, a hall that listens still murmurs at 40 dB; what is ten above it is all made out, five below it nothing. By preachers and parliaments.
+inline double heard(const Crowd& c, double m) { const double watts=1e-3*dmath::pow(c.kg/65,.75)*std::sqrt(std::max(c.airKg,.05)/1.2), level=10*dmath::log(std::max(1e-30,watts*2/(4*3.14159265358979*m*m)/1e-12))/2.302585092994046, t=std::clamp((level-35)/15,0.,1.); return t*t*(3-2*t); }
+/// Hours a year for one of them to come to one mind under roofs for so many each: rounds, the way there, and what has to be said again to those who did not hear it.
+inline double word(const Crowd& c, double heads, double halfM) { const double rounds=std::max(1.,dmath::log(std::max(c.people,2.))/dmath::log(std::max(heads,2.))), walk=2*(.67*halfM)/std::max(c.mps,.05)/3600; double all=0; for (double at:{.35,.65,.92}) all+=at/1.92*heard(c,std::max(1.,at*halfM)); return kRoundsYear*rounds*(kRoundH/std::max(all,.02)+walk); }
 /// How large a hall is worth it. All of a town have to agree. Those who fit under one roof do so in one round; a town of many halls sends speakers from each to the next round, and so on, ln people / ln heads rounds in all.
 /// A larger hall saves rounds, and every body in it pays for more shell: it grows thicker with its width, for storm and weight. What is least for one of them stands.
 inline Hall hall(const Crowd& c) {
@@ -58,8 +63,8 @@ inline Hall hall(const Crowd& c) {
         // The storm leans on one side: it bends by a sixty-fourth of load and span squared, a rim held all round leaves a quarter of that. Too thin a shell buckles; half of what theory gives is counted on, and threefold is asked.
         const double storm=.35*c.airKg*c.stormMps*c.stormMps*dmath::pow(std::max(h.highM,3.)/10,.3), bend=storm*(4*h.halfM*h.halfM+4*h.highM*h.highM)/64*.25; double t=kTissueThin; for (int k=0;k<30;++k) { const double load=kDense*t*g+storm; t=std::max({kTissueThin,std::sqrt(6*bend/kPress),h.halfM*std::sqrt(3*load/(.3*kStiff)),t*kDense*g*h.halfM/kPress}); } h.thickM=t;
         h.tissueKg=2*kPi*h.halfM*h.highM*t*kDense*1.25;      // a quarter more for ribs
-        h.rounds=std::max(1.,dmath::log(all)/dmath::log(std::max(h.heads,2.))); const double walk=2*(.67*h.halfM)/std::max(c.mps,.05)/3600;
-        h.hours=h.tissueKg/h.heads*(kTissueJ/(kTissueYears*31557600)+kTissueW)*c.hoursW; h.wordHours=kRoundsYear*h.rounds*(kRoundH+walk); if (h.hours+h.wordHours<best.hours+best.wordHours) best=h; }
+        h.rounds=std::max(1.,dmath::log(all)/dmath::log(std::max(h.heads,2.)));
+        h.hours=h.tissueKg/h.heads*(kTissueJ/(kTissueYears*31557600)+kTissueW)*c.hoursW; h.wordHours=word(c,h.heads,h.halfM); if (h.hours+h.wordHours<best.hours+best.wordHours) best=h; }
     return best;
 }
 /// How many of the bodies of comb the scene has (AbodeHive.h, one cell of its net) a town fills; below one they live in houses. A sleeper has the ground it lies on, a man's height over it, and twice as much again for walls, ways and stores.
