@@ -33,7 +33,9 @@ public:
     }
     /// What the four pictures of an atlas show.
     struct Leaves {
-        std::vector<float4> kept; gfx::TextureHandle data; struct Sprig { int blades=0, bladeAt=0, stems=0, stemAt=0; } sprig[4]; int kind=0; float card=0, longest=0; std::size_t bytes=0;      // `bytes`: what load() read
+        /// For nearest(): a blade or a stem as a line of `n` pieces with `thick` round it, in the card's own shares, and the boxes they lie in, halved down to a few.
+        struct Bone { float3 at[5]; float thick; int n; }; struct Box { float3 mid, half; float thick; int first, count; };      // count 0: the halves are the next box and box `first`
+        struct Sprig { int blades=0, bladeAt=0, stems=0, stemAt=0; std::vector<Bone> bones; std::vector<Box> boxes; } sprig[4]; gfx::TextureHandle data; int kind=0; float card=0, longest=0; std::size_t bytes=0;      // `bytes`: what load() read
         bool valid() const { return data.valid(); }
     };
     /// A card as it stands: middle of its bottom edge, its width, its height, how far its sides hang; metres from the eye.
@@ -67,13 +69,20 @@ public:
                 t.push_back({s16(at),s16(at+2),s16(at+4),b[at+12]*.01f}); t.push_back({s8(at+6),s8(at+7),s8(at+8),float(b[at+13]+256*b[at+14])}); t.push_back({s8(at+9),s8(at+10),s8(at+11),float(b[at+15]+256*(b[at+16]+256*b[at+17]))});
                 out.longest=std::max(out.longest,b[at+12]*.01f*(t[0].y+t[0].w)*.01f);
             }
+            for (int i=0;i<s.blades;++i) { const float4* k=&t[std::size_t(s.bladeAt+i*3)]; const float4 &h0=t[0], &h2=t[2]; const auto v3=[](const float4& q) { return Vec{q.x,q.y,q.z}; };
+                const Vec y=planet::normalize(v3(k[1])), z=planet::normalize(v3(k[2])-y*planet::dot(v3(k[2]),y)); const double size=k[0].w/h0.x, length=h0.y*size, curl=h2.z*(.35+1.3*std::fmod(k[1].w,256.f)/255)*1.9;
+                Leaves::Bone o; o.n=4; o.thick=float(h0.z*size*.6); o.at[0]=float3{k[0].x,k[0].y,k[0].z};
+                for (int j=1;j<5;++j) { const double a=curl*j*.25; const Vec q=v3(k[0])+y*((curl>1e-3 ? length*std::sin(a)/curl : length*j*.25)+h0.w*size)+z*(curl>1e-3 ? -length*(1-std::cos(a))/curl : 0.); o.at[j]=float3{float(q.x),float(q.y),float(q.z)}; }
+                s.bones.push_back(o); }
             s.stemAt=int(t.size());
             for (int i=0;i<s.stems;++i, at+=24) {
                 t.push_back({s16(at),s16(at+2),s16(at+4),u16(at+18)*1e-5f}); t.push_back({s16(at+6),s16(at+8),s16(at+10),u16(at+20)*1e-5f});
                 t.push_back({s8(at+12),s8(at+13),s8(at+14),float(b[at+22])}); t.push_back({s8(at+15),s8(at+16),s8(at+17),0});
+                const float4 *k=&t[t.size()-4]; Leaves::Bone o{}; o.n=1; o.thick=std::max(k[0].w,k[1].w); o.at[0]=float3{k[0].x,k[0].y,k[0].z}; o.at[1]=float3{k[1].x,k[1].y,k[1].z}; s.bones.push_back(o);
             }
+            if (!s.bones.empty()) box(s,0,int(s.bones.size()));
         }
-        out.bytes=at; out.kept=t; const int rows=int((t.size()+kRow-1)/kRow); t.resize(std::size_t(rows)*kRow); out.data=table(dev,rows,t.data(),"leaves close up"); return out.data.valid();
+        out.bytes=at; const int rows=int((t.size()+kRow-1)/kRow); t.resize(std::size_t(rows)*kRow); out.data=table(dev,rows,t.data(),"leaves close up"); return out.data.valid();
     }
 
     void begin() { texels_.clear(); runs_.clear(); faceAt_[0]=faceAt_[1]=0; faces_[0].clear(); faces_[1].clear(); }
@@ -102,21 +111,29 @@ public:
     /// from the middle of the body; both in its axes. Leaves go where stand() and breeze() of the shaders put them.
     double nearest(Vec eye, Vec centre, double seconds) const {
         double best=1e300; const double T=std::fmod(seconds,4096.); const auto v3=[](const float4& q) { return Vec{q.x,q.y,q.z}; };
-        const auto gust=[&](Vec foot, double a, double H) { const Vec up=planet::normalize(foot+centre), e=planet::normalize(std::fabs(up.y)<.99 ? Vec{up.z,0,-up.x} : Vec{1,0,0}), f=planet::cross(up,e), x=e*std::cos(a*39.7)+f*std::sin(a*39.7);
-            return x*((std::sin(T*.9+planet::dot(foot+centre,x)*.05)*.6+std::sin(T*.37+a*9)*.5)*.5*H*.014); };
+        const float4* last=nullptr; float lastH=0; Vec lastly;                  // cards and bark come tree by tree: the wind is asked for once a tree
+        const auto gust=[&](const float4& foot, float H) { if (last && last->x==foot.x && last->y==foot.y && last->z==foot.z && last->w==foot.w && lastH==H) return lastly;
+            const double a=foot.w; const Vec b=v3(foot)+centre, up=planet::normalize(b), e=planet::normalize(std::fabs(up.y)<.99 ? Vec{up.z,0,-up.x} : Vec{1,0,0}), f=planet::cross(up,e), x=e*std::cos(a*39.7)+f*std::sin(a*39.7);
+            last=&foot; lastH=H; return lastly=x*((std::sin(T*.9+planet::dot(b,x)*.05)*.6+std::sin(T*.37+a*9)*.5)*.5*H*.014); };
+        // Cards, each with the least that its box of all leaves allows. From the nearest on: most are never looked into.
+        struct Held { const Leaves::Sprig* s; Vec at, X, Y, Z, hang, bow[3], bend; double low, high, size, flutter, least; }; static thread_local std::vector<Held> held; held.clear();
+        const auto stand=[](const Held& h, const float3& p) { const double y=std::clamp(double(p.y),0.,.75)/.7, high=std::lerp(h.low,h.high,std::clamp(double(p.y),0.,1.)); return h.bow[0]*((1-y)*(1-2*y))+h.bow[1]*(4*y*(1-y))+h.bow[2]*(y*(2*y-1))+h.at+h.X*p.x+h.Y*p.y+h.Z*p.z+h.hang*std::min(std::fabs(double(p.x))*2,1.)+h.bend*(high*high); };
+        // No point of the box comes nearer: how far stand() can carry one from where it carries the middle.
+        const auto least=[&](const Held& h, const Leaves::Box& b) { const double x=b.half.x, y=b.half.y, z=b.half.z; const auto len=[](Vec v) { return planet::length(v); };
+            return len(stand(h,b.mid))-len(h.X)*x-len(h.Y)*y-len(h.Z)*z-len(h.hang)*std::min(2*x,1.)-(len(h.bow[0])*3+len(h.bow[1])*4.6+len(h.bow[2])*3.3)*std::min(y,.75)/.7-len(h.bend)*2*std::max(std::fabs(h.low),std::fabs(h.high))*std::fabs(h.high-h.low)*std::min(y,1.)-b.thick*h.size-h.flutter; };
         for (const auto& r:runs_) for (int c=0;c<r.count;++c) {
-            const float4* h=&texels_[std::size_t(r.first+c*10)]; const Vec X=v3(h[1]), Y=v3(h[2]), hang=v3(h[3]); const double wide=planet::length(X), tall=planet::length(Y), flutter=std::max({h[1].w,h[2].w,0.f})*.026;
-            const Vec bend=gust(v3(h[4]),h[4].w,h[5].x), at=v3(h[0])-eye, bow[3]={v3(h[7]),v3(h[8]),v3(h[9])}; const double loose=std::max({planet::length(bow[0]),planet::length(bow[1]),planet::length(bow[2])})*1.5+planet::length(hang)+planet::length(bend)+flutter;
-            if (away(at,at+Y)-std::max(wide,tall)*.8-loose>best) continue;
-            const Vec Z=planet::normalize(planet::cross(X,Y))*(tall*h[6].z); const auto& L=*r.leaves; const auto& s=L.sprig[r.cell]; const float4 &h0=L.kept[0], &h2=L.kept[2];
-            const auto stand=[&](Vec p) { const double y=std::clamp(p.y,0.,.75)/.7, high=std::lerp(double(h[5].y),double(h[5].z),std::clamp(p.y,0.,1.)); return bow[0]*((1-y)*(1-2*y))+bow[1]*(4*y*(1-y))+bow[2]*(y*(2*y-1))+at+X*p.x+Y*p.y+Z*p.z+hang*std::min(std::fabs(p.x)*2,1.)+bend*(high*high); };
-            for (int i=0;i<s.blades;++i) { const float4* k=&L.kept[std::size_t(s.bladeAt+i*3)]; const Vec y=planet::normalize(v3(k[1])), z=planet::normalize(v3(k[2])-y*planet::dot(v3(k[2]),y)); const double size=k[0].w/h0.x, length=h0.y*size, curl=h2.z*(.35+1.3*std::fmod(k[1].w,256.f)/255)*1.9;
-                Vec p=stand(v3(k[0])); if (planet::length(p)-(length+h0.w*size)*std::max(tall,wide)*1.3-loose>best) continue;
-                for (const double t:{.25,.5,.75,1.}) { const double a=curl*t; const Vec q=stand(v3(k[0])+y*((curl>1e-3 ? length*std::sin(a)/curl : length*t)+h0.w*size)+z*(curl>1e-3 ? -length*(1-std::cos(a))/curl : 0.)); best=std::min(best,away(p,q)-h0.z*size*.6*std::max(tall,wide)-flutter); p=q; } }
-            for (int i=0;i<s.stems;++i) { const float4* k=&L.kept[std::size_t(s.stemAt+i*4)]; best=std::min(best,away(stand(v3(k[0])),stand(v3(k[1])))-std::max(k[0].w,k[1].w)*std::max(tall,wide)-flutter); }
+            const float4* h=&texels_[std::size_t(r.first+c*10)]; Held o; o.s=&r.leaves->sprig[r.cell]; if (o.s->boxes.empty()) continue; o.X=v3(h[1]); o.Y=v3(h[2]); const double tall=planet::length(o.Y); o.Z=planet::normalize(planet::cross(o.X,o.Y))*(tall*h[6].z);
+            o.at=v3(h[0])-eye; o.hang=v3(h[3]); for (int k=0;k<3;++k) o.bow[k]=v3(h[7+k]); o.bend=gust(h[4],h[5].x); o.low=h[5].y; o.high=h[5].z; o.size=std::max(tall,planet::length(o.X)); o.flutter=std::max({h[1].w,h[2].w,0.f})*.026; o.least=least(o,o.s->boxes[0]); held.push_back(o);
+        }
+        std::sort(held.begin(),held.end(),[](const Held& a, const Held& b) { return a.least<b.least; });
+        for (const auto& h:held) { if (h.least>=best) break;
+            std::pair<int,double> wait[48]; int n=0; wait[n++]={0,h.least};
+            while (n) { const auto [i,d]=wait[--n]; if (d>=best) continue; const auto& b=h.s->boxes[std::size_t(i)];
+                if (!b.count) { const double p=least(h,h.s->boxes[std::size_t(i+1)]), q=least(h,h.s->boxes[std::size_t(b.first)]); if (p<q) { wait[n++]={b.first,q}; wait[n++]={i+1,p}; } else { wait[n++]={i+1,p}; wait[n++]={b.first,q}; } continue; }
+                for (int k=b.first;k<b.first+b.count;++k) { const auto& o=h.s->bones[std::size_t(k)]; Vec p=stand(h,o.at[0]); for (int j=1;j<=o.n;++j) { const Vec q=stand(h,o.at[j]); best=std::min(best,away(p,q)-o.thick*h.size-h.flutter); p=q; } } }
         }
         // Bark: its triangles, with room for the roundness and the relief.
-        for (int i=0;i<2;++i) for (std::size_t n=0;n<faces_[i].size();++n) { const Face& f=faces_[i][n]; const Vec bend=gust(v3(f.foot),f.foot.w,f.more.x); Vec p[3]; double thick=0; for (int k=0;k<3;++k) { const auto& c=f.corner[k]; p[k]=v3(c.at)-eye+bend*double(c.at.w*c.at.w); thick=std::max(thick,double(c.normal.w)); }
+        for (int i=0;i<2;++i) for (std::size_t n=0;n<faces_[i].size();++n) { const Face& f=faces_[i][n]; const Vec bend=gust(f.foot,f.more.x); Vec p[3]; double thick=0; for (int k=0;k<3;++k) { const auto& c=f.corner[k]; p[k]=v3(c.at)-eye+bend*double(c.at.w*c.at.w); thick=std::max(thick,double(c.normal.w)); }
             const Vec m=(p[0]+p[1]+p[2])*(1/3.); if (planet::length(m)-planet::length(p[0]-m)*2-thick>best) continue;
             double d=std::min({away(p[0],p[1]),away(p[1],p[2]),away(p[2],p[0])}); const Vec u=p[1]-p[0], v=p[2]-p[0], c=planet::cross(u,v); const double q=planet::dot(c,c);
             if (q>0) { const Vec o=c*(planet::dot(p[0],c)/q)-p[0]; const double a=planet::dot(planet::cross(o,v),c)/q, b=planet::dot(planet::cross(u,o),c)/q; if (a>=0 && b>=0 && a+b<=1) d=std::min(d,std::fabs(planet::dot(p[0],c))/std::sqrt(q)); }
@@ -158,6 +175,14 @@ private:
     struct Grid { gfx::BufferHandle vertices, indices; std::uint32_t count=0; };
     static gfx::TextureHandle table(gfx::Device& dev, int rows, const void* what, const char* label) {
         gfx::TextureDesc d; d.width=kRow; d.height=rows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.data=what; d.label=label; return dev.createTexture(d);
+    }
+    /// The box of bones first..last, and under it the boxes of its halves across the longest side.
+    static void box(Leaves::Sprig& s, int first, int last) {
+        float3 a{1e9f,1e9f,1e9f}, b{-1e9f,-1e9f,-1e9f}; float thick=0; for (int i=first;i<last;++i) { const auto& o=s.bones[std::size_t(i)]; thick=std::max(thick,o.thick); for (int j=0;j<=o.n;++j) { const auto& p=o.at[j]; a={std::min(a.x,p.x),std::min(a.y,p.y),std::min(a.z,p.z)}; b={std::max(b.x,p.x),std::max(b.y,p.y),std::max(b.z,p.z)}; } }
+        const std::size_t me=s.boxes.size(); s.boxes.push_back({(a+b)*.5f,(b-a)*.5f,thick,first,last-first}); if (last-first<=6) return; const float3 h=s.boxes[me].half; const int way=h.x>=h.y && h.x>=h.z ? 0 : h.y>=h.z ? 1 : 2, mid=(first+last)/2;
+        const auto on=[way](const Leaves::Bone& o) { const auto of=[way](const float3& p) { return way==0 ? p.x : way==1 ? p.y : p.z; }; return of(o.at[0])+of(o.at[o.n]); };
+        std::nth_element(s.bones.begin()+first,s.bones.begin()+mid,s.bones.begin()+last,[&](const auto& p, const auto& q) { return on(p)<on(q); });
+        box(s,first,mid); const int right=int(s.boxes.size()); box(s,mid,last); s.boxes[me].first=right; s.boxes[me].count=0;
     }
     void put(const void* what, std::size_t n) { const auto* t=static_cast<const float4*>(what); texels_.insert(texels_.end(),t,t+n); }
     static bool program(gfx::Device& dev, Shader& s, const char* label, const std::string& vs, const std::string& fs, std::string& error) {
