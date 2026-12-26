@@ -49,7 +49,8 @@ struct Source { weigh::Option option; Place place=Place::Ground; double mostW=0;
 inline constexpr std::array<double,3> kNeeds{.6,.3,.1}; inline double needs(int bits) { double v=0; for (int i=0;i<3;++i) if (bits>>i&1) v+=kNeeds[std::size_t(i)]; return v; }
 using Sources=std::function<std::vector<Source>(const weigh::Purse&)>;
 /// What a land with so much rain and warmth gives to eat to those who know so much of living things, by the plants and beasts of the planet (Larder.h). With it Among.h finds who lives by robbing; without it nobody does.
-using Lands=std::function<society::Ground(double rainMm, double warmC, double living, double hand)>;
+/// river: share of the land that water from elsewhere can be led to.
+using Lands=std::function<society::Ground(double rainMm, double warmC, double living, double hand, double river)>;
 /// Metal from small bodies, once they are off the planet (Skymetal.h): so many kilograms a year beyond the planet, at so much work each. Beyond: who asks, and how much they build there in a year, kg.
 struct Haul { double kgYear=0, work=0; };
 struct Beyond { double up=0, away=0, buildKg=0, waste=25; };      // up: the year they left the planet; waste: force of their way up over that of the orbit
