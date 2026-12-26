@@ -2159,6 +2159,7 @@ async function mount(canvas, o) {
     get cosmoState() { const p = M._world_cosmos_state() >> 3, s = M.HEAPF64.subarray(p, p + 5); return { across: s[0], box: s[1], sun: { x: s[2], y: s[3], strength: s[4] } }; },
     sleep(on) { M._world_sleep(on ? 1 : 0); return this; },
     /// For checks: 'clouds', 'sea' and the other layers by name.
+    trial(bits) { M._world_trial(bits); return this; },
     layer(name, on) { heap(new TextEncoder().encode(name + '\0'), p => M._world_layer(p, on ? 1 : 0)); return this; },
     dispose() { unhand(); if (homing) homing.then(h => h.close(), () => {}); building = null; clearInterval(dust); clearInterval(abroad); clearInterval(crowded); clearInterval(misted); removeEventListener('genesis:satellites', box); for (const w of [...pool, ...hired]) w.terminate(); }
   };
