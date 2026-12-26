@@ -31,6 +31,7 @@
 #include <map>
 #include <memory>
 #include <numbers>
+#include <span>
 #include <string>
 #include <tuple>
 #include <unordered_map>
@@ -73,9 +74,10 @@ public:
         if (!matter_.init(dev,lean_)) return fail(dev,"abodes: matter"); const bool many=paged_ || Suns::many>0; at_=many ? 4 : 1; const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", head=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart, v=head+airGlsl(at_)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(at_)+kBlock+(many ? pagedShadowGlsl()+sunsShade("cAt.w") : std::string(kShadowGlsl))+kGrain+Matter::glsl(kMatter,lean_)+"uniform highp sampler2D tex10,tex11,tex12,tex13;\n"+footing::glsl()+kFragment, c=std::string(kBlock)+kCast;
         gfx::ShaderDesc d; d.uniformSlots=many ? kSunUniforms : 3; d.textureSlots=many ? std::max<int>(kSunTextures,kMatter+6) : kMatter+6; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.label="abodes"; shader_=dev.createShader(d); if (!shader_.valid()) return fail(dev,"abodes");
         { std::string g=f; g.replace(g.rfind(kFragment),std::strlen(kFragment),kGlass); d.glslFragment=g.c_str(); d.label="abodes, glass"; sheer_=dev.createShader(d); if (!sheer_.valid()) return fail(dev,"abodes, glass"); }
+        { std::string g=f; g.replace(g.rfind(kFragment),std::strlen(kFragment),kDim); d.glslFragment=g.c_str(); d.label="abodes, far off"; dim_=dev.createShader(d); if (!dim_.valid()) return fail(dev,"abodes, far off"); }
         d.uniformSlots=1; d.textureSlots=0; const std::string cf=std::string(kBlock)+kCastCut; d.glslVertex=c.c_str(); d.glslFragment=cf.c_str(); d.label="abodes, shadow"; cast_=dev.createShader(d); if (!cast_.valid()) return fail(dev,"abodes, shadow");
         gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(hamlet::Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="abodes"; p.attrCount=5;
-        p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; p.attrs[3]={3,gfx::VertexFormat::Float2,20}; p.attrs[4]={4,gfx::VertexFormat::UByte4N,28}; pipe_=dev.createPipeline(p);
+        p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; p.attrs[3]={3,gfx::VertexFormat::Float2,20}; p.attrs[4]={4,gfx::VertexFormat::UByte4N,28}; pipe_=dev.createPipeline(p); p.shader=dim_; p.label="abodes, far off"; dimPipe_=dev.createPipeline(p); if (!dimPipe_.valid()) return fail(dev,"abodes, far off");
         p.blend=gfx::BlendMode::Premultiplied; p.depthWrite=false; p.shader=sheer_; p.label="abodes, glass"; sheerPipe_=dev.createPipeline(p); if (!sheerPipe_.valid()) return fail(dev,"abodes, glass"); p.blend=gfx::BlendMode::Opaque; p.depthWrite=true;
         p.shader=cast_; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; p.label="abodes, shadow"; castPipe_=dev.createPipeline(p); if (!pipe_.valid() || !castPipe_.valid()) return fail(dev,"abodes: pipelines");
         const std::string l=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(5)+kShadowGlsl+kLandBlock+kLensGlsl+kGrain+Matter::glsl(kMatter,true)+kLay; if (!lay_.init(dev,"abodes, ground",{l,kMatter+2,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,false,false,false,true})) { error_=lay_.error(); return false; } return true;
@@ -109,12 +111,14 @@ public:
     void casts(const Frame& f, Casts& out) override { if (f.body!=body_) return; std::uint64_t k=0; for (auto& s:sites_) { ++k; if (!s.shown) continue; if (s.moved) { log_.again(k); s.moved=false; } if (planet::length(s.at-f.eye)<s.half+5000 && log_.tell(k,f.eye,250)) out.changed.push_back({s.at,s.half+60}); } log_.sweep(); }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || !f.column.still()) return; dev.setPipeline(castPipe_);
-        for (auto& s:sites_) if (s.shown && f.column.meets(s.at-f.eye,s.half+60)) for (auto& m:s.forms) { if (m.flat) continue; some_.clear(); const int lod=m.count[4] && f.column.texel>m.dim*.4 ? 4 : m.count[2] && f.column.texel>m.clump*.4 ? 2 : m.count[1] && (f.column.texel>.10 || !m.count[0]) ? 1 : 0; for (const auto& o:m.all) { if (!o.stands || (m.band && close(s,o,f)!=(m.band==1))) continue; const Vec mid=place(s,o,m); const double r=m.size*o.scale; if (r>f.column.texel*.75 && planet::length(mid-f.eye)<4000 && f.column.meets(mid-f.eye,r)) some_.push_back(&o); } put(dev,f,s,m,lod,some_,f.sunClip,true); }
+        for (auto& s:sites_) if (s.shown && f.column.meets(s.at-f.eye,s.half+60)) for (auto& m:s.forms) { if (m.flat) continue; some_.clear(); const int lod=m.count[4] && f.column.texel>m.dim*(lean_ ? .2 : .4) ? 4 : m.count[2] && f.column.texel>m.clump*(lean_ ? .2 : .4) ? 2 : m.count[1] && (f.column.texel>.10 || !m.count[0]) ? 1 : 0; for (const auto& o:m.all) { if (!o.stands || (m.band && close(s,o,f)!=(m.band==1))) continue; const Vec mid=place(s,o,m); const double r=m.size*o.scale; if (r>f.column.texel*.75 && planet::length(mid-f.eye)<4000 && f.column.meets(mid-f.eye,r)) some_.push_back(&o); } put(dev,f,s,m,lod,some_,f.sunClip,true); }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return;
         if (f.groundDepth.valid()) for (auto& s:sites_) if (s.laid) lay(dev,f,s,*a);
-        bool any=false; for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) for (int l=0;l<kLevels;++l) if (!m.drawn[l].empty()) { if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,at_); matter_.bind(dev,kMatter); if (f.groundSheet.valid()) dev.setTexture(kMatter+2,f.groundSheet); } put(dev,f,s,m,l,m.drawn[l],{}); }
+        const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; int on=-1; for (const auto& [l,plain]:{std::pair{0,false},{3,false},{1,false},{1,true},{2,true},{4,true}}) for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) if (!m.drawn[l].empty()) {      // the near ones first: they hide the others, and what is hidden costs little
+            std::span<const One* const> all=m.drawn[l]; const bool dim=plain && m.mass>=0; if (l==1) { const auto cut=m.mass<0 ? all.size() : std::size_t(std::partition_point(all.begin(),all.end(),[&](const One* o) { return o->away*pixel<kPlain; })-all.begin()); all=plain ? all.subspan(cut) : all.first(cut); if (all.empty()) continue; }
+            if (on!=int(dim)) { on=dim; dev.setPipeline(dim ? dimPipe_ : pipe_); sun_(); a->bind(dev,at_); matter_.bind(dev,kMatter); if (f.groundSheet.valid()) dev.setTexture(kMatter+2,f.groundSheet); } put(dev,f,s,m,l,all,{}); }
     }
     /// Clear glass over all that stands behind it.
     void blend(gfx::Device& dev, const Frame& f) override {
@@ -146,8 +150,9 @@ public:
     const abode::Style& manner(std::size_t town) const { return sites_[town].style; }
 
 private:
+    static constexpr double kPlain=.34;      // metres a pixel covers, from where on a wall is only its mean colour (kDim)
     static constexpr int kMatter=8, kBatch=80, kLevels=abode::kWeights, kOwn=3;     // kLevels: those of AbodeGrown.h; kOwn: how many builds there are of each body and size
-    struct One { double x=0, y=0, z=0, turn=0, scale=1, skirt=1, seed=0, state=1, rx=1, ry=1, off=0, wide=1, ax=0, ay=0; double lean[3]{}; bool stands=false; };      // lean: how the ground slopes along its own axes, how far its middle lies under the floor      // rx, ry: half sizes of the foot that has to stand on the ground; off: over it
+    struct One { double x=0, y=0, z=0, turn=0, scale=1, skirt=1, seed=0, state=1, rx=1, ry=1, off=0, wide=1, ax=0, ay=0; double lean[3]{}; bool stands=false; mutable double away=0; };      // lean: how the ground slopes along its own axes, how far its middle lies under the floor      // rx, ry: half sizes of the foot that has to stand on the ground; off: over it
     struct Made { std::string key; gfx::BufferHandle points[kLevels], index[kLevels]; std::uint32_t count[kLevels]{}, casts[kLevels]{}, sheer[kLevels]{}; double clump=1e9, middling=1e9, dim=1e9; std::size_t bytes=0; camp::V mid; double size=1, until=130, high=3, storey=2.6, unit=1, least=1.1; std::vector<hamlet::Wall> walls; abode::Form form; std::vector<One> all; std::vector<const One*> drawn[kLevels]; bool flat=false, cut=false; int raw=-1, mass=-1, band=0; bool unmade=false, asked=false, fine=false; double off=1e300, missed=1e300; unsigned seen=0; std::size_t close=0; std::unique_ptr<abode::Grown> grown; double ring[3]{}; std::vector<abode::Laid> laid; };      // band: 1 stands only while the eye is near its ax, ay, 2 only while it is not; laid: of what pieces its walls are; ring: middle and radius of walls that go round, 0 for others
     // Made::mass: the mass it is the surface of; raw: the same while that is not found yet, until then only its bounds are known. unmade: nobody has built it yet, only where it stands is known.
     // fine: its weights 0 and 3 are on the card, `close` bytes; they come when a house is seen from so near (missed: how near it was when they were not there; seen: the picture they were last drawn in) and go when others need the place.
@@ -163,7 +168,7 @@ private:
     /// The light a people lives by.
     const abode::Rgb& glow() const { static constexpr abode::Rgb of[]{{1.,.50,.16},{.12,.85,.70},{.62,.70,1.},{.30,.66,1.},{1.,.72,.34},{.95,.30,.62},{.62,.95,.22},{1.,.70,.40}}; return of[std::size_t(way_)]; }
     bool fail(gfx::Device& dev, const char* what) { error_=std::string(what)+": "+std::string(dev.lastError()); return false; }
-    void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&sheerPipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } matter_.shutdown(dev); for (auto* s:{&shader_,&cast_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } lay_.shutdown(dev); }
+    void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&dimPipe_,&sheerPipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } matter_.shutdown(dev); for (auto* s:{&shader_,&dim_,&sheer_,&cast_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } lay_.shutdown(dev); }
     static void release(gfx::Device& dev, Site& s) { for (auto& m:s.forms) for (int l=0;l<kLevels;++l) for (auto* b:{&m.points[l],&m.index[l]}) if (b->valid()) dev.destroyBuffer(*b); drain(s.forms); for (auto* t:{&s.map,&s.light,&s.look[0],&s.look[1]}) { if (t->valid()) dev.destroyTexture(*t); *t={}; } }
 
     // ----- what stands where -------------------------------------------------------------------------------------------------------------------------------------
@@ -289,14 +294,14 @@ private:
     /// Whether the eye is near enough to the great piece of a city that this one belongs to for its small pieces to stand instead.
     bool close(const Site& s, const One& o, const Frame& f) const { return planet::length(f.eye-s.at-s.x*o.ax-s.y*o.ay)<(lean_ ? abode::kCoarseFrom*.62 : abode::kCoarseFrom); }
     void sort(Site& s, const Frame& f, double pixel) {
-        for (auto& m:s.forms) { m.missed=1e300; if (!m.count[0] && !m.count[1]) continue; for (const auto& o:m.all) { if (!o.stands || (m.band && close(s,o,f)!=(m.band==1))) continue; const Vec mid=place(s,o,m); const double r=m.size*o.scale, d=std::max(planet::length(mid-f.eye)-r,0.); if (!m.flat) close_=std::min(close_,d<.5 ? .3 : d); if (2*r/std::max(d,1.)/pixel<(m.flat ? 9 : m.least) || (m.flat && d>(lean_ ? 45 : 110)) || f.needed(mid,r)<1) continue; const double coarse=d*pixel*(lean_ ? 3 : 1.4)/o.scale; const bool far=d>m.until && m.count[1]; if (!far) { if (m.fine) m.seen=tick_; else m.missed=std::min(m.missed,d); } m.drawn[far || !m.fine ? m.count[4] && coarse>m.dim ? 4 : m.count[2] && coarse>m.clump ? 2 : 1 : m.count[3] && d*pixel*(lean_ ? 3.6 : 2.4)>m.middling*o.scale ? 3 : 0].push_back(&o); } }
+        for (auto& m:s.forms) { m.missed=1e300; if (!m.count[0] && !m.count[1]) continue; for (const auto& o:m.all) { if (!o.stands || (m.band && close(s,o,f)!=(m.band==1))) continue; const Vec mid=place(s,o,m); const double r=m.size*o.scale, d=std::max(planet::length(mid-f.eye)-r,0.); if (!m.flat) close_=std::min(close_,d<.5 ? .3 : d); if (2*r/std::max(d,1.)/pixel<(m.flat ? 9 : m.least) || (m.flat && d>(lean_ ? 45 : 110)) || f.needed(mid,r)<1) continue; const double coarse=d*pixel*(lean_ ? 3 : 1.4)/o.scale; const bool far=d>m.until && m.count[1]; if (!far) { if (m.fine) m.seen=tick_; else m.missed=std::min(m.missed,d); } m.drawn[far || !m.fine ? m.count[4] && coarse>m.dim ? 4 : m.count[2] && coarse>m.clump ? 2 : 1 : m.count[3] && d*pixel*(lean_ ? 3.6 : 2.4)>m.middling*o.scale ? 3 : 0].push_back(&o); o.away=d; } for (auto& q:m.drawn) std::sort(q.begin(),q.end(),[](const One* a, const One* b) { return a->away<b->away; }); }
     }
     static double hit(const hamlet::Wall& w, const One& p, double x, double y, double z, const double d[3]) {
         const double c=std::cos(p.turn), s=std::sin(p.turn), k=p.scale; const double g=k*p.wide, o[3]{(x*c+y*s)/k-w.mid.x,(y*c-x*s)/g-w.mid.y,z/k-w.mid.z}, v[3]{(d[0]*c+d[1]*s)/k,(d[1]*c-d[0]*s)/g,d[2]/k};
         if (w.half.y<=0) { const double A=v[0]*v[0]+v[1]*v[1], B=o[0]*v[0]+o[1]*v[1], C=o[0]*o[0]+o[1]*o[1]-w.half.x*w.half.x, D=B*B-A*C; if (C<=0 || A<1e-15 || D<0) return -1; const double t=(-B-std::sqrt(D))/A; return t>0 && std::fabs(o[2]+v[2]*t)<w.half.z ? t : -1; }
         const double h[3]{w.half.x,w.half.y,w.half.z}; double lo=-1e300, hi=1e300; for (int i=0;i<3;++i) { if (std::fabs(v[i])<1e-12) { if (std::fabs(o[i])>h[i]) return -1; continue; } const double a=(-h[i]-o[i])/v[i], b=(h[i]-o[i])/v[i]; lo=std::max(lo,std::min(a,b)); hi=std::min(hi,std::max(a,b)); } return lo>0 && lo<hi ? lo : -1;
     }
-    void put(gfx::Device& dev, const Frame& f, const Site& s, const Made& m, int l, const std::vector<const One*>& all, const aiverse::render::mat4& clip, bool sunward=false, bool glass=false) {
+    void put(gfx::Device& dev, const Frame& f, const Site& s, const Made& m, int l, std::span<const One* const> all, const aiverse::render::mat4& clip, bool sunward=false, bool glass=false) {
         if (all.empty() || !m.points[l].valid()) return; Block b{}; const auto set=[&](float* o, Vec v) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); }; const auto o=f.toScene(s.at); set(b.right,s.x); set(b.ahead,s.y); set(b.up,s.up); b.at[0]=o.x; b.at[1]=o.y; b.at[2]=o.z; b.at[3]=float(f.unit); for (int i=0;i<3;++i) { b.soil[i]=float(land_.soil[std::size_t(i)]); b.hue[i]=float(land_.leaf[std::size_t(i)]); }
         const bool under=f.groundSheet.valid() && f.groundWidth>1; b.sheet[0]=b.sheet[1]=under ? float(f.groundWidth)/float(f.width) : 0; b.sheet[2]=under; b.sheet[3]=s.map.valid() ? float(s.half) : 0; if (s.map.valid()) dev.setTexture(kMatter+3,s.map);
         if (const auto& o=s.town.dress; o.cover>0 && s.look[0].valid()) {
@@ -315,7 +320,7 @@ private:
 
     std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false; int at_=1, body_=-1; double radius_=1, year_=0, share_=1, close_=1e300, ripe_=0; unsigned tick_=0; std::vector<int> todo_; std::chrono::steady_clock::time_point until_, last_; double frame_=0;      // todo_: numbers of the forms plan() has to build now; none: it says what stands where
     abode::Land land_; abode::Manner way_=abode::Manner::Mound; abode::Folk folk_; std::vector<Site> sites_, trash_; std::vector<const One*> some_; CastLog log_; std::string error_;
-    Matter matter_; gfx::ShaderHandle shader_, sheer_, cast_; gfx::PipelineHandle pipe_, sheerPipe_, castPipe_; Program lay_;
+    Matter matter_; gfx::ShaderHandle shader_, dim_, sheer_, cast_; gfx::PipelineHandle pipe_, dimPipe_, sheerPipe_, castPipe_; Program lay_;
 
 #include "AbodesLook.inc"
 };
