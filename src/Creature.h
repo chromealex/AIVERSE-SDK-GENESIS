@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include "CreatureEye.h"
+#include "WildKin.h"
 #include <functional>
 #include "CreatureNoise.h"
 
@@ -86,6 +87,7 @@ struct Stand {
     // Tresses.h: flesh that grows from the skull in tresses (pairs of them, one at the nape, length and thickness, how far they rise first), a great bare skull (width, height, length, furrow), pleats of loose skin, the marks of the face
     int locks=0, lockCount=0, ringKind=0, pleats=0; bool nape=false, lockAhead=true; double lock=0, lockFat=.1, rise=0, lockCurl=0, rings=4, ringDark=1, bulb=0, bulbs[4]{1,1,1,1}, veil=0, veils[6]{}; V lockAt[4], lockWay[4], crown{.6,.55,.45};
     Clothes wear;
+    wild::Wild wild;      // WildBody.h
 };
 /// The body of one that thinks and does not look like us at all (MindBody.h); reckoned in Minds.h. Lengths are shares of the whole height, angles in radians from straight ahead.
 struct Form {
@@ -164,7 +166,7 @@ inline eye::Pupil pupilOf(const Genome& g) {
 }
 /// Linear colour of the iris: gold to green in those who hunt, brown in those who graze, each with something of the colour its kind is known by.
 inline V irisOf(const Genome& g) {
-    const double k=double(g.seed>>7&3)/3; const auto p=pupilOf(g); const V own=g.accent*(.45/std::max({g.accent.x,g.accent.y,g.accent.z,.05})); if (p==eye::Pupil::man) return mix(mix(V{.17,.070,.022},V{.13,.21,.28},k),own,.25); if (p==eye::Pupil::bead) return V{.10,.052,.022}; if (p==eye::Pupil::facets) return mix(V{.30,.20,.10},own,.6);
+    const double k=double(g.seed>>7&3)/3; const auto p=pupilOf(g); const V own=g.accent*(.45/std::max({g.accent.x,g.accent.y,g.accent.z,.05})); if (p==eye::Pupil::man && g.guise<10) return mix(mix(V{.17,.070,.022},V{.13,.21,.28},k),own,.25); if (p==eye::Pupil::bead) return V{.10,.052,.022}; if (p==eye::Pupil::facets) return mix(V{.30,.20,.10},own,.6);
     if (g.guise>=10 && g.face.kin>=3) return g.face.own.iris; if (g.guise>=10) { static constexpr V light[]{{.34,.13,.026},{.40,.30,.055},{.52,.22,.030}}; return mix(light[g.face.kin%3],own,.12+.10*k); } if (p==eye::Pupil::bar) return mix(mix(V{.26,.125,.036},V{.40,.24,.075},k),own,.16); return mix(mix(V{.70,.31,.030},V{.42,.44,.075},k),own,p==eye::Pupil::slit || p==eye::Pupil::stare ? .18 : .30);
 }
 
@@ -175,7 +177,7 @@ namespace aiverse::genesis::creature {
 namespace detail {
 struct Node { V at; double wide=.1, deep=.1; int bone=0; };
 /// A run of nodes with a skin of its own round it.
-struct Chain { std::vector<Node> nodes; bool spine=false; int foot=-1; double join=0; bool bare=false; int of=-1; };       // join: metres over which it melts into the others; bare: only a swelling of the others' skin; of: of the skin of that limb alone
+struct Chain { std::vector<Node> nodes; bool spine=false; int foot=-1; double join=0; bool bare=false; int of=-1; bool blunt=false; };       // blunt: ends wide, as a palm does before its fingers; join: metres over which it melts into the others; bare: only a swelling of the others' skin; of: of the skin of that limb alone
 struct Leg { int a=-1, b=-1, c=-1, foot=-1; double phase=0, thick=0; V ahead{0,0,1}; int limb=0; };
 struct Wing { int side=1, bones[3]{}; V root, tip; double chord=.3, phase=0; };
 constexpr int kEar=50;      // kind of a thin sheet that is an ear; its limb is -2
@@ -631,7 +633,7 @@ struct Maker {
         V side{1,0,0}; double metres=0, round=0; V was;
         // A leg keeps its last rows for the foot: ankle, heel, ball and tip. Spread evenly they may miss it, and the leg ends in a spike beside its toes.
         const bool shod=stands(c), close=shod && rows>=kFootRows; const auto passed=[&](double t) { return way[std::size_t(std::clamp(int(std::lround(t/last*fine)),0,fine))]; }; const int ends=close ? 6 : rows<7 ? 2 : 3; const double step=close ? .5 : 1; const bool sparse=shod && (way.back()-passed(last-ends*step))*(rows-1)<ends*(way.back()-from);      // a leg that is hardly more than its foot has rows enough there
-        const auto spread=[&](int i) { if (!sparse) return mix(from,way.back(),double(i)/(rows-1)); const int left=rows-1-i; return left<=ends ? passed(last-left*step) : mix(from,passed(last-ends*step),double(i)/(rows-1-ends)); };
+        const auto spread=[&](int i) { if (h.blunt && rows>=8) { constexpr double back[]{0,.05,.40}; const int left=rows-1-i; return left<3 ? passed(last-back[left]) : mix(from,passed(last-.95),double(i)/(rows-4)); } if (!sparse) return mix(from,way.back(),double(i)/(rows-1)); const int left=rows-1-i; return left<=ends ? passed(last-left*step) : mix(from,passed(last-ends*step),double(i)/(rows-1-ends)); };
         // The nose: the last rows of the trunk go round its end as over a ball. One point in front of the last ring would be a cone with flat sides. A small head on a long neck gets rows from the body.
         const bool plain=g.cover==Cover::chitin || g.head==Head::trunk; const double dense=plain ? 0 : 1.6*std::clamp(g.neck/std::max(g.skull,1e-9)-2,0.,1.); const int cap=c ? 0 : std::clamp(rows/(plain ? 24 : 14),2,7), trunk_=rows-1-cap; double wEnd, dEnd; catmull(n,last,wEnd,dEnd); const double nose=(wEnd+dEnd)*.5*kPi*.5;
         std::vector<V> before(std::size_t(cols)+1);      // of the last ring: in the bend of a throat the next one may not fall behind it, or the skin folds inside out
@@ -741,6 +743,7 @@ struct Maker {
 #include "Tresses.h"
 #include "Tailor.h"
 #include "UprightBody.h"
+#include "WildBody.h"
 #include "MindBody.h"
 #include "MindBand.h"
 #include "Garb.h"
@@ -754,7 +757,7 @@ inline Body make(const Genome& g, bool whole=true, double detail=1.5) {
     if (g.plan==Plan::home && g.guise) return nests::Maker(g).make(whole);
     if (g.plan==Plan::home) return arbor::Maker(g).make(whole);
     if (g.guise>=10 && g.face.kin==hominid::Strange) return hominid::strangers(g,whole);
-    if (g.guise>=10) { hominid::Maker m(g); m.detail_=detail; Body b=m.make(whole); hominid::dress(m,b); return b; }
+    if (g.guise>=10) { hominid::Maker m(g); m.detail_=detail; Body b=m.make(whole); hominid::dress(m,b); hominid::armed(m,b); return b; }
     detail::Maker m(g); m.detail_=detail; Body b=m.make(whole); if (g.guise) folk::dress(m,b); return b;
 }
 
