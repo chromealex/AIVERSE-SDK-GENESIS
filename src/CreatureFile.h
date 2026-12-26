@@ -34,6 +34,10 @@ inline wardrobe::Wardrobe wardrobeOf(const Body& b) {
     for (const auto& p:c.pieces) { const int i=tailor::Counter::role(p); if (i>=wardrobe::kRoles || low[std::size_t(i)]>1e8) continue; auto& q=o.of[std::size_t(i)]; o.any=q.on=true; q.fixed=p.of.kind==Stuff::Fur || i==wardrobe::Boots || p.part==Piece::Blanket; q.dyes=p.of.dyes; q.clo=float(p.of.keeps); q.tight=float(p.of.tight); q.hours=float(p.of.hours); q.low=float(low[std::size_t(i)]); q.high=float(p.part==Piece::Legs && p.cuff ? low[std::size_t(i)] : g.guise ? std::max(low[std::size_t(i)],.78*g.hip) : low[std::size_t(i)]+.35*(top[std::size_t(i)]-low[std::size_t(i)]));      // what is gathered at the ankle has no hem to take up
        
         for (const auto& [to,from]:{std::pair{&q.made,p.of.colour},std::pair{&q.other,p.of.other},std::pair{&q.plain,p.of.plain}}) *to={float(from.x),float(from.y),float(from.z)}; }
+    // Sleeves, along the arm they are on. They are rolled up no farther than the elbow: skin above it has the colour of what covers it (UprightBody.h).
+    int arm=-1; for (std::size_t i=0;i<b.bones.size();++i) if (const std::string_view n=b.bones[i].name;arm<0 && n.size()>4 && n.substr(0,3)=="arm" && n.back()=='0' && b.bones[i].at.x>0) arm=int(i); int elbow=-1, wrist=-1; for (std::size_t i=0;i<b.bones.size();++i) if (const std::string_view n=b.bones[i].name;n.substr(0,3)=="arm") { if (arm>=0 && b.bones[i].parent==arm && n.back()=='1') elbow=int(i); if (elbow>=0 && b.bones[i].parent==elbow && n.back()=='2') wrist=int(i); }
+    if (wrist>=0) { const V up=unit(b.bones[std::size_t(arm)].at-b.bones[std::size_t(wrist)].at); double least=1e9; for (const auto& s:b.copies[0]) if (s.worn==wardrobe::Sleeve) for (const auto& p:s.points) least=std::min(least,dot(up,V{std::fabs(p.p.x),p.p.y,p.p.z})); const double most=dot(up,b.bones[std::size_t(elbow)].at)-.02*g.trunk;
+        if (o.of[wardrobe::Under].on && !o.of[wardrobe::Under].fixed && least<most-.03*g.trunk) o.sleeve={true,float(least),float(most),{float(up.x),float(up.y),float(up.z)}}; }
     return o;
 }
 
