@@ -5,6 +5,7 @@
 // Those of open water and of the bottom come out of the same choosing; the water has a table and models of another shape (DescendedSea.h).
 #include "Made.h"
 #include "../../src/BecomingLook.h"
+#include "../../src/BecomingSelves.h"
 #include "../../src/CloakSoma.h"
 #include "../../src/Fitting.h"
 #include "../../src/Flesh.h"
@@ -23,7 +24,7 @@ inline Whole grown(const aiverse::genesis::soma::Body& body, const aiverse::gene
 struct Lineage {
     /// How some of a kind look. file: of guises, -1: as the kind itself; season: 1 while the sun of the year stands high, -1 while it stands low, 0 always; turn: the look it changes for.
     struct Look { int file=-1, season=0, turn=-1; bool young=false; double share=1; };
-    struct Kind { aiverse::genesis::soma::Body body; D::Place place; double speed=1, beat=1; std::string name, line; bool hunts=false, flies=false, swims=false, folk=false; std::vector<int> hands; int legs=0, least=1, most=1, rank=0; std::vector<Look> looks; double young=0; };      // looks: none for a beast, all of it is dressed alike; young: share of children
+    struct Kind { aiverse::genesis::soma::Body body; D::Place place; double speed=1, beat=1; std::string name, line, selves; bool hunts=false, flies=false, swims=false, folk=false; std::vector<int> hands; int legs=0, least=1, most=1, rank=0; std::vector<Look> looks; double young=0; };      // looks: none for a beast, all of it is dressed alike; young: share of children
     B::Input in; aiverse::genesis::locomotion::World world; std::vector<Kind> kinds, wet;      // on land and its shores; in the water
     std::vector<aiverse::genesis::soma::Body> guises;      // bodies of the looks: number kGuise and on of the files
     const aiverse::genesis::soma::Body* body(int file) const;
@@ -66,7 +67,7 @@ inline Lineage lineage(const B::Input& in, bool folk=false) {
     for (auto* list:{&all,&wet}) std::sort(list->begin(),list->end(),[&](const auto* a, const auto* b) { const double x=a->many*a->trait.kg*w.places[std::size_t(a->place)].share, y=b->many*b->trait.kg*w.places[std::size_t(b->place)].share; return x!=y ? x>y : a->number<b->number; });
     auto sky=aiverse::genesis::cloak::sky(in.planet.env); sky.soil={in.soil.x,in.soil.y,in.soil.z}; sky.sand={in.sand.x,in.sand.y,in.sand.z}; aiverse::genesis::cloak::Wardrobe cloaks(d,sky);      // fur, slime, scales and colours: src/Cloak.h
     std::set<std::string> taken; if (folk) { namespace BE=aiverse::genesis::becoming; namespace T=aiverse::genesis::thought; const auto place=T::place(in.planet,in.airKg); const std::uint64_t who=aiverse::genesis::own::seed(in.seed,in.who); auto p=BE::arise(d,T::aged(D::tree(d,in.seed),in.ageGyr),place,who); if (p.present) { const auto plain=p; BE::dress(cloaks,p,in.planet,in.airKg);
-        if (aiverse::genesis::soma::wrong(p.body).empty()) { const auto t=BE::traits(p,in.planet,w,who); Lineage::Kind k; k.place=w.places[std::size_t(p.place)]; k.folk=true; k.hands=p.hands; k.body=std::move(p.body); const auto f=G::form(k.body,o.world); k.speed=std::max(.05,std::min(f.speed,t.walkMps)); k.flies=k.body.life.fly>0; for (const auto& b:f.bones) k.legs+=b.stands; k.least=3; k.most=std::clamp(t.band,3,9); k.rank=0; taken.insert(k.name="Народ этой земли"); k.line="Они выросли из здешнего дерева жизни: у их предков одна из конечностей осталась свободной, и с тех пор она работает."; const bool sea=D::wet(k.place.realm); if (!sea) guises(o,k,cloaks,plain); (sea ? o.wet : o.kinds).push_back(std::move(k)); } } }
+        if (aiverse::genesis::soma::wrong(p.body).empty()) { const auto t=BE::traits(p,in.planet,w,who); Lineage::Kind k; k.place=w.places[std::size_t(p.place)]; k.folk=true; k.selves=aiverse::genesis::selves::say(BE::selvesOf(p,t,std::max(20.,5.*p.wit.group))); k.hands=p.hands; k.body=std::move(p.body); const auto f=G::form(k.body,o.world); k.speed=std::max(.05,std::min(f.speed,t.walkMps)); k.flies=k.body.life.fly>0; for (const auto& b:f.bones) k.legs+=b.stands; k.least=3; k.most=std::clamp(t.band,3,9); k.rank=0; taken.insert(k.name="Народ этой земли"); k.line="Они выросли из здешнего дерева жизни: у их предков одна из конечностей осталась свободной, и с тех пор она работает."; const bool sea=D::wet(k.place.realm); if (!sea) guises(o,k,cloaks,plain); (sea ? o.wet : o.kinds).push_back(std::move(k)); } } }
     for (const auto* a:all) { if (o.kinds.size()>=kShown) break; Lineage::Kind k; k.body=D::body(d,*a); cloaks.dress(k.body,*a); if (!aiverse::genesis::soma::wrong(k.body).empty()) continue; k.place=w.places[std::size_t(a->place)];
         const auto f=G::form(k.body,o.world); k.speed=f.speed; k.flies=k.body.life.fly>0; k.hunts=k.body.life.diet[D::flesh]>.5; for (const auto& b:f.bones) k.legs+=b.stands;
         // GIVEN(herds): grazers of open land keep together the more the larger they are, hunters and those of the woods hardly (Jarman 1974).
@@ -89,7 +90,7 @@ inline std::string table(const std::string& id, const Lineage& l) {
         const double from=p.belt==0 ? T+2.5 : p.belt==1 ? T-12.5 : -200, to=p.belt==0 ? 200 : p.belt==1 ? T+2.5 : T-12.5;
         grounds+=comma+"\""+ground+"\":{\"trees\":["+(woods ? "0.25,1" : "0,0.6")+"],\"ice\":[0,"+(p.belt==2 ? "1" : "0.6")+"],\"grass\":["+(bare ? "0,0.4" : woods || shore ? "0,1" : "0.15,1")+"],\"warm\":["+num(from)+","+num(to)+"],\"high\":["+(l.in.planet.env.ocean_permille>20 ? "-500" : "-12000")+","+(shore ? "60" : "6000")+"]}";
         kinds+=comma+"{\"file\":\"gen:"+id+":"+n+"\",\"made\":true,\"name\":\""+k.name+"\",\"line\":\""+k.line+"\",\"ground\":\""+ground+"\",\"herd\":["+std::to_string(k.least)+","+std::to_string(k.most)+"],\"share\":"+num(k.hunts ? .3 : 1)+",\"speed\":"+num(k.speed)+",\"length\":"+num(k.body.length)+",\"tall\":"+num(k.body.height)+",\"massKg\":"+num(k.body.mass)+",\"rank\":"+std::to_string(k.rank);
-        if (p.land>0) { const double west=-180+120*(p.land-1); kinds+=",\"lands\":[[-90,90,"+num(west)+","+num(west+120)+"]]"; } if (k.folk) kinds+=",\"clad\":true"; if (k.flies) kinds+=",\"fly\":[8,60]"; if (k.hunts) kinds+=",\"hunts\":true";
+        if (p.land>0) { const double west=-180+120*(p.land-1); kinds+=",\"lands\":[[-90,90,"+num(west)+","+num(west+120)+"]]"; } if (!k.selves.empty()) kinds+=",\"selves\":\""+k.selves+"\""; if (k.folk) kinds+=",\"clad\":true"; if (k.flies) kinds+=",\"fly\":[8,60]"; if (k.hunts) kinds+=",\"hunts\":true";
         if (!k.looks.empty()) { kinds+=",\"young\":"+num(k.young)+",\"forms\":["; for (std::size_t f=0;f<k.looks.size();++f) { const auto& q=k.looks[f]; kinds+=std::string(f ? "," : "")+"{"+(q.file>=0 ? "\"file\":\"gen:"+id+":"+std::to_string(kGuise+q.file)+"\"," : "")+"\"share\":"+num(q.share)+(q.young ? ",\"young\":true" : "")+(q.season ? ",\"season\":"+std::to_string(q.season)+",\"turn\":"+std::to_string(q.turn) : "")+"}"; } kinds+="]"; } kinds+="}"; }
     return "{\"grounds\":{"+grounds+"},\"kinds\":["+kinds+"]}";
 }

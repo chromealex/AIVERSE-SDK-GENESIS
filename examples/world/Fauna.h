@@ -5,7 +5,9 @@
 #include "Beast.h"
 #include "FaunaPlace.h"
 #include "Habits.h"
+#include "../../src/Selves.h"
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -17,7 +19,10 @@ public:
     struct Range { double lo=-1e30, hi=1e30; bool in(double v) const { return v>=lo && v<=hi; } };
     struct Land { double south=-90, north=90, west=-180, east=180; };
     static bool within(const Land& l, double lat, double lon) { return lat>=l.south && lat<=l.north && ((lon>=l.west && lon<=l.east) || (lon-360>=l.west && lon-360<=l.east) || (lon+360>=l.west && lon+360<=l.east)); }
+    /// Of a people that lives here with bodies of its own land: what decides how its people differ (src/Selves.h).
+    struct Selves { aiverse::genesis::selves::People people; aiverse::genesis::selves::Ages ages; explicit Selves(const aiverse::genesis::selves::People& p) : people(p), ages(p) {} };
     struct Kind {
+        std::shared_ptr<const Selves> selves;                   // none: beasts
         std::vector<Land> lands;                                // none: anywhere
         Range trees, grass, ice, sand, warm, high;              // shares 0..1, degrees Celsius of the year, metres above the sea
         Range rise;                                             // metres the ground goes up and down within 70 m
@@ -112,7 +117,7 @@ public:
             if (k.flies()) rise(*h,k,std::min(pace,.1),height);
             for (One& m:h->all) {
                 moult(*h,m); const int model=modelOf(m); if (model<0) continue;
-                Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.gape=float(m.own.gape); b.curl=float(smooth(m.own.ride.curl)); b.rolled=m.own.ride.rolled/std::max(.01f,m.size); b.butts=float(m.own.butts); b.cry=m.own.cry; b.force=m.own.force; b.why=std::uint8_t(m.own.why); b.voice=float(m.own.voice); b.rooted=k.rooted(); if (!b.rooted) b.dirt=h->dirt; b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
+                Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.self=m.self; b.need=m.need; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.gape=float(m.own.gape); b.curl=float(smooth(m.own.ride.curl)); b.rolled=m.own.ride.rolled/std::max(.01f,m.size); b.butts=float(m.own.butts); b.cry=m.own.cry; b.force=m.own.force; b.why=std::uint8_t(m.own.why); b.voice=float(m.own.voice); b.rooted=k.rooted(); if (!b.rooted) b.dirt=h->dirt; b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
                 if (k.rooted()) {       // a grove is seen less far than its height would let it: there each body grows out of the ground at its own distance, none springs up
                     const double far=h->small ? std::min(k.sight,kFew) : k.sight, end=far*(.62+.38*double(m.id*2654435761u>>8&1023)/1023), w=std::clamp((end-h->far)/(far*.3),0.0,1.0); if (w<.02) continue; b.size*=float(w*w*(3-2*w)); }
                 if (k.flies()) { b.flies=true; b.high=m.high; if (h->out>=0 && h->out<1) { double under=h->base; height(b.dir,under); b.high=under+(m.high-under)*h->out*h->out-k.tall*(1-h->out); } b.lift=std::max(1.5,b.high-h->base); }
@@ -185,7 +190,7 @@ public:
         k.trees.in(s.trees/255.) && k.grass.in(s.grass/255.) && k.ice.in(s.ice/255.) && k.sand.in(s.sand/255.) && k.warm.in(s.warm) && k.high.in(s.height) && (!s.whole || k.rise.in(s.rise)); }
 
 private:
-    struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30, high=-1e30, climb=0, over=0, pass=0; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; Habits::Own own; };
+    struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30, high=-1e30, climb=0, over=0, pass=0; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; Habits::Own own; aiverse::genesis::selves::Self self; aiverse::genesis::wardrobe::Need need; };
     struct Flock { bool awake=false, tight=false, warned=false; double hush=8, ear=0, courts=.4; int season=1; Dirt dirt; Habits::Band bands[2]; bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all; std::vector<Stand> others; double extent=1e4; Rocks rocks; mutable std::vector<Rocks::One> seen; std::uint64_t laid=0;
         double roll() { dice^=dice<<13; dice^=dice>>17; dice^=dice<<5; return double(dice>>8)/16777216.0; } };
     struct Host { Vec place; bool set=false; std::unique_ptr<Flock> flock; };
@@ -242,14 +247,20 @@ private:
             const bool young=j>1 && h->roll()<own.young; // beside one another, not in one another
             for (int q=0;q<30;++q) { const double r=h->room*std::sqrt((j+h->roll())/n)*(1+q*.03), a=j*2.39996+h->roll(); m.x=r*std::cos(a); m.y=r*std::sin(a)*.8;
                 if (std::none_of(h->all.begin(),h->all.end(),[&](const One& o) { return std::hypot(o.x-m.x,o.y-m.y)<between(m,o)*1.15; })) break; }
-            m.yaw=h->face+(h->roll()-.5)*2.2; m.size=float(young ? .52+.2*h->roll() : .92+.14*h->roll()); m.tint=float(.88+.24*h->roll())*own.tone; if (!own.forms.empty()) choose(*h,own,m,young);
+            m.yaw=h->face+(h->roll()-.5)*2.2; m.size=float(young ? .52+.2*h->roll() : .92+.14*h->roll()); m.tint=float(.88+.24*h->roll())*own.tone; if (!own.forms.empty()) choose(*h,own,m,young); else if (own.selves) be(*h,own,m,j,s);
             m.beat=.9+.2*h->roll(); m.phase=h->roll(); m.left=1+8*h->roll(); m.act=m.was=!own.hunts && !own.folk && h->roll()<.62 ? Deed::Graze : rest(*h);
             if (k.flies()) { const double b=h->roll()*2*planet::kPi; m.round=(22+26*h->roll())*std::pow(std::max(1.0,k.speed/9),1.5)*(h->wide>1 ? 1.8 : 1); m.x=m.round*std::cos(b)+40*h->wide*h->wide*(h->roll()-.5); m.y=m.round*std::sin(b)+40*h->wide*h->wide*(h->roll()-.5); m.yaw=-b;
                 m.act=m.was=Deed::Glide; m.size=float(.94+.1*h->roll()); m.left=4+30*h->roll(); m.lift=h->low+h->roll()*(h->top-h->low);
                 if (k.flaps) { m.act=m.was=Deed::Fly; m.x=(j%2)*k.length*2.2-j*k.length*2.5*std::sin(h->face)+h->roll(); m.y=-j*k.length*2.5*std::cos(h->face)+h->roll(); m.yaw=h->face; m.beat=1; m.lift=h->all.empty() ? m.lift : h->all[0].lift+(h->roll()-.5)*k.length*3; m.lift=std::clamp(m.lift,h->low,h->top); } }
-            m.own.calf=young; h->all.push_back(m); }
+            m.own.calf=own.selves ? m.need.child : young; h->all.push_back(m); }
         h->bands[0]={.room=h->room,.face=h->face,.count=int(h->all.size())}; if (k.hunts && slot==0 && !h->tight) game(*h,k,s); return h;
     }
+    /// One of a people: five to a fire, the first two of them grown.
+    // GIVEN(fires): five to a fire; work between who sits and who digs; by what each of them does all day, once such peoples have a day of their own.
+    void be(Flock& h, const Kind& k, One& m, int j, const Site& s) {
+        namespace S=aiverse::genesis::selves; const auto& p=k.selves->people; const std::uint64_t key=S::detail::mix(std::uint64_t(h.roll()*4294967296.)<<32|std::uint32_t(j)), fire=S::detail::mix(std::uint64_t(std::abs(planet::latitude(h.dir)*1e4))<<32^std::uint64_t(std::int64_t(planet::longitude(h.dir)*1e4))^std::uint64_t(j/5)<<58);
+        double years=k.selves->ages.of(key); if (j%5<2) for (int i=1;years<p.grownYears && i<40;++i) years=k.selves->ages.of(key+std::uint64_t(i)); const bool child=years<p.grownYears; const double work=child ? .25 : .25+.6*S::detail::even(key,70);
+        m.self=S::self(p,{key,fire,p.seed,work,1+2*double(!child && work>.6)},years); m.size=m.self.size; m.tint=1; m.need={true,float(s.warm),0,float(work),float(years/p.lifeYears),float(aiverse::genesis::wardrobe::means(S::detail::even(fire,71),aiverse::genesis::wardrobe::kGathers)),child,std::uint32_t(fire),std::uint32_t(key)}; }
     /// Not far from a pack there is often what it is after, so that its hunt can be seen.
     void game(Flock& h, const Kind& k, const Site& s) {
         const double lat=planet::latitude(h.dir), lon=planet::longitude(h.dir); double sum=0; const auto weight=[&](const Kind& g) { return !g.hunts && !g.folk && !g.dark && !g.rooted() && g.length>k.length*.25 && g.length<k.length*2.4 && g.tall<k.tall*3 && fits(g,0,lat,lon,s) ? g.share : 0.; };
