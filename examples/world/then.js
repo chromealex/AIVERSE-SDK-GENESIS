@@ -52,8 +52,8 @@ function globe(q, width = 2048) {
       // Where two plates overlap, the cover of the lower one stands in for the upper one's when that has none.
       if (!first) { first = [h, a, b, m, a, b]; if (h < 0 || mix(T, cw, ch, a, b) + mix(G, cw, ch, a, b) > 8) return first; } else if (h > 0 && mix(T, cw, ch, a, b) + mix(G, cw, ch, a, b) > 8) { first[4] = a; first[5] = b; return first; } } return first; };
   }
-  // The edges of plates and coasts are known to a cell, steps of a staircase from near: they are torn by about one.
-  const torn = n => { const f = k => .032 * (noise(n[0] * 24 + k, n[1] * 24, n[2] * 24) - .5) + .014 * (noise(n[0] * 80, n[1] * 80 + k, n[2] * 80) - .5) + .006 * (noise(n[0] * 210, n[1] * 210, n[2] * 210 + k) - .5), a = [n[0] + f(3), n[1] + f(31), n[2] + f(77)], l = Math.hypot(...a); return [a[0] / l, a[1] / l, a[2] / l]; };
+  // The edges of plates and coasts are known to a cell, steps of a staircase from near: they are torn by about one, and nowhere as far as the next bay: that would leave a lace of islands.
+  const torn = n => { const f = k => .026 * (noise(n[0] * 24 + k, n[1] * 24, n[2] * 24) - .5) + .0045 * (noise(n[0] * 80, n[1] * 80 + k, n[2] * 80) - .5) + .0012 * (noise(n[0] * 210, n[1] * 210, n[2] * 210 + k) - .5), a = [n[0] + f(3), n[1] + f(31), n[2] + f(77)], l = Math.hypot(...a); return [a[0] / l, a[1] / l, a[2] / l]; };
   const fed = (q.finds || []).map(([la, lo, r]) => { const a = la * Math.PI / 180, o = lo * Math.PI / 180; return [Math.cos(a) * Math.cos(o), Math.sin(a), -Math.cos(a) * Math.sin(o), r * Math.PI / 180]; });
   const feeds = n => { let k = 0; for (const [x, y, z, r] of fed) { const d = Math.hypot(n[0] - x, n[1] - y, n[2] - z); if (d < r * 1.3) k = Math.max(k, smooth(1.1, .7, d / r + .5 * (noise(n[0] * 40, n[1] * 40, n[2] * 40) - .5))); } return k; };
   let low = 1e9, top = -1e9, sea = 0, all = 0, trees = 0, ice = 0; const cold = s.warm ? s.warm[0] : (s.surfaceC ?? 15) - 30, hot = Math.max(cold + 1, s.warm ? s.warm[1] : (s.surfaceC ?? 15) + 15);
@@ -63,7 +63,7 @@ function globe(q, width = 2048) {
       const u = (x + .5) / W, lo = (u - .5) * 2 * Math.PI, n = [c * Math.cos(lo), sy, -c * Math.sin(lo)], at = find && find(torn(n), u, v), a = at ? at[1] : u, b = at ? at[2] : v; let h;
       if (at) { h = at[0]; if (drift.share < 1) { const m = at[3], r = ridge(m[0] * 26, m[1] * 26, m[2] * 26, 4) - .55; h += r * (1 - drift.share) * Math.min(h > 0 ? 160 + .9 * h : 120, 1.7 * Math.abs(h)); } }
       else h = find ? -4300 + 900 * (ridge(n[0] * 3.1, n[1] * 3.1, n[2] * 3.1, 4) - .5) : mix(bare, z.w, z.h, u, v);
-      h -= level; if (find && at) h += firm * h / (Math.abs(h) + 4);      // the viewer draws hills of its own, a hundred metres and more: a plain two metres over the sea would drown between them
+      h -= level; if (find && at) h += firm * (h < 0 ? 2.5 : 1) * h / (Math.abs(h) + 1);      // the viewer draws hills of its own, a hundred metres and more: a plain two metres over the sea would drown between them, and a sea as shallow would be full of islands
       const under = wet && h < 0, i = y * W + x; all += c; if (under) sea += c;
       if (frozen && under) h = 4 + 14 * ridge(n[0] * 40, n[1] * 40, n[2] * 40, 2);      // ice over the whole sea: one walks on it
       high[i] = h; if (h < low) low = h; if (h > top) top = h;
@@ -91,6 +91,28 @@ function globe(q, width = 2048) {
   const picture = d => ({ width: hw, height: hh, blob: new Blob([d]), hue: null });
   return { info, warm, relief: new Blob([packed(high, W, H)]), pictures: [picture(life), picture(soil), null], clouds: info.clouds ? { width: cw, height: ch, data: cloud } : null };
 }
-globalThis.onmessage = e => { try { postMessage(globe(e.data.parts, e.data.width)); } catch (x) { postMessage({ why: String(x && x.stack || x) }); } };
-globalThis.GenesisThen = { globe, packed };
+// ---- the clouds over the triceratops -----------------------------------------------------------------------------------
+// The film about the Universe comes to this Earth and draws its clouds itself (sky() of Cosmos.h); the coarse climate map would show others, and one Earth would turn into another before the eye. So this age gets the film's
+// clouds: its picture of the weather (the eighth of cosmos/worlds.webp) broken up by the same noise, as they stand while the film waits over the place.
+let grain = null; const ns = (x, y, z) => {
+  if (!grain) { grain = new Uint8Array(64 ** 3); let s = 20261223; for (let i = 0; i < grain.length; i++) { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; grain[i] = s >>> 24; } }      // the noise of Cosmos.h, to the bit
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), e = f => f * f * (3 - 2 * f), a = e(x - i), b = e(y - j), c = e(z - k), g = (p, q, r) => grain[((r & 63) * 64 + (q & 63)) * 64 + (p & 63)], l = (q, r) => g(i, q, r) + (g(i + 1, q, r) - g(i, q, r)) * a, m = r => { const u = l(j, r); return u + (l(j + 1, r) - u) * b; }, u = m(k);
+  return (u + (m(k + 1) - u) * c) / 255; }, fbm = (x, y, z) => ns(x, y, z) * .5 + ns(x * 2.1 + 7, y * 2.1 + 7, z * 2.1 + 7) * .27 + ns(x * 4.3 + 3, y * 4.3 + 3, z * 4.3 + 3) * .15 + ns(x * 8.7 + 11, y * 8.7 + 11, z * 8.7 + 11) * .08;
+/// weather: {w, h, at} the picture, a byte a point. Gives {width, height, data: RGB} as globe() does, and how much of the sky is covered.
+function filmed(weather) {
+  const { w, h, at } = weather, data = new Uint8Array(w * h * 3), DRIFT = 1.66; let cover = 0, all = 0;
+  for (let y = 0, i = 0; y < h; y++) { const v = Math.PI * (y + .5) / h, r = Math.sin(v), z = Math.cos(v), row = Math.min(h - 1, Math.max(0, Math.round((.01 + .98 * (y + .5) / h) * h - .5))) * w; for (let x = 0; x < w; x++, i++) {
+    const a = ((x + .5) / w - .5) * 2 * Math.PI, X = Math.cos(a) * r, Y = Math.sin(a) * r, c = at[row + x] / 255, n = fbm(X * 5 + DRIFT, Y * 5 + DRIFT, z * 5 + DRIFT), f = fbm(X * 23 + c * 2, Y * 23 + c * 2, z * 23 + c * 2), t = Math.min(1, Math.max(0, (c * 1.15 + n * .62 + f * .28 - .67) / .475)), k = t * t * (3 - 2 * t);
+    data[i * 3] = 255 * k; data[i * 3 + 1] = 90 * k; data[i * 3 + 2] = 70 + 127 * k; cover += k * r; all += r; } }
+  return { width: w, height: h, data, cover: cover / all };
+}
+async function weathered(made, width) {
+  if (!made.info.vale || !made.clouds || typeof createImageBitmap !== 'function' || typeof OffscreenCanvas === 'undefined') return made;
+  try {
+    const r = await fetch('cosmos/worlds.webp'); if (!r.ok) return made; const im = await createImageBitmap(await r.blob()), n = im.width, w = Math.min(n, width / 2), h = w / 2, c = new OffscreenCanvas(w, h), q = c.getContext('2d', { willReadFrequently: true });
+    q.drawImage(im, 0, 7 * n / 2, n, n / 2, 0, 0, w, h); im.close(); const d = q.getImageData(0, 0, w, h).data, at = new Uint8Array(w * h); for (let i = 0; i < at.length; i++) at[i] = d[i * 4]; c.width = c.height = 1; const { cover, ...sky } = filmed({ w, h, at }); made.clouds = sky; made.info.shares.cloud = cover;
+  } catch (e) {} return made;
+}
+globalThis.onmessage = async e => { try { postMessage(await weathered(globe(e.data.parts, e.data.width), e.data.width || 2048)); } catch (x) { postMessage({ why: String(x && x.stack || x) }); } };
+globalThis.GenesisThen = { globe, packed, filmed };
 })();

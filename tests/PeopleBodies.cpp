@@ -2,6 +2,7 @@
 // the bodies they raise are whole, stand on their ground and can feel and speak in the way their place allows.
 #include "../src/Bestiary.h"
 #include <cstdio>
+#include <set>
 using namespace aiverse::genesis; using minds::Home; using minds::Speech;
 static int failed=0;
 #define CHECK(x) do { if (!(x)) { std::printf("line %d: %s\n",__LINE__,#x); ++failed; } } while (0)
@@ -23,7 +24,7 @@ int main() {
 
     const auto input=[](double g, double t, double bar, double o2, double sea, std::uint64_t seed) { bestiary::Input in; auto& e=in.planet.env; e.gravity_mg=std::llround(g*1000); e.temperature_C=std::llround(t); e.pressure_Pa=std::llround(bar*1e5); e.oxygen_permille=std::llround(o2*1000); e.light_permille=1200; e.ocean_permille=std::llround(sea*1000); e.rain_mm=700; e.carbon_ppm=400; in.planet.dayHours=24; in.seed=seed; in.who="test"; in.strange=true; in.airKg=1.2*bar; in.starK=5700; in.ageGyr=6; return in; };
     int peoples=0, tall=0, tiny=0;
-    const auto meet=[&](const bestiary::Input& in) { const auto m=minds::look(in.planet,own::seed(in.seed,in.who),in.starK,in.ageGyr,in.airKg,{},in.world); if (!m.present) return m; ++peoples;
+    const auto meet=[&](const bestiary::Input& in) { const auto m=minds::look(in.planet,own::seed(in.seed,in.who),in.starK,in.ageGyr,in.airKg,{},in.world); if (!m.present) return m; ++peoples; { const auto f=minds::feels(m); for (double v:{f.see,f.hear,f.smell,f.touch,f.field}) CHECK(v>=0 && v<=1); CHECK((f.see>0)==(m.eyes>0) && (f.need>0)==(m.eyes>0)); CHECK(f.see+f.hear+f.smell+f.touch+f.field>.5); if (m.electric) CHECK(f.field>.5); if (!m.eyes) CHECK(f.hear>.5 || f.field>.5); }
         for (const auto& s:bestiary::kindredFor(in)) { const auto b=creature::make(s.genome); const double H=s.genome.trunk; double low=1e9; bool whole=!b.copies.empty() && !b.bones.empty() && b.bones.size()<=80; for (const auto& q:b.copies[0]) if (q.what<10) for (const auto& p:q.points) { whole&=std::fabs(p.p.x)+std::fabs(p.p.y)+std::fabs(p.p.z)<400; low=std::min(low,p.p.y/H); } for (double r:b.balls) whole&=r>0; CHECK(whole); CHECK(low>-.05); if (m.home==Home::land && !m.legs && m.lift<=0) CHECK(low<.08); break; }
         return m; };
     for (std::uint64_t k=1;k<=6;++k) {
@@ -36,5 +37,18 @@ int main() {
     int winged=0; for (std::uint64_t k=1;k<=60 && winged<4;++k) { auto in=input(.35,20,2.5,.25,.4,k*49979687); in.strange=false; in.upright=true; for (const auto& s:bestiary::kindredFor(in)) { const auto b=creature::make(s.genome); const creature::Clip* fly=nullptr; int flights=0; for (const auto& c:b.clips) if (c.name=="Fly") { fly=&c; ++flights; } CHECK(flights==(s.genome.wings>0)); if (!fly) continue; winged+=s.genome.guise==creature::hominid::Man;
         const double H=s.genome.trunk; CHECK(fly->turns.size()==b.bones.size()); for (const auto& bone:fly->turns) for (const auto& q:bone) CHECK(std::fabs(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1)<1e-6); for (const auto& r:fly->root) CHECK(r.y>.25*H); } }
     CHECK(winged>=2);
+    // Hot, dark and under nine bars, where the beasts are built in a ring: no eyes, a crust of slabs that shares the whole body, slits it hears with, limbs all alike, and a gait that sinks on every footfall.
+    minds::Forebear beast; beast.kind=minds::Forebear::radial; beast.legs=5; beast.eyes=0; const std::vector<minds::Forebear> ringed(6,beast);
+    int stone=0, blind=0; for (std::uint64_t k=1;k<=200 && stone<3;++k) { auto in=input(1.45,58,9,.025,.28,k*104729); in.planet.env.light_permille=60; in.airKg=7.6; const auto seed=own::seed(in.seed,in.who); const auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,ringed,in.world); if (!m.present || !(m.rock>0 && m.alike && m.axis==0)) continue; if (stone==2 && !blind && m.eyes>0) continue;
+        const auto s=bestiary::strangeOf(in,m,upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg),creature::hominid::Man); ++stone; blind+=m.eyes==0; CHECK(m.legs+m.arms>=5);
+        const auto b=creature::make(s.genome); const double H=s.genome.trunk; std::set<int> slabs; int slits=0; double low=1e9; for (const auto& q:b.copies.front()) { slits+=q.limb==creature::hominid::kDrum; if (q.limb<creature::hominid::kStone || q.limb>=creature::hominid::kStone+1000) continue; slabs.insert(q.limb); for (const auto& p:q.points) low=std::min(low,p.p.y); }
+        CHECK(slabs.size()>60 && (m.eyes>0 || slits>=4) && low>-.03*H && low<.03*H);
+        for (const auto& c:b.clips) { CHECK(c.turns.size()==b.bones.size()); for (const auto& bone:c.turns) for (const auto& q:bone) CHECK(std::fabs(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1)<1e-6);
+            if (c.name=="Walk") { double lo=1e9, hi=-1e9; for (const auto& r:c.root) { lo=std::min(lo,r.y); hi=std::max(hi,r.y); } CHECK(hi-lo>.004*H && hi-lo<.12*H); } } }
+    CHECK(stone==3 && blind>=1);
+    // Those with a shell: rings round the body and a tube to every segment of a limb, all bound to bones, none of them a point at rest under the ground.
+    int shelled=0; for (std::uint64_t k=1;k<=200 && shelled<3;++k) { auto in=input(1.1,20,1.5,.24,.4,k*15485863); const auto seed=own::seed(in.seed,in.who); minds::Forebear crab; crab.kind=minds::Forebear::walker; crab.legs=8; crab.hard=true; const auto m=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,std::vector<minds::Forebear>(6,crab),in.world); if (!m.present || m.legKind!=3 || m.rock>0 || m.glass>0 || m.swarm>1) continue;
+        const auto s=bestiary::strangeOf(in,m,upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg),creature::hominid::Man); ++shelled; const auto b=creature::make(s.genome); const double H=s.genome.trunk; int rings=0, tubes=0; double low=1e9; for (const auto& q:b.copies.front()) { if (q.limb<creature::hominid::kMail || q.limb>creature::hominid::kMail+9) continue; rings+=q.limb==creature::hominid::kMail; tubes+=q.limb>=creature::hominid::kMail+2 && q.limb<=creature::hominid::kMail+4; for (const auto& p:q.points) { low=std::min(low,p.p.y); CHECK(std::isfinite(p.p.x+p.p.y+p.p.z)); } } CHECK(rings==1 && tubes==3*m.legs && low>-.02*H); }
+    CHECK(shelled==3);
     CHECK(tall>=2 && tiny>=3); std::printf("people bodies: %d peoples, %d tall at 0.2 g, %d tiny at 3 g, %d faults\n",peoples,tall,tiny,failed); return failed!=0;
 }

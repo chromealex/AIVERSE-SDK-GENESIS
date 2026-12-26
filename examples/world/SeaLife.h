@@ -6,6 +6,7 @@
 // about 36 m that somebody else works out (a worker of the page): ask() says which are missing, take() brings one.
 #include "SeaKinds.h"
 #include "Shoal.h"
+#include "../../src/Swimming.h"
 #include "../planet/Tile.h"
 #include <algorithm>
 #include <array>
@@ -17,7 +18,7 @@
 namespace genesis::world {
 
 /// Sizes of a model, metres: known as soon as it is loaded.
-struct LifeShape { double half=1, length=1, low=0, high=1; int levels=1; };
+struct LifeShape { double half=1, length=1, low=0, high=1; int levels=1; bool grown=false; };      // grown: moved by its joints, with four levels of thousands of faces to few (DescendedSea.h)
 /// One body in the frame: place in metres from the eye in the body's axes, size; which way its head points, phase; its back, share of the stroke
 /// and how much of it is drawn, see packed().
 struct LifeRow {
@@ -136,10 +137,10 @@ public:
             const Vec at=place(a.p)-v.eye, ahead=axes(a.v);
             if (s->way==Swims::School) {
                 const double k=scale(s->m), dt=std::min(v.dt,.05); const bool loose=s->m.loose || s->m.file=="lanternfish";
-                Shoal::Around o; o.guide=a.p; o.ahead=a.v; o.feared=here_; o.speed=s->speed; o.turn=std::clamp(s->speed/std::max(length,.08)*1.1,.5,3.5); o.shy=2.2+half*3; o.bare=1.1+half*1.5; o.rate=s->m.rate; o.ceiling=-half*.4;
+                Shoal::Around o; o.guide=a.p; o.ahead=a.v; o.feared=here_; o.speed=s->speed; o.turn=std::clamp(s->speed/std::max(length,.08)*1.1,.5,3.5); o.shy=2.2+half*3; o.bare=1.1+half*1.5; o.rate=beating(s->m,s->speed,length*a.size); o.ceiling=-half*.4;
                 o.floor=[&](double x, double z) { return bedNear(x,z,v)+std::min(s->off.from,.3); };
                 if (a.school.empty()) {
-                    a.school.fill(a.many,length*(loose ? 9 : length>1 ? 1.5 : .95),loose ? 0 : 1,rnd_,a.p,a.v,s->speed);
+                    a.school.fill(a.many,m->grown && !loose ? half*2.6 : length*(loose ? 9 : length>1 ? 1.5 : .95),loose ? 0 : 1,rnd_,a.p,a.v,s->speed);
                     if (v.still) for (int i=0;i<40;++i) { for (std::size_t c=0;c<3;++c) o.guide[c]+=a.v[c]*s->speed*.04; a.school.step(.04,o); }     // a school that has been under way
                 } else a.school.step(dt,o);
                 for (const auto& q:a.school.fish()) {
@@ -217,6 +218,8 @@ private:
     std::map<const Sitter*,double> loaded_;             // when the model of a kind was there
 
     void reset() { patches_.clear(); near_.clear(); herds_.clear(); lots_.clear(); seen_.clear(); loaded_.clear(); origin_={}; reef_=0; clock_=0; }
+    /// Radians of the stroke a second at speed v: tails (1, 2) and fins (3, 5) as fast as the way they push the body asks; whatever goes otherwise, by its own number.
+    static double beating(const LifeModel& m, double v, double length) { namespace s=aiverse::genesis::swimming; const bool tail=m.move==1 || m.move==2, fins=m.move==3 || m.move==5; return tail || fins ? 2*planet::kPi*s::beats(v,length,tail ? s::kTail : s::kFins) : m.rate; }
     static double scale(const LifeModel& m) { return m.scale>0 ? m.scale : 1; }
     static Haunt near(Haunt e) { e.ventM=0; return e; }
     static double hyp(const V3& a, const V3& b) { return std::hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]); }
@@ -450,6 +453,7 @@ private:
         else { const double lo=b+std::max(s.off.from,half*.35); a.p[1]=std::clamp(a.p[1],lo,std::max(lo,-half*.5-.1)); }
         if (s.way==Swims::Glide) a.phase+=((a.rises ? planet::kPi : 0)-a.phase)*(1-std::exp(-dt*.8));         // 0: heavy, half a turn: light
         else if (s.m.move>=10) a.phase+=step*s.m.rate/std::max(s.speed*a.size,1e-6);       // a beat carries it as far as Swimming.h says, however fast it goes
+        else if (s.m.move==1 || s.m.move==2 || s.m.move==3 || s.m.move==5) a.phase+=dt*beating(s.m,speed,length*a.size)*(.9+.2*a.luck);
         else a.phase+=dt*s.m.rate*(.7+.6*a.luck)*(1+shy);
     }
 
@@ -466,6 +470,9 @@ private:
             const auto [i,fresh]=index_.try_emplace({kind.file,&kind,level},lots_.size());
             if (fresh) lots_.push_back({&kind,level,{},m.half,m.length});
             lots_[i->second].rows.push_back({{float(at.x),float(at.y),float(at.z)},float(k),{float(ahead.x),float(ahead.y),float(ahead.z)},float(std::fmod(phase,kTurn*64)),{float(up.x),float(up.y),float(up.z)},LifeRow::packed(much,part)}); };
+        if (m.grown) {
+            const double from[3]={count>8 ? 260. : 150.,count>8 ? 100. : 60.,22.}, wide=v.phone ? 1.6 : 1; int l=0; while (l<last && size<from[l]*wide*1.1) ++l; const double full=l ? life::smooth(from[l-1]*wide*.9,from[l-1]*wide*1.1,size) : 0; if (full<=0 || share<1) add(l,share); else { add(l-1,full); add(l,-full); }
+            noted(v,kind,m,still,k,at,size,d); return; }
         // A plant with a model for the nearest metres shows it where the eye is among its blades, however tall it stands; a phone never does.
         if (close && !v.phone) {
             const double tall=m.high*k*kind.form[1], along=std::clamp(-planet::dot(at,up),0.,tall), way=planet::length(at+up*along), g=v.still ? double(way<kNearPlant*.87) : life::smooth(kNearPlant,kNearPlant*.75,way);

@@ -2,7 +2,9 @@
 // GENESIS: a body that grew and lived through descent (Soma.h) as the bones, muscles and organs the scene draws (Integument.h), with the movements its weight
 // and muscles pay for (Locomotion.h, LocomotionPose.h). Nothing is added that the body does not have: what is only guessed at is said where it is done.
 #include "Integument.h"
+#include "Skeleton.h"
 #include "LocomotionPose.h"
+#include "SkeletonHead.h"
 
 namespace aiverse::genesis::integument {
 
@@ -46,14 +48,16 @@ struct Reader {
         // A claw grows out of the flesh where the rod now ends, forward of it, and its tip rests on the ground.
         for (const auto& t:b.ground) if (t.grip==1) { const auto& r=b.rods[std::size_t(t.rod)]; const double w=.5*(r.wideB+r.highB); const int k=nearest(t.rod,vec(r.b)); const Bone& q=f.bones[std::size_t(k)]; const V way=unit(vec(r.b-r.a)); const V flat{way.x,0,way.z}; V d=unit(len(flat)>.2 ? flat : V{0,0,1}); const V root=q.b+d*(q.rb*.55)-V{0,q.rb*.25,0}; const double l=w*2.2, fall=std::clamp((root.y-t.at.y)/l,0.,.8); d=unit(d*std::sqrt(1-fall*fall)-V{0,fall,0}); f.horns.push_back({k,root,d,{0,-w*.3,0},l,w*.48,true}); }
         for (std::size_t i=0;i<b.rods.size();++i) { const auto& c=b.coats[i]; const auto& r=b.rods[i]; if (c.cover!=soma::Cover::plates || c.share<=.02 || c.share>.9 || c.thick<=0 || thick(r)<.01*b.length) continue;      // hard all round: that is the skin itself, and thin limbs show it in the picture alone
-            for (int k:of[i]) { const Bone& q=f.bones[std::size_t(k)]; f.plates.push_back({k,vec(c.facing),std::clamp(c.share,.05,.98)*kPi,std::min(c.thick,.4*thick(r)),std::clamp(int(len(q.b-q.a)/std::max(thick(r),1e-12)*1.5),1,4)}); } }
+            for (int k:of[i]) { const Bone& q=f.bones[std::size_t(k)]; f.plates.push_back({k,vec(c.facing),std::clamp(c.share,.05,.98)*kPi,std::min(c.thick,.4*thick(r)),std::clamp(skeleton::slabsAlong(len(q.b-q.a),std::max(thick(r),1e-12),1.2),1,6)}); } }
         for (const auto& w:b.membranes) { if (w.edge.size()<2 || w.edge.size()!=w.rim.size() || w.rods.empty()) continue; Sail s; s.thick=std::max(w.thick,1e-3*b.length); for (std::size_t i=0;i<w.edge.size();++i) { s.edge.push_back(vec(w.edge[i])); s.rim.push_back(vec(w.rim[i])); int own=0; double best=1e18; for (int rod:w.rods) { const int k=nearest(rod,s.edge.back()); const Bone& q=f.bones[std::size_t(k)]; const V d=q.b-q.a; const double far=len(s.edge.back()-q.a-d*std::clamp(dot(s.edge.back()-q.a,d)/std::max(dot(d,d),1e-18),0.,1.)); if (far<best) { best=far; own=k; } } s.bones.push_back(own); } f.sails.push_back(std::move(s)); }
     }
     void looks() {
         auto& g=f.look; g.seed=b.seed; std::array<double,5> by{}; double hair=0, furred=0; for (std::size_t i=0;i<b.rods.size();++i) { const auto& r=b.rods[i]; const double skin=thick(r)*soma::len(r.b-r.a); by[std::size_t(b.coats[i].cover)]+=skin; if (b.coats[i].cover==soma::Cover::fur) { hair+=skin*b.coats[i].length; furred+=skin; } }
         const auto most=soma::Cover(std::max_element(by.begin(),by.end())-by.begin()); double shell=0; for (const auto& r:b.rods) shell+=r.shell/double(b.rods.size()); const bool crust=b.stuff.chitin && shell>.5; switch (most) { case soma::Cover::fur: g.cover=Cover::fur; break; case soma::Cover::feathers: g.cover=Cover::feathers; break; case soma::Cover::scales: g.cover=Cover::scales; break; case soma::Cover::plates: g.cover=crust ? Cover::chitin : Cover::scales; break; case soma::Cover::bare: g.cover=crust ? Cover::chitin : Cover::skin; break; }
         if (g.cover==Cover::fur) g.shag=hair/std::max(furred,1e-18); const auto rgb=[](const std::array<double,3>& c) { return V{c[0],c[1],c[2]}; }; g.base=rgb(b.colour); g.mark=rgb(b.colour2); const double grey=.3*g.base.x+.6*g.base.y+.1*g.base.z; g.belly=creature::mix(g.base,V{1.05,1,.9}*std::min(.55,grey*2+.08),.6); g.accent=creature::mix(g.base*1.5,V{.45,.20,.07},.5); g.contrast=std::clamp(b.pattern,0.,1.);      // paler below: light from above and a pale belly even out, which hides a body [Thayer 1909; Allen et al. 2012]; the kind of marks is not in the body and goes by its number
-        static constexpr Marks marks[]{Marks::stripes,Marks::spots,Marks::saddle,Marks::net,Marks::rings}; g.marks=b.pattern<.05 ? Marks::plain : marks[(b.seed>>9)%5]; g.wrinkle=std::clamp(.25+.12*std::log10(std::max(b.mass,1e-6)),.1,.8); g.gloss=b.life.water>.5 ? .45 : g.cover==Cover::chitin ? .5 : .68; g.hunts=f.mouth.bites; g.eyes=int(f.eyes.size()); f.speed=std::max({b.life.walk,.02*std::sqrt(9.81*std::max(b.length,1e-6))}); f.flies=b.life.fly>0;
+        static constexpr Marks marks[]{Marks::stripes,Marks::spots,Marks::saddle,Marks::net,Marks::rings}; g.marks=b.pattern<.05 ? Marks::plain : marks[(b.seed>>9)%5]; g.wrinkle=std::clamp(.25+.12*std::log10(std::max(b.mass,1e-6)),.1,.8); g.gloss=b.life.water>.5 ? .45 : g.cover==Cover::chitin ? .5 : .68; 
+        if (b.cloaked) { g.mark=rgb(b.colour2); g.belly=rgb(b.belly); g.accent=rgb(b.sign); g.sign=b.signShare; g.gloss=b.gloss; g.grain=std::max(b.grain,.02*b.length); static constexpr Marks told[]{Marks::plain,Marks::stripes,Marks::spots,Marks::saddle,Marks::net}; g.marks=told[std::clamp(b.marks,0,4)]; }      // Cloak.h
+        g.hunts=f.mouth.bites; g.eyes=int(f.eyes.size()); f.speed=std::max({b.life.walk,.02*std::sqrt(9.81*std::max(b.length,1e-6))}); f.flies=b.life.fly>0;
     }
     static creature::Q of_(const std::array<soma::V,3>& m) {      // columns to a turn
         const double a=m[0].x, b2=m[1].y, c=m[2].z, t=a+b2+c; creature::Q q; if (t>0) { const double s=std::sqrt(t+1)*2; q={(m[1].z-m[2].y)/s,(m[2].x-m[0].z)/s,(m[0].y-m[1].x)/s,s/4}; } else if (a>b2 && a>c) { const double s=std::sqrt(1+a-b2-c)*2; q={s/4,(m[1].x+m[0].y)/s,(m[2].x+m[0].z)/s,(m[1].z-m[2].y)/s}; } else if (b2>c) { const double s=std::sqrt(1+b2-a-c)*2; q={(m[1].x+m[0].y)/s,s/4,(m[2].y+m[1].z)/s,(m[2].x-m[0].z)/s}; } else { const double s=std::sqrt(1+c-a-b2)*2; q={(m[2].x+m[0].z)/s,(m[2].y+m[1].z)/s,s/4,(m[0].y-m[1].x)/s}; }
@@ -67,13 +71,13 @@ struct Reader {
         f.told.push_back(std::move(t)); }
     void moves(const locomotion::World& w) {
         namespace lo=locomotion; const lo::Frame q=lo::exact(b); const auto way=lo::quick(q,w); const bool wet=b.life.water>.5; bool goes=false; const auto say=[&](const char* name, const lo::Motion& m, double speed, bool main) { if (!m.can || speed<=0) return; if (main && !goes) { goes=true; f.speed=speed; tell("Walk",m); } if (std::string_view(name)!="Walk") tell(name,m); };
-        if (const auto g=lo::stroll(q,w);g.can && g.speed>0) say("Walk",lo::step(b,q,w,g),g.speed,!wet); if (way.swim.can && way.swim.speed>0) say("Swim",lo::swim(b,q,w,way.swim.speed),way.swim.speed,wet); if (way.crawl.can && way.crawl.speed>0) say("Walk",lo::crawl(b,q,way.crawl.speed),way.crawl.speed,true);
+        if (const auto g=lo::stroll(q,w);g.can && g.speed>0) { say("Walk",lo::step(b,q,w,g),g.speed,!wet); if (!wet) if (const auto fast=lo::run(q,w,g);fast.can) say("Run",lo::step(b,q,w,fast),fast.speed,false); } if (way.swim.can && way.swim.speed>0) say("Swim",lo::swim(b,q,w,way.swim.speed),way.swim.speed,wet); if (way.crawl.can && way.crawl.speed>0) say("Walk",lo::crawl(b,q,way.crawl.speed),way.crawl.speed,true);
         if (way.fly.can && way.fly.speed>0) { f.flies=true; auto m=lo::fly(b,q,way.fly.speed); if (m.can) { tell("Fly",m); for (auto& k:m.key) k=m.key[0]; for (auto& r:m.root) r={}; m.seconds=4; } }
     }
 };
 } // namespace detail
 
 /// What the scene draws of a grown body, with its gait where it has legs that carry it.
-inline Form form(const soma::Body& b, const locomotion::World& w={}) { if (const auto e=soma::wrong(b);!e.empty()) throw std::invalid_argument("body: "+e); detail::Reader r(b); r.root(); r.bones(); r.organs(); r.looks(); r.moves(w); return std::move(r.f); }
+inline Form form(const soma::Body& b, const locomotion::World& w={}) { if (const auto e=soma::wrong(b);!e.empty()) throw std::invalid_argument("body: "+e); detail::Reader r(b); r.root(); r.bones(); r.organs(); skeleton::headed(r.f,b); r.looks(); r.moves(w); return std::move(r.f); }
 
 } // namespace aiverse::genesis::integument

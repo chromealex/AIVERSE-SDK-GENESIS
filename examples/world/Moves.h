@@ -1,7 +1,7 @@
 #pragma once
 // More to do for a body whose file knows only how to walk: its run, and how it lies down. Both are made from the bones and the walk when the
 // model is loaded, so every animal with legs has them, whoever made it.
-//  - The run: every leg takes the turns of its own walk in another time, less of the cycle on the ground and a longer reach, and the soles go
+//  - The run: a model that brings a clip "Run" keeps it (src/Creature.h reckons it from weight and gravity). Else every leg takes the turns of its own walk in another time, less of the cycle on the ground and a longer reach, and the soles go
 //    along the ground at one speed. Light bodies on four legs gallop, short-legged ones trot, pillars keep their walk and only hurry, two legs
 //    run by turns, many legs keep their order.
 //  - Lying: the legs of a four-legged body are folded under it, a beast with paws stretches the fore ones out.
@@ -26,7 +26,7 @@ struct Moves {
 
     /// own: turns of the bones at rest in the model's axes. skin: as for Tread::measure.
     template<class Skin> static Moves make(aiverse::render::Model& m, const Pose& rest, const std::vector<quat>& own, const Tread::Rig& walks, int walk, double pace, const Skin& skin) {
-        Moves o; if (walk<0 || !walks.any() || walks.legs.size()<2 || pace<=0) return o;
+        Moves o; if (walk<0 || !walks.any() || walks.legs.size()<2 || walks.ends() || pace<=0) return o;      // legs of one or two bones have nothing to gather and to fold: such a body only hurries its walk
         o.runs(m,rest,own,walks,walk,pace,skin); if (o.gait!=Gait::Hurry || std::any_of(m.nodes.begin(),m.nodes.end(),[](const auto& q) { return q.name=="shell"; })) o.fold(m,rest,own,walks,skin); return o;      // who stands on pillars sleeps on its feet, but for one with a shell to lie on
     }
 
@@ -43,6 +43,7 @@ private:
         double reach=0, front=-1e9, rear=1e9, tallest=0; for (const auto& l:walks.legs) { reach+=l.reach/double(n); front=std::max(front,double(l.at.z)); rear=std::min(rear,double(l.at.z)); tallest=std::max(tallest,double(still[std::size_t(l.a)].at(1,3))); }
         const double between=front-rear, thick=girth(m,walks,still,skin)/reach;
         gait=n==2 ? Gait::Two : n!=4 ? Gait::Many : thick>.13 && reach>1 ? Gait::Hurry : tallest/std::max(between,1e-3)<.72 ? Gait::Trot : Gait::Gallop;
+        if (brought(m,rest,walks,skin)) return;
         const double duty=gait==Gait::Gallop ? .31 : gait==Gait::Trot ? .42 : gait==Gait::Two ? .40 : gait==Gait::Hurry ? .52 : .50, wide=gait==Gait::Hurry ? 1.08 : gait==Gait::Many ? 1.12 : 1.28;
         // The walk of each leg: when it comes down, for how long, how long its way on the ground is.
         struct Of { double lands=0, stays=.6, sweep=0, middle=0, begins=0, high=1; std::vector<char> mine; }; std::vector<Of> legs(n);
@@ -88,6 +89,17 @@ private:
         rig=walks; clip=int(m.clips.size()); m.clips.push_back(std::move(out));
         for (std::size_t i=0;i<n;++i) { auto& l=rig.legs[i]; const auto& o=legs[i]; for (int k=0;k<32;++k) l.stands[std::size_t(k)]=frac((k+.5)/32-o.begins)<duty; l.air=cycle*(1-duty);
             double low=0; int many=0; for (int k=0;k<kKeys;++k) if (l.stands[std::size_t(k)]) { std::vector<mat4> w; aiverse::render::worldMatrices(m,keys[std::size_t(k)],w); double y=1e9; for (const auto& e:l.edge) y=std::min(y,double(w[std::size_t(l.foot)].transformPoint(e).y)); if (y<1e8) { low+=y; ++many; } } if (many) l.base=low/many; }      // no need to measure: it was made so
+    }
+
+    /// The run that came with the model. Its speed is that at which feet which are down go backwards.
+    template<class Skin> bool brought(const aiverse::render::Model& m, const Pose& rest, const Tread::Rig& walks, const Skin& skin) {
+        int at=-1; for (int i=0;i<int(m.clips.size());++i) if (m.clips[std::size_t(i)].name=="Run") at=i; if (at<0) return false; const auto& c=m.clips[std::size_t(at)]; if (c.duration<=0) return false;
+        constexpr int N=96; const double dt=c.duration/N; std::vector<std::vector<mat4>> steps(N); for (int k=0;k<N;++k) { Pose p=rest; aiverse::render::sampleClip(c,float((k+.5)*dt),p); aiverse::render::worldMatrices(m,p,steps[std::size_t(k)]); }
+        const auto goes=[&](const Tread::Leg& l) { std::vector<Vec> p; for (const auto& w:steps) { const float3 q=w[std::size_t(l.foot)].transformPoint(l.tip); p.push_back({q.x,q.y,q.z}); } return p; };
+        std::vector<double> back; for (const auto& l:walks.legs) { const auto p=goes(l); double low=1e9; for (const Vec& q:p) low=std::min(low,q.y); for (std::size_t k=0;k<N;++k) { const Vec& q=p[(k+1)%N]; if (p[k].y<low+.012*walks.top && q.y<low+.012*walks.top && q.z<p[k].z) back.push_back((p[k].z-q.z)/dt); } }
+        if (back.size()<8) return false; std::nth_element(back.begin(),back.begin()+std::ptrdiff_t(back.size()/2),back.end()); speed=back[back.size()/2]; stride=speed*c.duration; rig=walks; Tread::measure(m,rest,&c,speed,walks.top,skin,rig); if (rig.legs.size()!=walks.legs.size()) { rig={}; speed=0; stride=1; return false; } clip=at;
+        for (auto& l:rig.legs) { const auto p=goes(l); double low=1e9; for (const Vec& q:p) low=std::min(low,q.y); int n=0, many=0; double sum=0; for (std::size_t i=0;i<32;++i) { const std::size_t k=i*3+1; const Vec& q=p[k]; const double by=(p[k-1].z-p[k+1].z)/(2*dt); l.stands[i]=q.y<low+.02*walks.top && by>.6*speed; n+=!l.stands[i]; if (!l.stands[i] || l.edge.empty()) continue; double y=1e9; for (const auto& e:l.edge) y=std::min(y,double(steps[k][std::size_t(l.foot)].transformPoint(e).y)); sum+=y; ++many; } if (many) l.base=sum/many; l.air=std::max(.05,double(c.duration)*n/32); }      // a run is quick: the foot is let go when it leaves, not a moment after
+        return true;
     }
 
     template<class Skin> void fold(const aiverse::render::Model& m, const Pose& rest, const std::vector<quat>& own, const Tread::Rig& walks, const Skin& skin) {

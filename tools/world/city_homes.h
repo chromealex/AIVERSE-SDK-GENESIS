@@ -1,6 +1,7 @@
 #pragma once
 // The houses of a town of src/City.h, each looked for by src/Hollows.h for its own ground, and where each stands. For city_view.cpp (a picture) and city_forms.cpp (matter for a scene).
 //   python3 tools/world/city_text.py PLAN.json ROW HEIGHT KG G WARM RAIN SHORE.ground > plan.txt      ; the plan of city_told as text: ROW is an id of peoples_table.h
+#include "../../src/Raised.h"
 #include "home_view.h"
 #include "peoples_table.h"
 #include "Commons.h"
@@ -23,7 +24,7 @@ struct Block { double x, y, turn, wide, deep; int storeys, use, wealth, heads; d
 struct Map { int n=0; float c=8; std::vector<float> h, w; double of(const std::vector<float>& v, double x, double y) const { const double X=std::clamp(x/c+n*.5-.5,0.,n-1.001), Y=std::clamp(y/c+n*.5-.5,0.,n-1.001); const int i=int(X), j=int(Y); const double u=X-i, q=Y-j; const auto a=[&](int e, int f) { return double(v[std::size_t(f)*n+e]); }; return (a(i,j)*(1-u)+a(i+1,j)*u)*(1-q)+(a(i,j+1)*(1-u)+a(i+1,j+1)*u)*q; } double high(double x, double y) const { return of(h,x,y); } double wet(double x, double y) const { return of(w,x,y); } };
 struct S { double ax, ay, bx, by, w; }; struct Tied { double x, y, turn, wide, deep, low, high; int a, b; };      /* Tied: what is built between two houses, metres over the ground */ struct Q { double x, y, t, w, d; int r; };
 /// A house by its plan, or what all share by src/Commons.h.
-struct Form { hollows::Site site; hollows::Plan plan; double w=0, d=0; int storeys=1, use=0; std::shared_ptr<commons::Site> town={}; commons::Form common={}; std::function<::genesis::world::mass::Mass(std::uint32_t)> other={}; };      // other: made by something else (later_city.h)
+struct Form { hollows::Site site; hollows::Plan plan; double w=0, d=0; int storeys=1, use=0; std::shared_ptr<commons::Site> town={}; commons::Form common={}; std::function<::genesis::world::mass::Mass(std::uint32_t)> other={}, bare={}; std::function<::genesis::world::mass::Raised()> skin={}; };      // other: made by something else (later_city.h); skin: the same as a skin over bare ground, if it has one
 inline ::genesis::world::mass::Mass matter(const Form& f, std::uint32_t seed) { return f.other ? f.other(seed) : f.town ? commons::mass(commons::Solid(*f.town,f.common),seed) : hollows::mass(f.site,f.plan,seed); }
 /// forms: every shape once; P: what stands where, of which form (-1: a piece of the wall).
 struct Town { peoples::Row row; double H=0; std::vector<Block> B; std::vector<S> streets; std::vector<Q> squares; std::vector<std::vector<std::pair<double,double>>> walls; std::vector<std::pair<double,double>> gates; std::vector<Tied> tied; Map map; std::vector<Form> forms; std::vector<std::unique_ptr<Shape>> shapes; std::vector<Put> P; };
@@ -36,6 +37,7 @@ inline bool town(std::istream& in, Town& o, int few=0, int trials=3000) {
     std::size_t n; in>>n; B.resize(n); for (auto& b:B) { double st,us,we,he,pa; in>>b.x>>b.y>>b.turn>>b.wide>>b.deep>>st>>us>>we>>he>>b.from>>pa; b.storeys=int(st); b.use=int(us); b.wealth=int(we); b.heads=int(he); b.patio=int(pa); }
     in>>n; streets.resize(n); for (auto& s:streets) { double e; in>>s.ax>>s.ay>>s.bx>>s.by>>s.w>>e; } in>>n; squares.resize(n); for (auto& q:squares) in>>q.x>>q.y>>q.t>>q.w>>q.d>>q.r; in>>n; walls.resize(n); for (auto& w:walls) { std::size_t m; in>>m; w.resize(m); for (auto& p:w) in>>p.first>>p.second; } in>>n; gates.resize(n); for (auto& p:gates) in>>p.first>>p.second; if (in>>n) { o.tied.resize(n); for (auto& t:o.tied) in>>t.x>>t.y>>t.turn>>t.wide>>t.deep>>t.low>>t.high>>t.a>>t.b; } in.clear();
     { std::ifstream f(file,std::ios::binary); f.read(reinterpret_cast<char*>(&map.n),4); f.read(reinterpret_cast<char*>(&map.c),4); map.h.resize(std::size_t(map.n)*map.n); map.w=map.h; f.read(reinterpret_cast<char*>(map.h.data()),std::streamsize(map.h.size()*4)); f.read(reinterpret_cast<char*>(map.w.data()),std::streamsize(map.w.size()*4)); if (!f) return false; }
+    if (trials<=0) return true;      // the plan alone, for whoever builds on it anew (living_city.h)
     // Kinds: plots alike within an eighth, as many storeys, heads alike. Each is searched for by itself; the frequent ones several times.
     struct K { double w=1e9, d=1e9; int storeys, wealth; double heads=0; int n=0; std::vector<std::size_t> of; }; std::map<std::array<int,5>,K> kinds; const auto step=[](double x, double r) { return int(std::floor(std::log(x)/std::log(r)+.5)); };
     for (std::size_t i=0;i<B.size();++i) { const auto& b=B[i]; if (b.use>1) continue; const int st=b.storeys>4 ? 4+(b.storeys-4)/2*2 : b.storeys; auto& k=kinds[{step(b.wide,1.28),step(b.deep,1.28),st,b.wealth,step(b.heads+1,1.7)}]; k.w=std::min(k.w,b.wide); k.d=std::min(k.d,b.deep); k.storeys=st; k.wealth=b.wealth; k.heads+=b.heads; ++k.n; k.of.push_back(i); }
