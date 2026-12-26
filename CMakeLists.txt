@@ -1427,6 +1427,10 @@ add_test(NAME choice_worlds_years COMMAND choice_worlds 40 years)
 add_executable(turning tests/Turning.cpp)
 target_include_directories(turning PRIVATE src)
 add_test(NAME turning COMMAND turning)
+# The weather by the hour, how far the sea is, snow that melts in patches (src/Hours.h, src/Coast.h, docs/turning.md).
+add_executable(hours tests/Hours.cpp)
+target_include_directories(hours PRIVATE src)
+add_test(NAME hours COMMAND hours)
 # Lore that is handed on, set down and lost, and land that tires: towns that fall and rise again (src/Lore.h, src/Decline.h, docs/lore.md).
 add_executable(decline tests/Decline.cpp)
 target_link_libraries(decline PRIVATE Threads::Threads)

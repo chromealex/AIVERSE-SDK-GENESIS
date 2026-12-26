@@ -33,6 +33,7 @@ public:
     struct Place {
         int body=-1; Vec dir{0,1,0}; double high=0, ground=0;           // of the eye over the radius and over the ground, m
         double groundC=15, fogged=0, ls=0, radius=1; bool out=false;    // out: under water, inside a moon, in another age: no weather
+        planet::Said said;                                              // the hour by the model of the planet (planet/Hourly.h)
         double front=1, within=0, lit=1, wall=0;                        // a storm with a place of its own (DustWall.h): share of its dust here, metres behind its edge, what it leaves of the sun, its height
     };
     Rain(Hooks h, RainQuality q={}) : hooks_(std::move(h)), quality_(q) {}
@@ -58,7 +59,8 @@ public:
         if (p.body!=body_) { body_=p.body; now={}; soaked={}; strike_={}; storm_.clear(); vortex_.clear(); amount_=-9; about_=0; wish=planet::Wish::Real; haze=1; }
         clime=c; place_=p; time_+=dt; drift_+=now.wind*3*dt; drift_-=512e3*std::floor(drift_/512e3); if ((known_+=dt)>4) { amount_=-9; about_=0; }
         const auto* sky=hooks_.clouds ? hooks_.clouds->sky(p.body) : nullptr; base_=sky ? sky->baseM : 1e9;
-        auto w=planet::WeatherRules::at(c,wish,amount_,top_,p.groundC,p.fogged,p.ls,p.front);
+        auto said=p.said; if (sky) said.topM=std::max(0.,sky->baseM+top_*(sky->topM-sky->baseM)-(p.high-p.ground));
+        auto w=planet::WeatherRules::at(c,wish,amount_,top_,p.groundC,p.fogged,p.ls,p.front,said);
         // Titan has no clouds of its own in the scene: its haze is the cloud.
         const double low=1-planet::WeatherRules::ramp(sky ? base_ : 2e4,sky ? base_+1500 : 3e4,p.high), near_=1-planet::WeatherRules::ramp(4e3,9e3,p.ground);
         w.fall*=low; w.storm*=near_; planet::shower(c,wish,p.high,w); veiled_=!p.out && c.showers.any() && w.cover>0 && (c.showers.virga() || w.fall>0);

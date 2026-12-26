@@ -595,7 +595,7 @@ public:
     // ---- the weather where the eye is (Rain.h)
     Stood stood; Mist* mist=nullptr; double misty=-1;       // misty: so much of it whatever the weather, below 0: as the weather has it
     DustWall* haboob=nullptr; bool billows=false;       // it moves, and one sees that
-    Rain* rain=nullptr; Vec wishAt; bool wished=false; double groundC=15, skip=0;     // skip: seconds of weather to pass at once, for checks
+    Rain* rain=nullptr; Vec wishAt; bool wished=false; double groundC=15, skip=0; planet::Hourly hourly; int skies=0, shored=-1;     // skip: seconds of weather to pass at once, for checks
     /// What the steam and the smoke over lava go by (planet/Fumes.h). The weather and the warmth are those under the eye; another body has its climate alone.
     planet::FumesAir fumesOf(int i) const {
         const auto& x=extra[std::size_t(i)]; planet::FumesAir a; a.pressurePa=x.airy ? x.pressure : 0; a.gravity=x.gravity; a.groundC=x.middleC; a.rainMm=x.rain; const auto kind=climeOf(i).kind; a.water=kind==planet::Clime::Water; a.wind=kind==planet::Clime::None ? 2 : 4;
@@ -617,6 +617,17 @@ public:
     }
     /// No clouds over a place and so many metres round it, at any age and seen from any height: a film comes down there. metres 0: the sky as it is.
     void fair(int body, Vec dir, double metres) { if (clouds && body>=0) { clouds->wish(body,dir,-.6,.3,.25,metres>0,metres>0 ? metres : 1.9e5); dirty=true; } }
+    /// The weather that the model of the planet gives this hour and this place (planet/Hourly.h): a piece of the work a frame.
+    void hours(int near, Vec dir, double high, double ls, Rain::Place& p) {
+        const auto& x=extra[std::size_t(near)]; const auto& b=space.bodies[std::size_t(near)]; if (hourly.body()!=near) { hourly.take(near,x.bands,b.radius); skies=0; shored=-1; } if (!hourly.known()) return;
+        const bool come=hourly.shore(x.sea,[&](Vec d, double& up) { double sea=0; if (!ground.height(near,d,b.radius,up,&sea)) return false; if (sea<0 && up<0) up=0; return true; }); hourly.step(dir,high,ls);
+        const Vec s=space.axes(near,jd).in(starward(near,sunOf(near))); double hour=12+(planet::longitude(dir)-planet::longitude(s))/15; hour-=24*std::floor(hour/24);
+        if (hourly.ready()) { p.said=hourly.said(dir,jd,hour); p.groundC=groundC=hourly.at(hour).airC; }
+        if (clouds && (hourly.skies()!=skies || come)) {
+            skies=hourly.skies(); std::vector<std::uint8_t> land; constexpr int w=planet::Hourly::kCoast; if (hourly.ashore()) for (const float km:hourly.coast().km) land.push_back(std::uint8_t(std::lround(255*planet::WeatherRules::ramp(-60,120,km))));
+            if (skies>0) { clouds->season(*dev,near,hourly.sky(),land.empty() ? nullptr : land.data(),w); dirty=true; }
+        }
+    }
     /// True while something falls, blows or dries.
     bool rains(int near, Vec dir, double far, double dt) {
         if (!rain) return false; const auto& x=extra[std::size_t(near)]; const auto& b=space.bodies[std::size_t(near)];
@@ -627,7 +638,7 @@ public:
         p.out=submerged || housed() || aged>=0 || (era.on && !era.today) || altitude>6e4; Years::Orbit o; const auto y=yearOf(near,o); if (y.kind!=planet::YearOf::None) p.ls=seasonOf(near,o);
         const double t=years.warmth(near,dir,p.high-altitude); groundC=std::isfinite(t) ? t : x.bands.known ? x.bands.at(dir,p.high-altitude,o.ls) : std::lerp(x.hotC,x.coldC,std::pow(std::fabs(dir.y),2.6))-6.5e-3*std::max(p.high-altitude,0.);
         if (x.bands.known) groundC+=x.bands.hour(dir,space.axes(near,jd).in(starward(near,sunOf(near))),rain->now.cover,x.sea && p.high-altitude<=0);      // snow lies by the mean of these weeks, what falls and the thermometer go by the hour
-        p.groundC=groundC; if (c.kind==planet::Clime::Methane) groundC=p.groundC=-179;
+        p.groundC=groundC; if (c.kind==planet::Clime::Water && !p.out && altitude<6e4) hours(near,dir,p.high-altitude,o.ls==0 && y.kind==planet::YearOf::None ? 0 : p.ls,p); if (c.kind==planet::Clime::Methane) groundC=p.groundC=-179;
         if (c.kind==planet::Clime::Water && altitude<2e4) { const Vec s=space.axes(near,jd).in(starward(near,sunOf(near))); p.fogged=planet::WeatherRules::fog(c,dir,jd,dot(s,dir),std::remainder(planet::longitude(s)-planet::longitude(dir),360.)>0,rain->now.cover,groundC); }
         const bool nears=haboob && haboob->step(dt,near,altitude); if (front) haboob->place(dir,altitude,space.axes(near,jd).in(starward(near,sunOf(near))),p.front,p.within,p.lit,p.wall);
         for (;skip>0;skip-=.1) { rain->known(); if (haboob) haboob->step(.1,near,altitude); rain->step(p,c,.1); }
@@ -1926,7 +1937,7 @@ public:
     Years years; double chosenLs=-1; int chosenOf=-1; double iceDue=-1;
     planet::YearOf yearOf(int i, Years::Orbit& o) const {
         const auto& x=extra[std::size_t(i)]; if (!x.globe || space.bodies[std::size_t(i)].look!=Body::Globe || !Years::orbit(space,i,jd,o)) return {};
-        auto y=planet::YearOf::of(o.tilt,x.coldC,x.hotC,x.rain,x.pressure,x.gravity/9.80665,o.days,x.locked,x.id=="earth",x.id=="mars"); y.bands=x.bands; return y;
+        auto y=planet::YearOf::of(o.tilt,x.coldC,x.hotC,x.rain,x.pressure,x.gravity/9.80665,o.days,x.locked,x.id=="earth",x.id=="mars"); y.bands=x.bands; if (hourly.body()==i && hourly.ashore()) y.coast=&hourly.coast(); return y;
     }
     double seasonOf(int i, const Years::Orbit& o) const { return chosenOf==i ? chosenLs : o.ls; }
     /// The star stands as high as on such a day, over the longitude it is over now; below 0: back to the true day.

@@ -4,6 +4,7 @@
 // sees through it and the wind of a hurricane are worked out by PHYSIS of AIVERSE (PhysisWeather.h, PhysisStorm.h). docs/weather.md
 #include "Showers.h"
 #include "Tile.h"
+#include "../../src/Hours.h"
 #include "engine/core/FixedMath.h"  // PhysisWeather.h of engine f18acca3 calls fxSinTurns() and does not include it
 #include "engine/physis/PhysisStorm.h"
 #include "engine/physis/PhysisWeather.h"
@@ -70,6 +71,12 @@ struct Weather {
     double cover=0;             // how much cloud hangs overhead
 };
 
+/// What the planet's own model says of this hour at the place (Hourly.h); on false: nobody has worked it out, the rules below stand in for it.
+struct Said {
+    bool on=false; double wind=4, fogPerKm=0, gravityG=1, airC=15;      // m/s at ten metres; loss of light in fog, 1/km; of the air
+    double topM=0;              // of the cloud overhead, over the ground
+};
+
 struct WeatherRules {
     static double ramp(double a, double b, double x) { x=std::clamp((x-a)/(b-a),0.,1.); return x*x*(3-2*x); }
 
@@ -88,6 +95,8 @@ struct WeatherRules {
     static double thickRain(double mmh) { return mmh<=0 ? 0 : physis::rainExtinctionPerKm(fixed(mmh)).toDouble()/1000; }
     static double thickSnow(double mmh) { return mmh<=0 ? 0 : physis::snowExtinctionPerKm(fixed(mmh)).toDouble()/1000; }
     static double thickFog(double fog) { return physis::fogExtinctionPerKm(fixed(fog)).toDouble()/1000; }
+    /// The share of a fog that takes so much light a kilometre.
+    static double fogOf(double perKm) { if (perKm<=.4) return 0; double a=0, b=1; for (int i=0;i<14;++i) { const double m=(a+b)/2; (thickFog(m)*1000<perKm ? a : b)=m; } return b; }
     static double thickDust(double dust) { return physis::dustExtinctionPerKm(fixed(dust)).toDouble()/1000; }
 
     /// Optical depth of the dust over Mars by the time of its year, away from storms: clear in the northern summer, hazy from the southern spring on
@@ -112,7 +121,7 @@ struct WeatherRules {
 
     /// Everything at once. amount, top: the cloud overhead; below -1: it is not known, then nothing falls. front: share of the dust of a chosen storm here, for it
     /// stands in its own place (DustFront.h) and one can walk out of it.
-    static Weather at(const Clime& c, Wish wish, double amount, double top, double groundC, double fogged, double ls, double front=1) {
+    static Weather at(const Clime& c, Wish wish, double amount, double top, double groundC, double fogged, double ls, double front=1, const Said& said={}) {
         Weather w; if (c.kind==Clime::None) { w.wind=0; return w; }
         w.wind=c.kind==Clime::Methane ? .5 : c.mars ? 7 : c.kind==Clime::Acid ? 1 : 4;
         w.cover=std::clamp(amount,0.,1.);
@@ -131,10 +140,10 @@ struct WeatherRules {
             w.fall=wish==Wish::Clear || wish==Wish::Fog || wish==Wish::Dust || wish==Wish::Cloudy || wish==Wish::Broken ? 0 : wish==Wish::Fall ? std::max(.42*sure,std::min(own,.6)) : wish==Wish::Storm ? std::max(.85*sure,own) : wish==Wish::Tornado ? .10*sure : own;
             w.snow=flakes(groundC);
             // Thunder needs towers of ice over warm ground.
-            w.storm=wish==Wish::Storm || wish==Wish::Tornado ? sure*(1-w.snow*.7) : wish==Wish::Hurricane ? .5*own : wish==Wish::Real ? own*ramp(.62,.9,top)*ramp(8,20,groundC) : 0;
-            w.fog=wish==Wish::Fog ? 1 : wish==Wish::Real ? fogged*(w.fall>.02 ? 0 : 1) : 0;
+            w.storm=wish==Wish::Storm || wish==Wish::Tornado ? sure*(1-w.snow*.7) : wish==Wish::Hurricane ? .5*own : wish==Wish::Real ? own*(said.on ? aiverse::genesis::hours::thunders(said.airC,said.topM,said.gravityG) : ramp(.62,.9,top)*ramp(8,20,groundC)) : 0;
+            w.fog=wish==Wish::Fog ? 1 : wish==Wish::Real ? (said.on ? fogOf(said.fogPerKm) : fogged)*(w.fall>.02 ? 0 : 1) : 0;
             w.dust=wish==Wish::Dust ? front : 0;
-            w.wind=w.fog>.3 ? 1 : w.dust>0 ? 17 : 4+6*w.fall+7*w.storm;
+            w.wind=w.dust>0 ? 17 : said.on ? said.wind+6*w.fall+7*w.storm : w.fog>.3 ? 1 : 4+6*w.fall+7*w.storm;
         }
         w.mmh=rate(c,w.fall); w.speed=fallSpeed(c,w.snow); w.sizeMm=std::lerp(c.air.dropMillimetres.toDouble(),4.,c.kind==Clime::Water ? w.snow : 0);
         return w;

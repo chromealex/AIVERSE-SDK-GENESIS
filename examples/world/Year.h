@@ -25,7 +25,7 @@ public:
     /// Every frame for the body at hand. True: the picture has changed. A body without seasons leaves the last one as it was, for it may still be in sight.
     bool follow(gfx::Device& dev, int body, const planet::YearOf& y, double ls, double seconds) {
         if (y.kind==planet::YearOf::None || lacks(y)) return false;
-        const double off=std::fabs(std::remainder(ls-season_.ls,360.)); if (body==body_ && (off<.35 || seconds-made_<.07)) return false;
+        const double off=std::fabs(std::remainder(ls-season_.ls,360.)); if (body==body_ && y.coast==season_.coast() && (off<.35 || seconds-made_<.07)) return false;
         if (!season_.at(y,ls)) return false;
         body_=body; made_=seconds; kind_=y.kind;
         if (!map_.valid()) { gfx::TextureDesc d; d.width=planet::Season::W; d.height=planet::Season::H; d.repeat=true; d.data=season_.map.data(); d.label="season"; map_=dev.createTexture(d); }

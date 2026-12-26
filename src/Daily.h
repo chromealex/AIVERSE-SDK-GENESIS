@@ -38,6 +38,7 @@ struct Place {
     double dayHours=24, radiusM=6.371e6;
     double slopeK=0;                     // how much colder it is a degree of latitude nearer to the pole, that time of the year: what winds from there and back bring
     double seaKm=-1, seaC=0;             // how far the open sea is and how warm its air, that time of the year; -1: too far, or nobody has said
+    double white=-1, snowKg=60, dense=280;      // share of the ground under snow, -1: by the mean warmth alone; how much of it lies on a square metre and how dense it is, kg (biome::PlaceYear has all three)
     bool sea=false, locked=false, dust=false;      // dust: the ground is settled dust, as the winds of a dry world leave it over wide plains
 };
 struct Swing { double air=0, ground=0, coldC=0, warmC=0, coldHour=0, warmHour=0, frostC=0, bareC=0, soilC=0; };      // hours: share of the day after midnight; frostC, bareC: the ground itself at its coldest and warmest, soilC: its mean
@@ -49,25 +50,32 @@ inline double wetness(const Place& p) {
     const double dries=1450*std::max(.05,p.flux)*(1-.6*p.cloud)/.7*std::clamp((p.meanC+12)/27,.05,1.6), r=dries/p.rainMm; return 1/std::sqrt(1+r*r);
 }
 /// 0..1: whether snow lies.
-inline double snow(const Place& p) { return p.sea || p.rainMm<=0 || p.airPa<600 ? 0 : std::clamp(-p.meanC/4,0.,1.); }
+inline double snow(const Place& p) { return p.white>=0 ? p.white : p.sea || p.rainMm<=0 || p.airPa<600 ? 0 : std::clamp(-p.meanC/4,0.,1.); }
 /// How wide the whirls are that carry warmth to and from the poles, m: as wide as air can sink and rise over while the planet turns a radian (Rossby's radius, N H / 2 w sin(latitude)), at most a quarter of its radius.
 inline double reach(const Place& p) {
     const double T=std::max(30.,p.meanC+273.15), g=9.80665*std::max(.02,p.gravityG), cp=3.5*8.314/p.molar, spin=4*kPi/(p.dayHours*3600)*std::fabs(dmath::sin(p.latDeg*kPi/180));
     return std::min(std::sqrt(.35*g*g/(cp*T))*8.314*T/(p.molar*g)/std::max(spin,1e-12),.25*p.radiusM);
 }
+/// K that the days of a month stray from its mean, for the whirls carry the air of other latitudes over their width.
+inline double strays(const Place& p) { return p.sea || p.locked || p.airPa<600 ? 0 : std::max(p.slopeK,0.)*reach(p)/(p.radiusM*kPi/180); }
 /// K from the coldest to the warmest hour that a day of changing winds brings, without any sun. The whirls mix warm and cold over their width, and pass over with the wind aloft. Where a sea lies
 /// within their reach, now its air is there and now that of the land: as often as a bell of that width reaches so far.
 inline double passes(const Place& p) {
     if (p.sea || p.locked || p.airPa<600) return 0;
-    const double wide=reach(p), ns=std::max(p.slopeK,0.)*wide/(p.radiusM*kPi/180), x=p.seaKm*1000/wide, often=p.seaKm>=0 && x<6 ? .5*dmath::exp(-.717*x-.416*x*x) : 0, coast=(p.seaC-p.meanC)*std::sqrt(often*(1-often));
+    const double wide=reach(p), ns=strays(p), x=p.seaKm*1000/wide, often=p.seaKm>=0 && x<6 ? .5*dmath::exp(-.717*x-.416*x*x) : 0, coast=(p.seaC-p.meanC)*std::sqrt(often*(1-often));
     return 2*std::sqrt(2.)*std::sqrt(ns*ns+coast*coast)*(1-dmath::exp(-3*p.windMps*p.dayHours*3600/(kPi*wide)));      // a wave of that spread, seen for as long as a day lasts
 }
 /// J/(m2 K sqrt(s)) of the ground.
 // GIVEN(daily-dust): settled dust holds 60 (less than 75 on Mars: Putzig & Mellon, LPSC 2007, 2184); replaced by the size of the grains that the wind of the place can lift.
-inline double inertia(const Place& p) { if (p.dust) return 60; const double dry=60+560*p.airPa/(p.airPa+1200); const double bare=dry+(2050-dry)*wetness(p)*(p.airPa>600 ? 1 : 0); return bare+(250-bare)*snow(p); }      // 250: fresh snow
+inline double inertia(const Place& p) { if (p.dust) return 60; const double dry=60+560*p.airPa/(p.airPa+1200); const double bare=dry+(2050-dry)*wetness(p)*(p.airPa>600 ? 1 : 0); return bare+(std::sqrt(2.22*dmath::pow(p.dense/917,1.88)*p.dense*2100)-bare)*snow(p); }      // snow leads warmth by how dense it is (Yen 1981)
 
 /// N: steps of a day; the answer must not hang on it, which tests/Turning.cpp asks.
-inline Swing swing(const Place& p, int N=144) {
+/// What the air near the ground does hour by hour on a day of the mean; the first hour begins at midnight.
+struct Hour { double airC=0, skinC=0, windMps=0, stirredM=0; };      // at two metres, of the ground itself, at ten metres; how high air goes that the ground has warmed, 0: the ground is the colder one
+using Course=std::array<Hour,24>;
+
+inline Swing oneSwing(const Place& p, int N, Course* told24=nullptr) {
+    if (told24) { const double up=p.locked ? std::max(0.,dmath::sin(p.latDeg*kPi/180)) : 0; told24->fill({p.meanC,p.meanC+4*up,p.windMps,1800*std::min(1.,2*up)}); }      // under a star that stands still (latDeg: its height there) the ground lifts the air for ever
     Swing o; o.coldC=o.warmC=o.frostC=o.bareC=o.soilC=p.meanC;
     if (p.locked || p.dayHours<=0) return o;
     constexpr int L=9, days=14, told=4; static constexpr double z[L]{2,6,15,35,80,180,400,900,1800};      // middle of the layers, m; days until it goes round alike, the last ones count
@@ -90,6 +98,8 @@ inline Swing swing(const Place& p, int N=144) {
         for (int i=0;i<L;++i) { const auto n=std::size_t(i); const double m=dt/thick[n], down=m*hold[n], up=i<L-1 ? m*hold[n+1] : 0; double all=1+down+up+brings, has=x[n]+brings*(base+lapse*z[i]); if (!i) has+=down*ground; else { all+=down*c[n-1]; has+=down*d[n-1]; } c[n]=-up/all; d[n]=has/all; }
         for (int i=L-1;i>=0;--i) { const auto n=std::size_t(i); x[n]=d[n]-(i<L-1 ? c[n]*x[n+1] : 0); } };
     const double melts=std::max(-p.meanC,0.);      // snow gets no warmer than its melting: the rest of the noon goes into water
+    // What melts at noon stays between the grains, as much as they hold (Anderson 1976, as in the forecasts of ECMWF), and gives its warmth back when it freezes at night.
+    const double holds=p.snowKg*(.03+.07*std::max(0.,1-p.dense/200))*3.34e5*white; double water=0;      // J/m2
     double skinK=0, groundK=0, deepK=0, comes=0;      // all against the mean
     for (int day=0;day<days;++day) {
         double mean=0, below=0, skins=0, cold=1e9, hot=-1e9, frost=1e9, bare=-1e9; int coldAt=0, hotAt=0;
@@ -103,12 +113,17 @@ inline Swing swing(const Place& p, int N=144) {
             const double sun=full*std::max(0.,a+b*dmath::cos(2*kPi*(i+.5)/N-kPi));
             const double wets=skinK>warm[0] ? 1+dries/(1+leaves*hold[0]) : 1, gives=airy ? rho*cp*hold[0]*wets : 0, at=std::max(T+skinK,20.), glow=4*kSigma*at*at*at, lost=kSigma*at*at*at*at-glow*skinK;
             const double body=soil/dt+soil*w, had=soil/dt*groundK+soil*w*deepK, through=skin*body/(skin+body);
-            skinK=(sun+sky-lost+gives*warm[0]+through*had/body)/(glow+gives+through); if (white>0 && skinK>melts) skinK+=(melts-skinK)*white; groundK=(skin*skinK+had)/(skin+body);
+            skinK=(sun+sky-lost+gives*warm[0]+through*had/body)/(glow+gives+through); if (white>0) { const double turnsTo=(glow+gives+through)*dt*white, over=(skinK-melts)*turnsTo; if (over>0) { skinK+=(melts-skinK)*white; water=std::min(water+over,holds); } else if (water>0) { const double back=std::min(water,-over); water-=back; skinK+=back/turnsTo*white; } } groundK=(skin*skinK+had)/(skin+body);
             if (airy) {
                 stir(warm,skinK,fresh,comes);
                 for (int k=0;k<L;++k) { const auto n=std::size_t(k); const double x=u[n]-aloft, y=v[n]; u[n]=aloft+x*keeps+y*spin; v[n]=y*keeps-x*spin; }
                 const auto still=[&](std::array<double,L>& x) { for (int k=0;k<L;++k) { const auto n=std::size_t(k); const double m=dt/thick[n], down=m*rubs[n], up=k<L-1 ? m*rubs[n+1] : 0; const double all=1+down+up+(k ? down*c[n-1] : 0); c[n]=-up/all; d[n]=(x[n]+(k ? down*d[n-1] : 0))/all; } for (int k=L-1;k>=0;--k) { const auto n=std::size_t(k); x[n]=d[n]-(k<L-1 ? c[n]*x[n+1] : 0); } };
                 still(u); still(v); u[L-1]=aloft; v[L-1]=0;
+            }
+            if (told24 && day==days-1) {      // comes: the winds have brought the mean to that of the place
+                auto& h=(*told24)[std::size_t(i*24/N)]; if (i==0 || (i-1)*24/N!=i*24/N) h={}; const double k=24./N; int up=0; if (skinK>warm[0]+.3) while (up<L && warm[std::size_t(up)]<skinK) ++up;
+                const auto speed=[&](std::size_t n) { return std::sqrt(u[n]*u[n]+v[n]*v[n]); };
+                h.airC+=k*(p.meanC+(airy ? warm[0] : skinK)); h.skinC+=k*(p.meanC+skinK); h.windMps+=airy ? k*(.44*speed(1)+.56*speed(2)) : 0; h.stirredM+=airy && up>0 ? k*z[up-1] : 0;
             }
             const double here=airy ? warm[0] : skinK; mean+=here/N; below+=groundK/N; skins+=skinK/N; if (here<cold) { cold=here; coldAt=i; } if (here>hot) { hot=here; hotAt=i; } frost=std::min(frost,skinK); bare=std::max(bare,skinK);
         }
@@ -117,6 +132,13 @@ inline Swing swing(const Place& p, int N=144) {
     }
     // The sun's swing and that of the winds do not know of each other: their squares add.
     const double winds=passes(p), more=(std::sqrt(o.air*o.air+winds*winds)-o.air)/2; o.air+=2*more; o.ground+=2*more; o.coldC-=more; o.frostC-=more; o.warmC+=more; o.bareC+=more; return o;
+}
+
+inline Swing swing(const Place& p, int N=144) {
+    // Snow melts on the warm days of a month whose mean is a frost, and a day that melts is evener: two days, as far off the mean as days stray, stand for all.
+    const double white=snow(p), off=strays(p); if (white<=0 || off<=0 || p.meanC+2*off<0) return oneSwing(p,N);
+    auto warm=p, cold=p; warm.white=cold.white=white; warm.meanC+=off; cold.meanC-=off; auto o=oneSwing(warm,N); const auto c=oneSwing(cold,N);
+    o.air=(o.air+c.air)/2; o.ground=(o.ground+c.ground)/2; o.coldC=(o.coldC+c.coldC)/2; o.warmC=(o.warmC+c.warmC)/2; o.frostC=(o.frostC+c.frostC)/2; o.bareC=(o.bareC+c.bareC)/2; o.soilC=(o.soilC+c.soilC)/2; return o;
 }
 
 // GIVEN(daily-storm): 9 mm fall from a storm at 15 C, as over the Earth; by how fast its air rises.
