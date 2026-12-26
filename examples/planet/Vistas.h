@@ -543,6 +543,7 @@ private:
         const double sea=ground_.planet().sea ? 2. : -1e9, pool=v.base+v.pool.level, x0=v.pool.x-v.pool.a*1.6, x1=v.pool.x+v.pool.a*1.6; auto level=land; double now=1e9;
         for (int k=first;;k+=down) {
             const auto i=std::size_t(k); double h=std::max(land[i],sea); if (pooled) h=x(k)>x1 ? std::max(h,pool) : x(k)<x0 ? std::min(h,pool) : pool;
+            if (now<1e8) h=std::max(h,now-s*.16);              // out of a lake that lies high over the valley it comes down over some hundred metres, not in one fall
             // In its great loops, which run back as far as forth, it is as slow as the lake it comes to.
             now=std::min(now-(pooled && x(k)>=x0 && x(k)<=x1 ? 0 : s*2e-4),h); now=std::max(now,sea); level[i]=now; if (k==at) break;
         }
@@ -550,6 +551,7 @@ private:
         const double top=level[std::size_t(first)]; const int flat=int(p.a*1.5/s);
         for (int k=at+down;k>=0 && k<n;k+=down) { const double far=std::abs(k-at)-flat; level[std::size_t(k)]=mix(now,land[std::size_t(k)],ramp(0,1800/s,far)); }
         for (int k=at;k!=first && (at-k)*down<=flat;k-=down) level[std::size_t(k)]=now;                                             // the lake lies level
+        for (int k=at-down*(flat+1);(k-first)*down>=0 && level[std::size_t(k)]>level[std::size_t(k+down)]+s*.16;k-=down) level[std::size_t(k)]=level[std::size_t(k+down)]+s*.16;      // nor does it fall into it
         for (int k=first-down;k>=0 && k<n;k-=down) level[std::size_t(k)]=mix(top,land[std::size_t(k)],ramp(0,1800/s,std::abs(k-first)));
         auto& o=v.course; o.from=x(0); o.down=down; o.mouth=x(at); p.level=now-v.base; o.end=p; const int up=first+down*(v.kind==Vista::Braids ? 24 : 5); o.head=x(up); o.grow=std::clamp(std::fabs(o.mouth-o.head)*.42,900.,5200.);
         const double t=std::atan2(y[std::size_t(up+2)]-y[std::size_t(up-2)],4*s); auto& g=o.spring; g.x=o.head; g.y=y[std::size_t(up)]; g.co=std::cos(t); g.si=std::sin(t); 
@@ -743,8 +745,9 @@ private:
             const double own=f.own; f=Form{}; f.of=&v; f.x=x; f.y=y; f.own=own; f.h=land; form(v,x+dx*much,y+dy*much,step,f);
         }
         frame(v,x,y,f); if (f.own<1) f.tint*=ramp(.12,.80,f.own+.30*(1-f.own)*wave(x,y,v.reach*.09,v.seed+12));
-        if (f.own<1 && f.river.inside>0) f.water=mix(land,f.water,f.own), f.brink=mix(land,f.brink,f.own);      // a river leaves with its ground, lakes lie level
-        f.h=mix(land,f.h,f.own); f.bed=f.h; if (f.own<.9) f.water=-std::numeric_limits<double>::infinity();
+        // A river leaves with its ground, lakes lie level. Where nearly all is the place's own the bed keeps its level: a hundredth of the land over a deep canyon is metres, and the river ran up to its last lake.
+        const double own=mix(f.own,1,f.river.inside*ramp(.95,.985,f.own)); if (own<1 && f.river.inside>0) f.water=mix(land,f.water,own), f.brink=mix(land,f.brink,own);
+        f.h=mix(land,f.h,own); f.bed=f.h; if (f.own<.9) f.water=-std::numeric_limits<double>::infinity();
         if (v.kind==Vista::Bay && f.h<0) f.wood=f.meadow=-1;
     }
     /// The bare shape of a place over the land it stands on, f.h.
