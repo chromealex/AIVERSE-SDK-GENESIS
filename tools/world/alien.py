@@ -3,8 +3,8 @@
 
     python3 tools/world/alien.py --bin BUILD        # BUILD holds genesis_globe; writes examples/site/alien/systems.json
 
-Stars and planets are invented; the climate, the air, the sea and the relief are what the model makes of them. What it says of plants is
-taken away, for the life of these planets is drawn, not computed: only the colour of their ground cover stays, given here.
+Stars and planets are invented; the climate, the air, the sea and the relief are what the model makes of them. Of its
+plants the kinds and their places stay, the colour of the ground cover and of the leaves is given here.
 Their moons follow from the planets by the laws of examples/site/forge/moons.js (moons.py, docs/invented-moons.md).
 """
 import argparse
@@ -165,6 +165,9 @@ def melt(n, world):
     n["air"].update(miePermille=2700, mieTint=[1000, 610, 280], dustPermille=300, hazeMicroPerM=55)      # ash of the volcanoes, not dust of the ground
 
 
+# How far the trees stay off the middle of a grove, metres: most of its radius in fauna.json, so that its ragged edge meets the wood.
+GLADES = {"life-aera": 150, "life-nox": 120, "life-grava": 95, "life-lethe": 190, "life-vihor": 135, "life-quartz": 120}
+
 # Which throw of the dice a planet's moons come from: those of the six worlds with life were chosen among a few, all of them follow the same laws.
 THROW = {"life-aera": ".4", "life-lethe": ".8", "life-grava": ".8"}
 
@@ -207,7 +210,7 @@ def main():
                     n["dayHours"], n["make"]["env"][11], o["bright"] = q["day"], q["day"], q["bright"]
                     o["animals"] = True      # the scene makes animals only for those in fauna.json and those that ask (world.js, settled())
                 else:
-                    n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
+                    grown, n["plants"] = n["plants"]["canopy"], {"canopy": None, "ground": None, "aquatic": None}
                 if q.get("scorched"):
                     orthros.settle(n, o)
                 if d := q.get("dunes"):
@@ -243,6 +246,10 @@ def main():
                     o["bright"] = q["bright"]
                     n["ground"].update(soil=q["soil"], sand=q["sand"])
                     n["plants"]["ground"] = {"habit": "mat", "leaf": "none", "stem": "none", "heightM": .02, "crownM": 1, "cover": 1, "leafColor": q["cover"], "stemColor": q["cover"]}
+                    # The woods and the plants of open land are those of the model, all over its land (examples/planet/Herbs.h); their colour is that of the cover. They leave the groves of fauna.json open.
+                    if not grown:
+                        raise SystemExit(f"{q['id']}: the model lets no trees grow there")
+                    n["plants"].update(canopy={**grown, "leafColor": q["cover"]}, generated=True, glade=GLADES[q["id"]])
                 o["numbers"] = n
             row["planets"].append(o)
             day = q.get("day") or (o["gas"]["hours"] if "gas" in o else 24)

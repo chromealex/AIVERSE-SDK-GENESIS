@@ -78,6 +78,10 @@ public:
     void set(int body, const EpochState& s) { body_at_=body; now_=s; }
     void off() { body_at_=-1; }
     const EpochState& now() const { return now_; }
+    /// For what is laid over it (CityShell.h): heights and clouds, the noise of the clouds and their clock.
+    gfx::TextureHandle map(int which) const { return maps_[which].at; }
+    gfx::TextureHandle noise() const { return noise_; }
+    double clock() const { return clock_; }
     bool stands() const { for (int i=0;i<(corners_ ? 5 : 4);++i) if (!maps_[i].at.valid()) return false; return true; }
 
     void prepare(gfx::Device&, const Frame& f) override { if (f.body==body_at_) clock_=std::fmod(clock_+std::min(double(f.dt),.1),36000.0); }
@@ -184,13 +188,15 @@ bool mine(vec2 u){
   float own=dot(w,vec4(equal(id,vec4(floor(v_plate+.5))))); if(own<=0.)return false;
   for(int k=0;k<4;k++)if(dot(w,vec4(equal(id,vec4(id[k]))))>own)return false; return true; }
 #endif
+// Today's hills neither make sea of the land of then nor land of its sea, the same as in then.js: fine and wide heights, metres.
+float held(float f,float c){ float m=.8*abs(c)+2.+8998.*smoothstep(.6,1.,e_clock.z); return c+clamp(f,-m,m); }
 float code(float a){ a=a*2.-1.00392; return sign(a)*a*a*7000.; }
 void main(){
   vec3 n=normalize(v_dir),rd=normalize(n*uGrow-e_eye.xyz),S0=e_sun.xyz; float R=e_eye.w,wrap=clamp(sin(aTo.w),0.,1.)*.9,mu=dot(n,S0);
   vec2 du=vec2(1./2048.,1./1024.),u=uv(n);
 #ifdef PLATE
   vec3 p=normalize(v_today); vec2 w0=torn(p,uv(p),1.-e_clock.z); if(!mine(w0))discard;
-#define HIGH(q) (at(tex0,q).r*e_clock.z+code(at(tex1,q).a))
+#define HIGH(q) held(at(tex0,q).r*e_clock.z,code(at(tex1,q).a))
 #else
   vec3 p=n; vec2 w0=u;
 #define HIGH(q) (at(tex0,q).r)
@@ -202,7 +208,7 @@ void main(){
 #else
   bed=e_clock.y>.5; if(bed)hc=-4300.+900.*(ridge(n*3.1,4)-.5);
 #endif
-  float h=hc-e_a.x+(1.-uWet)*9000.+fine*mix(420.,160.,e_clock.y);
+  float h=hc-e_a.x+(1.-uWet)*9000.+(e_clock.y>.5?clamp(fine*160.,-.6*abs(hc)-20.,.6*abs(hc)+20.):fine*420.);
   float hx=bed?0.:(HIGH(w0+vec2(du.x,0))-HIGH(w0-vec2(du.x,0)))/(4.*PI*du.x*ca*R),hy=bed?0.:(HIGH(w0-vec2(0,du.y))-HIGH(w0+vec2(0,du.y)))/(2.*PI*du.y*R);
   vec3 e=normalize(vec3(p.z,0.,-p.x)+1e-6),no=cross(p,e);
 #ifdef PLATE

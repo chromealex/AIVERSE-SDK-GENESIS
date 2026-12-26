@@ -5,6 +5,7 @@
 //   globe.json   plants.generated: true      an invented planet, or the world of a film that says so. Never the Earth nor a real planet
 //   plants.undergrowth: true                 the trees of the planet stay (Flora.h), and under them grow kinds of the herbarium: none of its trees
 //   plants.blooming: 1 .. 5                  of those so many are showy flowers near the ground (herbarium::blooming())
+//   plants.glade: metres                     the trees leave the places of herds and groves open that far (Spot.h)
 //   model        gen:PLANET:plant:NUMBER     NUMBER: place in herbs(); main trees come first
 //
 // Same numbers, same list, wherever it is made: the worker that plants the trees and the page that draws them each make their own.
@@ -26,6 +27,9 @@ inline constexpr int kUnder=5;
 
 /// Only what is under the trees is grown here.
 inline bool beneath(const Json& g) { return g.yes("plants.undergrowth") && !g.yes("plants.generated"); }
+/// The woods of the living planets (plants.glade, tools/world/alien.py) are not planted yet: on Lethe they more than double the time of a picture. They come back when
+/// a lighter one has been measured on a real card: take this line out, and that of world.js that does the same (woodless), and count alien/places.json anew.
+inline bool waits(const Json& g) { return g.has("plants.glade"); }
 inline bool flourishes(const Json& g) { return !g.has("plants.canopy.agoMa") && (g.yes("plants.generated") || beneath(g)) && g.has("make.env.13") && g.word("name")!="Earth"; }
 
 /// Height of the roof of this wood: where most crowns are. Without one, the tallest plant.
@@ -79,4 +83,6 @@ inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::
     }
     for (int i=0;i<3;++i) w.leaf[i]=mean[i]/float(sum);
 }
+/// The same from the numbers of a planet. plants.glade: metres its trees leave open round every place where a herd or a grove may stand (Wood::glade).
+inline void settle(Wood& w, const Json& j, const std::string& id) { settle(w,herbs(j),id,beneath(j)); w.glade=j.number("plants.glade",w.glade); if (j.has("plants.glade")) w.scrub=.9; }
 } // namespace genesis::planet

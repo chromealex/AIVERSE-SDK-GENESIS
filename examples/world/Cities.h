@@ -474,6 +474,7 @@ public:
         for (auto& [k,n]:nets_) if (n.part.there) { if (onTracks) onTracks(8,int(k&0xfffff),int(k>>20),{}); free(dev,n.part); n.part.told=false; n.part.asked=-1; }
         for (auto& [k,b]:blocks_) { drop(dev,b.color); drop(dev,b.light); b.asked=-1; }
         fronts(dev); street_.rest(dev); light_.rest(dev); if (big_.valid()) paper(dev,false); frontAsked_=carsAsked_=0;
+        if (lean) { drop(dev,world_); drop(dev,builtWorld_); worldHas_=0; for (double& t:worldAsked_) t=0; }     // from the page's own store again on the way back
     }
 
     void shutdown(gfx::Device& dev) override {
