@@ -11,7 +11,7 @@
 
 namespace aiverse::genesis::waters {
 enum class Go { roam, school, cruise, drift, walk, sit, glide };       // as Swims of examples/world/SeaKinds.h; sit: is seated on the bed; glide: sinks and rises on its wings
-struct Dweller { std::string name, line; bool film=false; Shape shape; Go go=Go::roam; double speed=.3; int count=1; double deep[2]{1,100}, off[2]{.5,9e3}; std::vector<bestiary::Box> lands; int realm=-1; double beat=0; };      // metres down, metres over the bed; beat: strokes in a second where Swimming.h gives them
+struct Dweller { std::string name, line; bool film=false; Shape shape; Go go=Go::roam; double speed=.3; int count=1; double deep[2]{1,100}, off[2]{.5,9e3}; std::vector<bestiary::Box> lands; int realm=-1; double beat=0; swimming::Hop hop; };      // metres down, metres over the bed; beat: strokes in a second where Swimming.h gives them
 
 /// 0: one body twice, 1: nothing in common.
 inline double unlike(const Shape& a, const Shape& b) {
@@ -95,7 +95,7 @@ inline std::vector<Dweller> dwellers(const bestiary::Input& in) {
         const auto dweller=[&](const Place& q) -> bool {
             swimming::Life l; l.food=q.food; l.length=q.small*std::pow(q.large/q.small,r())*big; l.depth=q.high+(q.low-q.high)*.35*r(); l.room=q.room; const auto ways=swimming::ways(l,water); if (ways.empty()) return false;
             const bool other=r()<.5; const Way way=ways.size()>1 && other && swimming::worth(ways[1],l,water)>.6*swimming::worth(ways[0],l,water) ? ways[1] : ways[0]; const auto p=swimming::pace(way,l,water);
-            all.emplace_back(); auto& k=all.back(); auto& s=k.shape; s.form=Form(int(Form::wings)+int(way)); s.seed=in.seed^(0xc2b2ae3d27d4eb4full*all.size()); s.length=l.length; k.speed=p.speed; k.beat=p.beat; k.deep[0]=q.high; k.deep[1]=q.low; k.off[0]=q.over; k.off[1]=q.under; if (way==Way::strider) k.off[0]=k.off[1]=0; if (q.under<=0 && way!=Way::strider) { k.off[0]=.4; k.off[1]=4; } k.go=Go::cruise;
+            all.emplace_back(); auto& k=all.back(); if (way==Way::strider) k.hop=swimming::hop(l,water); auto& s=k.shape; s.form=Form(int(Form::wings)+int(way)); s.seed=in.seed^(0xc2b2ae3d27d4eb4full*all.size()); s.length=l.length; k.speed=p.speed; k.beat=way==Way::strider && k.hop.seconds>0 ? 1/k.hop.seconds : p.beat; k.deep[0]=q.high; k.deep[1]=q.low; k.off[0]=q.over; k.off[1]=q.under; if (way==Way::strider) k.off[0]=k.off[1]=0; if (q.under<=0 && way!=Way::strider) { k.off[0]=.4; k.off[1]=4; } k.go=Go::cruise;
             const auto call=[&](const char* a, const char* b, const char* line) { k.name=r()<.5 ? a : b; k.line=line; }; const double h=kin+r.in(-.9,.9), dim=mix(1,.55,red);
             const auto coat=[&](double light, double rich) { s.back=tone(h+r.in(1.6,2.6),rich*.7,light*dim); s.belly=tone(h+r.in(-.3,.3),.35,std::min(.62,light*5+.18)); const bool pale=r()<.35; s.mark=tone(h+r.in(2,4),rich*.6,light*dim*(pale ? 3.2 : .30)); s.accent=tone(h+r.in(-.6,.9),rich*1.35,r.in(.16,.34)); s.coat=Coat(int(r()*5)); };
             switch (way) {

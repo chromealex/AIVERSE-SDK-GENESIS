@@ -176,6 +176,14 @@ int main(int argc, char** argv) {
         auto bare=kinds; for (std::size_t i=0;i<bare.size();++i) bare[i].beast=int(i); Fauna f; f.set(toy.radius(),7,bare); const Vec p=planet::direction(-3,35); for (int i=0;i<3;++i) { f.step(p,p,20,0,ground); answer(f,toy); }
         for (const auto& b:f.step(p,p,20,0,ground)) check(b.kind>=0 && b.kind<int(kinds.size()),"a look without its model is drawn");
     }
+    // Coats of summer and of winter: only those of the season are worn and asked for, and they are changed when the year turns, not before the new ones are here.
+    if (argc<3) {
+        Fauna l; auto own=faunaKinds(table,"earth"); std::erase_if(own,[](const auto& k) { return k.flies(); }); own.resize(1); auto& k=own[0]; k.lands.clear(); k.with.clear(); k.trees=k.grass=k.ice=k.sand=k.warm=k.high={}; k.beast=0; k.least=6; k.most=8; k.young=.3; k.forms.clear();
+        for (int i=0;i<6;++i) { Fauna::Kind::Form f; f.season=i<3 ? 1 : -1; f.turn=(i+3)%6; f.young=i%3==2; f.own=true; k.forms.push_back(f); }
+        l.set(toy.radius(),7,own); double year=1; l.summer=[&](Vec) { return year; }; const Vec p=planet::direction(-24,14); std::set<int> asked; const auto live=[&](int n) { std::set<int> seen; for (int i=0;i<n;++i) { const auto& list=l.step(p,p,20,1/30.,ground); answer(l,toy); if (i>n-9) for (const auto& b:list) seen.insert(b.kind); for (int f=0;f<6;++f) if (l.worn(0,f)) asked.insert(f+1); } return seen; };
+        live(40); check(!asked.empty() && *asked.begin()>0 && *asked.rbegin()<=3,"a coat of winter is asked for in summer"); for (int i=0;i<3;++i) l.kind(0).forms[std::size_t(i)].beast=i+1; auto worn=live(40); check(!worn.empty() && *worn.begin()>=1 && *worn.rbegin()<=3,"in summer they are not dressed for summer");
+        year=-1; worn=live(700); check(!worn.empty() && *worn.rbegin()<=3,"somebody has changed for a coat that is not here"); check(*asked.rbegin()>3,"the coat of winter is not asked for"); for (int i=3;i<6;++i) l.kind(0).forms[std::size_t(i)].beast=i+1; worn=live(40); check(!worn.empty() && *worn.begin()>3,"in winter they are not dressed for winter"); std::printf("%zu coats of summer, then %zu of winter\n",std::size_t(3),worn.size());
+    }
     check(argc>2 || (fought>10 && calls>100),"hardly anybody fights or calls: "+std::to_string(fought)+", "+std::to_string(calls)); std::printf("%d kinds fought, %ld calls\n",fought,calls);
     std::printf("%d kinds found and followed, %d faults\n",seen,bad); return bad!=0;
 }

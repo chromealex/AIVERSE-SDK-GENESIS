@@ -34,6 +34,8 @@ public:
     std::size_t bytes() const { return bytes_; }
     std::size_t triangles() const { return triangles_; }
     bool shown() const { return shown_; }
+    /// A bit for each room that is drawn.
+    unsigned seen() const { unsigned o=0; if (shown_) for (int r=0;r<kRooms;++r) o|=unsigned(bool(seen_[std::size_t(r)]))<<r; return o; }
 
     /// eye: in the axes of the machine, metres. True while anything is to be drawn.
     bool prepare(gfx::Device& dev, const Frame& f, const Place& at, hamlet::V eye) {

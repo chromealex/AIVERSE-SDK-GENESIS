@@ -43,7 +43,9 @@ for(const file of files){
           const hash=i=>(Math.imul(find(i)+1,2654435761)>>>0)/4294967296, q=share*3/index.length, r=[]; for(let t=0;t<index.length;t+=3) if(hash(index[t])<q) r.push(index[t],index[t+1],index[t+2]); kept=Uint32Array.from(r);
           const wider=Math.min(1/q,2.4)*.5, P=data.POSITION=data.POSITION.slice(); for(let i=0;i+1<n;i+=2) for(let c=0;c<3;c++){const a=P[i*3+c], b=P[i*3+3+c], m=(a+b)/2, d=(b-a)*wider; P[i*3+c]=m-d; P[i*3+3+c]=m+d;}}
         else{const wide=data.TEXCOORD_0?5:3, side=new Float32Array(n*wide); for(let i=0;i<n;i++){side.set(data.NORMAL.subarray(i*3,i*3+3),i*wide);if(wide>3)side.set(data.TEXCOORD_0.subarray(i*2,i*2+2),i*wide+3);}
-          kept=meshopt.simplifyWithAttributes(index,data.POSITION,3,side,wide,[.4,.4,.4,.6,.6].slice(0,wide),null,share*3,error,[])[0];}
+          kept=meshopt.simplifyWithAttributes(index,data.POSITION,3,side,wide,[.4,.4,.4,.6,.6].slice(0,wide),null,share*3,error,[])[0];
+          // Cloth of many seams stays far too heavy that way: for a few pixels the shape alone will do.
+          if(name==='mark'&&kept.length>share*3*3) kept=meshopt.simplifySloppy(index,data.POSITION,3,null,share*3,1)[0];}
       }
       const at=new Int32Array(n).fill(-1), order=[]; const packed=kept.map(i=>{if(at[i]<0){at[i]=order.length;order.push(i);}return at[i];});
       const attributes={}; for(const k of keys){const like=j.accessors[p.attributes[k]], w=WIDE[like.type], r=new data[k].constructor(order.length*w); order.forEach((i,o)=>r.set(data[k].subarray(i*w,i*w+w),o*w)); if(apart&&r instanceof Float32Array){const step={POSITION:4096,TEXCOORD_0:8192,NORMAL:127,WEIGHTS_0:255}[k]; if(step) for(let i=0;i<r.length;i++) r[i]=Math.fround(Math.round(r[i]*step)/step);} attributes[k]=put(r,like,34962);}

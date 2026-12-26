@@ -283,14 +283,17 @@ inline double redShare(double T) {
     for (int l=380;l<=780;++l) { const double e=planck(l,T,false); all+=e; if (l>=565) red+=e; }
     return red/all;
 }
+// Every leaf and hide of a planet asks for the same star, some thousand times: the last answer is kept.
 inline double starKelvin(I redPermille) {
+    static thread_local I asked=-1; static thread_local double known=0; if (asked==redPermille) return known;
+    const auto told=[&](double k) { asked=redPermille; return known=k; };
     static const double sun=redShare(solarK);
     const double want=std::clamp(double(redPermille),1.0,999.0)/1000*2*sun;
     double lo=1500, hi=60000;
-    if (redShare(hi)>=want) return hi;
-    if (redShare(lo)<=want) return lo;
+    if (redShare(hi)>=want) return told(hi);
+    if (redShare(lo)<=want) return told(lo);
     for (int k=0;k<40;++k) { const double mid=0.5*(lo+hi); if (redShare(mid)>want) lo=mid; else hi=mid; }
-    return std::round(0.5*(lo+hi));
+    return told(std::round(0.5*(lo+hi)));
 }
 } // namespace detail
 
