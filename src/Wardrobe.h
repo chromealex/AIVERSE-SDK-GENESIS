@@ -24,8 +24,11 @@ inline constexpr int kHangs=14;      // steps of how loose a point hangs
 /// Alpha of a point that is worn, 14...253; 255 is skin.
 inline int alpha(int number, double loose) { return 253-int(std::lround(std::clamp(loose,0.,1.)*kHangs))*kNumbers-std::clamp(number,0,kNumbers-1); }
 
+/// Alphas no piece has: what is only there on bare feet, and the foot itself, which has the colour of the boot while one is on it.
+inline constexpr int kToes=1, kFoot=2;
+
 struct Garment {
-    bool on=false, fixed=false, dyes=false;      // fixed: hair of the scene grows on it, or nothing is under it: it stays
+    bool on=false, fixed=false, dyes=false, spare=false;      // fixed: it stays; spare: the wearer has a coat of its own all over and may go without
     float clo=0, tight=0, hours=0;               // clo: over the whole skin; tight: rain kept out; hours: of work a year to keep it whole
     float low=0, high=0;                         // metres of the body at rest: its hem, and how far up it may be taken
     std::array<float,3> made{1,1,1}, other{1,1,1}, plain{1,1,1};      // its colour on the body, in the other dye of the people, before the pot
@@ -38,11 +41,11 @@ struct Wardrobe { bool any=false; float heat=53, own=.7f; std::array<Garment,kRo
 /// As the name of a material of the model, the way the scene is told of dyes and hides.
 inline std::string say(const Wardrobe& w) {
     if (!w.any) return {}; std::string o="wear"; const auto put=[&](double v) { char t[24]; std::snprintf(t,sizeof t," %.4g",std::isfinite(v) ? v : 0.); o+=t; }; put(w.heat); put(w.own);
-    for (int i=0;i<kRoles;++i) if (const auto& g=w.of[std::size_t(i)];g.on) { put(i); put(g.fixed+2*g.dyes); for (double v:{g.clo,g.tight,g.hours,g.low,g.high}) put(v); for (const auto* c:{&g.made,&g.other,&g.plain}) for (float v:*c) put(v); } if (const auto& a=w.sleeve;a.on) { put(Sleeve); put(0); put(a.low); put(a.high); for (float v:a.up) put(v); } return o;
+    for (int i=0;i<kRoles;++i) if (const auto& g=w.of[std::size_t(i)];g.on) { put(i); put(g.fixed+2*g.dyes+4*g.spare); for (double v:{g.clo,g.tight,g.hours,g.low,g.high}) put(v); for (const auto* c:{&g.made,&g.other,&g.plain}) for (float v:*c) put(v); } if (const auto& a=w.sleeve;a.on) { put(Sleeve); put(0); put(a.low); put(a.high); for (float v:a.up) put(v); } return o;
 }
 inline bool read(const std::string& name, Wardrobe& w) {
     if (name.rfind("wear ",0)!=0) return false; const char* at=name.c_str()+5; bool good=true; const auto next=[&] { char* end=nullptr; const float v=std::strtof(at,&end); good=good && end!=at && std::isfinite(v); at=end; return v; };
-    Wardrobe o; o.heat=next(); o.own=next(); while (good && *at) { const int i=int(next()), how=int(next()); if (!good || i<0 || i>Sleeve) return false; if (i==Sleeve) { auto& a=o.sleeve; a.on=true; a.low=next(); a.high=next(); for (float& v:a.up) v=next(); continue; } auto& g=o.of[std::size_t(i)]; g.on=true; g.fixed=how&1; g.dyes=how&2; for (float* v:{&g.clo,&g.tight,&g.hours,&g.low,&g.high}) *v=next(); for (auto* c:{&g.made,&g.other,&g.plain}) for (float& v:*c) v=next(); }
+    Wardrobe o; o.heat=next(); o.own=next(); while (good && *at) { const int i=int(next()), how=int(next()); if (!good || i<0 || i>Sleeve) return false; if (i==Sleeve) { auto& a=o.sleeve; a.on=true; a.low=next(); a.high=next(); for (float& v:a.up) v=next(); continue; } auto& g=o.of[std::size_t(i)]; g.on=true; g.fixed=how&1; g.dyes=how&2; g.spare=how&4; for (float* v:{&g.clo,&g.tight,&g.hours,&g.low,&g.high}) *v=next(); for (auto* c:{&g.made,&g.other,&g.plain}) for (float& v:*c) v=next(); }
     if (!good || !(o.heat>0) || !(o.own>0)) return false; o.any=true; w=o; return true;
 }
 
@@ -84,6 +87,9 @@ inline Worn dress(const Wardrobe& w, const Need& n) {
     const auto shown=[&](int i) { return dice(n.self,15+unsigned(i))<std::min(.15+.35*double(n.means),.85)*(1-.6*n.work)*std::exp(-G(i).clo*std::max(0.,have+G(i).clo-asks)/.12); };
     const bool wet=n.rain>.15; if (on[Over] && !G(Over).fixed && below) on[Over]=asks>have+.5*G(Over).clo || (wet && G(Over).tight>.3 && n.work<.95) || shown(Over); if (on[Over]) have+=G(Over).clo;
     if (on[Cowl] && !G(Cowl).fixed) on[Cowl]=asks>have || wet || shown(Cowl); if (on[Cowl]) have+=G(Cowl).clo; o.clo=float(have-w.own);
+    // GIVEN(barefoot): on warm dry ground a third of those of middling means walk in boots, more where they dig; by how hard their soles are.
+    if (on[Boots] && !G(Boots).fixed && have-asks>.1 && !wet && dice(n.self,19)>=std::clamp(.35*double(n.means)+.4*(n.work-.4),.05,.95)*(n.child ? .3 : 1)) { on[Boots]=false; have-=G(Boots).clo; o.clo=float(have-w.own); }
+    if (on[Under] && G(Under).spare) { have-=G(Under).clo; on[Under]=asks>have+.5*G(Under).clo || (wet && G(Under).tight>.3) || shown(Under); if (on[Under]) have+=G(Under).clo; o.clo=float(have-w.own); }
     const bool beads=fine && !n.child && dice(n.self,11)<.25+.35*n.means && n.work<.85;
     // ---- hems: out of the way of work and heat, short where cloth is dear, a child's as long as it was last year
     const double tuck=.55*std::clamp((n.work-.5)/.4,0.,1.)+.35*std::clamp(std::min(have-asks,have-w.own)/.8,0.,1.), dear=.35*std::clamp((o.lasts-1.2)/1.3,0.,1.), grown=n.child ? .30*dice(n.self,12) : 0; for (int i:{Under,Legs,Skirt,Over}) { const auto& g=G(i); if (!on[std::size_t(i)] || g.fixed || g.high<=g.low) continue; const double up=std::clamp((i==Legs ? .6 : 1)*(tuck*(.7+.6*dice(n.self,20+unsigned(i)))+dear+grown)+.10*bell(n.self,30+unsigned(i)),0.,.85); if (up>.03) o.hem[std::size_t(i)]=float(g.low+(g.high-g.low)*up); }
