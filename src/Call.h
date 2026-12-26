@@ -25,8 +25,8 @@ using senses::kPi; using senses::power; using senses::lg; using senses::tens;
 enum class How { none, folds, syrinx, file, breath, drum };
 enum Why : int { kin, alarm, threat, child, whys };
 /// What of a body matters to its voice. metres and kilograms. skull, neck: their length; nose: how much longer the way through the nose is than the head, a trunk or a hollow crest; sac: volume of a bag of gas or of a
-/// pouch at the throat, m3; quills: length of hollow or hard spines it can shake; bodyC: warmth of its flesh.
-struct Body { double kg=1, skull=.1, neck=.1, nose=0, sac=0, quills=0, bodyC=37; bool lungs=true, hard=false, feathers=false, dumb=false; };
+/// pouch at the throat, m3; quills: length of hollow or hard spines it can shake; bodyC: warmth of its flesh; bare: no folds in its throat.
+struct Body { double kg=1, skull=.1, neck=.1, nose=0, sac=0, quills=0, bodyC=37; bool lungs=true, hard=false, feathers=false, dumb=false, bare=false; };
 
 /// One call. hz: at its beginning, in the middle and at its end; seconds of one note, how many notes, seconds from the start of one to that of the next; soft: share of a note in which it swells and dies;
 /// rough: 0..1, every second beat of the folds weaker and breath in it; trill: beats a second by which the note trembles, and how deep; two: the second voice of a syrinx over the first; db: at a metre; open: of the mouth, 0..1.
@@ -52,9 +52,9 @@ inline Voice voice(const senses::Site& s, const senses::Life& w, const Body& b, 
     using namespace senses::detail; Voice v; if (b.dumb || b.kg<=0 || (!s.water && s.air<=.002)) return v;
     v.how=s.water && !b.lungs ? (b.hard ? How::file : How::drum) : b.hard ? How::file : !b.lungs ? (b.sac>0 ? How::drum : How::none) : b.feathers ? How::syrinx : How::folds; if (v.how==How::none) return v;
     // Folds of the cold swing too (frogs, geckos, crocodiles), those of who creeps on its belly are gone: `lungs` without a neck to speak of and cold is a hiss.
-    if (v.how==How::folds && !s.water && b.bodyC<30 && b.sac<=0 && w.walked) v.how=How::breath;
-    std::uint64_t z=seed^0x9d5cull; const auto lot=[&] { return detail::chance(z); }; const double a=std::max(b.skull,.002);
-    v.sound=s.sound; v.tube=std::max(.003,a*.7+b.neck*(b.feathers ? 1.1 : .55)+b.nose); v.mouth=a*.16; v.wide=std::min(v.mouth*.8,.0045*power(b.kg,.39));      // a windpipe is .9 cm wide at a kilogram (Tenney & Bartlett 1967)
+    if ((v.how==How::folds && !s.water && b.bodyC<30 && b.sac<=0 && w.walked) || (b.bare && (v.how==How::folds || v.how==How::syrinx))) v.how=How::breath;
+    const bool sings=v.how==How::folds || v.how==How::syrinx; std::uint64_t z=seed^0x9d5cull; const auto lot=[&] { return detail::chance(z); }; const double a=std::max(b.skull,.002);
+    v.sound=s.water && sings ? 350 : s.sound; v.tube=std::max(.003,a*.7+b.neck*(b.feathers ? 1.1 : .55)+b.nose); v.mouth=a*.16; v.wide=std::min(v.mouth*.8,.0045*power(b.kg,.39));      // a windpipe is .9 cm wide at a kilogram (Tenney & Bartlett 1967)
     if (b.quills>0) v.rattle=std::clamp(180/b.quills,300.,9000.);      // GIVEN(quill): a hollow spine of 10 cm rattles near 1.8 kHz; by its wall
     if (v.how==How::file) { v.ring=std::clamp(plate(b.kg)*(s.water ? .5 : 1),40.,16000.); v.teeth=v.ring; }
     if (v.how==How::drum) v.ring=s.water ? bubble(b.sac>0 ? b.sac : .05*b.kg/1025,1+s.depth*s.g/10) : std::clamp(.28*s.sound/std::cbrt(std::max(b.sac,1e-9)),12.,4000.);      // in air the skin of the bag is the drum: a wave some three and a half times as long as it is wide
@@ -64,7 +64,7 @@ inline Voice voice(const senses::Site& s, const senses::Life& w, const Body& b, 
     // The pitch that reaches the next of them with the least pressure in the lungs. Little of a wave longer than the way round the opening gets out; tight folds ask for more pressure to swing at all, .14+.06 q^2 kPa,
     // q against the pitch one speaks at (Titze 1992), which is that of folds drawn out by a third. The way out is the mouth, or with the mouth shut the skin of a throat blown up as doves and owls do: wide, but it has a mass to be shaken.
     // In water flesh is no wall: the whole chest sounds. GIVEN(throat): blown up it is as wide as the head is long by .35 to a side, its skin .4 mm at a kilogram, half of that when stretched; by the skin of the body itself.
-    const bool sung=v.how==How::folds || v.how==How::syrinx; bool shut=false; double out=.35;
+    const bool sung=sings; bool shut=false; double out=.35;
     if (sung) { const double apart=std::max(w.apart,1.), usual=at(.35), skin=1050*.0002*power(b.kg,.3), chest=.3*std::cbrt(b.kg/1000); double best=-1e300; const double dear=senses::keen(s,a);
         // Whoever listens is of its own kind, and its ear has a pitch it hears best. GIVEN(ear): 10 dB an octave are lost under it, as from its best pitch down to its lowest in rat, cat, dog, man and elephant (Heffner & Heffner 2007); by the bones of the ear.
         const auto hears=[&](double f) { const double deaf=6+10*std::max(0.,lg(dear/f)/lg(2)); return 10*lg(tens(noise(s,f))+tens(deaf)); }; const auto wide=[&](double f, double r) { const double ka=2*kPi*f*r/s.sound; return 10*lg(ka*ka/(ka*ka+.05)); };

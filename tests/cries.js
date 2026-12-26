@@ -12,4 +12,7 @@ for (const [name, v] of Object.entries(VOICES)) for (let why = 0; why < 4; why++
   const told = (q[12] - 1) * q[4] + q[3], s = x.length / rate; if (s < told * .9 || s > told * 1.3 + .6) fail(`${id}: ${s.toFixed(2)} s, told ${told.toFixed(2)}`);
   if (name === 'grazer' && why === 0) { const hz = pitch(x, rate, q[1]); if (Math.abs(Math.log2(hz / q[1])) > .25) fail(`${id}: sings at ${hz.toFixed(0)} Hz, told ${q[1]}`); }
 }
+// Those of the models drawn by hand (tools/world/voices.cpp, its program is the argument): as the model gives them now, and every one can be sung.
+const DRAWN = require('../examples/site/voices.json'); for (const [name, v] of Object.entries(DRAWN)) if (v) { const { x } = C.render(v, 0); if (x.some(z => !isFinite(z)) || !x.some(z => Math.abs(z) > .2)) fail(name + ': cannot be sung'); }
+if (process.argv[2]) { const now = JSON.parse(require('child_process').execFileSync(process.argv[2], { encoding: 'utf8' })), flat = v => v ? v.flat(3) : []; for (const k of new Set([...Object.keys(now), ...Object.keys(DRAWN)])) { const a = flat(now[k]), b = flat(DRAWN[k]); if (a.length !== b.length || a.some((z, i) => Math.abs(z - b[i]) > .02 * Math.max(Math.abs(z), .01))) fail(k + ': voices.json is old, see tools/world/voices.cpp'); } }
 console.log('cries: ' + faults + ' faults'); process.exit(faults ? 1 : 0);

@@ -134,6 +134,9 @@ public:
             swim(*s,h,a,*m,v,std::min(v.dt,.05));
             const double half=m->half*scale(s->m), length=m->length*scale(s->m);
             const Vec at=place(a.p)-v.eye, ahead=axes(a.v);
+            if (&a==h.all.data() && !v.still) {      // GIVEN(sea hush): one and a half to five minutes; by what a call brings in and how many hunters hear it
+                if (h.hush<0) h.hush=20+100*rnd_(); h.hush-=std::min(v.dt,.05); const double near=planet::length(at); const bool scared=length<4 && near<1.5+2*length;
+                if (h.hush<=0 || (scared && h.hush<60)) { h.hush=90+210*rnd_(); if (near<400 && cries_.size()<16) cries_.push_back({&s->m,at,a.size,length*a.size,scared ? 1 : 0}); } }
             if (s->way==Swims::School) {
                 const double k=scale(s->m), dt=std::min(v.dt,.05); const bool loose=s->m.loose || s->m.file=="lanternfish";
                 Shoal::Around o; o.guide=a.p; o.ahead=a.v; o.feared=here_; o.speed=s->speed; o.turn=std::clamp(s->speed/std::max(length,.08)*1.1,.5,3.5); o.shy=2.2+half*3; o.bare=1.1+half*1.5; o.rate=s->m.rate; o.ceiling=-half*.4;
@@ -162,6 +165,9 @@ public:
         std::sort(seen_.begin(),seen_.end(),[](const LifeSeen& a, const LifeSeen& b) { return a.score*(a.still ? .45 : 1)>b.score*(b.still ? .45 : 1); });
         return lots_;
     }
+    /// Who calls. In the water too a call tells the hunters where one is: a kind is still for minutes, and calls to its own, or in alarm when the eye comes too near. The page knows which of them are dumb.
+    struct Cry { const LifeModel* kind; Vec at; double size=1, length=1; int why=0; };
+    std::vector<Cry> cries() { return std::exchange(cries_,{}); }
     /// The kinds in the last frame, those that fill it most first.
     const std::vector<LifeSeen>& seen() const { return seen_; }
     /// Bodies one sees through: how much of them is left at their edge. 0: solid.
@@ -193,7 +199,7 @@ private:
     struct Patch { planet::Tile tile; std::vector<Bed> bed; std::vector<Seat> seats; bool settled=false; double age=0; };
     using V3=std::array<double,3>;                      // metres east, up from the sea, north of where the dive began
     struct Body { V3 p{}, v{}, goal{}, home{}; bool aims=false, housed=false, rises=false; double phase=0, size=1, luck=0; int many=0; Shoal school; };
-    struct Herd { std::vector<Body> all; bool gone=false; std::vector<const Seat*> homes; };
+    struct Herd { std::vector<Body> all; bool gone=false; double hush=-1; std::vector<const Seat*> homes; };
     struct Key { std::uint64_t a, b; bool operator<(const Key& o) const { return a!=o.a ? a<o.a : b<o.b; } };
     static Key key(const planet::Tile& t) { return {std::uint64_t(t.face)<<32|std::uint32_t(t.x),std::uint64_t(t.level)<<32|std::uint32_t(t.y)}; }
 
@@ -207,7 +213,7 @@ private:
     std::map<const Swimmer*,Herd> herds_;
     std::vector<LifeLot> lots_;
     std::map<std::tuple<std::string,const LifeModel*,int>,std::size_t> index_;
-    std::vector<LifeSeen> seen_;
+    std::vector<LifeSeen> seen_; std::vector<Cry> cries_;
     Dice rnd_{1,7,9};
     double clock_=0, luck_=.5, reef_=0, height_=0;
     Vec up_{0,1,0}, east_, north_, look_;               // at the eye
