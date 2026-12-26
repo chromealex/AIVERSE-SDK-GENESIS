@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Dry grass no longer looks wet up close: what looked like drops all over a blade were its hairs, drawn as spots of noise. Blades, husks and broad leaves carry thin hairs now (`downy` in `examples/world/Closeup.h`), and the relief of a blade has no steps two pixels wide.
 - The engine of the cards (`examples/stage`) builds its programs behind the page, and the portraits of who lives on a planet keep it for three minutes: on Windows without a card each planet with animals stopped the page for 12 to 36 s.
 - Doors and windows of the houses a people comes to: a lip round every gap and, by the stuff the model closes it with, a curtain in folds, a skin on ribs or scales that turn in from the rim (`examples/world/AbodeGaps.h`).
 - Settlements on the pages of the planets: a button among the places leads to the biggest one of the people in the year of the scale (`examples/site/towns.js`). Not on phones yet. The browser looks for houses of one skin (`src/SkinsCast.h`), walls are laid of combs, scales, broken stone, lozenges, wedges and waves, and the middle of a town in a forest is a clearing. See docs/folk-houses.md. The page does not load it for now: its speed on a real card is still to be measured.
