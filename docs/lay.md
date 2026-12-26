@@ -22,7 +22,21 @@ Nothing was set by these.
 | squares to deal on, 6000 heads, m² over heads to ⅔ | 10 | about 10, Roman towns ([Hanson and others 2019](https://www.cambridge.org/core/product/0A1433E14B6469E08B2B027B7C54ED6B)) |
 | narrowest street | about 2 m | slightly over 2 m, the same |
 
-The first line misses: a larger town here gets hardly denser. The houses of that test are made up, so with houses a people has found it may be otherwise; that is still to be seen.
+The first line misses: a larger town here gets hardly denser. The houses of that test are made up. One cause that is left out: in a small town more of them till the fields, and keep barns and beasts beside the house.
+
+## On the ground of two planets
+
+`tools/world/metro_city.cpp` with `LAY=heads` puts houses that a people has found along these streets, on the real ground of its city. Where a wide house finds no room between two streets, a narrower one is taken.
+
+| | Aera, they fly | Vihor, they walk |
+|---|---|---|
+| heads asked for, housed | 60,000, 57,772 | 40,000, 36,694 |
+| houses | 2131 | 661 |
+| heads a hectare | 1156 | 423 |
+| ground under streets | 15.6 % | 9.6 % |
+| works | among the houses, nothing without windows stood | 24 without windows, down the wind in their own quarter |
+
+A few in a hundred are left without a bed: their quarter had no room for a house that they can pay. The ways of Vihor are those `Trips.h` gives for its people (`Also::given`); those of Aera are still the guesses below. A straight edge of a town is no mistake: between two quick roads the line of equal hours is straight.
 
 ## Set by hand
 
