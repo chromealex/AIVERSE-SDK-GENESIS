@@ -1,10 +1,10 @@
     // The shaders of Abodes.h. cMore: a pixel at a metre, share of lit windows, seconds, a storey; cRight.w, cAhead.w, cUp.w: the shape of openings, a window against its bay, the size of the people; cHue: leaves, height of the form; cOne: place, size; cTwo: turn, seed, how far down the foundation goes; cThree.yzw: how the ground lies under it, for what lies on the ground; cThree.x: below 1 so much of it is built, above 2 it falls to ruin, and eight times 256 times how much wider it stands than its form.
     static constexpr const char* kBlock=R"(
-layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cMore, cHue, cGlow, cWet, cSheet, cTrim, cRing, cBelt, cDye[3], cLaid[3], cJoin[3]; mat4 cClip; vec4 cOne[80], cTwo[80], cThree[80], cGleam[24]; };
+layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cMore, cHue, cGlow, cWet, cSheet, cTrim, cRing, cBelt, cDye[3], cLaid[3], cJoin[3]; mat4 cClip; vec4 cOne[80], cTwo[80], cThree[80], cGleam[24], cWear[5]; };
 )";
     static constexpr const char* kCast=R"(
 layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_c; layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_l; out vec3 v_own; flat out vec3 v_state;
-void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at; if(p.z<0.) p.z*=abs(t.w); p*=o.w; if(t.w<0.) p.z+=dot(clamp(cThree[gl_InstanceID].yz,-.35,.35),p.xy); float wide=floor(cThree[gl_InstanceID].x*.125)*.00390625; p.y*=wide; if(a_n.w>41.5&&a_n.w<44.5){ vec4 e=cThree[gl_InstanceID]; p=a_at*o.w; p.y*=wide; p.z+=e.w+dot(e.yz,p.xy); if(a_n.w<42.5){ float k=max(a_uv.x-.45,0.)*1.82; p.z-=k*k*(.55+.9*length(e.yz)); } } v_own=p; v_state=vec3(mod(cThree[gl_InstanceID].x,8.),t.z,a_n.w+a_uv.x*0.+a_c.x*0.+a_l.x*0.); p=vec3(p.x*t.x-p.y*t.y,p.x*t.y+p.y*t.x,p.z)+o.xyz; gl_Position=cClip*vec4(cAt.xyz+cRight.xyz*p.x+cAhead.xyz*p.y+cUp.xyz*p.z,1.); }
+void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at; if(p.z<0.) p.z*=abs(t.w); p*=o.w; if(t.w<0.) p.z+=dot(clamp(cThree[gl_InstanceID].yz,-.35,.35),p.xy); float wide=floor(cThree[gl_InstanceID].x*.125)*.00390625; p.y*=wide; if(a_n.w>41.5&&a_n.w<44.5){ vec4 e=cThree[gl_InstanceID]; p=a_at*o.w; p.y*=wide; p.z+=e.w+dot(e.yz,p.xy); if(a_n.w<42.5){ float k=max(a_uv.x-.45,0.)*1.82; p.z-=k*k*(.55+.9*length(e.yz)); } } v_own=p; v_state=vec3(mod(cThree[gl_InstanceID].x,8.),mod(t.z,128.),a_n.w+a_uv.x*0.+a_c.x*0.+a_l.x*0.); p=vec3(p.x*t.x-p.y*t.y,p.x*t.y+p.y*t.x,p.z)+o.xyz; gl_Position=cClip*vec4(cAt.xyz+cRight.xyz*p.x+cAhead.xyz*p.y+cUp.xyz*p.z,1.); }
 )";
     static constexpr const char* kCastCut=R"(
 in vec3 v_own; flat in vec3 v_state;
@@ -12,7 +12,7 @@ void main(){ if((v_state.z>19.5&&v_state.z<20.5)||(v_state.z>104.5&&v_state.z<10
 )";
     static constexpr const char* kVertex=R"(
 layout(location=0) in vec3 a_at; layout(location=1) in vec4 a_n; layout(location=2) in vec4 a_c; layout(location=3) in vec2 a_uv; layout(location=4) in vec4 a_l;
-out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out vec3 v_stuff; flat out vec2 v_turn;
+out vec3 v_pos; out vec3 v_n; out vec3 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out vec4 v_c; out vec4 v_l; out vec2 v_uv; flat out vec3 v_stuff; flat out vec3 v_turn;
 void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at, n=a_n.xyz/127.5-1.; if(p.z<0.) p.z*=abs(t.w); p*=o.w; if(t.w<0.) p.z+=dot(clamp(cThree[gl_InstanceID].yz,-.35,.35),p.xy); float wide=floor(cThree[gl_InstanceID].x*.125)*.00390625; p.y*=wide; if(a_n.w>41.5&&a_n.w<44.5){ vec4 e=cThree[gl_InstanceID]; p=a_at*o.w; p.y*=wide; p.z+=e.w+dot(e.yz,p.xy); if(a_n.w<42.5){ float k=max(a_uv.x-.45,0.)*1.82; p.z-=k*k*(.55+.9*length(e.yz)); } } v_own=p; int s=int(a_n.w+.5);
   if(s==20) p.xy+=.10*max(p.z,0.)*vec2(sin(cMore.z*5.+p.z*4.),cos(cMore.z*4.3+p.z*3.)); if(s==23||s==24||s==29) p.x+=.05*max(p.z,0.)*sin(cMore.z*1.7+o.x*.4+o.y*.3+p.z);
   float sunk=a_at.z<0.&&cJoin[0].w>.5&&abs(n.z)<.5?a_at.z*(abs(t.w)-1.):0.;      // what goes down to lower ground goes on in its courses
@@ -22,7 +22,7 @@ void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at, n=a
   airUp=up;
 #endif
   v_pos=w; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_l=a_l; if(a_at.z<0.&&t.w!=1.&&(a_n.w<41.5||a_n.w>44.5)) v_l=vec4(max(a_l.r,.85),a_l.g,1.,a_l.a);      // under its own floor a house on a slope is earth down to the ground, lit as what stands in the open
-  v_uv=(a_uv+vec2(0.,sunk))*(s==17?1.:o.w); v_stuff=vec3(a_n.w,t.z,mod(cThree[gl_InstanceID].x,8.)); v_turn=t.xy;
+  v_uv=(a_uv+vec2(0.,sunk))*(s==17?1.:o.w); v_stuff=vec3(a_n.w,mod(t.z,128.),mod(cThree[gl_InstanceID].x,8.)); { float k=floor(t.z/128.); v_turn=vec3(t.xy,k>0.?exp2(k*.25)-1.:25.); }
   v_sun=airSun(max(length(w*cAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(w),length(w)*cAt.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(w),1.); }
 )";
     // How much of the ground at the foot of a place lies white, 0..1: a roof wears the snow of the cold half of the year only while the land round it does.
@@ -41,7 +41,7 @@ vec2 cobbles(vec2 p){ vec2 c=floor(p); float a=9., b=9., n=0.; for(int i=-1;i<2;
 )";
     // Stuffs of AbodeForm.h: 0 earth, 1 turf, 2 skin, 3 thatch, 4 daub, 5 log, 6 plank, 7 mud, 8 brick, 9 rubble, 10 ashlar, 11 tile, 12 shake, 13 snow, 14 iron, 15 sheet, 16 concrete, 17 pane, 18 paint, 19 lamp, 20 fire, 21 dark, 22 facade, 23 leaf, 24 cloth.
     static constexpr const char* kFragment=R"(
-in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in vec3 v_stuff; flat in vec2 v_turn;
+in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in vec3 v_stuff; flat in vec3 v_turn;
 layout(location=0) out vec4 o_color;
 float fade(float size,float foot){ return smoothstep(.45,.12,foot/size); }      // 1 while a thing of this size is wider than some pixels
 // A course of things laid side by side, each row shifted: x: 0 at the seam .. 1 in the middle, y: number of the piece, z: way through it, up.
@@ -55,7 +55,7 @@ void main(){
   vec3 p=v_own+vec3(seed*3.7,seed*1.3,0.), base=v_c.rgb; vec2 q=v_uv; float rough=mix(.95,.3,v_c.a), metal=0., dirt=v_l.b, a=many(p*.55), b=many(p*3.1), z=v_own.z, lift=dot(n,up), stand=1.-smoothstep(.5,.85,abs(lift)), glow=0., bump=0., mossy=0.; vec3 light=vec3(0.), shine=vec3(0.);
   float runs=speck(vec3(p.xy*5.,p.z*.35))*.6+speck(vec3(p.xy*17.,p.z*.8))*.4, own=fract(seed*.377);
   vec3 always=vec3(0.); int over=s>=128?s-128:s; if(s>=128) s=31; bool made=s==23||(s>=38&&s<43)||(s>=45&&s<50)||(s==60||s>=100)?false:s>=25&&s!=30; float thin=0., clear=1., sheen=.04, creeps=0.; vec3 leaf=vec3(0.), room=vec3(0.); if(made){      // the stuffs of Matter.h
-    int way=int(cGlow.w+.5), what=over>=64?over-52:s==25?0:s==26?1:s==27?3:s==28?(cJoin[0].w>.5?2:4):s==29?8:s==32?5:s==33?6:s==34?7:s==35?9:s==36?10:s==37?11:s==43?6:way==0?0:way==6?11:way==1?2:way==2?3:way==3?5:way==4?6:7; vec3 X=normalize(cRight.xyz*v_turn.x+cAhead.xyz*v_turn.y), Y=normalize(cAhead.xyz*v_turn.x-cRight.xyz*v_turn.y); mat3 M=mat3(X,Y,up); mtFlat=cJoin[0].w; mtShape=cJoin[1].w; mtGreen=cHue.rgb; for(int k=0;k<3;k++) if(cLaid[k].x>0.&&int(cJoin[k].x+.5)==over){ mtPiece=cLaid[k]; mtOff=cJoin[k].y; float z=floor(cJoin[k].z), o=mod(floor(z*.5),16.); mtRaw=mod(z,2.); if(o>.5) mtShape=o-1.; mtSlant=tan(radians(floor(z/32.))); mtBulge=(cJoin[k].z-z)*1.25; break; } int kin=mtSort(what); if(kin>=0){ mtGleam(cGleam[kin*4],cGleam[kin*4+1],cGleam[kin*4+2],cGleam[kin*4+3]); mtPlates=s==31?0.:1.; } Stuff m=matter(what,v_own,v_uv,n*M,v*M,v_c.rgb,seed,foot,vec4(cWet.x*(what==5?0.:1.),cWet.y*(what==5?.35:1.),smoothstep(.55,1.,v_l.b)*cWet.z,cWet.w),cSoil.rgb);
+    int way=int(cGlow.w+.5), what=over>=64?over-52:s==25?0:s==26?1:s==27?3:s==28?(cJoin[0].w>.5?2:4):s==29?8:s==32?5:s==33?6:s==34?7:s==35?9:s==36?10:s==37?11:s==43?6:way==0?0:way==6?11:way==1?2:way==2?3:way==3?5:way==4?6:7; vec3 X=normalize(cRight.xyz*v_turn.x+cAhead.xyz*v_turn.y), Y=normalize(cAhead.xyz*v_turn.x-cRight.xyz*v_turn.y); mat3 M=mat3(X,Y,up); mtFlat=cJoin[0].w; mtShape=cJoin[1].w; mtGreen=cHue.rgb; mtBoards=cWear[0]; mtEarth=cWear[1]; mtYears=cWear[2]; mtLife=max(what==36?cWear[4].x:cWear[3].w,1.); mtAge=v_turn.z; mtSun=aTo.xyz*M; { vec2 e=v_turn.xy, t=cWear[3].xy; mtNoon=vec2(dot(t,e),dot(t,vec2(-e.y,e.x))); mtRain=vec2(e.x,-e.y)*cWear[3].z; } for(int k=0;k<3;k++) if(cLaid[k].x>0.&&int(cJoin[k].x+.5)==over){ mtPiece=cLaid[k]; mtOff=cJoin[k].y; float z=floor(cJoin[k].z), o=mod(floor(z*.5),16.); mtRaw=mod(z,2.); if(o>.5) mtShape=o-1.; mtSlant=tan(radians(floor(z/32.))); mtBulge=(cJoin[k].z-z)*1.25; break; } int kin=mtSort(what); if(kin>=0){ mtGleam(cGleam[kin*4],cGleam[kin*4+1],cGleam[kin*4+2],cGleam[kin*4+3]); mtPlates=s==31?0.:1.; } Stuff m=matter(what,v_own,v_uv,n*M,v*M,v_c.rgb,seed,foot,vec4(cWet.x*(what==5?0.:1.),cWet.y*(what==5?.35:1.),smoothstep(.55,1.,v_l.b)*cWet.z,cWet.w),cSoil.rgb);
     base=m.tint; n=normalize(M*m.n); rough=m.rough; thin=m.thin; clear=m.open; leaf=m.leaf; sheen=m.sheen; creeps=m.creeps; room=m.wall*m.thin;
     if(kin>=0){ if(s!=31) shine=cGlow.rgb*room*m.glow*1.1*cMore.y*(.18+.82/(1.+pow((z-1.1)*.55,2.))); if(mtMade.w>0.) shine+=vec3(.10,1.,.42)*mtMade.w*m.glow*.11; } else if(m.glow>0.&&s!=31) shine=cGlow.rgb*m.glow*.07*cMore.y;      // lamps inside, as much of them as comes through; and what shines alive
     if(cTrim.x>0.&&s!=31&&stand>.01&&z>.02&&foot<cTrim.x&&(what==0||what==1||what==3||(what>=6&&what<=7)||(what>=12&&what<=26)||(what>=30&&what<=33))){      // the taste of the town: a strip over the doors on every storey, and all the wall where they care for it that much. Round a round house it runs without a seam
@@ -185,6 +185,7 @@ void main(){
   if(mossy>0.) base=mix(base,cHue.rgb*(.8+.6*b),mossy*smoothstep(.60,.78,many(p*.9+17.)+.12*lift)*.7);
   float white=clamp(cSoil.w*1.1,0.,1.)*smoothstep(.38,.62,dot(normalize(v_n),up)*sign(dot(v_n,face))+.22*(many(p*1.4+3.)-.5))*step(.4,v_l.r)*(s==17||s==19||s==20||s==21?0.:1.); if(white>0.) white*=whitens(v_pos-up*(max(z,0.)/cAt.w)); base=mix(base,vec3(.80,.84,.89),white); rough=mix(rough,.9,white); base=snowed(base,n,up,s==13?0.:1.);
   float open=mix(v_l.r*mix(1.,clear,.85),1.,gone), mu=dot(up,aTo.xyz), day=smoothstep(-.02,.04,mu)*(1.-aCave.x), night=max(smoothstep(.08,-.05,mu),aCave.x), nl=max(dot(n,aTo.xyz),0.)*(s==23?1.:smoothstep(-.02,.10,dot(face,aTo.xyz))), shade=nl>0.&&open>.02?sunShade(v_pos,face):0., nv=clamp(dot(n,v),s==23?.75:.02,1.);
+  if(made) shade*=mix(mtCast,1.,laid);      // what one board, one coat throws on the next
   float under=min(creeps*.35,.40), lit=nl; if(under>.002){ vec3 calm=normalize(mix(n,normalize(v_n)*sign(dot(v_n,face)),min(creeps*1.4,.75))); lit=max((dot(calm,aTo.xyz)+under)/(1.+under),0.); if(nl<=0.&&lit>0.) shade=sunShade(v_pos+normalize(v_n)*sign(dot(v_n,face))*(.25/cAt.w),aTo.xyz); }      // light that goes in at one place comes out a little farther on: small dents fill up, the edge of the shade is soft
   vec3 ground=cSoil.rgb*(v_sun*max(mu,0.)+v_sky), diffuse=v_sun*lit*shade*day+open*v_sky*(.5+.5*lift)*mix(.55+.45*smoothstep(-.3,1.3,z),1.,max(gone,dug))+ground*mix(open*(.5-.5*lift)*.8,.9*sqrt(max(v_l.r-.1,0.)),dug);      // what a pit sees of the sky is in its open already, and its walls light each other;
   if(s>=45&&s<50) diffuse+=open*(v_sky*.8+cSoil.rgb*(v_sun*max(mu,0.)+v_sky)*.85);      // the dust in its air and the walls all round give light back
@@ -209,7 +210,7 @@ void main(){
 )";
     // The same some dozen pixels wide: a pixel covers more than a third of a metre, so stones, courses, stalks and stains are only their mean, and of the noise what is wider than a pixel is left. Four fifths of the time of a city seen from above went into finding details nobody could see.
     static constexpr const char* kDim=R"(
-in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in vec3 v_stuff; flat in vec2 v_turn;
+in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in vec3 v_stuff; flat in vec3 v_turn;
 layout(location=0) out vec4 o_color;
 // What every stuff of Matter.h makes of a colour on average before the weather, a measured mean of matter() over 48 metres: times and how open, plus.
 const vec4 dimTimes[37]=vec4[](vec4(1.147,.659,.412,.76),vec4(.882,.878,.863,1.),vec4(.745,.682,.552,.84),vec4(.983,.974,.881,.92),vec4(.851,.768,.708,.79),vec4(.201,.337,.392,.96),vec4(1.068,.886,.689,.92),vec4(.906,.894,.843,.92),vec4(.923,.915,.907,.92),vec4(.811,.673,.462,.87),vec4(.456,.456,.456,.9),vec4(.279,.279,.279,.8),vec4(1.022,.969,.912,.92),vec4(.925,.925,.925,.91),vec4(1.009,.992,.979,.92),vec4(1.009,.992,.979,.92),vec4(1.113,.846,.651,.91),vec4(.989,.981,.944,.92),vec4(1.009,.992,.979,.92),vec4(1.009,.992,.978,.92),vec4(1.114,.846,.651,.91),vec4(.989,.98,.944,.92),vec4(.997,.98,.967,.92),vec4(.997,.98,.967,.92),vec4(1.076,.818,.63,.91),vec4(.954,.945,.91,.92),vec4(.97,.94,.925,.95),vec4(.971,.967,.959,.85),vec4(.998,.998,.998,.92),vec4(.7,.7,.7,.92),vec4(.86,.86,.86,.94),vec4(.969,.969,.969,.96),vec4(.861,.861,.861,1.),vec4(1.,1.,1.,1.),vec4(.989,.989,.989,.92),vec4(.962,.962,.962,1.),vec4(.882,.785,.658,1.));
@@ -242,7 +243,7 @@ void main(){
 )";
     // Clear glass: what it throws back, a breath of its own colour, dust at its foot, and seams where one pane is joined to the next, for nobody pours a wall in one piece. No room is seen in it that is not there: what stands behind is drawn before.
     static constexpr const char* kGlass=R"(
-in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in vec3 v_stuff; flat in vec2 v_turn;
+in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec4 v_l; in vec2 v_uv; flat in vec3 v_stuff; flat in vec3 v_turn;
 layout(location=0) out vec4 o_color;
 void main(){
   vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n); if(dot(n,v)<0.) n=-n; if(v_stuff.z<.999&&v_own.z>v_stuff.z*cHue.w) discard; float far=length(v_pos)*cAt.w, foot=far*cMore.x, u=cUp.w, seed=v_stuff.y;

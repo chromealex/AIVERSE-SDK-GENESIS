@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Houses that peoples came to by themselves show what they are built of: boards in rows over each other, as short as the bend of the wall asks, with the shade of each row on the next; lifts and cracks of dried earth; joints the rain has washed. Their size, how high rain throws the ground, how fast wood goes grey and which side stays damp follow from gravity, air, rain, star and the age of each house (`src/Wear.h`, [docs/wear.md](docs/wear.md)).
 - A house of its own on a slope looks for gentler ground a few steps away, and is not built where it is steep all round (`Found::into` with `drop`, `kGentle`, `kCliff`).
 - A telephone holds the plots of a great town once instead of four times (`Settlers::set`), keeps ever fewer houses of its districts beyond 900 m of the middle (`Townships::sow`), and draws the map of a town 1024 wide: its side was read from itself before it was set.
 - Houses of film, ice, shell, reef, thread and living wood keep their colour and the light that goes through them as the eye draws back (`kDim` in `AbodesLook.inc`); before, amber turned brown at a line.
