@@ -1,5 +1,5 @@
 // Looks for a house of a people, one try at a time (Homes.cpp). Who gives out the tries and keeps what is found: homes-pool.js.
-// {wasm, ease} first. {key, numbers, who} -> {key, name}. {job, numbers, who, year, attempt, plot, trials} -> {job, plot}, {job, early} once something stands, {job, found, house, heap: bytes of its memory} at the end.
+// {wasm, ease} first. {key, numbers, who} -> {key, name}. {job, numbers, who, year, attempt, plot, early, trials} -> {job, plot}, {job, early} where asked for, a rough one as soon as something stands, {job, found, house, heap: bytes of its memory} at the end.
 // {job, numbers, who, year, village: {land}} -> {job, plan: {head, plots, tail, kinds, houses, aloft, people}}, null where nobody lives up in the trees; {..., village: {kind, number, trials}} -> {job, house}: a house of that kind (Village.cpp).
 // {job, numbers, who, later: {moons}} -> {job, plan: {lights, ages: [{from, engines, town}]}}, null where nobody ever has kilns; {..., later: {town, number, trials}} -> {job, house, root, told: {kind, from, engines, net, heads, high, wide, land, count, quarter, grows, grown, means, built, sky}}: a building of that age, null: none that stands or pays (LaterYard.cpp); {..., later: {town, root, number}}: the same house for others, root as it came with it.
 // {stop: true} drops the try at hand -> {job, stopped}; {pause: true} rests, {pause: false} goes on. ease: how long it rests for each stretch of work, 0: not at all.
@@ -38,9 +38,9 @@ onmessage = async e => {
     const p = text(m.numbers), who = text(m.who); try {
       if (!m.job) return postMessage({ key: m.key, name: g.UTF8ToString(g._homes_name(p, who)) }); g._homes_people(p, who); g._homes_begin(who, m.year, m.attempt, m.trials || 0); if (m.plot) postMessage({ job: m.job, plot: take() });
     } finally { g._free(p); g._free(who); }
-    let early = false, over = 0, n = 4; while (!over) {      // portions of some 30 ms, so that a word to stop is heard
-      const t = performance.now(); over = g._homes_step(n); const ms = performance.now() - t; n = Math.max(1, Math.min(400, Math.round(n * Math.min(2, 30 / Math.max(ms, 1))))); await (ease ? rest(ms * ease) : breath()); while (still && own === turn) await rest(300);
-      if (own !== turn) return postMessage({ job: m.job, stopped: true }); if (!early && !over && g._homes_found() > 0) { early = true; postMessage({ job: m.job, early: take() }); }
+    let early = !m.early, over = 0, n = 4, done = 0, next = 100; while (!over) {      // portions of some 30 ms, so that a word to stop is heard
+      const t = performance.now(); over = g._homes_step(n); done += n; const ms = performance.now() - t; n = Math.max(1, Math.min(400, Math.round(n * Math.min(2, 30 / Math.max(ms, 1))))); await (ease ? rest(ms * ease) : breath()); while (still && own === turn) await rest(300);
+      if (own !== turn) return postMessage({ job: m.job, stopped: true }); if (!early && !over && done >= next) { const n = g._homes_rough(), at = g._homes_bytes(); next = done * 1.6; if (n) { early = true; postMessage({ job: m.job, early: g.HEAPU8.slice(at, at + n) }); } }      // a rough one by a seventh of the way: what stands then is seldom the last word, but it is theirs
     }
     const found = g._homes_found(); postMessage({ job: m.job, found, house: found > 0 ? take() : null, heap: g.HEAPU8.length });
   } catch (x) { postMessage({ job: m.job, key: m.key, why: x.message || String(x) }); }
