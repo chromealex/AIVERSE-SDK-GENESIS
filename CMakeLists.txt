@@ -814,6 +814,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(sapience${mode} tests/Sapience.cpp)
   target_link_libraries(sapience${mode} PRIVATE genesis_package${mode})
   add_test(NAME sapience_${mode} COMMAND sapience${mode} "${CMAKE_BINARY_DIR}/sapience-${mode}.txt")
+  # A people of many bodies that decide as one (src/Hive.h, docs/hive.md).
+  add_executable(hive${mode} tests/Hive.cpp)
+  target_link_libraries(hive${mode} PRIVATE genesis_package${mode})
+  add_test(NAME hive_${mode} COMMAND hive${mode})
   # Game kit (src/Kit.h) behind templates/planet-game: reply -> plans -> baked bodies -> living world.
   find_package(Threads REQUIRED)
   add_executable(kit${mode} tests/Kit.cpp)
@@ -1207,7 +1211,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/src/Cells.h")
   target_include_directories(cells_earth PRIVATE "${CMAKE_SOURCE_DIR}/src")
 endif()
 # Its everyday life: whole days of the people, the carriers of every kind, a settlement on its way from the worker to the scene (docs/town-life.md).
-foreach(town dwellers haul)
+foreach(town dwellers aloft haul)
   add_executable(world_${town} examples/world/${town}_check.cpp)
   target_include_directories(world_${town} PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
   add_test(NAME world_${town} COMMAND world_${town})
@@ -1219,6 +1223,7 @@ add_executable(world_grown examples/world/grown_check.cpp $<TARGET_OBJECTS:plane
 target_include_directories(world_grown PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_grown COMMAND world_grown)
 add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -3000)
+add_test(NAME world_township_hive COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Nox 2000)
 # How a people comes to its houses, storeys and streets by itself (src/Shelter.h, docs/shelter.md).
 add_executable(shelter tests/Shelter.cpp)
 target_include_directories(shelter PRIVATE "${CMAKE_SOURCE_DIR}/src")

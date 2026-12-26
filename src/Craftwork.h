@@ -55,6 +55,10 @@ struct Ground {
     double density=0, iron=0, rust=0, heat=0, air=0, oxygenPa=0, lift=0, sight=0, clear=0, grow=0, dry=0, fuel=0;
     bool magnet=false, lights=false, tame=false, coal=false;
     static double ramp(double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); }
+    /// Share of the land where ramp(a,b,rain) is met, for so much rain on the average. It never falls evenly: a dry planet has its wet valleys and shores, a wet one its lee sides. As many places have
+    /// twice the mean as chance gives them, exp(-rain/mean); with the Earth's 800 mm on land a fifth of it gets less than 200 mm, and a fifth of it is desert.
+    // GIVEN(rain-spread): the spread of the Earth's lands for every planet; where a map has been drawn it could be read off it (Chart.h).
+    static double spread(double a, double b, double mean) { if (mean<=0) return 0; const double k=(b-a)/mean, low=std::exp(-a/mean); return low*(k<.05 ? 1-k/2+.15*k*k : 6*((k-2)+(k+2)*std::exp(-k))/(k*k*k)); }
     void of() {
         // A planet is squeezed by its own weight; without that, iron is 7.8 and rock 3.3 t/m3. The Earth comes out at 32 % of iron, Mars at 20.
         const double R=radius/6.371e6, mass=gravityG*R*R; density=5514*gravityG/R; const double loose=density/(1+.36*std::pow(mass,.86)); iron=std::clamp((1/3300.-1/loose)/(1/3300.-1/7800.),0.,.9);
@@ -62,7 +66,8 @@ struct Ground {
         magnet=iron>.08 && heat*R>.35 && dayHours<200; air=airPa*molar/(8.314*(warmC+273.15)); oxygenPa=airPa*oxygenPermille/1000; lift=air/1.225/gravityG; sight=3.9/std::max(haze,1e-6);
         clear=ramp(.3,.75,1-cloud); lights=oxygenPermille>=160 && airPa>=2800; tame=lights && oxygenPermille<=300;       // Fire.h; over 30 % even what is wet burns and no hearth holds it
         // What grows wants rain and warmth, and iron: without it plants stay pale.
-        const double green=std::clamp(std::max({trees,mats,grass}),0.,1.); grow=green*ramp(200,700,rainMm)*ramp(-8,8,warmC)*(.7+.3*std::min(1.,rust+iron*2)); dry=ramp(800,300,rainMm);
+        // What fields can take of the land (Fare.h) was counted on the Earth, deserts and all, so the Earth's 900 mm are one; more rain than that also washes the ground out and gives no more.
+        const double green=std::clamp(std::max({trees,mats,grass}),0.,1.); grow=green*std::min(1.,spread(200,700,rainMm)/spread(200,700,900))*ramp(-8,8,warmC)*(.7+.3*std::min(1.,rust+iron*2)); dry=ramp(800,300,rainMm);
         coal=trees>.05 && ageGyr>3; fuel=std::max({trees,coal ? .8 : 0.,.45*green*dry});
     }
 };
