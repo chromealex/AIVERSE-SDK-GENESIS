@@ -1359,6 +1359,12 @@ find_package(Threads REQUIRED)
 target_link_libraries(later PRIVATE Threads::Threads)
 add_test(NAME later COMMAND later)
 
+# The same late house reckoned anew for others, and who gets which house of a town (src/LaterKin.h, examples/world/Whose.h, docs/folk-houses.md).
+add_executable(later_kin tests/LaterKin.cpp)
+target_include_directories(later_kin PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(later_kin PRIVATE Threads::Threads)
+add_test(NAME later_kin COMMAND later_kin)
+
 # How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
 add_executable(spin tests/Spin.cpp)
 target_include_directories(spin PRIVATE "${CMAKE_SOURCE_DIR}/src")
