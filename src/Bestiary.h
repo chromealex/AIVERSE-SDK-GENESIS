@@ -95,8 +95,8 @@ inline void dressed(Species& s, const Input& in, std::uint64_t other=0) {
 inline void feel(std::vector<Species>& all, const Input& in) {
     using namespace creature; const auto& env=in.planet.env; const double G=double(env.gravity_mg)/1000, wind=3.3*double(bodyplan::surfaceWind(env,bodyplan::factors(env).density))/1000;
     const auto swift=[](const Species& s) { return s.genome.speed*(s.top>0 ? 1.4 : 3.2); }; const auto meet=[](const Species& a, const Species& b) { return a.realm<0 || b.realm<0 || (a.realm==b.realm && a.zone==b.zone); };
-    for (auto& s:all) {
-        auto& c=s.genome; if (s.way>=Way::folk || c.guise || c.plan==Plan::home || c.plan==Plan::upright || c.skull<=0) continue; const bool air=s.top>0, mobile=c.plan!=Plan::seed && c.plan!=Plan::whirl; if (!mobile) continue;
+    std::vector<std::size_t> changed; for (auto& s:all) {
+        auto& c=s.genome; const bool heard=c.ears>0, felt=c.whip>0; const Head face=c.head; const double long_=c.neck; if (s.way>=Way::folk || c.guise || c.plan==Plan::home || c.plan==Plan::upright || c.skull<=0) continue; const bool air=s.top>0, mobile=c.plan!=Plan::seed && c.plan!=Plan::whirl; if (!mobile) continue;
         senses::Site at; at.light=double(env.light_permille)/1000; at.dark=env.locked ? 0 : .5; at.C=s.airC; at.air=in.airKg; at.bar=double(env.pressure_Pa)/1e5; at.sound=std::sqrt(1.4*std::max(double(env.pressure_Pa),1.)/std::max(in.airKg,1e-6)); at.wind=wind; at.g=G; at.trees=s.dry ? .02 : s.woods ? .75 : std::clamp(s.npp/2500,.05,.45);
         senses::Life w; w.kg=s.massKg; w.head=c.skull; w.speed=swift(s); w.eyes=c.eyes; w.warm=c.cover==Cover::fur || c.cover==Cover::feathers || s.kin!=Kin::none || (c.cover==Cover::skin && s.massKg>.02); w.facets=c.cover==Cover::chitin; w.flies=air; w.round=c.plan==Plan::radial; w.sky=!air && s.massKg<20; w.burrow=false;
         const bool shell=s.build==Build::shelled || s.build==Build::hoop || s.build==Build::tumbler || s.build==Build::rider; w.coat=c.plan==Plan::walker && (c.cover==Cover::fur || c.cover==Cover::skin) && s.kin==Kin::none && s.niche!=Niche::fisher && !shell && !c.shell && !c.roll && (s.build!=Build::trade || c.ears>0);
@@ -108,7 +108,11 @@ inline void feel(std::vector<Species>& all, const Input& in) {
         if (w.facets && c.plan==Plan::walker) c.whip=std::max(c.whip,o.feeler);
         // A mouth that must come down to the grass: a light head goes there on a longer neck, a heavy one stays up and sends its nose.
         if (c.plan==Plan::walker && s.kin==Kin::none && s.build==Build::none && !s.hunts && !w.facets && !c.level && c.legs>1 && s.niche!=Niche::browser && s.niche!=Niche::strider) { const double high=c.hip*(1+c.slope)+c.deep*.25, short_=high*.85-c.neck-c.skull, load=600*c.skull*c.skull*c.skull*G; if (c.head==Head::trunk && load<40) c.head=Head::blunt; if (short_>0) { if (load>=40) { c.head=Head::trunk; c.nose=0; c.neck=std::min(c.neck,c.trunk*.2); } else c.neck+=short_; } }
+        if (s.realm>=0 && (heard!=(c.ears>0) || felt!=(c.whip>0) || face!=c.head || c.neck>long_*1.2 || c.neck<long_*.8)) changed.push_back(std::size_t(&s-all.data()));
     }
+    // Two that came to the same senses must part in something else, or one would crowd the other out (Brown & Wilson 1956): their colours may still draw nearer, so the bar is higher here; the later one gets other marks, then another tail and neck.
+    for (std::size_t i:changed) { auto& c=all[i].genome; const auto near=[&] { double d=1; for (std::size_t j=0;j<all.size();++j) if (j!=i) d=std::min(d,unlike(c,all[j].genome,all[i].massKg,all[j].massKg)); return d; };
+        auto best=c; double most=near(); for (int k=0;k<18 && most<.20;++k) { c=best; const int step=k%6; if (step<5 && step%2==0) c.marks=Marks((int(c.marks)+1+k/6)%6); else if (step==1) c.tail=c.tail>c.trunk*.5 ? c.tail*.5 : c.tail*2+c.trunk*.1; else if (step==3) c.neck*=1.5; else c.hip*=k%12==5 ? .8 : 1.25; if (const double d=near();d>most) { most=d; best=c; } } c=best; }
 }
 /// All kinds of a planet. Those that were told apart by colour alone must be so in their new one: whoever comes too near to another tries further draws of its lot.
 inline void dressed(std::vector<Species>& all, const Input& in) {
