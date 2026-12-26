@@ -97,9 +97,9 @@ public:
     static constexpr int kChains=256;
     static double blend(double a, double b, double k) { const double h=std::max(k-std::fabs(a-b),0.)/k; return h*h*k*.25; }
     /// of: numbers of the pieces that may matter there, in the order of the list. Below 0 inside.
-    double at(V p, const std::vector<int>& of) const { const double f=body(p,of); return ring.wide>0 ? f-lips(p) : f; }
+    double at(V p, const std::vector<int>& of) const { double f=body(p,of); if (ring.wide>0) f-=lips(p); for (const auto& q:sockets) { const V d=p-q.at; const double l=std::clamp(dot(d,q.out),0.,q.wide*1.3), up=q.wide-len(d-q.out*l); if (up>f) f=up; } return f; }
     /// A round mouth in the skin: the ring of muscle stands up around it as lips, and the middle goes in. How much the skin rises there, metres.
-    struct Ring { V at, out; double wide=0; } ring;
+    struct Ring { V at, out; double wide=0; } ring; std::vector<Ring> sockets;      // sockets: no skin goes across an eye, whatever limb or fold lies there
     double lips(V p) const { const V d=p-ring.at; const double up=dot(d,ring.out)/ring.wide; if (std::fabs(up)>1) return 0; const double r=len(d-ring.out*dot(d,ring.out))/ring.wide; if (r>.9) return 0; return ring.wide*(.13*std::exp(-std::pow((r-.36)/.14,2.))-.36*smooth(.24,.03,r))*smooth(1.,.6,std::fabs(up)); }
     double body(V p, const std::vector<int>& of) const {
         double own[kChains], sum[kChains]; int here[kChains], n=0;      // here: the chains that have a piece in the list
@@ -409,7 +409,12 @@ struct Maker {
         namespace eye=creature::eye; if (g.cover==Cover::chitin) return; const bool eats=creature::pupilOf(g)==eye::Pupil::slit, coat=g.cover==Cover::fur || g.cover==Cover::feathers;
         for (const auto& e:eyes) { const V side=unit(cross(std::fabs(e.look.y)<.9 ? V{0,1,0} : V{0,0,1},e.look)), up=cross(e.look,side); eye::Opening o; o.front=side.z>0 ? 1 : -1; if (eats) { o.stern=.62; o.up=.80; o.down=.60; }
             creature::detail::Thin t; t.what=0; t.kind=210; const int n=24; const auto out=[&](V p, double least) { for (int k=0;k<6;++k) { const double d=flesh.at(p)-least; if (d>=0) break; p=p-flesh.slope(p,e.r*.2)*(d*.9); } return p; }; const auto onto=[&](V p, double at) { for (int k=0;k<8;++k) p=p-flesh.slope(p,e.r*.2)*((flesh.at(p)-at)*.9); return p; };
-            for (int i=-2;i<eye::kLidRows;++i) { std::vector<V> r; for (int j=0;j<=n;++j) { const double c=-2*kPi*(j%n)/n; const auto q=eye::lid(std::max(i,0),c,o); V p=e.at+(side*q[0]+up*q[1]+e.look*q[2])*e.r; if (i<0) { const V d=side*std::cos(c)+up*std::sin(c); const double over=std::max(0.,flesh.at(p)/e.r); p=onto(p+d*(e.r*((i<-1 ? .70 : .30)*(coat ? .55 : 1.)+over*(i<-1 ? 1.5 : .8))),e.r*(i<-1 ? (coat ? -.95 : -.25) : coat ? -.28 : .01)); } else if (i<6) p=out(p,e.r*(i<1 ? .07 : .05)); r.push_back(p); } t.rows.push_back(r); t.weights.push_back({{made.joint[std::size_t(e.bone)],1.}}); }
+            std::vector<std::vector<V>> plain;      // where the lid would lie on even skin
+            for (int i=-2;i<eye::kLidRows;++i) { std::vector<V> r, even; for (int j=0;j<=n;++j) { const double c=-2*kPi*(j%n)/n; const auto q=eye::lid(std::max(i,0),c,o); V p=e.at+(side*q[0]+up*q[1]+e.look*q[2])*e.r; even.push_back(p); if (i<0) { const V d=side*std::cos(c)+up*std::sin(c); const double over=std::max(0.,flesh.at(p)/e.r); p=onto(p+d*(e.r*((i<-1 ? .70 : .30)*(coat ? .55 : 1.)+over*(i<-1 ? 1.5 : .8))),e.r*(i<-1 ? (coat ? -.95 : -.25) : coat ? -.28 : .01)); } else if (i<6) p=out(p,e.r*(i<1 ? .07 : .05)); r.push_back(p); } plain.push_back(even); t.rows.push_back(r); t.weights.push_back({{made.joint[std::size_t(e.bone)],1.}}); }
+            // Between two eyes, or an eye and a limb, neighbours of one row find different skin and the lid would be torn into points: a fold has a stiffness and goes round evenly.
+            for (std::size_t i=0;i<8 && i<t.rows.size();++i) { std::vector<V> d; for (int j=0;j<n;++j) { V w=t.rows[i][std::size_t(j)]-plain[i][std::size_t(j)]; const double l=len(w), most=e.r*(i<1 ? 1.3 : i<2 ? .8 : .5); d.push_back(l>most ? w*(most/l) : w); }
+                double torn=0; for (int j=0;j<n;++j) torn=std::max(torn,len(d[std::size_t(j)]-d[std::size_t((j+1)%n)])); for (int k=0;k<8 && torn>e.r*.22;++k) { auto was=d; torn=0; for (int j=0;j<n;++j) d[std::size_t(j)]=was[std::size_t(j)]*.5+(was[std::size_t((j+1)%n)]+was[std::size_t((j+n-1)%n)])*.25; for (int j=0;j<n;++j) torn=std::max(torn,len(d[std::size_t(j)]-d[std::size_t((j+1)%n)])); }
+                for (int j=0;j<=n;++j) t.rows[i][std::size_t(j)]=plain[i][std::size_t(j)]+d[std::size_t(j%n)]; }
             tools.thin.push_back(std::move(t)); }
     }
     V onto(V p, double e) const { return flesh.lay(p,e,12); }
@@ -539,7 +544,7 @@ struct Maker {
     // ---- all together
     static constexpr int kNear=21000, kAll=29500;      // faces close by: of the skin, and of it with sheets, claws, eyes and lids
     Made make(double detail_) {
-        joints(); gaze(); std::vector<Focus> focus; for (const auto& e:eyes) focus.push_back({e.at,e.r*2.2,e.r*.42}); if (f.mouth.ring) focus.push_back({mouth.at,f.mouth.wide*.75,f.mouth.wide*.085});
+        joints(); gaze(); for (const auto& e:eyes) flesh.sockets.push_back({e.at,unit(e.look),e.r*.92}); std::vector<Focus> focus; for (const auto& e:eyes) focus.push_back({e.at,e.r*2.2,e.r*.42}); if (f.mouth.ring) focus.push_back({mouth.at,f.mouth.wide*.75,f.mouth.wide*.085});
         // What does not belong to the skin comes to it, and all of it together stays within what the scene draws of an animal.
         double more=0; for (const auto& w:f.sails) more+=48*std::clamp(4.*double(w.edge.size()),12.,28.)*std::min(1.,6./double(f.sails.size())); more+=1100.*double(eyes.size())+120.*double(f.horns.size()); const int most=int(std::clamp(kAll-more,.5*kNear,double(kNear))*std::min(1.,detail_/1.5)); const auto lone=alone(most); Mesh sleeves; double guess=0; std::vector<int> cubes; std::size_t limbs=0; for (std::size_t c=0;c<lone.size();++c) if (lone[c]) sleeve(c,sleeves); else { guess+=asks(c); ++limbs; } for (int i:flesh.all) if (!lone[std::size_t(flesh.pieces[std::size_t(i)].chain)]) cubes.push_back(i);
         const int left=std::max(most/3,most-int(sleeves.faces.size())); const double much=std::max(smooth(8.,20.,double(limbs)),smooth(1.,4.,guess/(left*3.2))), cell=.44*std::max(1.,std::sqrt(guess/(left*mix(3.2,.8,much))));
@@ -553,7 +558,7 @@ struct Maker {
         Atlas atlas(f,flesh,m); std::vector<Cut> cuts; for (const auto& c:copies) cuts.push_back(atlas.cut(c)); std::vector<const Cut*> all; for (const auto& c:cuts) all.push_back(&c); atlas.size(all);
         // Lips, nostrils: where the pictures and the jaw look for them.
         if (head>=0) { const Bone& b=f.bones[std::size_t(head)]; const V d=unit(b.b-b.a), u=unit(V{0,1,0}-d*d.y); body.headAt=b.a; body.mouth=b.a+d*(.7*g.skull)-u*(.12*g.skull); if (g.cover!=Cover::chitin && !f.mouth.beak) for (int side:{1,-1}) body.nostrils.push_back(onto(b.b+d*(b.rb*.55)+u*(b.rb*.45)+V{side*b.rb*.55,0,0},g.skull*.02)); } else { body.headAt={0,1e6,0}; body.mouth=mouth.at; }
-        lids(); hard(); std::size_t claws=0; for (const auto& t:tools.thin) claws+=t.kind==300;
+        flesh.sockets.clear(); lids(); hard(); std::size_t claws=0; for (const auto& t:tools.thin) claws+=t.kind==300;
         for (int l=0;l<creature::kCopies;++l) { std::vector<Sheet> o; Sheet s; s.what=0; s.limb=kMesh; for (const auto& k:cuts[std::size_t(l)].corners) { const auto i=std::size_t(k.point); Point p; p.p=at[i]; p.n=m.normal[i]; p.open=open[i]; atlas.place(k,p.u,p.v); for (int q=0;q<4;++q) { p.joint[q]=std::uint8_t(hung[i][std::size_t(q)].first); p.weight[q]=hung[i][std::size_t(q)].second; } s.points.push_back(p); } s.faces=cuts[std::size_t(l)].faces; o.push_back(std::move(s));
             for (const auto& w:webs) { o.push_back(l ? coarser(w,l==1 ? 2 : l==2 ? 3 : 6,l==1 ? 2 : l==2 ? 4 : 8) : w); sides(o.back()); }
             for (const auto& t:tools.thin) { const bool claw=t.kind==300; if (l==3 && t.what!=3) continue; if (l==2 && t.kind>=200) continue; const int R=int(t.rows.size())-0, C=int(t.rows[0].size())-1; const double k=l==0 ? claw && claws>16 ? .5 : 1 : l==1 ? .5 : l==2 ? .3 : .2; o.push_back(tools.plain(t,l || claw ? std::max(claw ? 4 : 3,int(R*k)) : R,l || (claw && claws>16) ? std::max(4,int(C*std::max(k,.4))/2*2) : C)); if (t.kind>=200) o.back().limb=t.kind; if (t.kind==210) { o.back().long_*=2.2; o.back().round*=2.2; } if (claw) { o.back().long_*=1.8; o.back().round*=1.8; } if (t.what!=3 && t.kind!=210) creature::detail::Weld::whole(o.back()); }
