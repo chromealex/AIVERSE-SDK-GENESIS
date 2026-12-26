@@ -28,7 +28,7 @@ inline fabric::Place place(const planet::Json& j, const nation::History& h, std:
 inline void hands(Land& l, const nation::History& h) {
     using aiverse::genesis::metals::Metal; const auto& all=h.work.metal; for (int e=0;e<10;++e) {
         const auto age=nation::Era(e); const double hot=nation::means(h.work,age).smeltK; const auto have=[&](Metal m) { return all[std::size_t(m)].lies && hot>=aiverse::genesis::metals::kKnown[std::size_t(m)].heatK; }; auto& c=l.can[e];
-        c.told=true; c.heat=hot>=1200; c.melt=h.work.has("cast",age) || hot>=1600; c.glass=h.work.has("glass",age); c.film=h.work.has("film",age); c.carbon=h.work.has("carbon",age); c.copper=e>=2 && have(Metal::Copper); c.tin=e>=2 && have(Metal::Tin); c.cobalt=e>=3 && have(Metal::Cobalt); c.manganese=all[std::size_t(Metal::Manganese)].lies;
+        c.told=true; c.heat=hot>=1200; c.melt=h.work.has("cast",age) || hot>=1600; c.glass=h.work.has("glass",age); c.film=h.work.has("film",age); c.carbon=h.work.has("carbon",age); c.alight=h.work.has("alight",age); c.copper=e>=2 && have(Metal::Copper); c.tin=e>=2 && have(Metal::Tin); c.cobalt=e>=3 && have(Metal::Cobalt); c.manganese=all[std::size_t(Metal::Manganese)].lies;
         c.frame=aiverse::genesis::metals::frame(all,hot,e>=4); c.metal=c.frame!=Metal::count; if (c.metal) c.price=all[std::size_t(c.frame)].work; }
 }
 /// A style in the stuffs of its place. Unknown ground: as it was.
@@ -37,10 +37,8 @@ inline Style clad(Style s, const Land& l, const Folk& f) {
 }
 /// The number a mesh carries for a stuff; what this file does not know stays as the form made it.
 inline Stuff worn(const fabric::Stuff& s, Stuff as) {
-    using K=fabric::Kind; using W=Matter::What; const auto n=[](int what) { return Stuff(kFound+what-W::kCob); }; constexpr int like[]{0,0,1,2,3,0,3,2,3}; const int r=like[std::size_t(s.rock)];      // slate goes as basalt, marble and salt as limestone, tuff as sandstone, each in its own colour
-    switch (s.kind) {
-        case K::Cob: return n(W::kCob); case K::Fired: return n(W::kBrick); case K::Rubble: return n(W::kRubble+r); case K::Ashlar: return n(W::kAshlar+r); case K::Hewn: return n(W::kHewn+r); case K::Cast: return n(W::kCast); case K::Thatch: return n(W::kThatch); case K::Felt: return n(W::kFelt); case K::Turf: return n(W::kTurf); case K::Plaster: return n(W::kPlaster); case K::Concrete: return n(W::kConcrete); case K::Metal: return n(W::kMetal); case K::Grown: return n(W::kGrown); case K::Thread: case K::Carbon: return n(W::kThread); case K::Hide: return n(W::kHide);
-        case K::Adobe: return n(W::kBrick); case K::Rammed: return n(W::kCob); case K::Reed: return n(W::kThatch); case K::Bone: return n(W::kGrown); case K::Gypsum: case K::Plastic: return n(W::kPlaster); case K::Bitumen: return n(W::kHide); case K::Reinforced: case K::Sulfur: case K::Foam: return n(W::kConcrete); case K::Ceramic: return kGlaze;
+    using K=fabric::Kind; using W=Matter::What; const auto n=[](int what) { return Stuff(kFound+what-W::kCob); }; static constexpr int looks[]{0,0,1,2,3,0,3,2,3}; const int r=looks[std::min(int(s.rock),8)]; switch (s.kind) {      // four pictures of rock: slate is dark as basalt, marble and salt are pale as limestone, tuff is rough as sandstone
+        case K::Cob: return n(W::kCob); case K::Rammed: return n(W::kCast); case K::Reed: return n(W::kThatch); case K::Bone: return kShell; case K::Gypsum: case K::Bitumen: return n(W::kPlaster); case K::Reinforced: case K::Sulfur: case K::Foam: return n(W::kConcrete); case K::Plastic: return n(W::kGrown); case K::Adobe: case K::Ceramic: case K::Fired: return n(W::kBrick); case K::Rubble: return n(W::kRubble+r); case K::Ashlar: return n(W::kAshlar+r); case K::Hewn: return n(W::kHewn+r); case K::Cast: return n(W::kCast); case K::Thatch: return n(W::kThatch); case K::Felt: return n(W::kFelt); case K::Turf: return n(W::kTurf); case K::Plaster: return n(W::kPlaster); case K::Concrete: return n(W::kConcrete); case K::Metal: return n(W::kMetal); case K::Grown: return n(W::kGrown); case K::Thread: case K::Carbon: return n(W::kThread); case K::Hide: return n(W::kHide);
         case K::Glaze: return kGlaze; case K::Living: return kRind; case K::Lime: return kCoral; case K::Ice: return kIce; case K::Woven: return kWeave; case K::Timber: return n(W::kFrame); default: return as; }
 }
 inline constexpr int kHoled=128;      // added to the number of a wall in the shader: one lives behind it, so it has the openings of kPores
@@ -48,7 +46,7 @@ inline constexpr int kHoled=128;      // added to the number of a wall in the sh
 inline void dress(Form& f, const Style& s, Manner way) {
     if (!s.known) return; const auto& a=s.fabric; const Stuff wall=worn(a.wall,kClay), trim=worn(a.trim,kGlaze), own=way==Manner::Mound ? kClay : way==Manner::Needle ? kShell : way==Manner::Frozen ? kIce : way==Manner::Carved ? kHewn : way==Manner::Reef ? kCoral : way==Manner::Grown ? kRind : kStuffs;
     std::array<std::uint8_t,256> to{}; for (int i=0;i<256;++i) to[std::size_t(i)]=std::uint8_t(i); to[kGlaze]=trim; if (own!=kStuffs) to[own]=wall; to[kClay]=wall; if (way==Manner::Canopy) { const Stuff light=worn(a.woven,kWeave); to[kPores]=std::uint8_t(light>=kFound ? kHoled+light : kPores); }      // what hangs in a tree is woven, however good the stone is
-    else if (wall>=kFound) to[kPores]=std::uint8_t(kHoled+wall); for (Mesh* m:{&f.near,&f.far}) for (auto& p:m->points) p.n[3]=to[p.n[3]];
+    else if (wall>=kFound) to[kPores]=std::uint8_t(kHoled+wall); for (Mesh* m:{&f.near,&f.far,&f.remote,&f.middle}) for (auto& p:m->points) p.n[3]=to[p.n[3]];
 }
 /// For assemble() of AbodeParts.h: every part in its own stuff. A part tells it as part(kind,rock).
 inline constexpr int part(fabric::Kind k, fabric::Rock r=fabric::Rock::None) { return int(k)+64*int(r); }

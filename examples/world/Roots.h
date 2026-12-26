@@ -16,7 +16,7 @@ using planet::Vec;
 
 /// p: metres in the axes of the tree, y up; sx, sz: how the ground rises along its x and z; H: its height; n: the way a surface there looks, not of unit length afterwards.
 inline Vec laid(Vec p, double sx, double sz, double H, Vec* n=nullptr) {
-    const double r=std::hypot(p.x,p.z); if ((sx==0 && sz==0) || r<1e-5) return p;
+    const double r=std::hypot(p.x,p.z); if ((sx==0 && sz==0) || r<1e-5 || p.y>=.1*H+.14*H*(std::fabs(sx)+std::fabs(sz))) return p;      // the trunk and the crown stay
     const double fall=-(sx*p.x+sz*p.z)/r, k=1+(1-planet::wood::smooth(0,.1*H,p.y))*fall*(fall>0 ? .45*(1-planet::wood::smooth(.15,.30,r/H)) : .25), q=r*k/(H*(fall>0 ? .30 : .06)), far=r*k/std::sqrt(std::sqrt(1+q*q*q*q));       // so far from the axis and no farther; w: a low bough or the end of a frond does not sink with the roots under it, which are no longer than .27 H
     const double d=-fall*far, w=(fall>0 ? 1-planet::wood::smooth(.27,.36,r/H) : 1)*(1-planet::wood::smooth(0,1,p.y/((fall>0 ? std::min(1.5*std::fabs(d),H*(.12-.09*planet::wood::smooth(.08,.22,r/H))) : 2.2*std::fabs(d))+.001))); if (n) { n->x-=sx*w*n->y; n->z-=sz*w*n->y; }
     return {p.x*k,p.y+d*w*(fall>0 ? 1.05 : 1),p.z*k};

@@ -63,7 +63,7 @@ view.folktown(null);                                            // убрать
 ## Проверки
 
 ```sh
-ctest -R 'world_dwellers|world_haul|world_township'
+ctest -R 'world_dwellers|world_aloft|world_haul|world_township'
 SITE=сборка OUT=папка node tools/world/town.js life-vihor -3000 day "10 0 0 90 72 40"      # снимок в настоящей сцене
 ```
 

@@ -90,28 +90,33 @@ inline double apart(const Senses& s, const Seen& a, const Seen& b) {
 // ----- what can be liked -------------------------------------------------------------------------------------------------------------------------------------------
 /// Mirror: left as right; Turn: the same from all sides; Cover: much of the wall; Fine: small parts; Layers: patterns within patterns; Tall: upright shapes.
 enum Trait { Mirror, Turn, Repeat, Curve, Cover, Fine, Layers, Relief, Gloss, Contrast, Tall, kTraits };
+/// What of a whole outline is liked. Flare: wider above than below; Hang: parts with air under them; Crowd: many tops, not one; Point: tops that end sharp.
+enum Shape { Flare, Hang, Crowd, Point, kShapes };
 enum class Motif : std::uint8_t { Bands, Chevrons, Steps, Rays, Spirals, Waves, Scales, Net, Plait, Eyes, Fronds, count }; inline constexpr int kMotifs=int(Motif::count);
 inline constexpr std::array<Name,kMotifs> kMotifSaid{{{"полосы","bands"},{"ёлочка","chevrons"},{"ступени","steps"},{"лучи","rays"},{"завитки","spirals"},{"волны","waves"},{"чешуя","scales"},{"сеть","net"},{"плетёнка","plait"},{"глазки","eyes"},{"ветви","fronds"}}};
 inline constexpr double kMotif[kMotifs][4]{{.9,.1,.9,0},{1,.1,.9,.05},{.4,.2,.8,0},{1,1,.4,.25},{.2,.6,.5,1},{.5,.1,.9,.9},{1,.1,1,.8},{1,.6,1,.1},{.6,.3,1,.7},{1,1,.6,1},{1,.1,.4,.7}};      // Mirror, Turn, Repeat, Curve of each
 /// The paints there can be, in the order of fabric::Paint (Fabric.h), and one more place for what a caller has besides.
 inline constexpr int kPaints=12;
-struct Paint { const char* id=""; Name name{"",""}; Rgb colour{}; double there=0, gloss=0; };      // there: 0 not to be had, 1 lies about
+struct Paint { const char* id=""; Name name{"",""}; Rgb colour{}; double there=0, gloss=0, fades=0; };      // there: 0 not to be had, 1 lies about; fades: years in the sun, 0: as long as the wall under it, as earths do
 using Palette=std::array<Paint,kPaints>;
 /// The craft of a people leaves its marks on all it makes, in the order of nation::Craft.
 inline constexpr double kCraft[6][kMotifs]{{0,0,.3,1,0,0,0,0,0,.3,0},{0,0,0,0,.8,0,0,0,0,0,1},{0,.3,0,0,0,0,0,1,.9,0,0},{0,0,0,.6,0,0,0,1,0,0,.4},{.7,0,1,0,0,0,0,0,0,0,0},{0,0,0,0,.4,.9,1,0,0,0,0}};
 inline constexpr double kKin[4][kMotifs]{{1,.9,.2,0,0,0,0,0,.7,0,0},{0,0,0,0,.7,.6,.3,0,0,.8,1},{0,.6,0,.2,0,0,1,.5,0,.9,0},{0,0,0,0,0,0,0,0,0,0,0}};
 
-struct Style { std::array<float,kTraits> trait{}; std::array<float,kMotifs> motif{}; std::array<float,kPaints> hue{}; };       // 0..1 each: how much it is liked
+struct Style { std::array<float,kTraits> trait{}; std::array<float,kMotifs> motif{}; std::array<float,kPaints> hue{}; std::array<float,kShapes> shape{}; };       // 0..1 each: how much it is liked
 struct Folk { kindred::Traits body; Kin kin=Kin::Furred; World world; Mores mores; Senses senses; int craft=-1; double weight=0; Style innate; Seen soil, leaf; std::uint64_t seed=0; };
 
 /// What a people is born to like. Paints: what stands out from their soil and plants, as THEY see it, for signs of a body and ripe food do the same. craft: nation::Craft or -1.
 inline Folk folk(const kindred::Traits& t, Kin kin, const World& w, int craft=-1) {
     using namespace detail; Folk f; f.body=t; f.kin=kin; f.world=w; f.mores=taste::mores(t,kin); f.senses=taste::senses(t,kin,w.starK); f.craft=craft; f.weight=taste::weight(f.mores); f.seed=mix(t.seed^0x7a57eull); f.soil=see(f.senses,w.soil); f.leaf=see(f.senses,w.leaf);
     const auto& m=f.mores; const double clear=ramp(.65,.25,w.cloud), dry=ramp(800,300,w.rainMm), mist=ramp(1e-4,2e-4,w.haze); auto& a=f.innate.trait; const auto own=[&](std::uint64_t k) { return .16*(chance(f.seed,1,k)-.5); };
-    const double want[kTraits]{.35+.5*m.court,.25+.35*ramp(.6,.3,t.gravity),.30+.40*m.bond+.15*f.senses.hear,kin==Kin::Furred ? .30 : kin==Kin::Crested ? .75 : .55,.25+.30*m.rival+.20*m.court,ramp(10,85,f.senses.sharp)*.8+.1,.2+.5*m.memory,.10+.60*f.senses.touch+.15*clear,.15+.35*clear+.30*dry,.25+.35*mist+.30*(1-f.senses.cones/4.),ramp(.8,1.9,t.limbs/std::max(t.girth,.3))};
+    const double want[kTraits]{.35+.5*m.court,.25+.35*ramp(.6,.3,t.gravity),.30+.40*m.bond+.15*f.senses.hear,kin==Kin::Furred ? .30 : kin==Kin::Crested ? .75 : .55,.25+.30*m.rival+.20*m.court,ramp(10,85,f.senses.sharp)*.8+.1,.2+.5*m.memory,.10+.60*f.senses.touch+.15*clear,.15+.35*clear+.30*dry,.25+.35*mist+.30*(1-f.senses.cones/4.),.5+.5*dmath::log(t.limbs/std::max(t.girth,.3))};
     for (std::size_t k=0;k<kTraits;++k) a[k]=float(one(want[k]+own(k)));
     for (std::size_t k=0;k<std::size_t(kMotifs);++k) { double off=0; for (std::size_t j=0;j<4;++j) off+=std::fabs(kMotif[k][j]-a[j])/4; f.innate.motif[k]=float(one(.45*(1-off)+.25*kKin[int(kin)][k]+(craft>=0 && craft<6 ? .25*kCraft[craft][k] : 0)+own(40+k)*.7)); }
-    for (std::size_t k=0;k<std::size_t(kPaints);++k) f.innate.hue[k]=float(.5+own(80+k)); return f;
+    for (std::size_t k=0;k<std::size_t(kPaints);++k) f.innate.hue[k]=float(.5+own(80+k));
+    // Of outlines: a crest or a fan of feathers opens upward, who is light under a small weight likes what hangs, a band is many heads side by side. Luck counts for as much as all that.
+    static constexpr double works[6][kShapes]{{.1,-.1,.1,-.1},{.2,.05,.1,-.1},{0,.25,.1,.1},{-.05,0,.1,.3},{-.05,.1,-.1,0},{.15,0,.25,0}}; const double light=ramp(.8,.3,t.gravity), like[kShapes]{(kin==Kin::Crested ? .55 : kin==Kin::Plumed ? .5 : .25)+.15*light,.15+.4*light,.2+.45*m.bond,.25+.3*m.rival};
+    for (std::size_t k=0;k<kShapes;++k) f.innate.shape[k]=float(one(like[k]+(craft>=0 && craft<6 ? works[craft][k] : 0)+3*own(120+k))); return f;
 }
 inline double hueLiked(const Folk& f, const Style& s, const Palette& p, int k) { const auto c=see(f.senses,p[std::size_t(k)].colour); return .6*std::sqrt(apart(f.senses,c,f.soil)*apart(f.senses,c,f.leaf))+.4*double(s.hue[std::size_t(k)]); }
 
@@ -127,7 +132,7 @@ struct Tradition {
 /// reachKm: how far word goes in a year; radiusKm: of the planet. seats: in the order of their founding.
 inline Tradition grow(const Folk& f, std::vector<Seat> seats, double from, double to, double radiusKm=6371, const std::function<double(double)>& reachKm={}) {
     using namespace detail; Tradition o; o.folk=f; o.from=from; o.years=f.mores.years; o.seats=std::move(seats); const std::size_t n=o.seats.size(); o.first.resize(n); o.of.resize(n); if (!n) return o;
-    constexpr int kAll=kTraits+kMotifs+kPaints; using All=std::array<double,kAll>; const auto pack=[&](const Style& s) { All a{}; std::size_t k=0; for (float v:s.trait) a[k++]=v; for (float v:s.motif) a[k++]=v; for (float v:s.hue) a[k++]=v; return a; }; const auto unpack=[&](const All& a) { Style s; std::size_t k=0; for (float& v:s.trait) v=float(a[k++]); for (float& v:s.motif) v=float(a[k++]); for (float& v:s.hue) v=float(a[k++]); return s; };
+    constexpr int kAll=kTraits+kMotifs+kPaints+kShapes; using All=std::array<double,kAll>; const auto pack=[&](const Style& s) { All a{}; std::size_t k=0; for (float v:s.trait) a[k++]=v; for (float v:s.motif) a[k++]=v; for (float v:s.hue) a[k++]=v; for (float v:s.shape) a[k++]=v; return a; }; const auto unpack=[&](const All& a) { Style s; std::size_t k=0; for (float& v:s.trait) v=float(a[k++]); for (float& v:s.motif) v=float(a[k++]); for (float& v:s.hue) v=float(a[k++]); for (float& v:s.shape) v=float(a[k++]); return s; };
     const All born=pack(f.innate); std::vector<All> now(n), go(n), next; std::vector<std::vector<std::pair<int,double>>> near(n);
     // Whom a town listens to: the five nearest and the largest of all.
     std::size_t big=0; for (std::size_t i=0;i<n;++i) { o.first[i]=std::max(0,o.generation(o.seats[i].founded)); if (o.seats[i].people>o.seats[big].people) big=i; }

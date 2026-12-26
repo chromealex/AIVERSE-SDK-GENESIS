@@ -46,8 +46,9 @@ inline Field field(const nation::Ground& g, double landM2, double areaM2, int wa
         const double lacks=.65-g.rainMm/1000; if (lacks<=0) { f.no=No::Senseless; return f; } if (g.rainMm<20 || g.warmC<2 || g.warmC>60) deny(No::Absent); const double wet=landM2*g.rainMm/1000/3*.5/lacks; ground=std::min(wet,landM2*.35*std::max(.6-g.grow,0.)); f.fine=reach::fine(1e-3); ditch=.06*23/3000;
     } else if (g.grow<.02) deny(No::Absent);
     f.watts=0; const double bound=plant*soil*(led ? .8 : 1); f.most=ground*share*bound*e/foodW; f.tilledM2=foodW/(bound*e);
+    // Who eats ten times as much also has ten times the strength (both go with the power of the body, 3/4 of its weight), so a year of its hands moves ten times the soil.
     // Ground is cleared and turned once with great work: a spade deep, 0.15 m of soil of some 2e5 Pa, four times over for roots and stones. Then the barn and the way to it.
-    f.work=dig*(f.tilledM2*(4*.15*2e5/kYearHand+ditch)+.2)*std::clamp(std::sqrt(g.gravityG),.5,2.); return f;
+    const double strong=foodW/110; f.work=dig*(f.tilledM2*(4*.15*2e5/kYearHand+ditch)/strong+.2)*std::clamp(std::sqrt(g.gravityG),.5,2.); return f;
 }
 inline std::string told(int way, bool ru) {
     if (!way) return ru ? "собирать, что растёт само" : "gather what grows by itself"; if (way&Beast) return ru ? "пасти зверей на том, чего не едят сами" : "graze beasts on what they cannot eat themselves"; std::string o=ru ? "сеять" : "sow";
