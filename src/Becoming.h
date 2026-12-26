@@ -90,6 +90,15 @@ inline void handed(People& p, std::uint64_t who) {
     for (const int chain:p.hands) { const auto l=std::find_if(p.kind.limbs.begin(),p.kind.limbs.end(),[&](const soma::Limb& q) { return q.chain==chain; }); if (l==p.kind.limbs.end() || l->bears) continue; auto e=skeleton::hand(p.body,chain,l->grip,.008*size,.035*size,0,lot); if (e.digits<2 || !e.enough) continue;
         int last=-1; for (int i=0;i<int(p.body.rods.size());++i) { const auto& r=p.body.rods[std::size_t(i)]; if (r.chain==chain && r.order==1 && (last<0 || r.link>p.body.rods[std::size_t(last)].link)) last=i; } if (last<0) continue; const auto& palm=p.body.rods[std::size_t(last)]; e.reach=std::min(e.reach,.45*l->length); e.thick=std::min(e.thick,.7*std::sqrt(palm.wideB*palm.highB)); if (e.thick>0 && e.reach>0) { detail::refit(p.body,last,e,l->grip); l->tips=e.digits; } } }
 
+/// Room for the brain. A body grows its head before anyone knows how much there will be to think about, and Flesh.h lets the brain push the gut aside; here the gut gets its room back and the
+/// brain lies on top of what was there, so the rod with the eyes swells by its volume and by as much hard tissue round it as that rod is made of. The narrow way first, for the
+/// least wall round a brain is a ball. A head as thick as a barrel shows nothing of it, a thin one becomes a bulb.
+inline void skulled(People& p) {
+    auto& b=p.body; const double brain=p.wit.brainKg; if (brain<=0) return; const auto at=std::find_if(b.rods.begin(),b.rods.end(),[](const soma::Rod& r) { return r.kg[soma::nerve]>0; }); if (at==b.rods.end()) return; auto& r=*at; const int rod=int(at-b.rods.begin());
+    const double L=soma::len(r.b-r.a), was=r.mass, hard=std::min(.6,r.kg[soma::hard]/r.mass), wall=brain*hard/(1-hard); r.kg[soma::organ]+=r.kg[soma::nerve]; r.kg[soma::nerve]=brain; r.kg[soma::hard]+=wall; r.mass=0; for (double v:r.kg) r.mass+=v; for (double& v:r.inertia) v*=r.mass/was; b.mass+=r.mass-was; b.life.brainKg=brain;
+    const double wide=.5*(r.wideA+r.wideB), high=.5*(r.highA+r.highB), area=(brain/skeleton::kFlesh+wall/std::max(r.dense,skeleton::kFlesh))/L/soma::kPi+wide*high; double w=wide, h=high; (w<h ? w : h)=std::min(std::max(w,h),area/std::max(w,h)); const double k=std::sqrt(area/(w*h)); w*=k; h*=k;
+    r.wideA*=w/wide; r.wideB*=w/wide; r.highA*=h/high; r.highB*=h/high; for (auto& q:b.senses) if (q.rod==rod && q.what==soma::Feels::light) { const V from=q.at-r.centre; q.at=q.at+r.side*(soma::dot(from,r.side)*(w/wide-1))+r.up*(soma::dot(from,r.up)*(h/high-1)); } }
+
 /// Which branch came to think is history: had it begun again, another might have. Of the living kinds each has a chance by the square of how much its young take over from their elders
 /// (GIVEN(branch)), and where some do think, only those. who: the luck of a visitor; 0: no luck, the one that Thought.h finds.
 inline thought::Mind branch(const soma::Tree& tree, const thought::Place& place, std::uint64_t who) {
@@ -107,20 +116,22 @@ inline People people(const descent::Descent& d, const soma::Tree& tree, const th
     const auto start=best.kin; const auto akin=[&](const descent::Kin& k) { double ab=0, a=0, b=0; for (std::size_t f=0;f<k.diet.size();++f) { ab+=k.diet[f]*start.diet[f]; a+=k.diet[f]*k.diet[f]; b+=start.diet[f]*start.diet[f]; } return ab>=.7*std::sqrt(a*b) && std::fabs(dmath::log(k.trait.kg/start.trait.kg))<=1.6; };
     if (children<=0) children=stretch(d,tree); for (long i=0;i<children;++i) { const auto g=embryo::child(best.kin.genome,dice); const double luck=.002*dice.roll(); if (g==best.kin.genome) continue; ++o.tried; auto t=line->weigh(g); if (t.worth>best.worth-luck && akin(t.kin)) { o.gained+=t.worth-best.worth; best=std::move(t); line->settle(best); ++o.kept; } }
     o.present=best.worth>-19; o.genome=best.kin.genome; o.trait=best.kin.trait; o.kind=best.kind; o.wit=best.wit; o.thinks=o.wit.thinks; o.worth=best.worth; o.kinWorth=best.kin.worth; o.brings=best.brings; for (const auto& l:o.kind.limbs) if (thought::spares(o.kind,l) && (l.tips>1 || l.bends) && thought::strength(o.kind,l)>.5) o.hands.push_back(l.chain);
-    o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; o.body.parent=o.from; handed(o,who); return o; }
+    o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; o.body.parent=o.from; skulled(o); handed(o,who); return o; }
 
 // ---- What the rest of the engine asks of a people, read off the body and its days --------------------------------------------------------------------------
 /// How hard its hands hold together, N.
 inline double grips(const People& p) { double n=0; for (const auto& l:p.kind.limbs) if (std::find(p.hands.begin(),p.hands.end(),l.chain)!=p.hands.end()) n+=l.grip; return n; }
 /// What it eats a day, kg: its days cost so many joules, and its gut keeps its share of what each food holds.
 inline double foodKgDay(const People& p) { double per=0; for (std::size_t f=0;f<p.kind.life.diet.size() && f<std::size_t(descent::foods);++f) per+=p.kind.life.diet[f]*descent::kFare[f].joule*p.trait.keeps[f]; return per>0 ? p.kind.life.fieldW*86400/per : 0; }
+/// The largest measure of the rod its brain lies in, m.
+inline double headM(const People& p) { for (const auto& r:p.body.rods) if (r.kg[soma::nerve]>0) return std::max({soma::len(r.b-r.a),r.wideA+r.wideB,r.highA+r.highB}); return 0; }
 /// What it carries far, kg: what its hands can hold and its legs can bear besides itself; GIVEN(load): never more than its own weight, for then a way costs twice as much.
 inline double loadKg(const People& p, double g) { const double legs=p.trait.stands ? p.kind.mass*(.45/std::max(p.trait.load,.05)-1) : .2*p.kind.mass, hands=p.hands.empty() ? .1*p.kind.mass : grips(p)/g; return std::max(0.,std::min({legs,hands,p.kind.mass})); }
 
 /// For Nation.h, Choice.h and whoever else takes a Kindred.h Traits. Nothing is drawn by lot here.
 inline kindred::Traits traits(const People& p, const biome::Planet& planet, const descent::World& world, std::uint64_t seed) {
     kindred::Traits t; t.present=p.present; t.seed=seed; if (!p.present) return t; const auto& e=planet.env; const auto& place=world.places[std::size_t(p.place)]; const auto& life=p.kind.life; const double g=world.g;
-    t.no=kindred::No::none; t.gravity=g/9.80665; t.warmC=double(e.temperature_C); t.heightM=p.body.height; t.massKg=p.kind.mass; t.headM=soma::len(p.body.rods[0].b-p.body.rods[0].a); t.girth=std::sqrt(t.massKg/66/std::pow(t.heightM/1.72,3)); t.fingers=0; double far=0;
+    t.no=kindred::No::none; t.gravity=g/9.80665; t.warmC=double(e.temperature_C); t.heightM=p.body.height; t.massKg=p.kind.mass; t.headM=headM(p); t.girth=std::sqrt(t.massKg/66/std::pow(t.heightM/1.72,3)); t.fingers=0; double far=0;
     for (const auto& l:p.kind.limbs) if (std::find(p.hands.begin(),p.hands.end(),l.chain)!=p.hands.end()) { t.fingers=std::max(t.fingers,l.tips); far=std::max(far,l.length); } t.limbs=far/(.44*t.heightM);
     double hair=0; for (const auto& c:p.body.coats) if (c.cover==soma::Cover::fur || c.cover==soma::Cover::feathers) hair=std::max(hair,c.length); t.fur=std::min(1.,hair/.03); t.dark=std::clamp(1-(.21*p.body.colour[0]+.72*p.body.colour[1]+.07*p.body.colour[2])/.5,0.,1.); t.bigEyes=p.kind.pupil/.012; t.snout=0; t.longEars=0;
     t.warmBlooded=life.warm>.5; t.food=p.kind.meat>.6 ? kindred::Food::meat : p.kind.meat<.1 ? kindred::Food::plants : kindred::Food::mixed; t.fire=!descent::wet(place.realm) && fire::lights(e.oxygen_permille,double(e.pressure_Pa)); t.settled=p.thinks; t.stage=p.thinks ? sapience::Stage::settler : sapience::Stage::wild;
