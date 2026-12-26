@@ -5458,6 +5458,8 @@ GENESIS_LANG({
 "Плотная атмосфера хорошо держит крылья: он кружит часами почти без взмахов.":"Eine dichte Atmosphäre trägt die Flügel gut: Er kreist stundenlang fast ohne Flügelschlag.",
 "Размах крыльев такой, какого требуют здешние атмосфера и тяжесть.":"Die Spannweite ist so groß, wie es Atmosphäre und Schwerkraft hier verlangen.",
 "Ног у него нет: он ползёт всем телом. Его предкам этого хватало, чтобы находить корм.":"Es hat keine Beine und kriecht mit dem ganzen Körper. Seinen Vorfahren reichte das, um Nahrung zu finden.",
+"Народ этой земли":"Volk dieses Landes",
+"Они выросли из здешнего дерева жизни: у их предков одна из конечностей осталась свободной, и с тех пор она работает.":"Sie sind aus dem hiesigen Baum des Lebens gewachsen: Ein Glied ihrer Vorfahren blieb frei und arbeitet seitdem.",
 "Его тело никто не рисовал: оно выросло из генов, а такие гены остались потому, что с ними выживало больше детей.":"Niemand hat diesen Körper gezeichnet: Er wuchs aus Genen, und diese Gene blieben, weil mit ihnen mehr Kinder überlebten.",
 "Летает стаей. Размер крыльев посчитан по весу тела и плотности атмосферы.":"Fliegt in Schwärmen. Die Flügelgröße ist aus Körpergewicht und Dichte der Atmosphäre berechnet.",
 "Страхозуб":"Schreckzahn",

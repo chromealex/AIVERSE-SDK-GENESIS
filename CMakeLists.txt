@@ -123,6 +123,10 @@ add_test(NAME animate COMMAND animate)
 add_executable(becoming tests/Becoming.cpp)
 target_include_directories(becoming PRIVATE src)
 add_test(NAME becoming COMMAND becoming)
+# What covers a body: hair, down, scales, wax, by warmth, water, work and light (src/Cloak.h).
+add_executable(cloak tests/Cloak.cpp)
+target_include_directories(cloak PRIVATE src)
+add_test(NAME cloak COMMAND cloak)
 # Whether a body made of bones and muscle moves, how fast and at what price, against living animals (src/Locomotion.h, docs/locomotion.md).
 add_executable(locomotion tests/Locomotion.cpp)
 target_include_directories(locomotion PRIVATE src)
@@ -479,6 +483,7 @@ foreach(mode IN ITEMS 0 1)
     add_test(NAME skeleton COMMAND skeleton)
     # Joints for limbs that grew straight, on kinds out of the selection (src/SkeletonLimbs.h).
     add_executable(skeleton_limbs tests/SkeletonLimbs.cpp)
+    target_include_directories(skeleton_limbs PRIVATE src)
     add_test(NAME skeleton_limbs COMMAND skeleton_limbs)
     # Peoples under the ice of a moon, in the clouds of a giant, at a small and at a great pull (src/Abodes.h, src/Minds.h).
     add_executable(people_bodies tests/PeopleBodies.cpp)
