@@ -5,14 +5,14 @@
 #include <cstring>
 #include <emscripten.h>
 
-using namespace genesis::world; namespace lamps=aiverse::genesis::lamps;
+using namespace genesis::world; namespace lamps=aiverse::genesis::lamps; namespace borne=aiverse::genesis::borne;
 namespace { std::unique_ptr<later_yard::Yard> yard; std::unique_ptr<later_yard::Rise> rise; std::unique_ptr<later_yard::Works> works; constexpr int kHouses=4; later_yard::Age age; std::vector<std::uint8_t> lit; }
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int later_open(const char* numbers, const char* who, int moons) { rise.reset(); works.reset(); yard=std::make_unique<later_yard::Yard>(numbers,who,moons); return yard->may(); }
 EMSCRIPTEN_KEEPALIVE int later_step() { return !yard || yard->step(); }
 EMSCRIPTEN_KEEPALIVE int later_ages() { return yard ? int(yard->ages.size()) : 0; }
-/// The lights on their ways, a head for a file of Found.h; what it returns lies at later_lit().
-EMSCRIPTEN_KEEPALIVE int later_lights() { lit.clear(); if (yard) lamps::write(yard->lights,lit); return int(lit.size()); }
+/// The lights on their ways and what they carry by hand, a head for a file of Found.h; what it returns lies at later_lit().
+EMSCRIPTEN_KEEPALIVE int later_lights() { lit.clear(); if (yard) { lamps::write(yard->lights,lit); borne::write(yard->burdens,lit); } return int(lit.size()); }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* later_lit() { return lit.data(); }
 EMSCRIPTEN_KEEPALIVE int later_size() { return int(sizeof(later_yard::Age)); }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* later_age(int i) { return reinterpret_cast<const std::uint8_t*>(&yard->ages[std::size_t(i)]); }
