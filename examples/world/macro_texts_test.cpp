@@ -3,9 +3,23 @@
 #include "Macro.h"
 #include "Pave.h"
 #include "Tempo.h"
+#include <algorithm>
 #include <cstdio>
 #include <exception>
 #include <regex>
+#include <sstream>
+#include <vector>
+
+/// The text as the driver sees it for one of the devices: without the branches of MC_LEAN and MC_GRAINS that are not its own, and without comments.
+static std::string seen(const std::string& text, bool lean, bool grains) {
+    std::istringstream in(text); std::string out; std::vector<bool> on; for (std::string s;std::getline(in,s);) {
+        const auto is=[&](const char* w) { return s.rfind(w,0)==0; };
+        if (is("#if")) on.push_back(is("#if MC_LEAN==0") ? !lean : is("#if MC_LEAN") ? lean : is("#ifdef MC_GRAINS") ? grains : is("#ifndef MC_GRAINS") ? !grains : true);
+        else if (is("#else")) { if (!on.empty()) on.back()=!on.back(); } else if (is("#endif")) { if (!on.empty()) on.pop_back(); }
+        else if (std::find(on.begin(),on.end(),false)==on.end()) out+=s.substr(0,s.find("//"))+"\n";
+    }
+    return out;
+}
 
 int main() {
     try {
@@ -13,6 +27,11 @@ int main() {
         for (const bool lean:{false,true}) for (const bool grains:{false,true}) {
             const auto s=genesis::world::Macro::glsl(9,3,lean,grains);
             if (s.find("void macroGround(")==std::string::npos) { std::printf("no macroGround, lean %d grains %d\n",lean,grains); return 1; }
+            // What only the full shader declares must not be asked by the one of phones: it would not build, and they would have no ground near by.
+            const auto own=seen(s,lean,grains); for (const std::string w:{"sward","mat_","mcSoil","mcSwardLit","mcSwards"}) {
+                std::smatch use; if (!std::regex_search(own,use,std::regex("\\b"+w+"\\b"))) continue;
+                if (!std::regex_search(use.prefix().str(),std::regex(R"(\b(bool|float|vec2|void)\s+([^;(){}]*,\s*)?$)"))) { std::printf("%s is not declared, lean %d grains %d\n",w.c_str(),lean,grains); return 1; }
+            }
             // A part of a vector of a block asked by a changing number, list[a][i], beside the same of an own vector: Direct3D refuses the program, and its first
             // drawing takes the card away (docs/world-viewer.md, "Windows").
             std::smatch m; if (std::regex_search(s,m,std::regex(R"(\w+\[[^\[\]]*\]\[[^\[\]]*[A-Za-z_][^\[\]]*\])"))) { std::printf("a part of a vector by a changing number: %s\n",m.str().c_str()); return 1; }
