@@ -33,19 +33,19 @@ inline std::string waters(const std::string& id, const Lineage& l) {
 }
 
 /// A grown body as that layer takes it: nose at +x, the middle of its box at 0, four levels.
-inline aiverse::genesis::waters::Model swimmer(const G::Form& form, int size) {
+inline aiverse::genesis::waters::Model swimmer(const G::Form& form, int size, G::Made m, const std::vector<std::size_t>& skins) {      // skins: how many sheets of every copy are the body itself, what follows is cloth and gear with a colour of its own
     using aiverse::genesis::creature::V; using aiverse::genesis::creature::Q; constexpr int K=aiverse::genesis::creature::kKeys;
-    aiverse::genesis::waters::Model o; std::vector<float> high; auto m=G::make(form,size<=512 ? 1 : 1.5); const auto skin=G::paint(m,form,size,&high); const auto& b=m.body; o.width=o.height=size;
+    aiverse::genesis::waters::Model o; std::vector<float> high; const auto skin=G::paint(m,form,size,&high); const auto& b=m.body; o.width=o.height=size;
     V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; for (const auto& s:b.copies[0]) for (const auto& p:s.points) { lo={std::min(lo.x,p.p.x),std::min(lo.y,p.p.y),std::min(lo.z,p.p.z)}; hi={std::max(hi.x,p.p.x),std::max(hi.y,p.p.y),std::max(hi.z,p.p.z)}; }
     const V mid=(lo+hi)*.5; double half=0; for (const auto& c:b.copies) for (const auto& s:c) for (const auto& p:s.points) { const V d=p.p-mid; half=std::max({half,std::fabs(d.x),std::fabs(d.y),std::fabs(d.z)}); } half*=1.0001; o.half=half;
     const auto turned=[](Q q, V v) { const V a{q.x,q.y,q.z}; return v+cross(a,cross(a,v)+v*q.w)*2; };
     const auto there=[](V v) { return V{v.z,v.y,-v.x}; };      // the land looks along z, the sea along x
     auto& out=o.bin; const auto put=[&](const auto& x) { const auto* q=reinterpret_cast<const std::uint8_t*>(&x); out.insert(out.end(),q,q+sizeof x); }; const auto s16=[](double v) { return std::int16_t(std::lround(std::clamp(v,-1.,1.)*32767)); }; const auto s8=[](double v) { return std::int8_t(std::lround(std::clamp(v,-1.,1.)*127)); }; const auto u16=[](double v) { return std::uint16_t(std::lround(std::clamp(v,0.,1.)*65535)); };
-    struct Level { std::vector<const aiverse::genesis::creature::Point*> points; std::vector<const aiverse::genesis::creature::Sheet*> of; std::vector<std::uint16_t> faces; }; std::vector<Level> all;
-    for (const auto& c:b.copies) { Level l; for (const auto& s:c) { std::vector<int> to(s.points.size(),-1); std::vector<std::array<int,3>> f=s.faces; if (f.empty()) for (int i=0;i+1<s.rows;++i) for (int j=0;j+1<s.cols;++j) { const int q=i*s.cols+j, w=q+s.cols; f.push_back({q,w,q+1}); f.push_back({q+1,w,w+1}); }
+    struct Level { std::vector<const aiverse::genesis::creature::Point*> points; std::vector<const aiverse::genesis::creature::Sheet*> of; std::vector<std::uint16_t> faces; std::size_t worn=0; }; std::vector<Level> all;
+    for (const auto& c:b.copies) { Level l; const std::size_t own=all.size()<skins.size() ? skins[all.size()] : c.size(); l.worn=std::size_t(-1); for (const auto& s:c) { if (std::size_t(&s-c.data())==own) l.worn=l.points.size(); std::vector<int> to(s.points.size(),-1); std::vector<std::array<int,3>> f=s.faces; if (f.empty()) for (int i=0;i+1<s.rows;++i) for (int j=0;j+1<s.cols;++j) { const int q=i*s.cols+j, w=q+s.cols; f.push_back({q,w,q+1}); f.push_back({q+1,w,w+1}); }
             for (const auto& t:f) for (int i:t) { auto& q=to[std::size_t(i)]; if (q<0) { q=int(l.points.size()); l.points.push_back(&s.points[std::size_t(i)]); l.of.push_back(&s); } l.faces.push_back(std::uint16_t(q)); } } if (l.points.size()>65535) break; all.push_back(std::move(l)); }
     put(std::uint32_t(all.size()+256)); for (const auto& l:all) { put(std::uint32_t(l.points.size())); put(std::uint32_t(l.faces.size())); put(float(half)); }
-    for (const auto& l:all) { for (std::size_t i=0;i<l.points.size();++i) { const auto& p=*l.points[i]; const auto& s=*l.of[i]; const V at=there(p.p-mid)*(1/half), n=there(p.n); const bool eye=s.what==4; for (double v:{at.x,at.y,at.z}) put(s16(v)); put(std::int16_t(0)); for (double v:{n.x,n.y,n.z}) put(s8(v)); put(std::uint8_t(eye ? 8 : s.what==1 ? 6 : 0));
+    for (const auto& l:all) { for (std::size_t i=0;i<l.points.size();++i) { const auto& p=*l.points[i]; const auto& s=*l.of[i]; const V at=there(p.p-mid)*(1/half), n=there(p.n); const bool eye=s.what==4; for (double v:{at.x,at.y,at.z}) put(s16(v)); const bool worn=i>=l.worn; const auto dye=[&](double v, int most) { return int(std::lround(std::sqrt(std::clamp(v,0.,1.))*most)); }; put(std::uint16_t(worn ? dye(p.tint.x,31)<<11|dye(p.tint.y,63)<<5|dye(p.tint.z,31) : 0)); for (double v:{n.x,n.y,n.z}) put(s8(v)); put(std::uint8_t(worn ? 12 : eye ? 8 : s.what==1 ? 6 : 0));
             const double x=(double(p.v)-4*std::floor(double(p.v)/4+.5))*(s.side.z<0 ? -1 : 1), y=double(p.u)-4*std::floor(double(p.u)/4+.5); put(u16(eye ? x*.5+.5 : (s.x+double(p.v)*s.w)/size)); put(u16(eye ? y*.5+.5 : (s.y+double(p.u)*s.h)/size)); }      // over the place on an eye the land packs its lids and pupil, in fours; the layer counts that place from the nose
         for (auto f:l.faces) put(f); while (out.size()%4) out.push_back(0); }
     // How it moves: every joint as a whole at every key.
@@ -65,6 +65,6 @@ inline aiverse::genesis::waters::Model swimmer(const G::Form& form, int size) {
     put(float(deep*.55)); return o;      // the light under water comes from one side and the hide of the layer lies over it: the full height would look like bark
 }
 inline bool dweller(const Lineage& l, int kind, bool lean, aiverse::genesis::waters::Model& out) {
-    if (kind<0 || kind>=int(l.wet.size())) return false; const auto& k=l.wet[std::size_t(kind)]; out=swimmer(G::form(k.body,l.world),(k.body.length>.5 ? 1024 : 512)/(lean ? 2 : 1)); return true;
+    if (kind<0 || kind>=int(l.wet.size())) return false; const auto& k=l.wet[std::size_t(kind)]; const auto form=G::form(k.body,l.world); const int size=(k.body.length>.5 ? 1024 : 512)/(lean ? 2 : 1); std::vector<std::size_t> skins; auto m=clad(l,k,form,size,&skins); out=swimmer(form,size,std::move(m),skins); return true;
 }
 } // namespace genesis::world::made

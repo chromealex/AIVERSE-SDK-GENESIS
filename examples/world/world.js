@@ -1089,7 +1089,7 @@ async function mount(canvas, o) {
     async sharpen(id) { const again = fine.get(id); if (again) try { await again(); } catch (e) { console.warn('world: animal: ' + e.message); } },
     /// The small folk of Clinkers.h, in cloth of two dyes; they lie with the animals.
     /// Who lives in the settlement of folktown(): numbers of the bestiary of their planet, made here as its animals are.
-    async townsman(body, who, kind, speed) { try { M._world_townsman(who, await view.beast(`gen:${names[body]}:${kind}`, '', speed)); } catch (e) { console.warn('world: townsman: ' + e.message); } },
+    async townsman(body, who, kind, speed) { const p = view.wild && view.wild.table.planets[names[body]], own = p && p.kinds.find(k => k.clad && k.file.split(':')[2] === String(kind)); (view.townsfolk ||= {})[who] = [body, who, kind, speed]; try { M._world_townsman(who, await view.beast(own ? own.file : `gen:${names[body]}:${kind}`, '', speed)); } catch (e) { console.warn('world: townsman: ' + e.message); } },
     async clinker(coat) { try { M._world_clinker(coat, await view.beast(['clinker.ink', 'clinker.slate'][coat], view.wild ? view.wild.base : o.animals, .48)); } catch (e) { console.warn('world: clinkers: ' + e.message); } },
     async animal(body, kind) { const w = ages.twin && ages.twin.now === body ? ages.twin.wild : view.wild, own = w.table.planets[names[body]].kinds[kind % 1000], k = kind < 1000 ? own : { speed: own.speed, ...own.forms[(kind / 1000 | 0) - 1] }; try { M._world_animal(body, kind, await view.beast(k.file, w.base, k.speed)); } catch (e) { console.warn('world: ' + k.file + ': ' + e.message); } },
     // How thin the clouds are over the picture, read behind the frames.
@@ -1404,8 +1404,13 @@ async function mount(canvas, o) {
       if (folk[id] !== own || !text) return; const t = view.wild.table, more = JSON.parse(text), now = t.planets[id] || { real: false, invented: true, kinds: [] };
       if (c) { more.kinds = c.land.map(i => more.kinds[i]); more.grounds = Object.fromEntries(more.kinds.map(k => [k.ground, more.grounds[k.ground]])); } telling(more.kinds, numbers.cast);
       view.wild = { ...view.wild, table: { grounds: { ...t.grounds, ...more.grounds }, planets: { ...t.planets, [id]: { ...now, kinds: [...now.kinds.filter(k => !k.made), ...more.kinds] } } } };
-      herdsOf([id]); dispatchEvent(new CustomEvent('genesis:kinds', { detail: { body: id } }));
+      wardrobe(id); herdsOf([id]); dispatchEvent(new CustomEvent('genesis:kinds', { detail: { body: id } }));
     }).catch(e => { delete folk[id]; console.warn('world: animals of ' + id + ': ' + e.message); });
+  };
+  /// What a people knows in a year of its history (learned of nationTold()) is what its clothes are cut by (src/Wares.h): bodies already in the scene are sewn for anew one after another, those not made yet are made so when they come near.
+  const wiser = {}, sewn = kind => kind.clad && kind.made, wardrobe = id => {
+    const at = wiser[id], p = view.wild && view.wild.table.planets[id], own = folk[id]; if (!p || !own || !own.numbers || p.kinds.every(k => !sewn(k))) return []; const name = own.name + (at ? '~w' + at.join('_') : ''), had = []; if (at) folk[name] = { numbers: { ...own.numbers, craft: at } };
+    p.kinds.forEach((k, i) => { if (!sewn(k)) return; const file = 'gen:' + name + ':' + k.file.split(':')[2]; if (file !== k.file) { had.push([i, k.file]); k.file = file; } if (k.with) k.with = k.with.map(f => { const q = f.split(':'), mate = p.kinds.find(o => o.file.split(':')[2] === q[2] && o.made); return mate ? mate.file : f; }); }); return had;
   };
   const born = file => { const [, id, kind] = file.split(':'), f = folk[id]; return f ? breed({ breed: f.numbers, kind: +kind, size: (o.lean ? 512 : 1024) * (f.numbers.homes && +kind === 1 || f.numbers.small && +kind === 4 ? 2 : 1) }) : Promise.reject(new Error('no such planet')); };
   const box = () => view.satellites(window.GENESIS_SATELLITES.on);
@@ -1497,6 +1502,13 @@ async function mount(canvas, o) {
     /// who: a visitor, by the word the page keeps for them (src/Own.h), '' for nobody in particular: their people build what they have come to by themselves, and those who live up in the trees
     /// have a village of their own (Village.h). Left out: whoever the numbers of the planet speak of (site/own.js), null: nobody, houses of the plan. It is looked for in the background,
     /// ground marked out stands for a house until one is found, and a better one takes its place while nobody is near. homes: told of every step, {stage: 'plot', 'ready', 'early', 'some', 'done' or 'none', town: as answered, a village may lie a little off}.
+    /// The people of a planet in the clothes of a year: levels of heat, fineness, living things, thread, reckoning and sky, as `learned` of its history has them; null: of a people whose year nobody has told.
+    async dressed(id, levels = null) {
+      const same = JSON.stringify(wiser[id] || null) === JSON.stringify(levels); if (same) return false; if (levels) wiser[id] = levels; else delete wiser[id]; const body = names.indexOf(id), had = wardrobe(id), now = () => JSON.stringify(wiser[id] || null) === JSON.stringify(levels); if (!had.length || body < 0) return false;
+      const all = view.wild.table.planets[id].kinds; dispatchEvent(new CustomEvent('genesis:kinds', { detail: { body: id } }));
+      for (const [i, old] of had) { if (!this.models || !this.models[old]) continue; if (!now()) return false; const beast = await this.beast(all[i].file, '', all[i].speed).catch(e => { console.warn('world: clothes: ' + e.message); return -1; }); if (beast >= 0 && now() && !(ages.twin && ages.twin.now === body)) M._world_animal(body, i, beast); }
+      for (const who of Object.values(this.townsfolk || {})) if (now() && who[0] === body) await page.townsman(...who); return now();
+    },
     async folktown(id, { year = 0, index = 0, way = -1, found = null, who, homes = null } = {}) {      // way: houses in the manner of another people (Manner of AbodePlan.h), of what lies here; found: a file of houses they came to by themselves (Found.h), as bytes
       const turn = this.towning = {}, nothing = new Uint8Array(0), whole = but => { for (const [b, m] of [...dug]) if (b !== but && m.works.length) tell({ dig: b, works: nothing }); }; if (this.seeker) { this.seeker.leave(); this.seeker = null; } if (id === null) { whole(-1); return void M._world_settle(-1, 0, 0); } const body = names.indexOf(id); if (body < 0) return null; const [, p] = await planetOf(id); if (!p || !p.numbers) return null; const met = window.GenesisOwn ? window.GenesisOwn.numbers(p.numbers) : p.numbers, theirs = JSON.stringify(met); if (who === undefined) who = met.who || '';      // the history and the bodies are this visitor's own too (own.js)
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 600 || this.towning !== turn) return null; await new Promise(ok => setTimeout(ok, 100)); }
@@ -1513,18 +1525,18 @@ async function mount(canvas, o) {
         const w = pool.filter(w => !w.dead).at(-1); if (!w) return null; for (let k = 0; sought.has('village'); k++) { if (k > 600) return null; await new Promise(ok => setTimeout(ok, 100)); }
         return (await new Promise(ok => { w.jobs++; sought.set('village', m => { w.jobs--; ok(m); }); w.postMessage({ village: body, numbers: theirs, moons: (p.moons || []).length, index, year: manner(p, who, year).year }); })).land;
       };
-      const w = { of: null, later: null, late: null, over: false, leave() { for (const a of [this.of, this.later]) if (a) a.leave(); } }; this.seeker = w;
-      // The great houses of a later age (LaterYard.cpp) go behind those of the village in one file, with a mark of their own (Found.h): they stand in the districts round the old middle. Marked ground and a village in the trees stay as they are.
+      const w = { of: null, later: null, late: null, lights: null, over: false, leave() { for (const a of [this.of, this.later]) if (a) a.leave(); } }; this.seeker = w;
+      // The great houses of a later age (LaterYard.cpp) go behind those of the village in one file, with a mark of their own (Found.h), and the light on their ways before them: they stand in the districts round the old middle. Marked ground and a village in the trees stay as they are.
       let base = null; const loose = b => new DataView(b.buffer, b.byteOffset, 4).getUint32(0, true) << 8 === 0x53414D00, whole_ = () => {
-        const l = w.late, stage = base.stage === 'done' && !w.over ? 'some' : base.stage; if (!l || base.stage === 'plot' || !loose(base.bytes)) return { ...base, stage };
-        const head = new Uint8Array(8 + 12 * l.length), v = new DataView(head.buffer), parts = [base.bytes, head, ...l.map(t => t.house)], bytes = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); v.setUint32(0, 0x3154414C, true); v.setUint32(4, l.length, true); l.forEach((t, i) => [t.heads, t.land, t.share].forEach((n, k) => v.setFloat32(8 + 12 * i + 4 * k, n, true)));
-        let at = 0; for (const p of parts) { bytes.set(p, at); at += p.length; } return { bytes, stage, late: l.length };
+        const l = w.late, lit = w.lights ? [w.lights] : [], joined = parts => { const o = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { o.set(p, at); at += p.length; } return o; }, stage = base.stage === 'done' && !w.over ? 'some' : base.stage; if (!l || base.stage === 'plot' || !loose(base.bytes)) return { ...base, stage, bytes: lit.length ? joined([...lit, base.bytes]) : base.bytes };
+        const head = new Uint8Array(8 + 12 * l.length), v = new DataView(head.buffer), parts = [...lit, base.bytes, head, ...l.map(t => t.house)]; v.setUint32(0, 0x3154414C, true); v.setUint32(4, l.length, true); l.forEach((t, i) => [t.heads, t.land, t.share].forEach((n, k) => v.setFloat32(8 + 12 * i + 4 * k, n, true)));
+        return { bytes: joined(parts), stage, late: l.length };
       };
       const hears = m => { if (m.why) console.warn('homes: ' + m.why); if (m.plot || m.houses) { base = { bytes: m.plot || m.houses, stage: m.plot ? 'plot' : m.stage }; next = whole_(); } else say(m.stage); first(); };
       // Until the first of their own is found, houses that were reckoned beforehand for this planet and a visitor who does not exist (tools/world/ready.mjs) stand where only the ground would be marked out.
       const ready = year < -2000 ? Promise.resolve(null) : readied(id), ground = async m => { if (!m.plot) return hears(m); const r = await ready; if (next || stands || this.seeker !== w) return; hears(r ? { houses: r, stage: 'ready' } : m); };
       const asked = index ? cores.ask(manner(p, who, year), ground) : cores.ask({ ...manner(p, who, year), village }, m => { if (m.stage !== 'nobody' && m.stage !== 'none') return hears(m); if (this.towning === turn && this.seeker === w) w.of = cores.ask(manner(p, who, year), ground); }); w.of ||= asked;
-      w.later = cores.ask({ ...manner(p, who, year), later: true }, m => { if (m.why) console.warn('homes: ' + m.why); const homes = (m.later || []).filter(t => t.kind === 'house'), last = homes.length && homes.at(-1).from, now = homes.filter(t => t.from === last), beds = now.reduce((n, t) => n + t.heads, 0); if (beds) w.late = m.later.filter(t => t.from === last).map(t => t.kind === 'house' ? { ...t, share: 1 } : { ...t, heads: 0, share: beds * t.count / t.quarter }).filter(t => t.share > 0 && t.land > 0); w.over = m.stage !== 'some'; if (base && this.seeker === w) next = whole_(); });
+      w.later = cores.ask({ ...manner(p, who, year), later: true, moons: (p.moons || []).length }, m => { if (m.why) console.warn('homes: ' + m.why); const homes = (m.later || []).filter(t => t.kind === 'house'), last = homes.length && homes.at(-1).from, now = homes.filter(t => t.from === last), beds = now.reduce((n, t) => n + t.heads, 0); if (beds) w.late = m.later.filter(t => t.from === last).map(t => t.kind === 'house' ? { ...t, share: 1 } : { ...t, heads: 0, share: beds * t.count / t.quarter }).filter(t => t.share > 0 && t.land > 0); w.lights = m.lights || w.lights; w.over = m.stage !== 'some'; if (base && this.seeker === w) next = whole_(); });
       await begun; if (this.towning !== turn) return null; if (!next) { const r = await ready; if (r && !next) { base = { bytes: r, stage: 'ready' }; next = whole_(); } } let rose = false; const put = async () => { const n = next; next = null; rose ||= !!(n && n.late); town = await settle(n && n.bytes) || town; if (town && n) say(stands = n.stage); else if (town) stands = 'plot'; return town; }; await put(); if (!town) return null;
       const away = () => { const s = this.state(); if (s.body !== id) return true; const k = Math.PI / 180, c = Math.sin(s.lat * k) * Math.sin(town.lat * k) + Math.cos(s.lat * k) * Math.cos(town.lat * k) * Math.cos((s.lon - town.lon) * k); return s.distance > 4000 || Math.acos(Math.min(1, c)) * scene.bodies[body].radius > 4000; };
       (async () => { while (this.towning === turn && this.seeker === w) { await new Promise(ok => setTimeout(ok, 1000)); if (this.towning === turn && next && (away() || (stands === 'plot' || stands === 'ready') && next.stage !== stands && next.stage !== 'early' || next.late && !rose)) await put(); if (!next && stands === 'done' && this.seeker === w) this.seeker = null; } })();
@@ -2026,17 +2038,17 @@ async function mount(canvas, o) {
       const n = M._malloc(4), a = M._world_herds(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n);
       for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 6, a + i * 6 + 6), k = p.kinds[r[0]]; out.push({ id: r[5], file: k.file, name: k.name, latin: k.latin || null, real: p.real, past: !!p.past, count: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
     },
-    /// Where the ear is and what stands round it (Hearing.h, site/space.js): {body, right, up, back: axes of the camera in those of the body, eye: metres, over: the ground, under: water, woods, snow: 0..1, roof: metres or -1, brink: metres down to the nearest water,
+    /// Where the ear is and what stands round it (Hearing.h, site/space.js): {body, right, up, back: axes of the camera in those of the body, eye: metres, over: the ground, under: water, woods, snow: 0..1, roof: metres or -1, brink: metres down to the nearest water, wind: m/s along those axes,
     /// ways: eight from north to east, {wall, hill, high, water} in metres, -1 none}; null far from every ground.
     ear() {
-      if (!M._world_ear) return null; const n = M._malloc(4), a = M._world_ear(n) >> 3, c = M.HEAP32[n >> 2]; M._free(n); if (c < 19) return null; const v = [...M.HEAPF64.subarray(a, a + c)], ways = [];
-      for (let i = 19; i + 3 < c; i += 4) ways.push({ wall: v[i], hill: v[i + 1], high: v[i + 2], water: v[i + 3] });
-      return { body: v[0], right: v.slice(1, 4), up: v.slice(4, 7), back: v.slice(7, 10), eye: v.slice(10, 13), over: v[13], under: v[14], woods: v[15], snow: v[16], roof: v[17], brink: v[18], ways };
+      if (!M._world_ear) return null; const n = M._malloc(4), a = M._world_ear(n) >> 3, c = M.HEAP32[n >> 2]; M._free(n); if (c < 22) return null; const v = [...M.HEAPF64.subarray(a, a + c)], ways = [];
+      for (let i = 22; i + 3 < c; i += 4) ways.push({ wall: v[i], hill: v[i + 1], high: v[i + 2], water: v[i + 3] });
+      return { body: v[0], right: v.slice(1, 4), up: v.slice(4, 7), back: v.slice(7, 10), eye: v.slice(10, 13), over: v[13], under: v[14], woods: v[15], snow: v[16], roof: v[17], brink: v[18], wind: v.slice(19, 22), ways };
     },
-    /// Great things that go on sounding: {what: 'plane' | 'train' | 'strike' | 'tornado' | 'rocket', id, at: as in cries(), size, speed, burns}.
+    /// Great things that go on sounding: {what: 'plane' | 'train' | 'strike' | 'tornado' | 'rocket' | 'car' | 'streets', id, at: as in cries(), size, speed, burns}.
     sources() {
       if (!M._world_sources) return []; const n = M._malloc(4), a = M._world_sources(n) >> 3, c = M.HEAP32[n >> 2], out = []; M._free(n);
-      for (let i = 0; i + 7 < c; i += 8) { const [what, id, x, y, z, size, speed, burns] = M.HEAPF64.subarray(a + i, a + i + 8); out.push({ what: ['', 'plane', 'train', 'strike', 'tornado', 'rocket'][what], id, at: [x, y, z], size, speed, burns }); } return out;
+      for (let i = 0; i + 7 < c; i += 8) { const [what, id, x, y, z, size, speed, burns] = M.HEAPF64.subarray(a + i, a + i + 8); out.push({ what: ['', 'plane', 'train', 'strike', 'tornado', 'rocket', 'car', 'streets'][what], id, at: [x, y, z], size, speed, burns }); } return out;
     },
     /// What is between the ear and a place, `at` as in cries(): {over: metres the way over the hills is longer, wall: metres to a house in the way or -1}.
     muffled(at) { const p = M._world_muffled(at[0], at[1], at[2]) >> 3; return { over: M.HEAPF64[p], wall: M.HEAPF64[p + 1] }; },
