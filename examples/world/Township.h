@@ -4,6 +4,7 @@
 // what is plain memory goes over as it lies.
 //   const auto bytes=t.packed();      Township t; if (t.unpack(bytes, size)) ...
 #include "Aloft.h"
+#include "LabourPost.h"
 #include "../planet/Delve.h"
 #include "../../src/Cart.h"
 #include "../../src/Dig.h"
@@ -28,7 +29,7 @@ struct Quarry { int node=-1, crew=0; double x=0, z=0, rim=0, gateX=0, gateZ=0, h
 struct Township {
     /// The pit that is worked now, for those who go there.
     Quarry pit() const { for (const auto& d:digs) if (d.crew>0 && d.node>=0 && d.spots>0) return {d.node,d.crew,d.x,d.z,d.rim,d.gateX,d.gateZ,d.heapX,d.heapZ,works[std::size_t(d.heap)].along,d.dug>0 ? d.set/d.dug : 0,d.spots,d.spot}; return {}; }
-    static constexpr std::uint32_t kMark=0x48535754u;      // "TWSH": another one with every change of what is written
+    static constexpr std::uint32_t kMark=0x49535754u;      // "TWSI": another one with every change of what is written
     enum Who { Man, Woman, Elder, Child, Tame, kWho };
     nation::Town plan; nation::Era era=nation::Era::Rooted; nation::Ways ways; kindred::Traits folk; double year=0, dayHours=24; bool locked=false;
     abode::Town homes; abode::Land land; abode::Folk build;
@@ -41,6 +42,7 @@ struct Township {
 
     std::vector<planet::Work> works;                                           // pits and heaps for the ground (Diggings.h); every worker carries them out
     std::vector<Digging> digs; aiverse::genesis::dig::Ways house; aiverse::genesis::cart::Cart cart;               // cart: what carries its loads (Tooling.h); house: hours a common house costs on the ground and in it
+    works::Works tools;                                                        // the machines that are at work there
 private:
     struct Pen {      // writes into `out`, or reads from at..end
         std::vector<std::uint8_t>* out=nullptr; const std::uint8_t *at=nullptr, *end=nullptr; bool good=true;
@@ -54,6 +56,7 @@ private:
         void operator()(abode::Way& w) { (*this)(w.line); (*this)(w.width); (*this)(w.grade); (*this)(w.bridge); (*this)(w.built); (*this)(w.gone); }
         void operator()(mass::Mass& m) { (*this)(m.seed); (*this)(m.cell); (*this)(m.nx); (*this)(m.ny); (*this)(m.nz); (*this)(m.x0); (*this)(m.y0); (*this)(m.z0); std::vector<std::uint32_t> q; if (out) q=m.packed(); (*this)(q); if (!out && good && !q.empty()) good=m.unpack(q); }      // without cells: away (abode::Town)
         void operator()(mass::Raised& r) { std::vector<std::uint8_t> q; if (out && !r.empty()) r.write(q); (*this)(q); std::size_t from=0; if (!out && good && !q.empty()) good=r.read(q.data(),q.size(),from); }
+        void operator()(works::Model& m) { (*this)(m.points); (*this)(m.index); (*this)(m.pieces); (*this)(m.reach); (*this)(m.stride); }
         void operator()(abode::Fence& w) { (*this)(w.line); (*this)(w.height); (*this)(w.gates); (*this)(w.built); (*this)(w.gone); }
     };
     template<class P> void each(P& p) {
@@ -61,7 +64,7 @@ private:
         { auto& t=plan; all(t.id,t.body,t.dir,t.founded,t.ended,t.population,t.radius,t.material,t.capital,t.port,t.wealth,t.power,t.stock,t.needs,t.jobs,t.version,t.nodes,t.plots,t.roads,t.walls,t.districts); }
         { auto& f=folk; all(f.present,f.no,f.seed,f.gravity,f.warmC,f.heightM,f.headM,f.massKg,f.fingers,f.girth,f.limbs,f.fur,f.snout,f.dark,f.bigEyes,f.longEars,f.wideNose,f.warmBlooded,f.day,f.fire,f.settled,f.food,f.stage,f.band,f.lifeYears,f.grownYears,f.foodKgDay,f.loadKg,f.walkMps,f.coldC,f.hotC,f.awakened,f.epochs,f.hive); }
         { auto& t=homes; all(t.id,t.up,t.radius,t.whole,t.population,t.power,t.material,t.era,t.seed,t.version,t.since,t.plots,t.ways,t.walls,t.districts,t.masses,t.raised,t.works,t.trunks,t.hangs,t.away,t.dress); }
-        all(era,ways,year,dayHours,locked,land,build,kinds,speeds,wings,worn,works,digs,house,cart);
+        all(era,ways,year,dayHours,locked,land,build,kinds,speeds,wings,worn,works,digs,house,cart,tools.models,tools.posts);
     }
 };
 
