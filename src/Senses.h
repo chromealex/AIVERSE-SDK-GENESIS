@@ -115,4 +115,9 @@ inline Senses grown(const Site& s, const Life& w, const Prices& cost={}) {
 inline Senses wakes(const Site& s, Life w, const Prices& cost={}) {
     if (s.dark<=0) { w.night=0; return grown(s,w,cost); } Senses best; double most=-1e9; const double hot=std::clamp((s.C-22)/14,0.,1.)*.10, cold=std::clamp((12-s.C)/20,0.,1.)*.10;
     for (double n:{.05,.95}) { w.night=n; const auto o=grown(s,w,cost); const double g=o.worth+n*(hot-cold); if (g>most) { most=g; best=o; } } return best; }
+
+/// What each sense tells, 0..1, for whoever builds, paints or speaks for a people; need: how much light its eye asks for the same work, ours 1; 0 without eyes.
+struct Share { double see=0, hear=0, smell=0, touch=0, field=0, need=1; };
+// GIVEN(room): what is half told at 8 m counts as half: the size of a room and a street; a smell tells one part in thirty of what a sight of the same reach does; a man's eye has a radius of 12 mm.
+inline Share shares(const Senses& s) { const auto half=[](double m) { return m/(m+8); }; Share o; o.see=s.eye>0 ? half(s.sees) : 0; o.hear=std::max(half(s.hears),half(s.echo)); o.smell=half(s.smells*.03); o.touch=std::clamp(.25+s.feeler,0.,1.); o.need=s.eye>0 ? std::clamp(.012*.012/(s.eye*s.eye),.02,20.) : 0; return o; }
 }
