@@ -222,6 +222,8 @@ private:
         const auto& all=air_.perches(); if (!beds) beds=t.population; for (std::size_t i=0;i<all.size();++i) { const auto& h=all[i]; Plot p; p.id=kAloft+std::uint32_t(i); p.kind=Kind::Home; p.x=h.x; p.z=h.z; const auto in=h.out(h.hold.in[0],h.hold.in[1]), to=h.out(h.hold.in[0]+h.hold.out[0],h.hold.in[1]+h.hold.out[1]); p.door={in[0],in[1]}; p.heading=std::atan2(to[0]-in[0],to[1]-in[1]); p.width=p.depth=2*h.hold.half; p.progress=1; p.sleepers=int((i+1)*std::size_t(beds)/all.size()-i*std::size_t(beds)/all.size()); t.plots.push_back(p); }
         return t;
     }
+    /// The plan knows nothing of what hangs over it: a place under somebody's walls is one on the boards before their door.
+    void bare(Step& s) const { if (!flies() || s.inside) return; const int p=air_.perch(s.x,s.z); if (p<0) return; const auto& h=air_.perches()[std::size_t(p)]; const auto in=h.in(s.x,s.z); if ((in[0]-h.hold.in[0])*h.hold.out[0]+(in[1]-h.hold.in[1])*h.hold.out[1]>-.25) return; const auto to=h.landing(.55,std::remainder(s.x+s.z,2.)); s.x=to[0]; s.z=to[1]; }
     /// Off the ground and on the way there; from the middle of another way too.
     void launch(One& q, const Step& s) { const bool up=!q.sky.empty(); const aloft::Point3 from{q.x,up ? q.y : air_.floor(q.x,q.z),q.z}, to{s.x,air_.floor(s.x,s.z),s.z}; q.sky=air_.way(from,to,1.6*body_*dice(q.id,88)); q.goal={s.x,s.z}; q.gone=0; if (!up) q.fast=0; q.y=from.y; q.inside=q.indoors=false; go(q,Deed::Fly); }
     /// True: they are in the air, or just left it.
@@ -387,7 +389,7 @@ private:
     /// Somebody comes to a town in the middle of its day: everyone is somewhere along an errand.
     void arrive(One& q) {
         const auto& p=town_.plots[std::size_t(q.home)]; q.node=p.node; q.x=p.door.x; q.z=p.door.z; q.inside=q.indoors=false; q.sky.clear(); q.aim=aim(q); plan(q); double whole=0, x=q.x, z=q.z; const auto long_=[&](const Step& s) { const double v=flies() ? wing_*.7 : q.pace*(s.run ? kHurry : 1); return std::hypot(s.x-x,s.z-z)/v+s.seconds; }; for (const auto& s:q.todo) { whole+=long_(s); x=s.x; z=s.z; }
-        x=q.x; z=q.z; double u=whole*(q.aim==Aim::Sleep ? .999 : dice(q.id,20+q.turnNo)); for (q.at=0;q.at<q.todo.size();++q.at) { const auto& s=q.todo[q.at]; const double t=long_(s); if (u>t && q.at+1<q.todo.size()) { u-=t; x=s.x; z=s.z; continue; } const double go=t-s.seconds; if (u<go && flies() && !s.inside) { q.x=x; q.z=z; launch(q,s); q.gone=u/go*double(q.sky.size()-1)*kSky; q.fast=wing_*.8; follow(q,9); q.left=0; } else if (u<go) { const double k=u/go; q.x=x+(s.x-x)*k; q.z=z+(s.z-z)*k; q.turn=std::atan2(s.x-x,s.z-z); q.left=0; q.act=q.was=gait(s); } else { q.x=s.x; q.z=s.z; q.left=std::max(.1,t-u); q.act=q.was=s.deed; q.inside=q.indoors=s.inside; q.turn=std::isfinite(s.face) ? s.face : std::atan2(s.x-x,s.z-z); } break; }
+        x=q.x; z=q.z; double u=whole*(q.aim==Aim::Sleep ? .999 : dice(q.id,20+q.turnNo)); for (q.at=0;q.at<q.todo.size();++q.at) { bare(q.todo[q.at]); const auto& s=q.todo[q.at]; const double t=long_(s); if (u>t && q.at+1<q.todo.size()) { u-=t; x=s.x; z=s.z; continue; } const double go=t-s.seconds; if (u<go && flies() && !s.inside) { q.x=x; q.z=z; launch(q,s); q.gone=u/go*double(q.sky.size()-1)*kSky; q.fast=wing_*.8; follow(q,9); q.left=0; } else if (u<go) { const double k=u/go; q.x=x+(s.x-x)*k; q.z=z+(s.z-z)*k; q.turn=std::atan2(s.x-x,s.z-z); q.left=0; q.act=q.was=gait(s); } else { q.x=s.x; q.z=s.z; q.left=std::max(.1,t-u); q.act=q.was=s.deed; q.inside=q.indoors=s.inside; q.turn=std::isfinite(s.face) ? s.face : std::atan2(s.x-x,s.z-z); } break; }
         q.blend=1; q.walked=9*dice(q.id,21);
     }
     static Deed gait(const Step& s) { return s.run ? Deed::Run : s.carry ? Deed::Carry : Deed::Walk; }
@@ -396,7 +398,7 @@ private:
         q.blend=std::min(1.,q.blend+dt/.45); q.ghost=std::max(0.,q.ghost-dt); if (q.inside && q.at>=q.todo.size() && q.left>0) { q.left-=dt; return; }
         const Aim a=aim(q); const bool alarm=a==Aim::Flee || a==Aim::Defend; const bool loaded=q.at<q.todo.size() && (q.todo[q.at].carry || (q.trade==Trade::Digger && std::hypot(q.x-pit_.x,q.z-pit_.z)<pit_.rim+std::hypot(pit_.heapX-pit_.x,pit_.heapZ-pit_.z)));      // out of a pit there is one way
         if (a!=q.aim && (alarm || !loaded || q.at>=q.todo.size())) { q.aim=a; plan(q); } if (q.at>=q.todo.size()) { q.aim=a; plan(q); }
-        const Step s=q.todo[q.at]; const double dx=s.x-q.x, dz=s.z-q.z, far=std::hypot(dx,dz); const bool last=s.seconds>0; const double near=s.inside ? .4 : last ? .06 : .45; if (flies() && soar(q,s,dt)) return;
+        bare(q.todo[q.at]); const Step s=q.todo[q.at]; const double dx=s.x-q.x, dz=s.z-q.z, far=std::hypot(dx,dz); const bool last=s.seconds>0; const double near=s.inside ? .4 : last ? .06 : .45; if (flies() && soar(q,s,dt)) return;
         if (far>near && q.left<=0) {
             if (q.indoors && !s.inside) q.inside=q.indoors=false; go(q,gait(s)); const double off=turned(std::atan2(dx,dz)-q.turn), quick=s.run ? 7. : 4.2; q.turn=turned(q.turn+std::clamp(off,-quick*dt,quick*dt));
             const double ease=q.blend*q.blend*(3-2*q.blend), v=q.pace*(s.run ? kHurry : s.carry ? .86 : 1)*(strides(q.was) ? 1 : ease)*std::clamp(1.3-std::fabs(off)*1.1,.1,1.), step=std::min(far,v*dt); const double nx=q.x+dx/far*step, nz=q.z+dz/far*step;
