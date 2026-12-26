@@ -10,8 +10,9 @@ using namespace aiverse::genesis;
 
 int main() { try {
     int faces=0, peoples=0, handed=0, apart=0, kinds=0;
+    // A light planet: at the weight of Earth so short a history as this one has no kind whose hands are worth keeping, and nobody comes of it (docs/becoming.md).
     for (int seed=1;seed<=2;++seed) {
-        biome::Planet planet; descent::Descent d(descent::world(planet.env),std::uint64_t(seed)); d.run(200000); const auto tree=thought::aged(descent::tree(d,std::uint64_t(seed)),4.6); const auto place=thought::place(planet,1.2);
+        biome::Planet planet; planet.env.gravity_mg=400; descent::Descent d(descent::world(planet.env),std::uint64_t(seed)); d.run(200000); const auto tree=thought::aged(descent::tree(d,std::uint64_t(seed)),4.6); const auto place=thought::place(planet,1.2);
         const auto near=thought::find(tree,place); CHECK(near.kind>=0 && becoming::branch(tree,place,0).kind==near.kind); std::string last; int from=-1; cloak::Wardrobe wardrobe(d,cloak::sky(planet.env));
         for (std::uint64_t who=1;who<=4;++who) {
             auto p=becoming::arise(d,tree,place,who); const auto again=who==1 ? becoming::arise(d,tree,place,who) : p; CHECK(p.present==again.present); if (!p.present) { CHECK(p.no!=thought::No::none); std::cout<<"seed "<<seed<<", who "<<who<<": nobody, "<<int(p.no)<<"\n"; continue; } ++peoples; CHECK(!p.hands.empty() && p.wit.grip>=becoming::kHand);
