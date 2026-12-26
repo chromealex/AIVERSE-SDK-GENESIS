@@ -56,6 +56,12 @@ inline double cosD(double x) {
     double r; const int q=reduce(x,r);
     switch (q) { case 0: return cosCore(r); case 1: return -sinCore(r); case 2: return -cosCore(r); default: return sinCore(r); }
 }
+// Both at once, bit for bit what cosD and sinD give, for little more than one of them.
+inline void bothD(double x,double& c,double& s) {
+    if (!std::isfinite(x)) { c=s=x-x; return; }
+    double r; const int q=reduce(x,r); const double a=cosCore(r), b=sinCore(r);
+    switch (q) { case 0: c=a; s=b; return; case 1: c=-b; s=a; return; case 2: c=-a; s=-b; return; default: c=b; s=-a; }
+}
 // atan of t in [0, 1].
 inline double atanUnit(double t) {
     // atan(t) = pi/4 + atan((t-1)/(t+1)) above tan(pi/8), then a series for |u| <= 0.4143.
@@ -103,6 +109,7 @@ inline double logD(double x) {
 
 template<class T> T sin(T x) { static_assert(std::is_floating_point_v<T>); return T(detail::sinD(double(x))); }
 template<class T> T cos(T x) { static_assert(std::is_floating_point_v<T>); return T(detail::cosD(double(x))); }
+inline void sincos(double x,double& s,double& c) { detail::bothD(x,c,s); }
 template<class T> T tan(T x) { static_assert(std::is_floating_point_v<T>); return T(detail::sinD(double(x))/detail::cosD(double(x))); }
 template<class T> T atan2(T y,T x) { static_assert(std::is_floating_point_v<T>); return T(detail::atan2D(double(y),double(x))); }
 template<class T> T exp(T x) { static_assert(std::is_floating_point_v<T>); return T(detail::expD(double(x))); }

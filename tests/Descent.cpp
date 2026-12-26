@@ -12,7 +12,7 @@ using namespace aiverse::genesis;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
 
 namespace {
-constexpr std::uint64_t kGolden=0x15f16801f139d6fbull;
+constexpr std::uint64_t kGolden=0x9c79880587bc16c6ull;
 std::uint64_t mark(const descent::Descent& d) { std::uint64_t h=1469598103934665603ull; for (const auto& k:d.living) { for (const auto g:k.genome.g) { h^=std::uint8_t(g); h*=1099511628211ull; } h^=std::uint64_t(k.number); h*=1099511628211ull; h^=std::uint64_t(k.place); h*=1099511628211ull; } return h; }
 
 struct Slope { double n=0, x=0, y=0, xx=0, xy=0; void add(double a, double b) { ++n; x+=a; y+=b; xx+=a*a; xy+=a*b; } double get() const { return (n*xy-x*y)/(n*xx-x*x); } };
@@ -24,6 +24,15 @@ void genes() {
     for (int i=0;i<4000;++i) { for (auto& v:g.g) v=std::int8_t(dice.pick(255)-127); g.g[embryo::gSide]=0; if (i%2) g.g[embryo::gBelly]=-1; const embryo::Whole w(g); embryo::grow(g,w,*small); CHECK(small->kg>w.kg*.999 && small->kg<w.kg*50); if (!small->limbCount) continue; if (i%2) { rings+=small->fold>1; continue; }
         if (w.belly<.02) continue; double x=0; for (int k=0;k<small->limbCount;++k) { const auto& l=small->limbs[std::size_t(k)]; pairs+=l.twin>=0; x+=small->bits[std::size_t(l.first+l.links-1)].b.x; } CHECK(std::fabs(x)<1e-6*small->limbCount*small->L*10); }
     CHECK(rings>200 && pairs>1000); }
+
+void insides() {
+    // The pump follows from the flow, its pressure and what a beat of muscle gives; measured hearts of mammals, .00588 M^.983 kg, were not used for it.
+    using embryo::power; for (double M:{.03,.3,3.,30.,300.}) { const double watt=116*power(M,.79)*20.1/60, heart=viscera::pump(watt,M,1), seen=.00588*power(M,.983); std::cout<<"heart of "<<M<<" kg: "<<heart*1000<<" g, measured "<<seen*1000<<" g\n"; CHECK(heart/seen>.7 && heart/seen<1.4); }
+    CHECK(viscera::lifts(2,20,1)<viscera::lifts(2,10,1) && viscera::lifts(-1,10,1)==1);       // a high head costs blood, the more the heavier the planet
+    // A trunk is thick where something lies in it: with the breath in front and the gut behind, the part between them is a waist.
+    embryo::Genome g; g.g[embryo::gClock]=127; g.g[embryo::gBreath]=100; g.g[embryo::gLung]=127; auto o=std::make_unique<embryo::Small>(); embryo::grow(g,embryo::Whole(g),*o); const auto thick=[&](int i) { const auto& b=o->bits[std::size_t(i)]; return b.w*b.h; };
+    CHECK(o->trunk>8); for (int i=2;i<o->trunk;++i) CHECK(std::fabs(thick(i)/thick(1)-1)<1e-9);
+    g.g[std::size_t(embryo::direct(embryo::rAlong,embryo::dGirth))]=127; g.g[std::size_t(embryo::direct(embryo::rAlong,embryo::dSink))]=-127; embryo::grow(g,embryo::Whole(g),*o); const int S=o->trunk; double least=1e9; int waist=0; for (int i=1;i<S;++i) if (thick(i)<least) { least=thick(i); waist=i; } CHECK(waist>1 && waist<S-2 && thick(S-1)>1.5*least && thick(1)>1.2*least); }
 
 void planets() {
     Slope field, crowd, price; double top=0; int walkers=0, planetsWithLegs=0, crawlers=0, hunters=0; std::set<int> feet;
@@ -65,4 +74,4 @@ void pasture() {
     const auto own=descent::pasture(e,w,b); double was=0, land=0, wood=0, eaten=0, grown=0; for (const auto& p:given.places) if (p.realm==soma::Realm::ground) was+=p.share; for (const auto& p:own.places) { if (p.realm==soma::Realm::ground) land+=p.share; if (p.realm==soma::Realm::crowns) { wood+=p.share; CHECK(p.belt==0 && p.tall==20 && p.gives[descent::leaves]>0); } if (p.realm==soma::Realm::ground || p.realm==soma::Realm::crowns) for (double g:p.gives) eaten+=g*p.share; } for (const auto& q:b) for (const auto& r:q.at) grown+=(r.leafYear*fodder::kLeafJ+r.seedYear*fodder::kSeedJ+r.fruitYear*fodder::kFruitJ)/3.156e7*land/2;
     CHECK(std::fabs(land/was-1)<.15 && std::fabs(wood/land-.3)<.02 && eaten>0 && eaten<grown); }
 
-int main() { try { genes(); pasture(); same(); crowns(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }
+int main() { try { genes(); insides(); pasture(); same(); crowns(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }

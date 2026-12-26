@@ -165,7 +165,7 @@ set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome
 # The body plans against Earth data (docs/body-validation.md).
 list(APPEND files BodyValidation.h)
 # Bodies grown from genes and chosen by their planet (docs/descent.md).
-list(APPEND files Soma.h Embryo.h Descent.h Flesh.h)
+list(APPEND files Soma.h Viscera.h Embryo.h Descent.h Flesh.h)
 # Plants grown from genes and chosen by their planet, and what they are to others (docs/verdure.md).
 list(APPEND files Sprout.h Verdure.h Fodder.h)
 list(APPEND files History.h)
