@@ -1,6 +1,7 @@
 #pragma once
 // A body for src/City.h out of a line of text: home=air,high=1.13,kg=16.4,g=.579,... as city_told and spires_view take it.
 #include "City.h"
+#include "SeaStuff.h"
 #include "SeaWeather.h"
 #include <cstdlib>
 #include <sstream>
@@ -10,4 +11,6 @@ inline bool cityBody(const std::string& text, aiverse::genesis::city::Body& b) {
 /// Its sky and sea, for the current, the storm and the tide: radius=5989,day=22,ocean=4100,deep=20,lock=0,star=suns:au:days,moon=radius:km:days:ecc,pull=kg:km:days:ecc (kilometres, hours, metres; moon and pull as many as there are).
 inline bool citySky(const std::string& text, aiverse::genesis::SeaPlace& p) { namespace g=aiverse::genesis; std::stringstream in(text); std::string a; while (std::getline(in,a,',')) { const auto k=a.find('='); if (k==std::string::npos) return false; const std::string n=a.substr(0,k); std::stringstream list(a.substr(k+1)); std::string one; double x[4]{0,0,0,0}; for (int i=0;i<4 && std::getline(list,one,':');++i) x[i]=std::atof(one.c_str());
     if (n=="radius") p.radiusKm=x[0]; else if (n=="day") p.dayHours=x[0]; else if (n=="ocean") p.oceanM=x[0]; else if (n=="deep") p.deepM=x[0]; else if (n=="lock") p.locked=x[0]>0; else if ((n=="star" || n=="moon" || n=="pull") && x[1]>0 && x[2]>0) p.pulls.push_back(n=="star" ? g::star(x[0],x[1],x[2],x[3]) : n=="moon" ? g::moon(x[0],x[1],x[2],x[3]) : g::Pull{x[0],x[1],x[2],x[3]}); else return false; } return true; }
+/// The chemistry of its water and the hands of those who build: co2=430 (millionths of our air, by pressure),mean=14 (degrees, of the planet),land=.36,rain=812,heat=1,arms=2,tips=3,soft=1; the water of the place is the body's own.
+inline std::vector<aiverse::genesis::SeaStuff> cityStuffs(const std::string& text, double waterC, bool& good) { aiverse::genesis::SeaChem c; aiverse::genesis::SeaHands h; c.waterC=waterC; good=true; std::stringstream in(text); std::string a; while (std::getline(in,a,',')) { const auto k=a.find('='); const std::string n=a.substr(0,k); const double x=k==std::string::npos ? 0 : std::atof(a.c_str()+k+1); if (n=="co2") c.co2=x; else if (n=="mean") c.meanC=x; else if (n=="land") c.land=x; else if (n=="rain") c.rainMm=x; else if (n=="heat") c.heat=x; else if (n=="arms") h.arms=int(x); else if (n=="tips") h.tips=int(x); else if (n=="soft") h.soft=x>0; else good=false; } return aiverse::genesis::seaStuffs(c,h); }
 } // namespace genesis::world

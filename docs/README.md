@@ -108,6 +108,7 @@ Labels:
 | A town of fliers in a wood that grows together: trunks, then spires, then one building | `src/SpireTown.h` | experimental | [spire-town.md](spire-town.md) *RU* |
 | A town on the floor of the sea that light, waves, current and lime make into a reef | `src/ReefTown.h` | experimental | [reef-town.md](reef-town.md) *RU* |
 | Current, storm and tide of a sea, from the moons, the star, the air and the spin of its planet | `src/SeaWeather.h` | experimental | [reef-town.md](reef-town.md) *RU* |
+| What can be built of on the floor of a sea, by its chemistry, its waves and the hands | `src/SeaStuff.h` | experimental | [reef-town.md](reef-town.md) *RU* |
 | Living in a wood and up on trunks or posts: what height saves and costs each kind of body | `src/Grove.h` | experimental | [grove.md](grove.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
 | Eola, an invented gas planet one can breathe on, and Verenitsa, the city that hangs in its clouds: walk the terraces, the market, the hall | `examples/world/Skytown.h` | experimental | [eola.md](eola.md) *RU* |
