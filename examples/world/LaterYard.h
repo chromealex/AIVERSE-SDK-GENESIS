@@ -83,7 +83,7 @@ private:
     static constexpr double kNet=1.5e6;      // points of the net a skin is caught in
     static constexpr std::size_t kFaces=60000;      // of a skin, floors and all: as many as a crowd of houses shares
     later::Site site_; std::uint64_t luck_; later::Sought sought_; std::vector<std::uint8_t> bytes_; double wide_=0;
-    void cast() { const auto& k=sought_.kept; auto b=std::make_shared<later::Body>(site_,k.plan,k.sum); wide_=2*b->wide; const auto h=late::of(b,site_,k); if (h.storey>0) { h.mass(std::uint32_t(luck_)).write(bytes_); return; } h.ground(std::uint32_t(luck_)).write(bytes_); auto r=h.cast(kNet); r.skin=abode::slim(r.skin,kFaces,.02); r.write(bytes_); }
+    void cast() { const auto& k=sought_.kept; auto b=std::make_shared<later::Body>(site_,k.plan,k.sum); wide_=2*b->wide; const auto h=late::of(b,site_,k); mass::Raised r; r.front=late::front(*b,site_,h); if (h.storey>0) { h.mass(std::uint32_t(luck_)).write(bytes_); if (!r.none()) r.write(bytes_); return; } h.ground(std::uint32_t(luck_)).write(bytes_); { auto seen=std::move(r.front); r=h.cast(kNet); r.front=std::move(seen); } r.skin=abode::slim(r.skin,kFaces,.02); r.write(bytes_); }
 };
 
 /// The same way to build for others (LaterKin.h): who is fewer or more, poorer or richer, builds later, or in the shade of neighbours. It is asked of the elastic body like the first, and counts on less until it stands.
@@ -109,7 +109,7 @@ private:
     later::Need need_; later::Plan plan_; later::Site site_; later::Kept kept_; std::unique_ptr<later::Question> asked_; std::vector<std::uint8_t> bytes_; std::uint64_t luck_=0; double wide_=0, built_=0; int round_=0; bool more_=false, stands_=false;
     /// The numbers of its stuffs in that year; false: one of them is no longer made.
     bool known(const Root& r) { int* at[]{&plan_.bear,&plan_.tie,&plan_.skin}; for (std::size_t k=0;k<3;++k) { int i=0; while (i<int(site_.have.size()) && int(site_.have[std::size_t(i)].kind)!=r.kind[k]) ++i; if (i==int(site_.have.size())) return false; *at[k]=i; } return true; }
-    void cast() { auto b=std::make_shared<later::Body>(site_,kept_.plan,kept_.sum); wide_=2*b->wide; const auto h=late::of(b,site_,kept_); if (h.storey>0) { h.mass(std::uint32_t(luck_)).write(bytes_); return; } h.ground(std::uint32_t(luck_)).write(bytes_); auto r=h.cast(kNet); r.skin=abode::slim(r.skin,kFaces,.05); r.write(bytes_); }
+    void cast() { auto b=std::make_shared<later::Body>(site_,kept_.plan,kept_.sum); wide_=2*b->wide; const auto h=late::of(b,site_,kept_); mass::Raised r; r.front=late::front(*b,site_,h); if (h.storey>0) { h.mass(std::uint32_t(luck_)).write(bytes_); if (!r.none()) r.write(bytes_); return; } h.ground(std::uint32_t(luck_)).write(bytes_); { auto seen=std::move(r.front); r=h.cast(kNet); r.front=std::move(seen); } r.skin=abode::slim(r.skin,kFaces,.05); r.write(bytes_); }
 };
 
 /// What the houses of a quarter share, one kind at a time (LaterWorks.h). As much of a town as knows one another comes to one hall and eats from the same vats.
