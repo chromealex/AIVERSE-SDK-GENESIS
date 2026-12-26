@@ -40,6 +40,10 @@ inline constexpr double kFold=.5;
 inline constexpr double kLean=.17;
 // GIVEN(foot-pulse): the push of a foot is a half sine with one free hump; by search() with free pulses where it matters.
 // GIVEN(wing): drag of a wing .014 + 2.6/sqrt(Re), of a body .2 of its section, greatest lift 1.6; by the shape of the wing.
+// GIVEN(springs): a chest of chitin gives back two fifths of the work of tossing the wings, of 25 to 60 % measured on a hawkmoth [Gau et al. 2019: J R Soc Interface 16, 20190543]; one of bone gives back nothing, but such a wing is folded on its way up, which spares a quarter [van den Berg & Rayner 1995: J Exp Biol 198, 1655]; by the stiffness of the chest and the joints of the wing.
+inline constexpr double kSprings=.4, kFolds=.25;
+// GIVEN(slow-beat): the tips go up and down by no less than a fifth of the way flown in a beat, the least that flying and swimming animals keep to, .2 to .4 [Taylor et al. 2003: Nature 425, 707]; by the push of the wing as it goes down.
+inline constexpr double kStrouhal=.2;
 // GIVEN(sucker): a sucker or a sticky pad holds 20 kPa; by its make.
 // GIVEN(swimmer-drag): wetted skin 1.2 times that of the rods, form 1.2; a body that waves has three times the drag of a stiff one [Webb 1992, in Alexander 2005]; by the shape of the body.
 
@@ -55,7 +59,7 @@ struct Leg { double x=0, z=0, h=0, len=0, reach=0, share=0, most=0, bone=0, volu
 //   set: m ahead of its place at rest where it has to stand to keep the balance, z has it in; pair: counted from the front; row: the same on its own side of the body
 inline constexpr int kMostLegs=24;
 /// A skin that muscles swing, or the whole body as it bends
-struct Paddle { double area=0, span=0, sweep=0, kg=0, rate=0, inertia=0; };       // sweep: rad to either side; kg: muscle that swings it; rate: its fibres' lengths a second; inertia: of all of them about their joints
+struct Paddle { double area=0, span=0, sweep=0, kg=0, rate=0, inertia=0, spares=0, chest=0, thick=0, coat=0; };       // sweep: rad to either side; kg: muscle that swings it; rate: its fibres' lengths a second; inertia: of all of them about the axis they are swung round; spares: share of the work of tossing them that a springy chest gives back; chest: m2 of the trunk over that muscle; thick: m; coat: m2 K/W of fur, fat and skin on it
 struct Frame {
     std::array<Leg,kMostLegs> leg; int legs=0, spare=0; bool even=false;      // spare: legs after these that are held up; even: the weight lies over the feet
     double mass=0, height=0, length=0, pitch=0, skin=0, front=0, volume=0, rate=5, trunkKg=0, bend=0, spine=0, back=0, roll=0, thickness=0, restW=0, oxygenW=0, bodyC=20;      // height: of the centre of mass; pitch: moment about it across the body; skin, front: m2; trunkKg: muscle along the trunk; bend: rad it can bend in all; spine: rad each end of it turns up and down between the legs, back: the same whether it helps the legs or not; roll: moment along the body, kg m2
@@ -121,8 +125,9 @@ inline Frame frame(const Body& b) {
     f.back=f.spine; stand(f);
     for (const auto& m:b.membranes) { if (m.rods.empty() || m.edge.empty()) continue; const int root=detail::trunkOf(b,m.rods[0]); double reach=0, sweep=0, kg=0, fibre=0; for (const auto* row:{&m.edge,&m.rim}) for (V p:*row) reach=std::max(reach,std::fabs(p.x-c.x)); const auto& rod=b.rods[std::size_t(root)];
         sweep=std::max({.5*(rod.high-rod.low),rod.swing}); for (const auto& u:b.muscles) if (u.joint==root) { kg+=u.kg; fibre+=u.kg*fibreRate(b.mass,u.slow,f.bodyC); }
-        double turning=0; for (int q=root;q<n;++q) if (inLimb(q,root)) { const V d=b.rods[std::size_t(q)].centre-rod.a; turning+=b.rods[std::size_t(q)].mass*soma::dot(d,d)+b.rods[std::size_t(q)].inertia[0]; }
+        double turning=0; for (int q=root;q<n;++q) if (inLimb(q,root)) { const auto& s=b.rods[std::size_t(q)]; const V d=s.centre-rod.a, e=s.b-s.a; const double out=soma::dot(e,e), z=out>0 ? e.z*e.z/out : 0; turning+=s.mass*(d.x*d.x+d.y*d.y)+s.inertia[0]*(1-z)+s.inertia[2]*z; }      // wings and side fins go up and down, round an axis that runs along the body
         for (Paddle* p:{&f.wing,&f.fin}) { if (p==&f.wing && (reach<=0 || rod.order<1)) continue; p->area+=m.area; p->span=std::max(p->span,2*reach); p->sweep=std::max(p->sweep,sweep); p->rate=(p->rate*p->kg+fibre)/std::max(p->kg+kg,1e-30); p->kg+=kg; p->inertia+=turning; } }
+    if (f.wing.kg>0) { auto& g=f.wing; g.spares=b.stuff.chitin ? kSprings : kFolds; double skin=0, kg=0, wide=0, coat=0; for (int i=0;i<n;++i) { const auto& r=b.rods[std::size_t(i)]; if (r.order>0) continue; const double p=.25*(r.wideA+r.wideB+r.highA+r.highB), a=2*kPi*p*soma::len(r.b-r.a), hair=std::size_t(i)<b.coats.size() && (b.coats[std::size_t(i)].cover==soma::Cover::fur || b.coats[std::size_t(i)].cover==soma::Cover::feathers) ? b.coats[std::size_t(i)].length : 0; skin+=a; kg+=r.mass; wide+=2*p*a; coat+=a*(hair/.04+r.fat/.2+r.skin/.4); } if (skin>0) { g.thick=wide/skin; g.coat=coat/skin; g.chest=skin*std::min(1.,2*g.kg/kg); } }      // W/(m K): of still air in fur .04, of fat .2, of skin .4
     return f;
 }
 
@@ -185,6 +190,8 @@ template <int N> inline double descend(const Frame& f, const World& w, const Ord
 inline double skinDrag(double re) { return re>1e6 ? .072*std::pow(re,-.2) : 1.33/std::sqrt(std::max(re,1e-3))+8/std::max(re,1e-3); }
 /// W a kilogram of muscle gives as it swings something to and fro: the top of Hill's curve, half of the time.
 inline double strength(double rate) { return kPull/kFlesh*.095*rate*.5; }
+/// How much dearer a joule is when fibres shorten slower than suits them, at x of their greatest speed: they burn to hold as well as to pull. burns: [Minetti & Alexander 1997, as given by arXiv 2310.12083]; gives: Hill's curve.
+inline double idle(double x) { x=std::clamp(x,.004,0.094); const double gives=x*(1-x)/(1+4*x), burns=(.054+x*(.506+2.46*x))/(1+x*(-1.13+x*(12.8-1.64*x))); return 0.5047*burns/gives; }
 }
 
 /// How often muscle can swing a tail. GIVEN(beat): fibres shorten by a tenth, at .3 of their greatest speed; by the levers of the swimmer itself.
@@ -194,18 +201,26 @@ inline Way swims(const Frame& f, const World& w) { Way y; if (!w.water) { y.why=
     const double S=1.2*f.skin, amp=std::min(.1*f.length,f.bend*f.length/6), tail=2*amp*std::max(f.thickness,f.fin.area>0 ? std::sqrt(f.fin.area) : 0.), fins=f.fin.area>0 ? f.fin.span*f.fin.span*std::sin(std::min(f.fin.sweep,1.5))*.5 : 0; double legs=0, legKg=0; for (int k=0;k<f.legs;++k) { legs+=f.leg[std::size_t(k)].reach*std::sqrt(std::max(f.leg[std::size_t(k)].pad,1e-12)); legKg+=f.leg[std::size_t(k)].kg; }
     const double swept=std::max({tail,fins,legs}), stroke=swept==legs ? 0 : 2*(swept==tail ? amp : .4*f.fin.span*std::sin(std::min(f.fin.sweep,1.5))), kg=swept==legs ? legKg : swept==tail ? f.trunkKg : std::max(f.fin.kg,1e-12); if (kg<=0 || swept<=0) { y.why="nothing to push the water with"; return y; }
     const double form=stroke>0 ? 3 : 1.2, heavy=std::max(0.,f.mass/std::max(f.volume,1e-30)-w.waterDense)*f.volume*w.g, full=kg*detail::strength(f.rate), rest=std::max(f.restW,1e-12); double best=1e30; y.why="nothing";
-    for (double v=.02*std::sqrt(f.length)+1e-4;v<40;v*=1.25) { const double drag=.5*w.waterDense*v*v*S*form*detail::skinDrag(w.waterDense*v*f.length/w.waterThick)+.1*heavy, load=2*drag/(w.waterDense*swept*v*v), good=(stroke>0 ? .8 : .5)*2/(1+std::sqrt(1+load)), P=drag*v/good, beat=stroke>0 ? .3*v/stroke : v/(2*f.leg[0].reach); if (P>full || beat>beats(f.rate)) { y.why=P>full ? "strength of the muscle" : "speed of the muscle"; break; }
-        y.can=true; y.top=v; const double burnt=P*kPush; const double c=(burnt+rest)/v; if (c<best && (f.oxygenW<=0 || burnt+rest<=f.oxygenW)) { best=c; y.speed=v; y.cost=burnt/(v*f.mass); } }
+    const double slowest=.02*std::sqrt(f.length)+1e-4; const auto at=[&](double v, double& P, double& beat) { const double drag=.5*w.waterDense*v*v*S*form*detail::skinDrag(w.waterDense*v*f.length/w.waterThick)+.1*heavy, load=2*drag/(w.waterDense*swept*v*v), good=(stroke>0 ? .8 : .5)*2/(1+std::sqrt(1+load)); P=drag*v/good; beat=stroke>0 ? .3*v/stroke : v/(2*f.leg[0].reach); return P*kPush*detail::idle(.3*beat/beats(f.rate)); };
+    double P=0, beat=0; const auto tries=[&](double v) { const double burnt=at(v,P,beat), c=(burnt+rest)/v; if (P<=full && beat<=beats(f.rate) && c<best && (f.oxygenW<=0 || burnt+rest<=f.oxygenW)) { best=c; y.speed=v; y.cost=burnt/(v*f.mass); } };
+    for (double v=slowest;v<40;v*=1.25) { tries(v); if (P>full || beat>beats(f.rate)) { y.why=P>full ? "strength of the muscle" : "speed of the muscle"; break; } y.can=true; y.top=v; }
+    if (y.speed>0) for (double k:{1.12,1.06,1.03}) { const double v=y.speed; tries(v*k); tries(v/k); }
     if (y.can && y.speed<=0) { y.speed=.02; y.cost=0; } return y; }
 
 /// How often a wing can beat: a nerve switches its muscle on and off up to a hundred times a second in warm insects [Gau et al. 2023: Nature 622, 767], with Q10 1.85 as the fibres. What the beat costs in strength and in tossing the wing is reckoned apart.
 // GIVEN(flutter): no muscle here twitches by itself when stretched, as those of flies and bees do at hundreds of beats a second; by a lineage that has come by it.
 inline double flutters(double bodyC) { return 100*std::pow(1.85,(std::min(bodyC,42.)-37)/10); }
 
+/// How warm the muscle of the wings gets, C, as it gives P watts in a wind of v. Three of four joules burnt are heat, and insects shiver before they start [Heinrich 1974: Science 185, 747]. Wind takes it away through the coat: 2+.6 sqrt(Re) times what still air would. No muscle beats above 41 C.
+inline double warmed(const Frame& f, const World& w, double v, double P) { if (f.wing.chest<=0) return f.bodyC; const double d=std::max(f.wing.thick,1e-9), takes=(2+.6*std::sqrt(w.airDense*v*d/w.airThick))*w.airThick*1005/.71/d; return std::min(std::max(f.bodyC,41.),f.bodyC+(kPush-1)*P*(1/takes+f.wing.coat)/f.wing.chest); }
+
 inline Way flies(const Frame& f, const World& w, double start, Way& glide) { Way y; if (!w.air) { y.why="no air"; return y; } if (f.wing.area<=0 || f.wing.span<=0) { y.why="no wings"; return y; }
-    const double W=f.mass*w.g, b=f.wing.span, S=f.wing.area, disc=kPi*b*b/4, sweep=std::min(f.wing.sweep,1.2), full=f.wing.kg*detail::strength(f.wing.rate), often=flutters(f.bodyC), rest=std::max(f.restW,1e-12); double best=1e30, flat=1e30; y.why="strength of the muscle";
-    for (double v=.25;v<90;v*=1.15) { double vi=0; for (int i=0;i<4;++i) vi=W/(2*w.airDense*disc*std::sqrt(v*v+vi*vi+1e-9)); const double re=w.airDense*v*S/b/w.airThick, cd=.014+2.6/std::sqrt(std::max(re,1.)), need=2*W/(w.airDense*S*1.6), u=std::sqrt(std::max(0.,need-v*v)), beat=std::max(u/(2*2*sweep*.6*b*.5+1e-12),.25*v/(b*std::sin(sweep)+1e-12)), tip=2.4*sweep*beat*b*.5, quick=kPi*sweep*beat, toss=f.wing.inertia*quick*quick*.5*beat, body=.5*w.airDense*v*v*v*f.front*.2;
-        const double P=1.2*W*vi+body+.5*w.airDense*S*cd*std::pow(v*v+tip*tip,1.5)+toss; if (v*v>=need) { const double sink=(1.1*W*vi+body+.5*w.airDense*S*cd*v*v*v)/W; if (sink/v<flat) { flat=sink/v; glide.can=true; glide.speed=v; glide.cost=0; glide.top=v; } }
+    const double W=f.mass*w.g, b=f.wing.span, S=f.wing.area, disc=kPi*b*b/4, sweep=std::min(f.wing.sweep,1.2), rest=std::max(f.restW,1e-12); double best=1e30, flat=1e30; y.why="strength of the muscle";
+    for (double v=.25;v<90;v*=1.07) { double vi=0; for (int i=0;i<4;++i) vi=W/(2*w.airDense*disc*std::sqrt(v*v+vi*vi+1e-9)); const double re=w.airDense*v*S/b/w.airThick, cd=.014+2.6/std::sqrt(std::max(re,1.)), need=2*W/(w.airDense*S*1.6), u=std::sqrt(std::max(0.,need-v*v)), beat=std::max(u/(2*2*sweep*.6*b*.5+1e-12),kStrouhal*v/(b*std::sin(sweep)+1e-12)), tip=2.4*sweep*beat*b*.5, quick=2*kPi*sweep*beat, toss=2*beat*.5*f.wing.inertia*quick*quick*(1-f.wing.spares), body=.5*w.airDense*v*v*v*f.front*.2;
+// The muscle throws the wing twice a beat. On its way down, where it carries, the wing does the work of the air as it slows, up to half of it [Ellington 1984, after Weis-Fogh 1973]; what it was given for the way up is lost.
+        const double drags=1.2*W*vi+body+.5*w.airDense*S*cd*std::pow(v*v+tip*tip,1.5), P=std::max(drags+.5*toss,.5*drags+toss);
+        const double warm=warmed(f,w,std::sqrt(v*v+vi*vi),P), full=f.wing.kg*detail::strength(f.wing.rate*std::pow(1.35,(warm-f.bodyC)/10)), often=flutters(warm);
+        if (v*v>=need) { const double sink=(1.1*W*vi+body+.5*w.airDense*S*cd*v*v*v)/W; if (sink/v<flat) { flat=sink/v; glide.can=true; glide.speed=v; glide.cost=0; glide.top=v; } }
         if (sweep<=0 || P>full || beat>often) { if (sweep<=0) y.why="the wing does not beat"; else if (beat>often && P<=full && y.speed<=0) y.why="speed of the muscle"; continue; } y.can=true; y.top=v; const double burnt=P*kPush, c=(burnt+rest)/v; if (y.speed<=0) { if (v>=1 && start<v) y.why="only from a height"; else y.why=""; } if (c<best) { best=c; y.speed=v; y.cost=burnt/(v*f.mass); } }
     return y; }
 
