@@ -75,6 +75,10 @@ public:
         if (best->flight<0) return {nullptr,train(best->train)};
         return {std::size_t(best->flight)<flights.all.size() ? &flights.all[std::size_t(best->flight)] : nullptr,nullptr};
     }
+    /// Whom one hears: call(1 an aircraft, 2 a train; its number; where from the eye, m; metres long; m/s) for all within `near` metres.
+    template <class F> void heard(Vec eye, double near, F&& call) const { const double now=clock ? clock() : 0;
+        for (std::size_t n=0;n<state_.size() && n<flights.all.size();++n) { const auto& s=state_[n]; if (s.is.sure<=0 || s.stamp<0) continue; const Vec d=s.at+s.speed*std::clamp(now-s.stamp,0.,60.)-eye; if (planet::length(d)<near) call(1,double(n),d,double(models_[std::size_t(flights.all[n].model)].length),s.is.speed); }
+        for (const auto& t:trains.all) { const Vec d=t.at(t.head-t.length*.5)-eye; if (planet::length(d)<std::min(near,3e3)+t.length*.5) call(2,double(t.seed),d,t.length,t.speed); } }
     const Train* train(std::uint32_t seed) const { for (const auto& t:trains.all) if (t.seed==seed) return &t; return nullptr; }
     /// For its card. age: seconds since a receiver last heard it, everything after that is an estimate.
     std::string card(const Flight& f) const {
