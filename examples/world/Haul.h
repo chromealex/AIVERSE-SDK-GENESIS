@@ -71,10 +71,11 @@ public:
         const auto moved=[&](double was, double x, double z) { return std::fabs(high(x,z)-was)>.12; }; bool off=false; const bool rail=cart_.known && cart_.on==cart::On::Rail; for (const auto& m:masts_) if ((off=moved(m.foot,m.x,m.z))) break; if (!off && rail) for (std::size_t i=0;i<spans_.size();i+=8) if ((off=moved(spans_[i].ay-.03,spans_[i].ax,spans_[i].az))) break;
         if (!off) return false; masts_.clear(); spans_.clear(); lines_.clear(); if (rail) rails(); else { thread(); for (auto& w:all_) if (w.kind==Carry::Threadway && !w.way.empty()) { hung(w); set_(w,0); } } return true;
     }
-    /// For a picture: one of them stands at a place on a straight piece of its thread, and nothing else is there. Nothing where no carrier hangs.
+    /// For a picture: one of them stands at a place on a straight piece of its way, and nothing else is there. Nothing where its form was not found.
     bool alone(double x, double z, double turn) {
-        if (!cart_.cabin.known) return false; masts_.clear(); spans_.clear(); lines_.clear(); mouths_.clear(); all_.clear(); Wain w; w.kind=Carry::Threadway; w.level=true; w.out=1; w.size=1; w.x=x; w.z=z; w.turn=turn; w.lift=high(x,z)+hang(); all_.push_back(w);
-        const double s=std::sin(turn), c=std::cos(turn), far=cart_.cabin.gapM/2, y=w.lift; for (const int side:{-1,1}) { spans_.push_back({x,z,y,x+s*far*side,z+c*far*side,y+cart_.cabin.sagM}); Mast m; m.turn=turn; m.arm=1.2*body_+cart_.wideM/2; m.x=x+s*far*side+c*(m.arm+lane()); m.z=z+c*far*side-s*(m.arm+lane()); m.foot=high(m.x,m.z); m.high=y+cart_.cabin.sagM-m.foot; masts_.push_back(m); } return true;
+        if (!cart_.cabin.known) return false; const bool hangs=cart_.on==cart::On::Thread; masts_.clear(); spans_.clear(); lines_.clear(); mouths_.clear(); all_.clear(); Wain w; w.kind=hangs ? Carry::Threadway : Carry::Wheels; w.level=true; w.out=1; w.size=1; w.x=x; w.z=z; w.turn=turn; const double s=std::sin(turn), c=std::cos(turn), fore=std::max(cart_.longM*.4,.4), side=cart_.wideM/2+cart_.under.wideM/2+.03; const bool rails=cart_.on==cart::On::Rail && cart_.under.known; w.lift=high(x,z)+(hangs ? hang() : rails ? .09 : 0); double rise=0, lean=0; if (!hangs) { rise=(high(x+s*fore,z+c*fore)-high(x-s*fore,z-c*fore))/(2*fore); lean=(high(x-c*side,z+s*side)-high(x+c*side,z-s*side))/(2*side); w.lift+=(high(x+s*fore,z+c*fore)+high(x-s*fore,z-c*fore))/2-high(x,z); w.pitch=std::atan(rise); w.roll=std::atan(lean); } all_.push_back(w); const double y=w.lift;
+        if (rails) for (const int e:{-1,1}) { const double low=y-.045-e*lean*side; spans_.push_back({x+c*e*side-s*9,z-s*e*side-c*9,low-9*rise,x+c*e*side+s*9,z-s*e*side+c*9,low+9*rise}); }
+        if (!hangs) return true; const double far=cart_.cabin.gapM/2; for (const int side:{-1,1}) { spans_.push_back({x,z,y,x+s*far*side,z+c*far*side,y+cart_.cabin.sagM}); Mast m; m.turn=turn; m.arm=1.2*body_+cart_.wideM/2; m.x=x+s*far*side+c*(m.arm+lane()); m.z=z+c*far*side-s*(m.arm+lane()); m.foot=high(m.x,m.z); m.high=y+cart_.cabin.sagM-m.foot; masts_.push_back(m); } return true;
     }
     const std::vector<Wain>& all() const { return all_; }
     const std::vector<Mast>& masts() const { return masts_; }
@@ -156,7 +157,7 @@ private:
 
     /// Masts beside every road that is more than a path, and the two threads over it.
     void thread() {
-        const double gap=cart_.cabin.known ? cart_.cabin.gapM : 17*body_; const auto over=[&](double x, double z) { return high(x,z)+hang(); }; std::vector<char> used(town_.roads.size(),0);
+        const double gap=cart_.cabin.ropeM>0 ? cart_.cabin.gapM : 17*body_; const auto over=[&](double x, double z) { return high(x,z)+hang(); }; std::vector<char> used(town_.roads.size(),0);
         for (const int s:stops_) { std::vector<int> each; streets_.way(town_,0,town_.plots[std::size_t(s)].node,&each); for (const int r:each) used[std::size_t(r)]=1; }
         for (std::size_t r=0;r<town_.roads.size();++r) { if (!used[r]) continue; const auto& road=town_.roads[r]; std::vector<Knot> w; for (const auto& p:road.way) w.push_back({p.x,p.z,0,0}); measure(w); if (w.size()<2 || w.back().at<1) continue; w=even(w,gap); for (auto& p:w) p.y=over(p.x,p.z);
             for (std::size_t i=0;i<w.size();++i) { const auto &a=w[i ? i-1 : 0], &b=w[i+1<w.size() ? i+1 : i]; if (std::hypot(w[i].x-hearth_.x,w[i].z-hearth_.z)<10*body_ || (i==0 && road.from!=0) ) continue; double t=std::atan2(b.x-a.x,b.z-a.z); const double off=road.width/2+.7*body_; Mast m; const auto stand=[&](double way) { m.turn=way; m.x=w[i].x+std::cos(way)*off; m.z=w[i].z-std::sin(way)*off; return !ground_.taken || !ground_.taken(m.x,m.z); }; if (!stand(t) && !stand(t+kPi)) continue; m.arm=off; m.foot=high(m.x,m.z); m.high=w[i].y-m.foot; masts_.push_back(m); }
@@ -169,7 +170,7 @@ private:
         for (std::size_t r=0;r<town_.roads.size();++r) { if (!used[r]) continue; std::vector<Knot> mid; for (const auto& p:town_.roads[r].way) mid.push_back({p.x,p.z,0,0}); measure(mid); if (mid.size()<2 || mid.back().at<1) continue; mid=even(mid,4); for (const int side:{-1,1}) for (const int hand:{-1,1}) { auto w=mid; aside(w,side*lane()+hand*cart_.wideM*.42); for (std::size_t i=0;i+1<w.size();++i) { const auto &a=w[i], &b=w[i+1]; if (std::hypot(a.x-hearth_.x,a.z-hearth_.z)<11*body_ || std::hypot(b.x-hearth_.x,b.z-hearth_.z)<11*body_) continue; spans_.push_back({a.x,a.z,high(a.x,a.z)+.03,b.x,b.z,high(b.x,b.z)+.03}); } } }
     }
     void hung(Wain& w) const { for (auto& p:w.way) p.y=line(p.x,p.z); for (int t=0;t<3;++t) { const auto o=w.way; for (std::size_t i=1;i+1<w.way.size();++i) w.way[i].y=(o[i-1].y+2*o[i].y+o[i+1].y)/4; } }
-    double sag(double d) const { return cart_.cabin.known ? d*d/(25*cart_.cabin.gapM) : .0022*d*d; }
+    double sag(double d) const { return cart_.cabin.ropeM>0 ? d*d/(25*cart_.cabin.gapM) : .0022*d*d; }
     /// Height of the thread nearest to a place.
     double line(double x, double z) const { double best=1e18, y=0; for (const auto& l:lines_) { const double dx=l.bx-l.ax, dz=l.bz-l.az, d2=std::max(dx*dx+dz*dz,1e-9), u=std::clamp(((x-l.ax)*dx+(z-l.az)*dz)/d2,0.,1.), e=std::hypot(x-l.ax-dx*u,z-l.az-dz*u); if (e<best) { best=e; y=l.ay+(l.by-l.ay)*u-sag(std::sqrt(d2))*4*u*(1-u); } } return y; }
     void dig() {

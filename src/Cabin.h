@@ -11,7 +11,7 @@
 
 namespace aiverse::genesis::cabin {
 using goods::Make;
-struct Ask { double loadKg=300, mps=5, wideM=1.4, streetM=3, yearKm=5000, tonKm=.05, kgM3=400; Make rope=Make::Thread; };      // wideM: there is room for so much; tonKm: work of a year for a ton over a km, as Carriage.h has it
+struct Ask { double loadKg=300, mps=5, wideM=1.4, streetM=3, yearKm=5000, tonKm=.05, kgM3=400; Make rope=Make::Thread; bool stands=false, shafts=false; };      // wideM: there is room for so much; tonKm: work of a year for a ton over a km, as Carriage.h has it; stands: on what Under.h finds, not on a thread; shafts: whoever pulls it holds it level, so it may stand on one axle
 /// bend: of the section, 2 an ellipse, 12 a box; nose: how much of its length its ends take to close, 0: flat walls; hang: rods; doors: sides one loads from. skinM, ribM: how thick; barM, ropeM, mastM, beamM: radii; gapM: from mast to mast.
 struct Form { bool known=false; int hull=0, frame=0, mast=0; double longM=0, wideM=0, highM=0, bend=2, nose=0, doorM=.5, skinM=0, ribM=0, barM=0, ropeM=0, mastM=0, beamM=0, gapM=17, sagM=.6, kg=0, work=1e30; int ribs=0, hang=1, doors=1; };
 
@@ -35,32 +35,45 @@ inline double corner(double n, double a, double b) {      // the smallest radius
 }
 }
 
+/// The thread that bears a load and the masts under it, for a metre of a way there and back; year: work of a year. It sags by a twenty-fifth of its span under a cabin in the middle; the farther apart the masts, the thicker it is and the higher they stand.
+struct Line { double gapM=0, sagM=0, ropeM=0, mastM=0, beamM=0, ropeKg=0, mastKg=0, year=1e30; };
+/// Ribs, rods and masts bend: of what is stiff that which costs least for a given strength; -1: there is nothing. haul: what a kilogram costs a year to be carried along.
+inline int stiffest(const goods::Then& t, double haul) {
+    const double life=t.state.art(phenomena::Art::Life); int frame=-1; double least=1e30; for (int k=0;k<goods::kMakes;++k) { const auto& m=t.stuff[std::size_t(k)]; const auto& w=kWays[std::size_t(k)]; if (m.price<=0 || m.pa<=0 || w.bends<=0 || w.limp || (Make(k)==Make::Living && life<4) || Make(k)==Make::Glass || Make(k)==Make::Earth) continue;
+        const double q=(m.price*(1/std::max(m.lasts,.3)+1/t.patience)+haul)*m.dense/std::pow(m.pa,2/3.); if (q<least) { least=q; frame=k; } } return frame;
+}
+inline Line line(const goods::Then& t, const goods::Frame& f, Make rope, Make frame, double kg, double highM, double longM, double wideM, double streetM, double mps, double most) {
+    const auto& cord=t.stuff[std::size_t(rope)]; const auto& stiff=t.stuff[std::size_t(frame)]; const auto year=[&](const goods::Stuff& m) { return m.price*(1/std::max(m.lasts,.3)+1/t.patience); };
+    const double g=std::max(f.gravityG,.03)*9.80665, gust=.5*std::max(t.state.ground.air,0.)*(mps+kGust)*(mps+kGust), bears=stiff.pa/kSafe, ease=std::pow(.8,std::min(t.craft(),12.))/kHours, all=kg*g; Line best;
+    for (double gap=5;gap<=most;gap*=1.1) {
+        double thick=0; for (int i=0;i<4;++i) thick=(all*1.3*6.25+thick*cord.dense*g*gap*3.1)*kSafe/std::max(cord.pa,1e6); const double sag=gap/25, high=2.2*f.heightM+highM+.6+sag, out=streetM/2+.7*f.heightM, bend=all*1.3*(out+wideM)+gust*(longM*highM*high+.1*high*high), mast=std::cbrt(4*bend/(3.1416*bears)), beam=std::cbrt(4*all*1.3*(out+wideM)/(3.1416*bears));
+        const double ropeKg=2*thick*cord.dense, mastKg=3.1416*(mast*mast*high*1.2+beam*beam*(out+wideM))*stiff.dense/gap, cost=ropeKg*year(cord)+mastKg*year(stiff)+kHole*ease*(1/15.+1/t.patience)/gap; if (cost<best.year) best={gap,sag,std::sqrt(thick/3.1416),mast,beam,ropeKg,mastKg,cost}; }
+    return best;
+}
+
 inline Form seek(const goods::Then& t, const goods::Frame& f, const Ask& a) {
     const double g=std::max(f.gravityG,.03)*9.80665, rho=std::max(t.state.ground.air,0.), ease=std::pow(.8,std::min(t.craft(),12.))/kHours, P=a.loadKg*g*kSwing, V=a.loadKg/a.kgM3, gust=.5*rho*(a.mps+kGust)*(a.mps+kGust), life=t.state.art(phenomena::Art::Life);
     const auto usable=[&](int k) { const auto& m=t.stuff[std::size_t(k)]; return m.price>0 && m.pa>0 && kWays[std::size_t(k)].bends>0 && (Make(k)!=Make::Living || life>=4); }; const auto year=[&](int k) { const auto& m=t.stuff[std::size_t(k)]; return m.price*(1/std::max(m.lasts,.3)+1/t.patience); };
-    // Ribs, rods and masts bend: of what is stiff that which costs least for a given strength.
-    int frame=-1; double least=1e30; for (int k=0;k<goods::kMakes;++k) if (usable(k) && !kWays[std::size_t(k)].limp && Make(k)!=Make::Glass && Make(k)!=Make::Earth) { const auto& m=t.stuff[std::size_t(k)]; const double q=(year(k)+a.tonKm*a.yearKm/1000)*m.dense/std::pow(m.pa,2/3.); if (q<least) { least=q; frame=k; } } if (frame<0) return {};
+    const int frame=stiffest(t,a.tonKm*a.yearKm/1000); if (frame<0) return {};
     const auto& stiff=t.stuff[std::size_t(frame)]; const double bears=stiff.pa/kSafe, drawn=a.tonKm*a.yearKm/1000*.5, trips=a.yearKm*1000/std::max(400.,a.mps*200), pieces=trips*a.loadKg/kPiece, step=t.hand/kHours/std::max(f.walkMps,.1)/3600, reach=f.arm+.3*f.heightM;
     static const std::array<detail::Cut,6> cuts{detail::cut(2),detail::cut(2.5),detail::cut(3.2),detail::cut(4.5),detail::cut(7),detail::cut(12)}; Form best;
     for (const auto& c:cuts) for (const double tall:{.6,.7,.8,.9,1.,1.15,1.3,1.5,1.7}) for (const double nose:{0.,.2,.4,.7,1.}) for (const double w:{.35,.45,.55,.65,.75,.85,1.}) {
-        const double W=a.wideM*w, H=W*tall; if (H>1.2*f.heightM) continue;      // nobody stows higher than the arms go
+        const double W=a.wideM*w, H=W*tall; if (H>(a.stands ? 1. : 1.2)*f.heightM) continue;      // nobody stows higher than the arms go
         const double area=c.fills*W*H, held=(kPours+(1-kPours)*c.room/c.fills)*(1-.55*nose), L=V/(area*held); if (L<W*.6 || L>W*6 || W/2+L*L/(8*a.streetM)>.5*a.streetM) continue;
         const double around=4*std::hypot(W/2,H/2)*(1+.12*(1-2/c.n))*1.05, drop=c.round*H/2, belly=(W*W/16+drop*drop)/(2*drop), sharp=detail::corner(c.n,W/2,H/2), skinArea=around*L*(1-.3*nose)+2*area*(1-nose), press=std::max(P/(W*std::pow(.5,1/c.n)*2*L*.5),gust), front=.5*rho*a.mps*a.mps*(.25+.65*(1-nose)*(1-nose))*area;
         const double door=std::max(.36*f.heightM,.35); if (door>L*.8) continue;
         for (int k=0;k<goods::kMakes;++k) { if (!usable(k)) continue; const auto& m=t.stuff[std::size_t(k)]; const auto& way=kWays[std::size_t(k)]; const double s=m.pa/kSafe; for (int hang=1;hang<=3;++hang) {
-            if (hang==1 && .08*L/(.5+H/2)>.12) continue; const double bow=P*L*(hang==1 ? .125 : hang==2 ? .0215 : .0085);
+            if (a.stands ? hang==3 || (hang==1 && !a.shafts) : hang==1 && .08*L/(.5+H/2)>.12) continue; const double bow=P*L*(hang==1 ? .125 : hang==2 ? .0215 : .0085);
             for (int ribs=2;ribs<=14;++ribs) { const double far=L/ribs; double skin=press*belly/s; if (!way.limp) skin=std::min(skin,far*std::sqrt(.5*press/s)); double beams=0; if (way.limp) beams=8*std::max(bow/(H*bears),1.5e-4)*L*stiff.dense; else skin=std::max(skin,bow/(s*W*H)); skin=std::max(skin,way.least);
                 // A sheet that cannot be bent so far is cut, and its edges are joined: a box. What is neither bent nor a box is not made.
                 double seams=2*L; const bool splits=skin/(2*sharp)>way.bends; if (splits && c.n<12) continue; if (splits) seams+=4*L+2*around; if (nose>0 && way.bends<1) { if (skin/(.5*std::min(W,H))>way.bends) continue; seams+=2*around/.25*nose*L*.5; } else if (nose<=0) seams+=2*around;
-                const double rib=std::cbrt(6*press*far*W*W*(.02+.063*(1-2/c.n))/bears), bar=std::sqrt(P/hang*2/(3.1416*bears)), frameKg=ribs*rib*rib*around*stiff.dense+beams+hang*(bar*bar*3.1416*(.6+H)*stiff.dense*2+2), shellKg=skin*skinArea*m.dense;
+                const double rib=std::cbrt(6*press*far*W*W*(.02+.063*(1-2/c.n))/bears), bar=a.stands ? 0 : std::sqrt(P/hang*2/(3.1416*bears)), frameKg=ribs*rib*rib*around*stiff.dense+beams+hang*(bar*bar*3.1416*(.6+H)*stiff.dense*2+2), shellKg=skin*skinArea*m.dense;
                 for (int doors=1;doors<=2;++doors) { if ((doors==2 ? W/2 : W)>reach && H<1.05*f.heightM) continue;
                     const double work=shellKg*year(k)+frameKg*year(frame)+ease*(kSeam*seams+kRib*ribs+kRod*hang+kDoor*doors)*(1/8.+1/t.patience)+(shellKg+frameKg)*drawn+front*a.yearKm*1000/3.156e7*std::max(t.watt,0.)*1.5+pieces*step*2*(L/4+W/(2*doors));
                     if (work<best.work) { best={true,k,frame,frame,L,W,H,c.n,nose,door,skin,rib,bar,0,0,0,17,.6,shellKg+frameKg,work,ribs,hang,doors}; } } } } } }
     if (!best.known) return best;
-    // The thread sags by a twenty-fifth of its span under a cabin in the middle; the farther apart the masts, the thicker it is and the higher they stand.
-    const auto& cord=t.stuff[std::size_t(a.rope)]; const double all=(a.loadKg+best.kg)*g; double cheap=1e30; const double most=std::sqrt(2*kTurn*a.streetM); for (double gap=5;gap<=most;gap*=1.1) {
-        double thick=0; for (int i=0;i<4;++i) thick=(all*1.3*6.25+thick*cord.dense*g*gap*3.1)*kSafe/std::max(cord.pa,1e6); const double sag=gap/25, high=2.2*f.heightM+best.highM+.6+sag, out=a.streetM/2+.7*f.heightM, bend=all*1.3*(out+a.wideM)+gust*(best.longM*best.highM*high+.1*high*high), mast=std::cbrt(4*bend/(3.1416*bears)), beam=std::cbrt(4*all*1.3*(out+a.wideM)/(3.1416*bears));
-        const double cost=(2*thick*gap*cord.dense*year(int(a.rope))+3.1416*(mast*mast*high*1.2+beam*beam*(out+a.wideM))*stiff.dense*year(frame)+kHole*ease*(1/15.+1/t.patience))/gap; if (cost<cheap) { cheap=cost; best.gapM=gap; best.sagM=sag; best.ropeM=std::sqrt(thick/3.1416); best.mastM=mast; best.beamM=beam; } }
+    if (a.stands) return best;
+    const Line l=line(t,f,a.rope,Make(best.frame),a.loadKg+best.kg,best.highM,best.longM,a.wideM,a.streetM,a.mps,std::sqrt(2*kTurn*a.streetM)); best.gapM=l.gapM; best.sagM=l.sagM; best.ropeM=l.ropeM; best.mastM=l.mastM; best.beamM=l.beamM;
     return best;
 }
 } // namespace aiverse::genesis::cabin
