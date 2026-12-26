@@ -30,7 +30,7 @@ void travel(const std::string& name, double level, double over, double within, b
     const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,name+": no device",0); return; } auto& dev=*card;
     Ground ground; ground.smaller=false; if (phone) { ground.thrifty=true; ground.spare=250; } Ground::View v; std::mt19937 dice(7); const auto random=[&] { return dice()/4294967296.; };
     Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; v.layered=level<0;
-    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, still=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; double under=0; int beside=0, walls=0, thrower=0, aloft=0; std::vector<Ground::Shown> thrown; double worst=0; int drops=0, again=0, knocks=0, sure=0; double wrong=0; double knock=0; std::vector<std::pair<Vec,int>> held; std::vector<std::pair<Vec,double>> stood; auto sheet=std::make_unique<Sheet>();
+    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, still=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; double under=0; int beside=0, walls=0, thrower=0, aloft=0, rough=0, proud=0; std::vector<Ground::Shown> thrown; double worst=0; int drops=0, again=0, knocks=0, sure=0; double wrong=0; double knock=0; std::vector<std::pair<Vec,int>> held; std::vector<std::pair<Vec,double>> stood; auto sheet=std::make_unique<Sheet>();
     const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
     for (int step=0;step<900;++step) {
         const bool rest=step>700; if (!rest) { heading+=step%150<100 ? .012 : -.05; const Vec n=pl::normalize(Vec{0,1,0}-up*up.y), e=pl::cross(n,up); up=pl::normalize(up+(n*std::cos(heading)+e*std::sin(heading))*(.35/R)); }
@@ -63,8 +63,11 @@ void travel(const std::string& name, double level, double over, double within, b
         // What stands beside the picture and throws its shadow into it stands on the ground as well: a draft metres over the beach laid a black square on the sand.
         if (step>60 && whole && !draft) {
             f.sun=f.toSceneAxis(pl::normalize(up*std::sin(1.)+(north*std::cos(heading+2.6)+east*std::sin(heading+2.6))*std::cos(1.))); ground.shaders(f,pixel,planes,v,thrown);
-            for (std::size_t i=v.tiles.size();i<thrown.size();++i) { const auto& t=thrown[i]; const auto& q=t.node->tile; if (q.side(R)/kGrid>6) continue; const Vec d=pl::normalize(t.quarter<0 ? q.at(.5,.5) : q.at(.25+.5*(t.quarter&1),.25+.5*(t.quarter>>1)));
-                double u, w; pl::faceOf(d,u,w); const double h=Ground::mesh(*t.node,(u+1)/2,(w+1)/2,R); ++thrower; aloft+=std::fabs(h-land(d,level))>1; }
+            for (std::size_t i=v.tiles.size();i<thrown.size();++i) { const auto& t=thrown[i]; const auto& q=t.node->tile; if (q.side(R)/kGrid>6 && !t.low) continue; const Vec d=pl::normalize(t.quarter<0 ? q.at(.5,.5) : q.at(.25+.5*(t.quarter&1),.25+.5*(t.quarter>>1)));
+                double u, w; pl::faceOf(d,u,w); const double h=Ground::mesh(*t.node,(u+1)/2,(w+1)/2,R);
+                // A rough one that stands in for finer tiles lies lower than its own heights.
+                if (t.low) { const float3 at=f.toScene(t.node->centre); const double x=at.x-t.u.offset[0], y=at.y-t.u.offset[1], z=at.z-t.u.offset[2]; ++rough; proud+=std::sqrt(x*x+y*y+z*z)<q.side(R)/kMesh*.02 || pl::dot(f.toBodyAxis(float3{float(x),float(y),float(z)}),t.node->centre)<=0; continue; }
+                ++thrower; aloft+=std::fabs(h-land(d,level))>1; }
         }
         again+=step>880 && std::any_of(ground.wishes.begin(),ground.wishes.end(),[](const auto& w) { return !w.later; });
         mixed+=off_; early+=step<60 && draft>3; last=step>890 ? last+draft : 0;
@@ -99,6 +102,7 @@ void travel(const std::string& name, double level, double over, double within, b
     // Where the eye turns to ground of which nothing is here in full, drafts come first there as after a flight, and a whole tile far beside them may still be in the picture.
     check(mixed<=frames/25,name+": pictures with drafts a step off the whole tiles beside them, of "+std::to_string(frames),mixed);
     check(thrower>100 && aloft==0,name+": drafts in the air that throw a shadow into the picture, of "+std::to_string(thrower),aloft);
+    check(rough>100 && proud==0,name+": rough stand-ins beside the picture that are not lowered, of "+std::to_string(rough),proud);
     check(early>10,name+": pictures of fine drafts at the end of a flight",early); check(last==0,name+": drafts left at rest",last); check(coarse>=20,name+": at rest all of it comes, level under the eye",coarse);
     check(under<.3,name+": the ground at the feet, out of the picture, is as high as it will be, off by m",under);
 }

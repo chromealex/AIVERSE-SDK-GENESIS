@@ -233,6 +233,7 @@ class SunShade {
 public:
     using mat4=aiverse::render::mat4; using float3=aiverse::render::float3; using float4=aiverse::render::float4; using Renderer=aiverse::render::Renderer3D;
     static constexpr int kLevels=4;
+    struct Stir { double away, by; };       // ground that moved: metres from the eye, and how far, m
     /// other: the maps of another sun (Suns.h) and not those every shader looks into; its sheet goes to a slot of its own.
     explicit SunShade(Renderer& r, bool other=false) : renderer_(r), other_(other) { if (!other) all().push_back(this); }
     ~SunShade() { std::erase(all(),this); }
@@ -278,7 +279,8 @@ public:
     /// tall: how high the ground that throws shadows here stands towards the sun, over the eye, m (Ground::shaders).
     void look(const Frame& f, float3 way, bool on, bool near=true, double tall=0) {
         paged_=on && near && pages_ && use && f.altitude>-1 && f.altitude<(was_ ? kTop : kTop*.9); if (!paged_ || !was_) whole_=settled_=false; was_=paged_;
-        const bool stood=lean_ && live_ && drawn_ && !lamp_ && ++age_<kKeep && body_==f.body && planet::length(f.eye-eye_)<half_[0]*.15;
+        const unsigned late_=late(stirred,half_,old_,side_,count_);
+        const bool stood=lean_ && !late_ && live_ && drawn_ && !lamp_ && ++age_<kKeep && body_==f.body && planet::length(f.eye-eye_)<half_[0]*.15;
         const bool whole=!lean_ && wipe && live_ && drawn_ && !lamp_ && body_==f.body;      // the maps of the frame before are all there
         const Vec went=f.eye-eye_; eye_=f.eye; body_=f.body;
         live_=drawn_=lamp_=kept_=false; due_=~0u; apart_=0; on_=on && open(); if (!on_) return;
@@ -316,9 +318,20 @@ public:
         if (same) {
             mid_=mid0; deep_=deep0; const int t=turn_++, k=1+t%(count_-1); const auto coarse=[&](int i) { return 2*half_[i]/side_>kCoarse; };
             if (fresh_) due_=~0u; else if (coarse(0) && !models_) due_=t&1 ? 0u : 1u<<(t&2 ? 1+(t>>2)%(count_-1) : 0); else if (one_) due_=t&1 ? 1u<<(1+(t>>1)%(count_-1)) : 1u; else due_=1u|(coarse(k) && !models_ && t/(count_-1)&1 ? 0u : 1u<<k);
+            due_|=late_;
             for (int i=0;i<count_;++i) if (!(due_>>i&1)) { if (std::hypot(cx_[i]-ox[i],cy_[i]-oy[i])>half_[i]*(one_ ? .25 : .1)) due_|=1u<<i; else { cx_[i]=ox[i]; cy_[i]=oy[i]; } }
         }
+        for (int i=0;i<count_;++i) if (due_>>i&1) old_[i]=0;
         fresh_=false; place(f); part(f);
+    }
+    /// How far the ground went since the last picture and where, before look() (Ground::View::stirred).
+    std::vector<Stir> stirred;
+    /// Which maps hold a ground that is no longer there. New tiles start as the ground that was drawn and sink or rise to their own heights within a second: a map that waited for its turn meanwhile
+    /// held it centimetres higher than it was drawn, and squares of a beach that still came in were black for some pictures. old: metres each map is behind.
+    static unsigned late(const std::vector<Stir>& all, const double* half, double* old, int side, int count) {
+        unsigned out=0;
+        for (int i=0;i<count;++i) { double most=0; for (const auto& s:all) if (s.away<half[i]*1.8) most=std::max(most,s.by); old[i]+=most; if (old[i]>2*half[i]/side+5e-4) out|=1u<<i; }
+        return out;
     }
     /// What moves and throws a shadow near the eye, as the layers told it in the last frame (Layer::movers): part() goes by it.
     std::vector<Casts::Ball> moving;
@@ -523,7 +536,7 @@ private:
     bool lean_=false, kept_=false; int age_=0, body_=-1; Vec eye_{};
     int count_=kLevels, side_=2048, full_=2048; bool one_=false;      // one_: one map a picture
     bool on_=false, live_=false, drawn_=false, zero_=false, lamp_=false; float near_=0, far_=1, wide_=0; double within_=0;
-    double half_[kLevels]{}, cx_[kLevels]{}, cy_[kLevels]{}, deep_=1, flat_=1, mid_=0, unit_=1; Vec x_, y_, z_; float3 sx_, sy_, sz_; mat4 base_; Renderer::CustomSunFrame frame_;
+    double old_[kLevels]{}, half_[kLevels]{}, cx_[kLevels]{}, cy_[kLevels]{}, deep_=1, flat_=1, mid_=0, unit_=1; Vec x_, y_, z_; float3 sx_, sy_, sz_; mat4 base_; Renderer::CustomSunFrame frame_;
 };
 
 /// The sun's block and its shadow for a shader with kShadowGlsl; also restores slot 1 after a pass that took it.

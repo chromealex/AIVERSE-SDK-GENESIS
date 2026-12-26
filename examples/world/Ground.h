@@ -643,7 +643,7 @@ void main() {
         double due=-1, later=-1;            // the new one is not to be seen before; the one after that
         std::uint32_t since=0;  // the last print pressed into it (Ground::heavy)
         std::uint32_t made=0;   // how many times its mesh has been built
-        std::uint32_t shown=0; int parts=0; float fade=0; double end=1e30, raised=0, put=0;      // the picture it was last drawn in, which quarters of it, how much of Knot::was it had then, and how much higher it was put, and when: for drawn()
+        std::uint32_t shown=0; int parts=0; float fade=0; double end=1e30, raised=0, put=0, rise=0;      // the picture it was last drawn in, which quarters of it, how much of Knot::was it had then, and how much higher it was put, and when: for drawn(); rise: the most of its Knot::was, m
         int had=0; float faded=0; double lifted=0; bool moved=false, dirty=false;      // of the picture before that: the quarters of it, fade and raised; Knot::was is not zero; the card does not know it yet
         std::uint32_t split=0;      // the last picture in which its children stood in its place
         std::vector<float> plain;   // Knot::was as weld() found it: while this is not empty the knots hold what was drawn, the seams closed
@@ -858,7 +858,9 @@ public:
     double town=1;                  // between houses a coarser ground does: streets lie on it, its heights are measured every thirty metres
     double fine=.9;
     int wanted=0, have=0;
-    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo, season; float year[4]{}; float ago=0; };   // layered: the sea layer draws its water
+    /// Ground that went up or down since the last picture: metres from the eye to it, and how many at most (SunShade::late).
+    struct Stir { double away, by; };
+    struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo, season; float year[4]{}; float ago=0; std::vector<Stir> stirred; };   // layered: the sea layer draws its water
     /// The ground as it is drawn in this very frame: the same triangles, turned into their parents' as far as the vertex shader turns them.
     /// Whoever stands on it by height() of the worker's relief sinks into a coarse tile or hangs over it.
     struct Floor {
@@ -1095,7 +1097,7 @@ void main() {
         float shift=radius<=0 ? 0 : float(planet::length(n.centre)-(double(s.low)+s.high)/2-radius);
         n.folded=s.folded>0; n.balls.clear(); if (n.folded) shift=0;
         n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen; n.beds=s.beds; n.mire=s.mire;
-        n.knots.assign(s.knots,s.knots+kKnots); n.moved=n.dirty=n.laid=false; n.plain.clear(); if (!n.folded && std::any_of(std::begin(s.deep),std::end(s.deep),[](float d) { return d>.02f; })) n.deep.assign(std::begin(s.deep),std::end(s.deep)); else n.deep.clear();
+        n.knots.assign(s.knots,s.knots+kKnots); n.moved=n.dirty=n.laid=false; n.rise=0; n.plain.clear(); if (!n.folded && std::any_of(std::begin(s.deep),std::end(s.deep),[](float d) { return d>.02f; })) n.deep.assign(std::begin(s.deep),std::end(s.deep)); else n.deep.clear();
         if (n.deep.empty()) n.murk.clear(); else n.murk.assign(std::begin(s.murk),std::end(s.murk));
         n.pit=n.sill=0; if (!n.deep.empty()) { const auto [least,most]=std::minmax_element(n.deep.begin(),n.deep.end()); n.pit=std::max(*most,0.f); n.sill=std::max(*least,0.f); }
         if (packs) n.ready=pack(dev,n,s);
@@ -1169,7 +1171,7 @@ void main() {
             was[c]=float(h+R-tall-t.morph*turned(at,eye,n.end)-n.raised); ++many; most=std::max(most,std::fabs(double(was[c]))/std::max(planet::length(at-eye),1.));
         }
         if (!many) return;
-        if (fell) { if (n.moved) { for (int c=0;c<S*S;++c) n.knots[std::size_t(c)].was=0; hem(n); n.plain.clear(); } return; }
+        if (fell) { if (n.moved) { for (int c=0;c<S*S;++c) n.knots[std::size_t(c)].was=0; hem(n); n.plain.clear(); } n.rise=0; return; }
         if (most<pixel*.25 && !n.moved) return;
         // The rest goes with the nearest knots that know, less and less: at its other edges there may be tiles that have just come into sight as well.
         for (int turn=0;turn<2*S && many<S*S;++turn) {
@@ -1181,7 +1183,7 @@ void main() {
         }
         // What was filled in from neighbours may be the height of a shoal over a hollow and go on past its edge: under a sea without land it would come out of the water.
         if (k.body==shoal) for (int c=0;c<S*S;++c) { const auto& t=n.knots[std::size_t(c)]; was[c]=std::min(was[c],float(R-kAwash-planet::length(n.centre+Vec{t.at[0],t.at[1],t.at[2]})-std::max(double(t.morph),0.)-n.raised)); }
-        for (int c=0;c<S*S;++c) n.knots[std::size_t(c)].was=was[c];
+        n.rise=0; for (int c=0;c<S*S;++c) { n.knots[std::size_t(c)].was=was[c]; n.rise=std::max(n.rise,std::fabs(double(was[c]))); }
         n.plain.clear();
         n.faded=1; n.lifted=n.raised; hem(n); n.born=then_; born_=now;      // of the last picture was the ground it starts from: the tiles beside it have gone on since then
     }
@@ -1535,7 +1537,7 @@ public:
     void choose(const Frame& f, double pixel, const float3 (&planes)[4], bool sea, View& out, double within=1e30) {
         pixel=std::max(pixel,2*std::tan(.31)/1440)/share;          // finer screens get the same ground
         over=std::max(std::fabs(f.altitude),stand); pixel_=pixel;
-        out.tiles.clear(); if (within>=1e30) { sea_=sea; layered_=out.layered; }
+        out.tiles.clear(); out.stirred.clear(); if (within>=1e30) { sea_=sea; layered_=out.layered; }
         const std::uint32_t picture=ahead_ ? 0 : ++picture_, before=picture && pictures_.count(f.body) ? pictures_[f.body].first : ~0u; before_=before; if (picture) { auto& p=pictures_[f.body]; eye_=p.second; p={picture,f.eye}; auto& t=times_[f.body]; then_=t; t=now; }
         for (const Key& k:came_) embrace(k); came_.clear();
         const bool fold=steep_=folds(f.body);
@@ -1680,9 +1682,10 @@ public:
             put(s.u.misc,{float(k.level ? young(n) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;
             s.u.beds[0]=float(n.beds); s.u.beds[2]=float(n.mire);
-            if (picture) { auto& m=const_cast<Node&>(n); const int part=quarter<0 ? 15 : 1<<quarter;
+            if (picture) { auto& m=const_cast<Node&>(n); const int part=quarter<0 ? 15 : 1<<quarter; double stir=0;
                 if (m.shown!=picture) { m.had=m.shown==before ? m.parts : 0; m.faded=m.fade; m.lifted=m.raised; m.parts=0; const double to=n.draft && !fold && !drafts && k.body!=shoal ? level(n,k,quarter) : 0; m.raised=m.had && n.draft ? m.raised+(to-m.raised)*(1-std::exp((m.put-now)/.3)) : to; m.put=now; m.shown=picture; }
-                m.end=double(s.u.along[3])*f.unit; if (k.level && !fold && before!=~0u && (part & ~m.had)) { arrive(m,k,f.eye,R,pixel,before); s.u.misc[0]=float(young(m)); } m.had|=part; m.parts|=part; const Vec up=planet::normalize(n.centre)*m.raised; const auto lift=f.toSceneAxis(up); for (int i=0;i<3;++i) s.u.offset[i]+=float((i==0 ? lift.x : i==1 ? lift.y : lift.z)/f.unit); m.fade=s.u.misc[0]; }
+                m.end=double(s.u.along[3])*f.unit; if (k.level && !fold && before!=~0u && (part & ~m.had)) { arrive(m,k,f.eye,R,pixel,before); s.u.misc[0]=float(young(m)); if (!m.moved && m.born>=then_) stir+=1; }      // new, and nothing known of what was there
+                stir+=m.rise*std::fabs(double(m.faded)-s.u.misc[0])+std::fabs(m.raised-m.lifted); if (stir>1e-4) out.stirred.push_back({std::max(planet::length(s.ball.centre-f.eye)-s.ball.reach,0.),stir}); m.had|=part; m.parts|=part; const Vec up=planet::normalize(n.centre)*m.raised; const auto lift=f.toSceneAxis(up); for (int i=0;i<3;++i) s.u.offset[i]+=float((i==0 ? lift.x : i==1 ? lift.y : lift.z)/f.unit); m.fade=s.u.misc[0]; }
             out.tiles.push_back(s);
         };
         // Where a tile is missing that was taken for hidden, its quarter of the mesh above stands in unless that is out of sight itself:
@@ -1925,7 +1928,7 @@ public:
             const double near=std::clamp(planet::dot(d,sun),from,to); return planet::length(d-sun*near)-reach<far;
         };
         const auto put_=[&](const Node& n, const Key& k, int quarter, bool rough) {
-            Shown s{&n,{},quarter,{n.centre,n.reach}}; s.u=uniforms(f,n,k,pixel,v.ago); s.u.misc[0]=float(k.level ? young(n) : 0); s.u.misc[1]=v.tiles.front().u.misc[1]<0 ? -1.f : sea_ && n.tile.side(R)/kGrid>=30 ? 1.f : 0.f; s.u.misc[2]=.12f; s.low=rough;
+            Shown s{&n,{},quarter,{n.centre,n.reach}}; s.u=uniforms(f,n,k,pixel,v.ago); s.u.misc[0]=float(k.level ? young(n) : 0); if (rough) sink_(f,s); s.u.misc[1]=v.tiles.front().u.misc[1]<0 ? -1.f : sea_ && n.tile.side(R)/kGrid>=30 ? 1.f : 0.f; s.u.misc[2]=.12f; s.low=rough;
             s.few=stride==1 && coarse>0 && n.tile.side(R)/kMesh<coarse*pixel*std::max(planet::length(n.centre-f.eye)-n.reach,0.0); out.push_back(s); up=std::max(up,planet::dot(sun,n.centre-f.eye)+n.reach);
         };
         const std::size_t seen=out.size();
@@ -1948,7 +1951,7 @@ public:
                 auto& w=nodes[child[c]]; w.seen=now; if (w.asked<0 || now-w.asked>12) wishes.push_back({child[c],1e-2/(1+child[c].level),true,false});
             }
             // Until all four are here the tile throws its shadow whole: a rim half of which is fine has a step in its shadow.
-            if (lacks && !open) { if (!aloft(n)) put_(n,k,-1,false); return; }
+            if (lacks && !open) { if (!aloft(n)) put_(n,k,-1,true); return; }
             for (int c=0;c<4;++c) { if (here && (n.parts>>c&1)) continue; const auto w=nodes.find(child[c]); if (w!=nodes.end() && w->second.ready && (w->second.opened==now || !aloft(w->second))) self(self,child[c]); else if (!there[c] && !aloft(n)) put_(n,k,c,true); }
         };
         for (int face=0;face<6;++face) walk(walk,{f.body,face,0,0,0});
@@ -1956,14 +1959,18 @@ public:
         const double full=double(out.size()-seen)/double(most); if (full>.9) shy_=std::min(shy_*1.1,16.); else if (full<.35) shy_=std::max(shy_/1.02,stride>1 ? 3. : 1.8);
         return up;
     }
+    /// Ground out of sight stays coarse for good, and a coarse mesh stands over the edge of the fine one beside it: lowered by what it may be wrong. While a beach came in,
+    /// quarters a kilometre wide beside the picture lay metres over its sand, and all of it was black for a moment.
+    static void sink_(const Frame& f, Shown& s) {
+        const Node& n=*s.node; put(s.u.offset,f.toScene(n.centre-planet::normalize(n.centre)*(n.tile.side(f.radius)/kMesh*std::clamp(n.slope,.05,1.)*.5)),float(f.unit));
+    }
     /// What the shader wants to know of each of them: only for a frame that draws some.
     void dress(const Frame& f, double pixel, std::vector<Shown>& out) const {
         pixel=std::max(pixel,2*std::tan(.31)/1440)/share; const double R=f.radius;
         for (auto& s:out) {
             const Node& n=*s.node; const auto& t=n.tile; const float fresh=s.u.misc[0]; s.u=uniforms(f,n,{f.body,t.face,t.level,t.x,t.y},pixel);
             s.u.misc[0]=fresh; s.u.misc[1]=sea_ && t.side(R)/kGrid>=30 ? 1.f : layered_ ? -1.f : 0.f; s.u.misc[2]=.12f; if (folds(f.body)) s.u.turn[1][3]=2;
-            // Ground out of sight stays coarse for good, and a coarse mesh stands over the edge of the fine one beside it: lowered by what it may be wrong.
-            if (s.low) { const float3 o=f.toScene(n.centre-planet::normalize(n.centre)*(t.side(R)/kMesh*std::clamp(n.slope,.05,1.)*.5)); put(s.u.offset,o,float(f.unit)); }
+            if (s.low) sink_(f,s);
         }
     }
     static std::uint64_t number(const Shown& s) { const auto& t=s.node->tile; return (std::uint64_t(s.node->made)*4+s.few*2+s.low)*0x9E3779B97F4A7C15ull^(std::uint64_t(s.quarter+1)<<61|std::uint64_t(t.face)<<58|std::uint64_t(t.level)<<52|std::uint64_t(std::uint32_t(t.x))<<26|std::uint32_t(t.y)); }
