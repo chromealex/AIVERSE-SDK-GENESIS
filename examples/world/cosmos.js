@@ -10,6 +10,7 @@
 'use strict';
 const OM = .3153, H0 = 67.36, T0 = 2.7255, OR = 4.18e-5 / (H0 / 100) ** 2, OL = 1 - OM - OR, YEAR = 3.15576e7, HUBBLE = 977.79222 / H0;      // HUBBLE: 1/H0 in billions of years
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
+const gently = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t ** 3 * (10 - 15 * t + 6 * t * t); };      // sets off and comes to rest without a jolt
 const E = a => Math.sqrt(OR / a ** 4 + OM / a ** 3 + OL);
 // Age and growth over ln a, from a = 1e-12; before that light alone rules and age goes as the square of the size.
 const N = 3000, L0 = Math.log(1e-12), step = -L0 / N, age = new Float64Array(N + 1), grow = new Float64Array(N + 1);
@@ -147,9 +148,9 @@ function leaving(o, s) {
 }
 const TURNS = {};
 function system(s, whole = true) {
-  const u = told(s), o = new Float64Array(SIZE), n = Math.max(0, WAY.findIndex((k, i) => i < WAY.length - 1 && s < WAY[i + 1][0])), a = WAY[s >= WAY[WAY.length - 1][0] ? WAY.length - 2 : n], b = WAY[WAY.indexOf(a) + 1], x = smooth(a[0], b[0], s), A = place(a[1], s), B = place(b[1], s);
+  const u = told(s), o = new Float64Array(SIZE), n = Math.max(0, WAY.findIndex((k, i) => i < WAY.length - 1 && s < WAY[i + 1][0])), a = WAY[s >= WAY[WAY.length - 1][0] ? WAY.length - 2 : n], b = WAY[WAY.indexOf(a) + 1], go = clamp((s - a[0]) / (b[0] - a[0]), 0, 1), far = a[1] !== b[1], x = (far ? gently : smooth)(0, 1, go), A = place(a[1], s), B = place(b[1], s);      // from world to world it sets off and arrives softer still
   const round = (k, P) => k[1] === 'sun' ? 1.2 + k[3] * RAD : Math.atan2(P[1], P[0]) + Math.PI + k[3] * RAD; let ya = round(a, A), yb = round(b, B); yb += Math.round((ya - yb) / 2 / Math.PI) * 2 * Math.PI;
-  const apart = Math.hypot(A[0] - B[0], A[1] - B[1]), hop = Math.sin(Math.PI * clamp((s - a[0]) / (b[0] - a[0]), 0, 1)) ** 2; for (let i = 0; i < 3; i++) o[i] = mix(A[i], B[i], x);
+  const apart = Math.hypot(A[0] - B[0], A[1] - B[1]), hop = far ? (4 * go * (1 - go)) ** 3 : 0; for (let i = 0; i < 3; i++) o[i] = mix(A[i], B[i], x);
   o[3] = Math.exp(mix(Math.log(a[2] * A[3]), Math.log(b[2] * B[3]), x)) + (a[1] === b[1] ? 0 : .30 * apart * hop); o[4] = mix(ya, yb, x); o[5] = mix(a[4], b[4], x) * RAD + (a[1] === b[1] ? 0 : .16 * hop); if (s < FALL[1] - T1) o[3] = nearing(s + T1) * CORE; o[6] = smooth(-11, -5, s) * (1 - .86 * smooth(26, 42, u)) * (1 - smooth(44, 62, u)); o[7] = mix(2.0, 3.6, smooth(20, 42, u)); o[8] = s; if (s > FROM_) leaving(o, s);
   // How wide a body is drawn. By it as told in WORLDS; seen from elsewhere as in truth, but not less than a point. While the places are drawn, "by it" goes by what the camera looks at, and a view of the whole disc shows the planets large, too.
   const Z = spread(s), out = Math.hypot(o[0], o[1]), unit_ = unitAt(out, s), eye_ = [Math.cos(o[5]) * Math.cos(o[4]), Math.cos(o[5]) * Math.sin(o[4]), Math.sin(o[5])].map((v, k) => o[k] + v * o[3]), close = 1 - smooth(25, 50, o[3]);
@@ -238,8 +239,8 @@ function moment(moment_, whole) {
 // to...: the flight from one planet to the next takes its time, or the camera would swing round by fifty degrees a second.
 // The story comes to a stand and sets off again without a jerk: at both ends of a gap its pace is that of the film beside it, EASE seconds long it falls to next to nothing. The page darkens the picture for a cut meanwhile.
 const EASE = .7, slowly = (run, long) => { const n = 24, rest = (run - 2 * EASE / 3) / (long - 2 * EASE / 3), at = t => rest * t + (1 - rest) * EASE / 3 * (1 - (1 - Math.min(1, t / EASE)) ** 3), go = [...Array(n + 1)].map((_, i) => [EASE * i / n, at(EASE * i / n)]); return [...go, ...go.map(([t, v]) => [long - t, run - v]).reverse()]; }, GAPS = {
-  galaxies: [PRE + 69.6, .5, 37.5], stars: [PRE + 100.6, .5, 41.5], rings: [SUN + 38.8, .5, 42.9], toUranus: [SUN + 39.4, 1.9, 5], uranus: [SUN + 43.9, .5, 20], toNeptune: [SUN + 44.5, 1.9, 5], neptune: [SUN + 49, .5, 20], toMars: [SUN + 57, 3.6, 6.8], mars: [SUN + 65, 3.1, 5, [[0, 0], [1, .8], [5, 3.1]]],
-  marsToday: [SUN + 68.12, .5, 48], toMercury: [SUN + 68.7, 2.9, 7.2], mercuryToday: [SUN + 74.25, .5, 42], toVenus: [SUN + 74.85, 2.5, 6.6], venusToday: [SUN + 79.65, .5, 42], toEarth: [SUN + 80.25, 2.7, 6.8] };      // each right after its birth, while the camera still looks at it
+  galaxies: [PRE + 69.6, .5, 37.5], stars: [PRE + 100.6, .5, 41.5], toJupiter: [SUN + 12.4, 2.8, 5], toIo: [SUN + 19.1, 2.5, 4], toSaturn: [SUN + 26.1, 3.1, 6.2], toTitan: [SUN + 33.3, 2.3, 3.8], rings: [SUN + 38.8, .5, 42.9], toUranus: [SUN + 39.4, 2.1, 5.4], uranus: [SUN + 43.9, .5, 20], toNeptune: [SUN + 44.5, 2.1, 5.4], neptune: [SUN + 49, .5, 20], toMars: [SUN + 56.7, 4.4, 8], mars: [SUN + 65, 3.1, 5, [[0, 0], [1, .8], [5, 3.1]]],
+  marsToday: [SUN + 68.12, .5, 48], toMercury: [SUN + 68.7, 3.4, 7.8], mercuryToday: [SUN + 74.25, .5, 42], toVenus: [SUN + 74.85, 2.9, 7], venusToday: [SUN + 79.65, .5, 42], toEarth: [SUN + 80.25, 3.1, 7.2] };      // each right after its birth, while the camera still looks at it
 // The fall as the triceratops see it (universe.js: watch()). DROPS: seconds till the film stands over the glade and the scene takes over; COMES_: one of them comes to set its foot down before the camera, by TROD the camera is with the herd; FLARE: until the sky lights up,
 // BLAST: until the blast is over the camera (Omen.h, kArrives); EYED: till the film has the picture again. The story stands as long as the glade is seen and catches up in the last seconds, at its own pace: there the blow of the film
 // is the blast of the glade. Where there is no glade (universe.js: leap()) the film goes on right there, and the blow is seen from space.
@@ -293,8 +294,8 @@ function course(id, t) {
 // Each is shown right after its birth. The film leads its camera onto the way of the scene (view.ride) and clears the space round the planet; then both pictures show the same planet from the same place, and the one goes over into the other. sun: over which place it stands;
 // way: rows of [second of the visit, latitude, longitude, km (null: as far as the film stands), tilt, heading]. SEES: what the page adds: how much further off an upright screen stands, and the hand.
 const SEES = { wide: 1, near: 1, tilt: 0, turn: 0, earth: null }, SEAMS = { near: [1.9, 4.3, 2.5, .3] }, NEIGHBOURS = {
-  mars: { R: 3389.5, sun: [8, -112], way: [[0, 8, -80, null, 0, 0], [6.5, 3, -76, 2400, 14, 12], [12, -6, -73, 420, 44, 8], [16.5, -9.6, -72, 34, 64, 14], [21, -10.2, -71.8, .06, 80, 24], [29, -10.2, -71.8, .045, 82, 44], [33, -6, -78, 260, 58, 20], [39, 12, -122, 1500, 44, 4], [48, 8, -100, null, 0, 0]] },
-  mercury: { R: 2439.7, sun: [0, -70], way: [[0, 10, -28, null, 0, 0], [6.5, 24, -16, 2300, 20, 4], [11.5, 36, -10, 340, 50, 8], [16, 40, -8, .06, 80, 16], [23, 40, -8, .045, 82, 34], [27.5, 52, -4, 420, 52, 18], [33, 74, 2, 1500, 40, 4], [42, 30, -28, null, 0, 0]] },
+  mars: { R: 3389.5, sun: [8, -112], way: [[0, 8, -80, null, 0, 0], [6.5, 6, -87, 2400, 14, -14], [12, -5.4, -84.5, 420, 40, -10], [16.5, -7.1, -84.05, 34, 62, -10], [21, -7.3, -84, .06, 82, -8], [29, -7.3, -84, .045, 84, 14], [33, -4, -88, 260, 58, 2], [39, 13, -120, 1500, 44, -12], [48, 8, -100, null, 0, 0]] },
+  mercury: { R: 2439.7, sun: [0, -70], way: [[0, 10, -28, null, 0, 0], [6.5, 26, -36, 2300, 18, -14], [11.5, 50, -47, 340, 50, -50], [16, 57.5, -52.5, .06, 82, -96], [23, 57.5, -52.5, .045, 84, -80], [27.5, 61, -50, 420, 54, -50], [33, 72, -40, 1500, 42, -20], [42, 30, -28, null, 0, 0]] },
   venus: { R: 6051.8, sun: [20, 270], way: [[0, 5, 312, null, 0, 0], [6, -4, 306, 5000, 30, 20], [10, -7.5, 303, 220, 66, 60], [13.2, -7.5, 303, 9, 66, 105], [16.8, -7.5, 303, .35, 74, 145], [21, -7.5, 303, .013, 74, 182], [28.5, -7.5, 303, .011, 74, 212], [33.5, -7, 304, 700, 42, 280], [42, -7.5, 303, null, 0, 360]] } };
 for (const id in NEIGHBOURS) Object.assign(NEIGHBOURS[id], { at: TODAY[id][0], long: TODAY[id][1], km: NEIGHBOURS[id].R });
 /// The way between the rows: even, never past a row, logarithms for the distance.
@@ -326,13 +327,13 @@ function veil(id, t) { const g = VISITS[id], [a, b, c, d] = seam(g); return 1 - 
 /// Before that the film goes on to our day: the dust clears, what falls and the discs are gone, the rock is cold, the stars are as small as they are. env: 0..1 for all of the picture; a planet that has been visited stays as it is today.
 function todays(m, s) {
   const o = m.system || m, q = 9 + 4 * BALLS, g0 = 9 + 8 * BALLS, h = g0 + 12; let env = 0; const done = new Map();
-  for (const id in VISITS) { const g = VISITS[id], t = s - g.at; if (t <= 0) continue; const k = smooth(0, seam(g)[0] + 1, t); env = Math.max(env, k * (1 - smooth(g.long - 1.2, g.long + 3, t))); done.set(NAMES.indexOf(id), k); }
-  if (!done.size) return; const of = i => 1 - (done.get(i) || 0); for (const [i, k] of done) o[q + 4 * i + 1] *= 1 - k; SMALL.forEach((w, i) => { o[q + 4 * (11 + i) + 1] *= of(w[1] + 1); });
+  for (const id in VISITS) { const g = VISITS[id], t = s - g.at; if (t <= 0) continue; const k = smooth(0, seam(g)[0] + 1, t); const [, , c, d] = seam(g); env = Math.max(env, k * (1 - smooth(g.long - c - .3, g.long - d + .8, t))); done.set(NAMES.indexOf(id), k); }
+  if (!done.size) return; const of = i => 1 - (done.get(i) || 0); for (const [i, k] of done) { o[q + 4 * i + 1] *= 1 - k; if (NAMES[i] === 'venus') o[9 + 4 * i + 3] *= 1 + .0115 * k; } SMALL.forEach((w, i) => { o[q + 4 * (11 + i) + 1] *= of(w[1] + 1); });
   o[6] *= 1 - env; for (const f of [g0, SIZE - 4]) if (o[f + 2] > 0 && o[f + 3] < 3) o[f + 2] *= (1 - env) * of(o[f]);
   if (o[h] < -90 && o[h + 16] > 0) for (let n = 0; n < o[h + 16]; n++) o[h + 20 + 4 * n + 3] *= of(o[h + 19]); if (m.system) { m.sky *= 1 - env; m.stars *= 1 - env; }
 }
 /// The flight that is on at a second of the film, or null; how much of the picture is led by it: at both ends it goes over into the way of the film. LAST: so long after the visit it still leads.
-const LATER = { saturn: 2.2, uranus: 2, neptune: 1.8, mars: 4.6, mercury: 4.4, venus: 4.6 }, passing = s => { for (const id in VISITS) { const g = VISITS[id], t = s - g.at; if (t > 0 && t < g.long + LATER[id]) return { id, body: id, sun: g.sun, t, share: smooth(0, 1.9, t) * (1 - smooth(g.long - (id === 'neptune' ? 2.6 : -.25), g.long + LATER[id], t)) }; } return null; };
+const LATER = { saturn: 2.2, uranus: 2, neptune: 1.8, mars: 4.6, mercury: 4.4, venus: 4.6 }, passing = s => { for (const id in VISITS) { const g = VISITS[id], t = s - g.at; if (t > 0 && t < g.long + LATER[id]) return { id, body: id, sun: g.sun, t, share: gently(0, 1.9, t) * (1 - gently(g.long - (id === 'neptune' ? 2.6 : -.25), g.long + LATER[id], t)) }; } return null; };
 // From one camera to another by the shortest turn: [look, up] each, k: 0..1.
 function between(a, b, k) {
   const frame = ([look, up]) => { const z = times(look, -1), x = unit(cross(up, z)); return [x, cross(z, x), z]; }, A = frame(a), B = frame(b), M = [0, 1, 2].map(i => [0, 1, 2].map(j => A[0][i] * B[0][j] + A[1][i] * B[1][j] + A[2][i] * B[2][j]));      // what turns B into A

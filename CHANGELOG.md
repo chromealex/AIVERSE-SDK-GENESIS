@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- The film flies to Mars, Mercury and Venus, down to their ground and up again, as one flight: camera of film and scene stand on one way and the film melts over the living scene (`NEIGHBOURS`, `veil()` in `examples/world/cosmos.js`, `view.veil`). The flights from planet to planet set off and arrive without a jerk, and `tests/cosmos.js` looks for jerks between neighbouring frames all the way. The clock names the planet that is seen.
+- `view.ride` and `view.between` put the camera exactly where they are told: about as far off as a planet is seen whole it leapt to the view of the whole planet, by some hundred kilometres. The orbits drawn in the sky are not there in the film.
 - The film about the Universe has no cuts: one flight between the galaxies and one between the stars (`view.between`, `Course::between`), matter in the dark ages instead of a black screen, and the asteroid falls once: from beside the stone down to the triceratops, the step, the blow seen from the ground, and up out of the dust over the burning Earth. Where the glade cannot be shown the blow is seen from space, as before.
 - The film goes down to the triceratops on phones too. A phone whose Safari gave the page up there sees the film without the glade for a month.
 - On a phone too the longest programs of the ground draw first under the words before the film, not before Venus and on the way down to the triceratops, where each held the picture for up to two seconds.
