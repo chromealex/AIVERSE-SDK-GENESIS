@@ -42,7 +42,8 @@ struct Clump {
     double foot(double high, double k) const { return crown*dmath::exp(k*high); }
     /// How high a spire is over a place.
     static double over(double d, double crown, double high, double k) { return d<=crown ? high : high-dmath::log(d/crown)/k; }
-    double away(double x, double y, double z) const { return 2*(kGuess.market+kGuess.work*.25)*(std::hypot(x-mid.x,y-mid.y)/p.speed+.5*z/storey*p.upS()*.5)/3600; }       // hours a year for a head
+    double away(double x, double y, double z) const { return 2*(kGuess.market+kGuess.work*.25)*(std::hypot(x-mid.x,y-mid.y)/p.speed+z*climb())/3600+365*p.foodKgDay*4/p.loadKg*2*z*climb()*1.5/3600; }       // hours a year for a head; food, and three times as much water, are brought up laden (GIVEN(spire))
+    double climb() const { return .5*(p.gravity/8+1.5/p.speed); }       // seconds for a metre, up or down: up with eight watts for a kilogram of the body, as a large bird has them to spare (GIVEN(spire)), down half gliding
     double safe(double z) const { return kGuess.beast*p.beasts*(1-dmath::exp(-z/6)); }
     double ann(double lasts) const { return 1/lasts+1/kGuess.patience; } double craft() const { return 1+(m.clumsy-1)*dmath::exp(-lived/m.learns); }
     double lift(double z) const { return m.dense*m.solid*p.gravity*z/(9e4*p.kg/65); }       // hours a cubic metre

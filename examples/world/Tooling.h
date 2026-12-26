@@ -6,6 +6,7 @@
 #include "../../src/Devise.h"
 #include "../../src/Dig.h"
 #include "../../src/Nation.h"
+#include "Coursing.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -21,8 +22,7 @@ namespace dig=aiverse::genesis::dig; namespace nation=aiverse::genesis::nation; 
 struct Tooling {
     choice::Home home; choice::Story story; std::unique_ptr<goods::Years> years; goods::Frame frame; devise::Life life;
     explicit Tooling(const nation::History& h, double to=3000) {
-        const auto& g=h.work.ground; home.ground=g; home.folk=choice::folkOf(h.folk,g.rainMm); home.land=std::clamp(h.landShare,.02,1.); home.sun.watts=std::max(g.flux,.01)*home.sun.watts; choice::ores(home,h.seed);      // the light is told; how far and how large the star is matters only to those who leave
-        home=aiverse::genesis::phenomena::with(home,h.seed); story=choice::live(home,-10000,to); years=std::make_unique<goods::Years>(home,story,h.seed); frame=goods::frameOf(h.folk); life=devise::unfold(*years,frame);
+        home=homeOf(h); story=choice::live(home,-10000,to); years=std::make_unique<goods::Years>(home,story,h.seed); frame=handsOf(h); life=devise::unfold(*years,frame);
     }
     Tooling(const Tooling&)=delete; Tooling& operator=(const Tooling&)=delete;
 };
@@ -65,6 +65,6 @@ inline aiverse::genesis::cart::Streets streetsOf(const nation::Town& t, double y
 }
 /// What carries the loads of that town in that year, along the streets it has. Where a narrower one begins it stops, and backs take over (Haul.h).
 inline aiverse::genesis::cart::Cart cartOf(const nation::History& h, double year, const nation::Town& t, aiverse::genesis::carriage::Carrier* by=nullptr, aiverse::genesis::errand::Errand what=aiverse::genesis::errand::Errand::Goods, int load=-1) {
-    if (t.population<=0) return {}; auto f=goods::frameOf(h.folk); f.wet=h.under; return aiverse::genesis::cart::cartOf(thenOf(h,year),f,streetsOf(t,year),by,what,load);
+    if (t.population<=0) return {}; auto f=goods::frameOf(h.folk); f.wet=h.abode!=aiverse::genesis::nation::Abode::Land && h.abode!=aiverse::genesis::nation::Abode::Clouds; return aiverse::genesis::cart::cartOf(thenOf(h,year),f,streetsOf(t,year),by,what,load);
 }
 } // namespace genesis::world

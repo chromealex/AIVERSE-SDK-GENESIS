@@ -30,7 +30,15 @@ def globes(tool, asks):
         run = subprocess.run([str(tool), "--numbers", f.name], capture_output=True, text=True, encoding="utf-8")
     if run.stderr:
         raise SystemExit(run.stderr)
-    return json.loads("{" + ",".join(run.stdout.split("\n")[:-1]) + "}")          # the seed needs all its digits; json keeps whole numbers of any length
+    return json.loads("{" + ",".join(run.stdout.split("\n")[:-1]) + "}")
+
+
+def whole_seed(name):
+    """The seed that genesis_globe draws from a name, all its digits, as text."""
+    s = 1
+    for c in name.encode():
+        s = s * 1099511628211 % 2 ** 64 ^ c
+    return str(s)
 
 
 def mass(km):

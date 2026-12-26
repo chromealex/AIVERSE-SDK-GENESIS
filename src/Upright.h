@@ -7,6 +7,7 @@
 //
 // Hovering is reckoned as for a helicopter: the air must be thrown down at v = sqrt(W/(2 rho A)), and the work for each kilogram is g v / 0.55.
 #include "Biome.h"
+#include "CloakLife.h"
 #include "Senses.h"
 #include "WildKin.h"
 #include <algorithm>
@@ -47,6 +48,7 @@ struct Shape {
 /// What it costs a small thinker of that mass to hang in the air; its two pairs of wings sweep a disc as wide as it is tall, twice.
 inline Hover hover(double gravityG, double airKg, double massKg=12) { const double g=gravityG*9.80665, area=2*std::pow(massKg/12,2./3), v=std::sqrt(massKg*g/(2*std::max(airKg,.01)*area)); Hover o; o.downMps=v; o.wattKg=g*v/.55; o.pays=v<2.75 && o.wattKg<32 && airKg>1.6; return o; }
 
+/// other: they live by something else than oxygen, and whether that is enough is reckoned elsewhere (Adrift.h).
 /// Who drinks from flowers on the wing need not be slight: what holds a body up is the air thrown down, and the thicker the air, the shorter the wing that throws enough of it.
 /// So the weight is what the planet lets hang in the air (Hover), and the wings are as long as that weight asks for. All its throws come from a stream of its own.
 inline void burly(Shape& o, double G, double airKg) {
@@ -63,14 +65,26 @@ inline void burly(Shape& o, double G, double airKg) {
 }
 
 /// The open ground of a planet for the senses.
+// GIVEN(middle): the days of thirty degrees from the equator stand for those of all the land; by where the kind lives.
+inline double swings(const biome::Planet& planet, double C, double rainMm) { return daily::swing(biome::dayAt(planet,30,C,rainMm)).air; }
 inline senses::Site ground(const biome::Planet& planet, double airKg) {
-    const auto& e=planet.env; senses::Site s; const double Pa=std::max(double(e.pressure_Pa),1.); s.light=std::max(double(e.light_permille)/1000,1e-6); s.dark=e.locked ? 0 : .5; s.C=double(e.temperature_C); s.air=airKg; s.bar=Pa/1e5; s.sound=std::sqrt(1.4*Pa/std::max(airKg,1e-6)); s.g=double(e.gravity_mg)/1000; s.night=double(planet.nightPermille)/1000; s.hours=double(planet.dayHours);
+    const auto& e=planet.env; senses::Site s; const double Pa=std::max(double(e.pressure_Pa),1.); s.light=std::max(double(e.light_permille)/1000,1e-6); s.dark=e.locked ? 0 : .5; s.C=double(e.temperature_C); s.air=airKg; s.bar=Pa/1e5; s.sound=std::sqrt(1.4*Pa/std::max(airKg,1e-6)); s.g=double(e.gravity_mg)/1000; s.night=double(planet.nightPermille)/1000; s.hours=double(planet.dayHours); s.swing=swings(planet,s.C,double(e.rain_mm));
     s.wind=3.3*double(bodyplan::surfaceWind(e,bodyplan::factors(e).density))/1000; return s; }
 
+/// Who wears the skin of such a people and where, for Cloak.h.
+struct Worn { cloak::Beast beast; cloak::Place place; cloak::Hide hide; cloak::Kind kind=cloak::Kind::skin; cloak::Colours looks; };
+/// Their cover by the very rule of the beasts (Cloak.h): the coat of the forebears stayed, grew or went.
+// GIVEN(folk-lives): a tenth of the forebears' deaths were hunters' doing; who ran its food down makes four times the heat of a mean hour doing so; clothes and fires keep .3 m2K/W off a cold night, two layers of cloth. By the lives Thought.h follows and the clothes of Attire.h.
+inline Worn worn(const biome::Planet& planet, const Life& l, double massKg, double heightM, std::uint64_t seed) {
+    Worn o; const auto& e=planet.env; const double T=double(e.temperature_C), rain=double(e.rain_mm); cloak::Life w; w.kg=massKg; w.length=heightM; w.night=l.night; w.leaves=std::clamp(.1+.6*std::max(l.climb,l.browse),0.,.8); w.shore=l.swim>.5 ? .5 : 0; w.flies=l.fly>.99; w.digs=l.dig>.7; w.hunted=.10; w.kin=4; w.seed=seed; w.own=seed^0x51f1;
+    o.beast=cloak::beast(w,double(e.gravity_mg)/1000*9.80665,T); o.beast.seeks=.25*l.hunt; o.beast.toil=1.25+2.75*std::max(l.run*(1-l.night),.6*l.hunt); o.beast.cloth=.3;
+    o.place=cloak::place(cloak::sky(e),e,5,8,rain,T,std::clamp(rain*1.2,60.,2200.),rain<350,l.climb>.5 || l.browse>.6,false); o.place.moon=double(planet.nightPermille)/1000;
+    o.hide=cloak::best(o.beast,o.place); o.kind=cloak::kind(o.hide,o.beast); o.looks=cloak::paint(o.beast,o.place,o.hide); return o; }
+
 /// kin: how the forebears lived, where the tree of life says it (Thought.h); reckoned from the planet else.
-inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK, double ageGyr, double airKg, const Life* kin=nullptr) {
+inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK, double ageGyr, double airKg, const Life* kin=nullptr, bool other=false) {
     Shape o; o.seed=seed^0x8c77f54504d60ff4ull; const auto& e=planet.env; const double G=std::max(.05,double(e.gravity_mg)/1000), T=double(e.temperature_C), rain=double(e.rain_mm), o2=double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000, sea=double(e.ocean_permille)/1000;
-    if (ageGyr<4) { o.no=No::young; return o; } if (o2<.10) { o.no=No::air; return o; }
+    if (ageGyr<4) { o.no=No::young; return o; } if (o2<.10 && !other) { o.no=No::air; return o; }
     std::uint64_t x=o.seed; const auto roll=[&](double a, double b) { x+=0x9e3779b97f4a7c15ull; std::uint64_t z=x; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; };
     const auto ramp=[](double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); }; const auto unit=[](double v) { return std::clamp(v,0.,1.); };
     const auto num=[](double v, int places=1) { const double k=std::pow(10.,places); const long n=std::lround(std::fabs(v)*k), whole=n/long(k), part=n%long(k); std::string s=(v<0 ? "−" : "")+std::to_string(whole); if (places && part) { std::string p=std::to_string(part); while (int(p.size())<places) p="0"+p; while (p.back()=='0') p.pop_back(); s+=","+p; } return s; };
@@ -107,7 +121,7 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
 
     // ---- what its forebears noticed the world with (Senses.h), against a people of the Earth at the same way of life: the air, the light and the warmth of this planet change what an eye and an ear pay
     double& sharp=o.sharp; double listens=1; { const auto felt=[&](const senses::Site& at) { senses::Life w; w.kg=o.massKg; w.head=o.head*o.heightM; w.speed=fly ? 9 : 6; w.foeKg=60; w.foeSpeed=14; w.foodKg=browse>.6 ? 1 : .2; w.search=.6; w.night=night; w.flies=fly>0; w.climbs=climb>.5; w.hunts=l.hunt>.5; auto s=senses::grown(at,w); s.dark=at.dark>0 ? o.late : 0; return s; };
-        senses::Site home=here; home.light=home.air=home.bar=home.g=1; home.air=1.2; home.C=15; home.sound=340; home.dark=.5; home.night=1; home.hours=24; home.wind=3;
+        senses::Site home=here; home.light=home.air=home.bar=home.g=1; home.air=1.2; home.C=15; home.sound=340; home.dark=.5; home.night=1; home.hours=24; home.swing=daily::swing({}).air; home.wind=3;
         o.sense=felt(here); const auto ours=felt(home); sharp=std::clamp(o.sense.eye/std::max(ours.eye,1e-4),.5,2.); listens=std::clamp((o.sense.ear/(o.head*o.heightM)+.25)/(ours.ear/(o.head*o.heightM)+.25),.4,2.); }
 
     // ---- the head
@@ -130,8 +144,10 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     if (dry>.5 && uv>.15 && answer<.34) { o.hood=roll(.85,1.10); say("Капюшон из собственной кожи","прикрывает шею от солнца и хранит жир"); }
     if (heavy>.45 || (dig>.7 && !o.hood && shown<.35) || (dry>.5 && !o.hood && answer>.82)) { o.knobs=roll(.7,1.1); say("Костяные бугры на темени",heavy>.45 ? "принимают удар при падении" : dig>.7 ? "предки рыли головой" : "отводят жар и берегут темя от солнца"); }
     if ((fly && sip>.62) || (!fly && browse>.55 && shown<.62) || (!fly && (run>.7 || climb>.7) && !o.gills && shown>.78)) { o.horns=browse>.55 ? roll(1.1,2.1) : roll(.45,.9); o.curl=roll(-1,1); say(o.horns>1 ? "Два длинных рога" : "Короткие рога",o.horns>1 ? "внутри пустые: разносят голос по долине и отводят тепло" : "ими мерились силой, теперь их украшают"); }
-    o.coat=climb>.55 && answer<.6 ? roll(.85,1) : cold>.35 ? roll(.7,1) : 0; if (swim>.5) o.coat=0; if (fly) o.coat=sip>.30 && sip<.75 ? roll(.7,1) : 0; if (o.coat) say("Короткая шерсть",fly ? "на ветру высоты холодно, а пух почти ничего не весит" : cold>.35 ? "средняя температура "+num(T,0)+" °C" : "в мокром лесу она отводит воду");
-    if (!o.hood && !o.gills && !fly && !o.horns && swim<.5 && night<.6 && (uv>.25 || cold>.2) && (!o.coat || cold>.35) && shown<.74) { o.mane=std::clamp(.75+.55*cold+roll(-.2,.45),.5,1.6); say("Грива",cold>.35 ? "греет голову и шею" : "днём тело остывает само, а макушку надо прикрыть от солнца"); }
+    // Whether there is a coat is reckoned as for any beast; luck only says how thick it is. `lot`: what the dice alone would have given.
+    const Worn hide=worn(planet,l,o.massKg,o.heightM,o.seed); double lot=climb>.55 && answer<.6 ? roll(.85,1) : cold>.35 ? roll(.7,1) : 0; if (swim>.5) lot=0; if (fly) lot=sip>.30 && sip<.75 ? roll(.7,1) : 0;
+    if (hide.hide.hair>1e-3 && (hide.kind==cloak::Kind::fur || hide.kind==cloak::Kind::feathers)) { o.coat=lot>0 ? lot : std::clamp(.6+hide.hide.hair/.05,.7,1.); say("Короткая шерсть",fly ? "на ветру высоты холодно, а пух почти ничего не весит" : "средняя температура "+num(T,0)+" °C"); }
+    if (!o.hood && !o.gills && !fly && !o.horns && swim<.5 && night<.6 && (uv>.25 || cold>.2) && (lot<=0 || cold>.35) && shown<.74) { o.mane=std::clamp(.75+.55*cold+roll(-.2,.45),.5,1.6); if (o.coat && cold<=.35) o.mane=0; else say("Грива",cold>.35 ? "греет голову и шею" : "днём тело остывает само, а макушку надо прикрыть от солнца"); }
     if (!o.hood && !o.gills && heavy<.6) { o.ears=std::clamp((.44*run+.32*climb+.34*fly+.30*browse*(o.horns ? .4 : 1)+.35*dig+.30*night)*listens*roll(.92,1.08)+(swim>.5 && !o.gills ? .30 : 0.),0.,1.); if (o.ears<.16) o.ears=0; else { o.ear=fly || swim>.5 ? 3 : climb>.55 || cold>.5 ? 2 : 1; { const double far=here.trees<.3 ? 1 : 0, small=ramp(.34,.20,o.head*o.heightM); o.point=std::clamp(.35+.35*far*(1-night)+.30*small-.25*hot+roll(-.05,.05),.35,1.); }      // a narrow tip gathers high tones and turns to one side: a small head needs them to tell where from, open ground lets them come; a broad one lets the warmth out
         if (o.ear==1) say(o.ears>.45 ? "Длинные подвижные уши" : "Подвижные уши",hot>.4 ? "отдают лишнее тепло" : "в высокой траве опасность слышно раньше, чем видно"); } }
 
@@ -156,6 +172,7 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
         o.jaw=std::max(o.jaw,mix(o.jaw,.92,to)); o.mouth=std::max(o.mouth,mix(o.mouth,.122,to)); o.muzzle=std::max(o.muzzle,.42*h); o.chin=mix(o.chin,.85,to); o.folds=std::max(o.folds,.30+.45*h); o.smile=mix(o.smile,-1.3,to); say("Широкие челюсти","держат добычу крупнее себя; от мышц укуса по щекам идут складки и опущены углы рта"); o.fangs=h; o.lips=mix(o.lips,.35,to); say("Зубы на виду","длинным зубам тесно за губами");
         o.girth*=1-.14*h; o.massKg*=(1-.14*h)*(1-.14*h); o.thick*=1-.08*h; o.belly*=1-h; say("Худое жилистое тело","к добыче подкрадываются часами, лишний вес шумит"); o.coat=o.mane=0; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Короткая шерсть" || k.trait=="Грива" || k.trait=="Запас жира на животе" || k.trait=="Большие глаза"; });
         if (blind>.3) { o.eye=std::max(.040,o.eye*(1-.36*blind)); o.pupil=3; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Огромные тёмные глаза" || k.trait=="Узкие зрачки"; }); say("Глаза почти исчезли","в темноте добычу слышно и чуют раньше, чем видно"); }
+        if (h>.6) o.pupil=3;
         o.black=h*std::max(.55,ramp(.3,.8,night)); say(o.black>.75 ? "Почти чёрная кожа" : "Кожа темнее обычного",night>.5 ? "светлого охотника добыча заметит и при звёздах" : uv>.4 ? "звезда жжёт, а в тени тёмного не видно" : "ждут в тени, и светлого там видно издалека"); } }
 
     // ---- the finish of the head: each drawn apart from all the rest, so that the others keep their numbers
@@ -175,9 +192,14 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     // ---- the skin
     o.dark=unit(.12+.80*uv+.10*wet-.25*dim); o.gloss=swim>.5 ? 1 : 0; o.plates=unit(std::max(dry,heavy)*(1-swim)+(cold>.5 ? .2 : 0)); if (o.black>.3) { o.gloss=std::max(o.gloss,1.1*o.black); o.plates*=1-.85*o.black; say("Блестящий гладкий покров",dense>.4 ? "в плотном воздухе шорох слышно далеко, а гладкая твёрдая кожа не шуршит" : "ни шерсти, ни складок: ничто не шуршит и не цепляется"); } o.veins=(dim>.5 || o.ridge>0 ? 1 : 0)*(1-.6*o.black); o.saddle=unit(.85*dry*uv+.25*uv*(1-wet)); o.pale=std::clamp(.28+.35*climb+.45*swim+.45*dry+.45*heavy+.45*fly-.05*browse,.2,.85);
     const double cover=std::max({climb,swim,fly,.8*heavy}); { const double k=roll(0,1); if (k<.35+.45*cover) { o.spots=roll(.55,.85); o.spot=roll(.016,.022)+.012*std::max(heavy,fly)+.008*swim; o.core=fly || heavy>.5 || roll(0,1)<.25 ? roll(.35,.55) : 0; } else if (k<.62+.3*browse) { o.bands=roll(.6,.85); say("Полосы на коже",browse>.5 ? "в роще высоких стволов они прячут силуэт" : "издали по ним узнают своих"); } if (browse>.7 && !o.bands) { o.bands=roll(.6,.8); o.spots=0; say("Полосы на коже","в роще высоких стволов они прячут силуэт"); } }
-    if (run>.5 && !o.plates) o.strokes=roll(.6,1); if (o.bands && roll(0,1)<.7) o.stripe=1; if (dry>.5 || roll(0,1)<.12) o.eyeband=roll(.7,1); if (swim>.5 || roll(0,1)<.2) o.bib=roll(.6,1); if (o.veil>0) o.strokes=o.stripe=o.eyeband=o.bib=0; if (o.bulb>0) { o.strokes=o.stripe=o.bands=0; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Полосы на коже"; }); } if (o.saddle>.4) say("Тёмная спина и светлый живот","солнце бьёт сверху"); if (o.black>.3) {} else if (dim>.5) say("Светлая кожа","ультрафиолета почти нет, прятаться от него незачем"); else if (o.gloss) say("Влажная гладкая кожа","дождя выпадает "+num(rain,0)+" мм в год");
-    o.blueBlood=(cold>.5 || o2<.13) && roll(0,1)<.7; if (o.blueBlood) say("Голубая кровь",cold>.5 ? "медь носит кислород на холоде лучше железа" : "медь удерживает кислород там, где его мало");
-    if (fly && o.trunk>0) burly(o,G,airKg); wild::look(o,rain,T,airKg/1.2); return o;
+    const double scaly=o.plates; if (run>.5 && !scaly) o.strokes=roll(.6,1); if (o.bands && roll(0,1)<.7) o.stripe=1; if (dry>.5 || roll(0,1)<.12) o.eyeband=roll(.7,1); if (swim>.5 || roll(0,1)<.2) o.bib=roll(.6,1); if (o.veil>0) o.strokes=o.stripe=o.eyeband=o.bib=0; if (o.bulb>0) { o.strokes=o.stripe=o.bands=0; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Полосы на коже"; }); } 
+    // What hides a beast here hides them; what is left of marks tells one's own from afar, and is as strong as that is worth. Their form is luck: any would do. Back and belly as the light asks.
+    { const auto& q=hide.looks; const auto l=[](const cloak::RGB& c) { return .3*c[0]+.6*c[1]+.1*c[2]; }; const double over=l(q.belly)/std::max(l(q.back),1e-3), told=unit(q.signShare/.06); const auto silent=[&] { std::erase_if(o.why,[](const Reason& k) { return k.trait=="Полосы на коже"; }); };
+      if (o.black<=.3) { o.plates=hide.kind==cloak::Kind::scales || hide.kind==cloak::Kind::plates ? 1 : unit((hide.hide.horn-1.2e-4)/1.6e-4)*(1-swim); o.saddle=unit((over-1.15)/1.5); o.pale=std::clamp(.2+.35*(over-1),.2,.85); o.dark=unit(1-1.7*l(q.back)); }
+      if (o.veil<=0 && o.bulb<=0) { if (q.marks!=cloak::Marks::plain) { silent(); const double much=.5+.45*q.contrast; if (q.marks==cloak::Marks::stripes) { o.bands=much; o.spots=o.core=0; } else { o.spots=much; o.spot=std::clamp(.5*q.grain/o.heightM,.012,.045); o.bands=o.stripe=0; } } else { o.spots*=told; o.bands*=told; o.strokes*=told; o.eyeband*=told; o.bib*=told; if (told<.25) { o.spots=o.core=o.bands=o.stripe=o.strokes=o.eyeband=o.bib=0; silent(); } else for (auto& k:o.why) if (k.trait=="Полосы на коже") k.reason="издали по ним узнают своих"; } } }
+    if (o.saddle>.4) say("Тёмная спина и светлый живот","солнце бьёт сверху"); if (o.black>.3) {} else if (dim>.5) say("Светлая кожа","ультрафиолета почти нет, прятаться от него незачем"); else if (o.gloss) say("Влажная гладкая кожа","дождя выпадает "+num(rain,0)+" мм в год");
+    { const auto ore=cloak::metals(e); const auto b=cloak::blood(e,ore.iron,ore.copper,!other || o2>=.10); o.blueBlood=b.copper; if (b.copper) say("Голубая кровь",b.why==cloak::Blood::cold ? "медь носит кислород на холоде лучше железа" : b.why==cloak::Blood::air ? "медь удерживает кислород там, где его мало" : "меди в здешней породе больше, чем железа, по земной мерке"); }
+    if (fly && o.trunk>0) burly(o,G,airKg); if (!other) wild::look(o,rain,T,airKg/1.2); return o;
 }
 
 } // namespace aiverse::genesis::upright

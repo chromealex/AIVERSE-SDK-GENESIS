@@ -20,7 +20,7 @@ struct Place {
     double woods=.4, iceM=60;                               // share of the land under woods or other dense growth; metres of sea its land ice would make
 };
 /// The people in the years of one step. era, craft: numbers of nation::Era and nation::Craft.
-struct Deeds { double people=0, watts=0; int era=0, craft=0; double built=0; };      // built: share of the land under towns, if the history tells it
+struct Deeds { double people=0, watts=0; int era=0, craft=0; double built=0, burns=-1, heats=1; };      // built: share of the land under towns, if the history tells it; burns: share of their force out of old fuel, -1: by step and craft; heats: share of it that is heat the planet had not anyway
 struct Mark {
     double cleared=0;                       // share of the land taken from the wild
     double woods=1, soil=1, kinds=1;        // of what there was: woods, good soil, wild kinds
@@ -51,10 +51,10 @@ inline Back step(Mark& m, const Place& p, const Deeds& d, double years) {
     m.woods=nearer(m.woods,std::clamp(1-1.15*m.cleared*(1-.35*m.mend),.02,1.),years,60);
     m.soil=std::clamp(m.soil-years*4e-4*m.cleared*kWear[c]*(1-m.mend)+years*(1-m.soil)*(1-m.cleared)/900+years*(1-m.soil)*m.mend/250,.2,1.);
     // Carbon: ten kilograms of it in a square metre of woods, and what is burnt, 10.6 MJ for a kilogram of carbon dioxide (coal). Seas and rock take nine tenths of it back in some three centuries, the last tenth stays for longer than any history here.
-    const double kg=(was-m.woods)*p.woods*dry*10*44/12+d.watts*kBurns[e]*kFire[c]*(1-m.mend)*year*years/1.06e7, over=kg*p.gravity/ball*29/44; m.co2Pa=nearer(m.co2Pa,.1*m.co2Pa,years,3000)+over; m.co2Pa=m.co2Pa>0 ? m.co2Pa-m.co2Pa*(1-dmath::exp(-years/300))*.9 : nearer(m.co2Pa,0,years,300);
+    const double kg=(was-m.woods)*p.woods*dry*10*44/12+d.watts*(d.burns<0 ? kBurns[e]*kFire[c] : d.burns)*(1-m.mend)*year*years/1.06e7, over=kg*p.gravity/ball*29/44; m.co2Pa=nearer(m.co2Pa,.1*m.co2Pa,years,3000)+over; m.co2Pa=m.co2Pa>0 ? m.co2Pa-m.co2Pa*(1-dmath::exp(-years/300))*.9 : nearer(m.co2Pa,0,years,300);
     m.co2Pa=std::max(m.co2Pa-m.mend*m.co2Pa*years/200,-.35*p.co2Pa);
     // Warmth: three degrees for twice the gas (IPCC AR6, 2.5 to 4), and their own heat at 1.2 W/m2 a degree; the seas delay it by decades.
-    m.heatWm2=d.watts/ball; m.warmK=nearer(m.warmK,3*log2(std::max(1+m.co2Pa/std::max(p.co2Pa,1.),.3))+m.heatWm2/1.2,years,45);
+    m.heatWm2=d.watts*d.heats/ball; m.warmK=nearer(m.warmK,3*log2(std::max(1+m.co2Pa/std::max(p.co2Pa,1.),.3))+m.heatWm2/1.2,years,45);
     m.ice=nearer(m.ice,1-ramp(.8,7,m.warmK),years,2500); m.seaM=p.iceM*(1-m.ice)+.35*std::max(m.warmK,-3.);
     // Wild kinds by the law of areas (a quarter power), over a few centuries; what is gone does not come back. Hunters take the largest first. Warming adds its part.
     const double room=dmath::pow(std::max(.02,1-m.cleared),.25)*(e>0 || d.people>1e5 ? .96 : 1)*(1-.03*std::max(0.,m.warmK-1)); m.kinds=std::min(m.kinds,nearer(m.kinds,std::clamp(room,.05,1.),years,250));

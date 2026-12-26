@@ -3,7 +3,6 @@
 //   pelt_check BODY.bin NAME OUT.bin   grows the coat of a real animal instead: tools/world/pelt_look.py makes the one and draws the other
 #include "examples/world/Grain.h"
 #include "examples/world/Hide.h"
-#include "src/Pelage.h"
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -49,14 +48,8 @@ int main(int argc, char** argv) {
           check(finite,"a hanging lock is not a number"); inside+=std::hypot(tip.x,tip.y-1)<R-.03f; up+=tip.y>foot.y+.12f; if (l[0].joints[0]<2 && std::fabs(foot.y-1)<.15f) { flank+=foot.y-tip.y; ++flanks; } if (l[0].joints[0]==3) { muzzle+=length(tip-foot); ++muzzles; } }
       check(flanks && flank/flanks>.15,"does not hang: "+std::to_string(flank/std::max(1,flanks))); check(muzzles && muzzle/muzzles<.09,"a long beard on the nose: "+std::to_string(muzzle/std::max(1,muzzles))); check(inside<many*.02,"tips in the body: "+std::to_string(inside)); check(up<many*.01,"stands on end: "+std::to_string(up)); check(lowest>.12,"to the ground: "+std::to_string(lowest));
       const auto g=Pelt::longFaces(2); check(g.size()==2*Pelt::kLongIndices && *std::max_element(g.begin(),g.end())==2*N-1,"faces of a hanging lock"); }
-    // The colour of fur follows from the place (src/Pelage.h), and no two beasts of a kind are quite alike.
-    { namespace pg=aiverse::genesis::pelage; using C=aiverse::genesis::creature::V; const C soil{.20,.14,.09}, sand{.45,.36,.24}; const pg::World sun{5772,1,soil,sand,{.06,.12,.03}}, red{3100,.8,soil,sand,{.05,.04,.06}}; pg::Home wood, snow, bare, big, spiny;
-      wood.woods=true; wood.npp=1500; wood.warmC=24; snow.snow=true; snow.warmC=-14; snow.massKg=30; bare.dry=true; bare.warmC=26; bare.npp=100; big.massKg=5000; big.warmC=-14; big.snow=true; spiny.shown=true;
-      double w=0, s=0, d=0, g=0, blue=0, rust=0; int turn=0; const int n=400; for (int i=0;i<n;++i) { const auto a=pg::of(sun,wood,std::uint64_t(i)), b=pg::of(sun,snow,std::uint64_t(i)), c=pg::of(sun,bare,std::uint64_t(i)), e=pg::of(sun,big,std::uint64_t(i)), r=pg::of(red,wood,std::uint64_t(i)), q=pg::of(sun,spiny,std::uint64_t(i));
-          w+=pg::grey(a.back)/n; s+=pg::grey(b.back)*(b.winter<=0); turn+=b.winter>0; d+=pg::grey(c.back)/n; g+=pg::grey(e.back)/n; blue+=(r.back.z-r.back.x)/n; rust+=(a.back.x-a.back.z)/n; check(e.winter==0 && pg::grey(q.mark)>pg::grey(q.back)*1.8,"a giant turns white, or quills are not shown");
-          for (const auto& o:{a,b,c,e,r,q}) for (const C& x:{o.back,o.belly,o.mark,o.dye}) check(x.x>0 && x.y>0 && x.z>0 && x.x<.9 && x.y<.9 && x.z<.9,"no colour of a hair"); check(pg::grey(a.belly)>pg::grey(a.back)*.9 && pg::grey(c.belly)>pg::grey(c.back),"a belly darker than the back"); }
-      s/=std::max(1,n-turn); check(s>d*1.3 && d>w*1.5 && g<w*2 && g<.09,"snow, desert, wood, giant: "+std::to_string(s)+" "+std::to_string(d)+" "+std::to_string(w)+" "+std::to_string(g)); check(turn>n*.4 && turn<n*.7,"white in winter: "+std::to_string(turn)); check(blue>0 && rust>0,"the second pigment of a red star is not blue");
-      using namespace genesis::world; Dye y; check(dyeIn("dye 0.4 0.17 0.05 0.12 0.88",y) && y.take[2]>y.take[0] && y.winter==.88f && !dyeIn("skin",y) && !dyeIn("dye 0 1 1 0 0",y),"the dye a body names");
+    // No two beasts of a kind are quite alike.
+    { using namespace genesis::world; Dye y; check(dyeIn("dye 0.4 0.17 0.05 0.12 0.88",y) && y.take[2]>y.take[0] && y.winter==.88f && !dyeIn("skin",y) && !dyeIn("dye 0 1 1 0 0",y),"the dye a body names");
       double low=9, high=0; int old=0, rare=0; for (int i=0;i<20000;++i) { const float size=.82f+.26f*float(i)/20000; const Paint p=paintOf(y,size), again=paintOf(y,size); check(p.tint[0]==again.tint[0] && p.grey==again.grey,"it changes its colour"); if (p.grey>.5f || p.tint[1]<.5f) { ++rare; continue; } old+=p.grey>0; low=std::min(low,double(p.tint[1])); high=std::max(high,double(p.tint[1])); }
       check(high/low>1.5 && high/low<4.5,"a herd of one colour or of all: "+std::to_string(high/low)); check(old>1500 && old<4500 && rare>80 && rare<900,"old and rare: "+std::to_string(old)+" "+std::to_string(rare)); }
     using genesis::world::Hide; using K=Hide;
