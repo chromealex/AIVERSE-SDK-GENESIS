@@ -25,7 +25,7 @@ Out run(const Case& c) {
 }
 int main(int argc, char** argv) {      // `raids seen`: only those that have been looked at
     const bool seen=argc>1 && !std::strcmp(argv[1],"seen");
-    constexpr int kSeen=15; const Case all[]={
+    constexpr int kSeen=27; const Case all[]={
         {"Sahara and Sahel, 1800",{110,27,1.5e6,.15,2.7,2,2,1.6,true},{550,28,8e5,8,2.4,2,1.5,1.4,false},0,true,"Tuareg rob those who sow and take dues from them, till the French came about 1900 to 1917",1800},
         {"Sahara and Sahel, 1950",{110,27,1.5e6,.3,4.5,5,5,3,true},{550,28,8e5,15,4.5,5,5,3,true},0,false,"none: one who rules both forbids it",1950},
         {"Arabia, camps among themselves, 1850",{100,25,1e6,.6,2.7,2,2,1.6,true},{110,24,8e5,.6,2.7,2,2,1.6,true},0,true,"camel raids on one another every year, few dead, till about 1930",1850},
@@ -54,7 +54,22 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Pueblos among themselves, 1700",{300,11,1e4,.8,2.3,2,1.5,1.3,false,.01},{300,11,1e4,.8,2.3,2,1.5,1.3,false,.01},0,false,"hardly any, they deal",1700},
         {"Saami and farmers of the north, 1700",{500,-1,1.5e5,.05,2.2,2.5,1.5,1.7,false},{550,3,1.5e5,1.5,3,3.5,3.5,3,true},0,false,"none, they deal at fairs",1700},
         {"Switzerland and Lombardy, 1700",{1400,6,4e4,30,3.5,4,4,4.5,true},{1000,13,2.4e4,80,3.6,4,4,4.5,true,.3},0,false,"none",1700},
-        {"France and Spain, 1750",{800,11,5e5,45,3.6,4.2,4.2,5,true,.01},{600,14,5e5,18,3.4,4,4,4.5,true,.03},0,false,"none to live by",1750}};
+        {"France and Spain, 1750",{800,11,5e5,45,3.6,4.2,4.2,5,true,.01},{600,14,5e5,18,3.4,4,4,4.5,true,.03},0,false,"none to live by",1750},
+        // Fourteen more, written down before goods and people became booty; the twenty-seven above were looked at meanwhile, these were not.
+        {"Oesel and Sweden, 1180",{600,6,3e3,8,2.6,2.8,2,2,false},{600,6,1.5e5,3,2.7,2.8,2.4,2.2,true},200,true,"Estonians rob the coasts, Sigtuna burnt 1187",1180},
+        {"Wends and Denmark, 1140",{600,8,3e4,6,2.7,2.8,2,2.2,false},{650,8,4e4,18,2.9,2.9,2.7,2.5,true},60,true,"rob the isles and carry off people till 1168",1140},
+        {"Haida and the Salish, 1800",{1500,8,1e4,1,1,2.5,1.2,1.3,false},{1200,10,3e4,1,1,2.3,1.2,1.3,false},100,true,"long boats go for people and goods",1800},
+        {"Iban and the coast of Borneo, 1840",{3000,27,2e4,5,2,2.2,1.3,1.4,false},{2800,27,3e4,3,2.3,2.4,2,1.6,true},60,true,"fleets go for heads, people and goods till 1849",1840},
+        {"Kalmyks and Kazakhs, 1730",{250,9,2.5e5,.6,2.6,2.3,1.8,1.7,true},{280,5,1e6,.6,2.5,2.2,1.6,1.6,false},0,true,"beasts driven off both ways nearly every year",1730},
+        {"Adamawa and those south of it, 1850",{1100,26,1e5,8,2.4,2.4,2,1.5,true},{1400,24,1.5e5,5,2.1,2,1.3,1.3,false},0,true,"riders go for people every year",1850},
+        {"Apache and Sonora, 1840",{350,16,2e5,.05,1.5,2,1.3,1.5,false},{400,20,1.5e5,.8,2.9,2.9,2.8,2.5,true,.01},0,true,"raids for beasts till 1886",1840},
+        {"Highlands and Lowlands of Scotland, 1690",{1600,6,2.5e4,8,2.8,3,2.8,2.3,true},{900,8,2.5e4,25,3.2,3.6,3.6,3.3,true},0,true,"cattle lifted every autumn till 1746",1690},
+        {"England and Holland, 1720",{800,9.5,1.3e5,42,3.7,4.3,4.4,6,true},{800,9.5,3e4,62,3.7,4.5,4.5,6,true},150,false,"none, they deal",1720},
+        {"Norway and Scotland, 1750",{1200,3,3e5,2.2,3.2,3.8,3.8,3.5,true},{1200,7,7.8e4,16,3.4,4,4,4,true},400,false,"none, they deal in timber",1750},
+        {"Portugal and Spain, 1780",{850,15,9e4,32,3.5,4,4,4,true,.02},{600,14,5e5,20,3.5,4,4,4.2,true,.03},0,false,"none to live by",1780},
+        {"Satsuma and Ryukyu, 1750",{2200,17,9e3,90,3.4,3.8,3.6,3.3,true},{2100,22,2.3e3,75,3.2,3.3,3.2,2.6,true},300,false,"none, dues and dealing",1750},
+        {"China and Korea, 1750",{650,9,1.5e5,25,3.6,4,4,3.5,true},{1200,11,2.2e5,60,3.4,3.7,3.7,3.3,true},0,false,"none, they deal at fairs of the border",1750},
+        {"Fulani and Hausa, 1780",{600,27,1.5e5,3,2.3,2,1.5,1.3,false},{700,27,2e5,20,2.4,2.5,2.3,1.5,true},0,false,"hardly any: milk for grain, dung for stubble",1780}};
     const char* eats[]={"mixed","meat","leaves","herds","fields"}; int right=0, n=0, unseen=0, told=0; for (const auto& c:all) { if (seen && n>=kSeen) break; const auto o=run(c); const bool robs=o.years>.3; const bool counts=!oneRules(c); ++n; told+=counts; right+=counts && robs==c.robbedThem; if (n>kSeen) unseen+=robs==c.robbedThem; std::printf("%-40s %s: %s rob %s, %.2f %% of the food of the robbed, %.1f %% of that of the robbers, %.0f %% of the years%s; on the Earth %s\n",c.name,!counts ? "one rules both" : robs==c.robbedThem ? "as it was " : "NOT as it was",eats[int(o.a)],eats[int(o.b)],100*o.robbed,100*o.takers,100*o.years,o.gives ? ", dues are paid" : "",c.earth); }
     std::printf("%d of %d as they were; of the last %d, %d\n",right,told,std::max(n-kSeen,0),unseen); return 0;
 }
