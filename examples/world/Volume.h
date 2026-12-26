@@ -233,6 +233,7 @@ public:
         int strips=1;                   // the march is spread over so many frames, so that no command holds a weak card for long
         float most=.92f;                // share of the past that is kept at most: less while the light flickers
     };
+    static inline double part=1;        // of the height a caller asks for: small where a picture is drawn only to make its things ready; World sets it for each picture
     /// False: a march is half way, the caller keeps its shot and its block as they are until it is whole.
     bool begins() const { return row_==0; }
     /// Its first line alone, seen by nobody: the first drawing of so long a program holds the page for seconds, however short it is.
@@ -241,7 +242,8 @@ public:
     struct View { float lens[4]; float4 x, y, z; float clip[4]; float4 more; };        // more: uFoot, uJit, steps, soft
     const View& shown() const { return past_; }
     /// bind() sets the caller's textures from slot 1 and the block U1.
-    template<class Bind> bool draw(gfx::Device& dev, const Noise& noise, const Shot& s, Bind&& bind) {
+    template<class Bind> bool draw(gfx::Device& dev, const Noise& noise, const Shot& asked, Bind&& bind) {
+        Shot s=asked; if (part<1 && s.strips<2) { s.width=std::max(2,int(s.width*part)); s.height=std::max(2,int(s.height*part)); }
         if (!noise.ready() || !room(dev,s.width,s.height)) return false;
         const bool parts=s.strips>1; if (s.reset && row_==0) { calm_=0; if (parts) whole_=false; }
         View v; fill(v,s); if (moving_ && row_==0) std::swap(turns_>1 ? away_ : far_,past_far_);

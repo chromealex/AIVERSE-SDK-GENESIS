@@ -85,11 +85,15 @@ public:
         const auto want=[&](std::size_t i) { const Vec p=sole(world,rig.legs[i]); return ax.root+ax.side*(p.x*size)+ax.fore*(p.z*size); };
         const auto ask=[&](Step& s) { double h=0; Vec k=body.up; if (!ground(planet::normalize(s.hold),h,&k)) return false; s.high=h; s.normal=k; s.asked=now; s.hold=planet::normalize(s.hold)*(body.radius+h); return true; };
         const auto flat=[&](Vec v) { return v-body.up*planet::dot(v,body.up); };
+        // A foot first seen where it stands may stand in its own print, on the rim of it: its slope is that of the ground round the print.
+        const auto bed=[&](Step& s, const Leg& l) { double r=0; for (const auto& e:l.edge) r=std::max(r,double(std::hypot(e.x-l.tip.x,e.y-l.tip.y,e.z-l.tip.z))); r*=1.7*size; if (r<=0) return;
+            const auto off=[&](const Vec& way, double& h) { return ground(planet::normalize(s.hold+way*r),h,static_cast<Vec*>(nullptr)); }; double e=0, w=0, n=0, z=0;
+            if (off(ax.side,e) && off(ax.side*-1,w) && off(ax.fore,n) && off(ax.fore*-1,z)) s.normal=planet::normalize(body.up-flat(ax.side)*((e-w)/(2*r))-flat(ax.fore)*((n-z)/(2*r))); };
 
         // ---- where each foot is
         bool anew=fresh; int flying=0; for (const auto& s:st.legs) flying+=!s.down;
         std::vector<double>& far=scratch(n); double worst=0; std::size_t late=n;
-        for (std::size_t i=0;i<n;++i) { Step& s=st.legs[i]; const Vec t=want(i); if (fresh) { s.hold=t; s.lies=s.normal=body.up; if (!ask(s)) s.hold=planet::normalize(t)*(body.radius+body.height); s.lies=s.normal; if (going>.15 && !rig.legs[i].down(phase)) { s.down=false; s.s=1; } }
+        for (std::size_t i=0;i<n;++i) { Step& s=st.legs[i]; const Vec t=want(i); if (fresh) { s.hold=t; s.lies=s.normal=body.up; if (ask(s)) bed(s,rig.legs[i]); else s.hold=planet::normalize(t)*(body.radius+body.height); s.lies=s.normal; if (going>.15 && !rig.legs[i].down(phase)) { s.down=false; s.s=1; } }
             const double reach=rig.legs[i].reach*size; far[i]=s.down ? planet::length(flat(s.hold-t))/reach : 0; if (s.down && s.over && going>.5 && now-s.gave>kGiven && (reach<.3 || now-s.stood>.09*std::sqrt(reach) || rig.legs[i].hurries())) far[i]=std::max(far[i],kLate*1.6);
             // Who stands sets the feet back under the body, one leg after another; who walks waits for the clip as long as the leg can reach.
             const bool beside=!st.legs[(i+1)%n].down || !st.legs[(i+n-1)%n].down; const double bound=going>.5 ? kLate : kStray;
@@ -102,13 +106,14 @@ public:
                 // A foot in the air over the edge of a stone does not leap up on it: what is steeper than any slope it makes up for within a few pictures.
                 if (ask(s) && known) { const double rose=s.high-under, slope=kSteep*planet::length(flat(s.hold-from)); s.sink-=rose-std::clamp(rose,-slope,slope); }
                 if (s.own ? s.s>=1 : !lifted) { s.down=true; s.own=false; s.stood=now; }
-            } else if (now-s.asked>kAgain) { const double was=s.high; if (ask(s)) { if (std::fabs(s.high-was)>.03*top) anew=true; else { s.sink+=was-s.high; if (was-s.high>.008*top) s.gave=now; } } }
+            // It keeps the slope it came down on: the ground now has its own print in it, and the rim of that would turn the foot over.
+            } else if (now-s.asked>kAgain) { const double was=s.high; const Vec lay=s.normal; if (ask(s)) { if (std::fabs(s.high-was)>.03*top) anew=true; else { s.normal=lay; s.sink+=was-s.high; if (was-s.high>.008*top) s.gave=now; } } }
             s.sink*=std::exp(-dt*(s.down ? 16 : 13)); if (std::fabs(s.sink)<1e-5*top) s.sink=0;
             const Vec k=s.down ? s.normal : body.up; s.lies=planet::normalize(s.lies+(k-s.lies)*(1-std::exp(-dt*14)));
         }
 
         // Finer ground was drawn under feet that stand: all of them and the trunk go there at once.
-        if (anew && !fresh) for (auto& s:st.legs) if (s.down) ask(s);
+        if (anew && !fresh) for (std::size_t i=0;i<n;++i) if (Step& s=st.legs[i]; s.down && ask(s)) bed(s,rig.legs[i]);
 
         // ---- the trunk: a plane through the ground under all feet, with a little pull to the level
         if (n>=3) {

@@ -1972,12 +1972,12 @@ async function mount(canvas, o) {
     /// Resolves when the kinds that the numbers of the planet give stand in the table (Made.h).
     settled() { return settled(this.state().body); },
     /// One animal led along a straight line, so that its forefoot comes down at a place in `land` seconds of the scene: {file, lat, lon, heading in degrees,
-    /// foot: 'left' or 'right', land, size: 1, speed: of its file (the table knows those of the herds)}. The camera is already there. It walks on by itself; null lets it go.
+    /// foot: 'left' or 'right', land (or a function that gives it once its files are here), size: 1, speed: of its file (the table knows those of the herds)}. The camera is already there. It walks on by itself; null lets it go.
     /// Resolves to true once it is on its way (its files are fetched and packed first, some ten seconds, so ask for them before with ready: true; they stay until march(null)), to false where nobody can be led.
     async march(m) {
       if (!m) { M._world_march(-1, 0, 0, 0, 0, 0, 1); return true; } const w = this.living || this.wild; if (!w) return false;
       const speed = m.speed || (Object.values(w.table.planets).flatMap(p => p.kinds).find(k => k.file === m.file) || {}).speed || LED[m.file] || 1, kind = await this.beast(m.file, w.base, speed);
-      for (let i = 0; !M._world_hold(kind) && i < 1200; i++) await new Promise(ok => setTimeout(ok, 100)); if (m.ready) return true; for (let i = 0; i < 200; i++) { if (M._world_march(kind, m.lat, m.lon, m.heading || 0, m.foot === 'right' ? 0 : 1, m.land ?? 6, m.size || 1)) return true; await new Promise(ok => setTimeout(ok, 50)); } return false;
+      for (let i = 0; !M._world_hold(kind) && i < 1200; i++) await new Promise(ok => setTimeout(ok, 100)); if (m.ready) return true; for (let i = 0; i < 200; i++) { if (M._world_march(kind, m.lat, m.lon, m.heading || 0, m.foot === 'right' ? 0 : 1, (typeof m.land === 'function' ? m.land() : m.land) ?? 6, m.size || 1)) return true; await new Promise(ok => setTimeout(ok, 50)); } return false;
     },
     /// The one led stands still in the middle of its step, as long as the film does; null of march() does not end that.
     halt(on) { M._world_march_stands(on ? 1 : 0); return this; },
@@ -2115,6 +2115,8 @@ async function mount(canvas, o) {
     aside(k) { M._world_cosmos_aside(k); if (k !== 1 && k !== 3) { const g = canvas.getContext('webgl2'); if (g) g.held = 0; } return this; },
     /// The film stands or waits: a late picture is not seen, and the place behind it may have more of the card.
     stands(on) { M._world_cosmos_stands(on ? 1 : 0); return this; },
+    /// The words before the film are read on a black screen: there the longest programs of the ground draw for the first time.
+    titles(on) { M._world_cosmos_titles(on ? 1 : 0); return this; },
     /// The picture as it stands, laid over the scene: { fade() } lets it go once what is under it has been drawn. null: there is none.
     async melt() { const c = await still_(); if (c) c.lay(); return c; },
     /// No clouds over a place and `km` round it, whatever the age: { body, lat, lon, km }; null: the sky as it is.
@@ -2128,6 +2130,8 @@ async function mount(canvas, o) {
     /// The picture lies lower by a share of its height, near the ground too, where layout() has no say: 0 as usual.
     lower(share = 0) { M._world_lower(share); return this; },
     ride(q) { M._world_ride(names.indexOf(q.body), q.lat, q.lon, q.distance, q.tilt, q.heading); return this; },
+    /// The share k of the way from one ride to another, past everything between the two bodies: the camera of a film that never cuts.
+    between(a, b, k) { const of = q => [names.indexOf(q.body), q.lat, q.lon, q.distance, q.tilt || 0, q.heading || 0]; M._world_cross(...of(a), ...of(b), k); return this; },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
     moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.drawn ?? m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.early, m.far, m.farGalaxy, spin, m.bang, m.slide, m.near, m.stars, m.sky, m.lead, m.solar, ...(m.system || [])]), (p, n) => M._world_cosmos_set(p, m.system ? 1 : 0)); return this; },
     /// The hand in it: shares of the height, zoom as a factor of the distance; nothing: back to how the film shows it.

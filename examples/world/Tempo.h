@@ -33,8 +33,11 @@ public:
     /// A frame is drawn now. True when the size of the picture has just changed. own: ms of the page the scene spent on the frame before.
     /// Safari calls no frame while the card is behind, and a browser that hands a picture on slowly holds the page itself: the scene never stands there, and no timer finds the page free.
     /// So all of a late frame that the scene has not worked itself counts as waiting. For a phone too: Safari on an iPhone is the same, and there the picture never got smaller.
+    /// Something else was drawn beside this picture, for later: the card is late for that, and fewer pixels of the picture that is seen would not help. The next two are not counted (a phone in the film: it grew coarse whenever the next place was made ready).
+    void excuse() { excused_=2; }
     bool draw(double now, double own=1e9) {
         const double gap=now-drew_, stood=std::max(since_<0 ? 0 : now-since_,gap-own); drew_=now; since_=-1;
+        if (excused_>0) { --excused_; return false; }
         if (!slow_) return floor(gap,stood);
         if (gap<=0 || gap>1500 || rest_) { count_=late_=row_=ticks_=0; sum_=long_=all_=0; return false; }       // the scene slept, the page was hidden or something was built
         {
@@ -111,7 +114,7 @@ private:
     }
     bool set(int to) { if (to==step_) return false; step_=to; calm_=age_=0; return true; }
     double drew_=0, since_=-1, sum_=0, long_=0, calm_=0, age_=1e9, hold_=4000, spare_=1, held_=0; int count_=0, late_=0, row_=0, step_=0; bool rose_=false, rest_=false;
-    double all_=0, eased_=0, trust_=8000, age2_=0, ample_=1, most_=4; int ticks_=0; bool slow_=false, paced_=false, even_=false;
+    double all_=0, eased_=0, trust_=8000, age2_=0, ample_=1, most_=4; int ticks_=0, excused_=0; bool slow_=false, paced_=false, even_=false;
 };
 
 } // namespace genesis::world
