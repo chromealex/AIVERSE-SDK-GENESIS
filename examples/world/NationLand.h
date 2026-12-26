@@ -41,15 +41,15 @@ inline aiverse::genesis::kinfolk::Kin whoLives(const made::B::Input& in) {
     namespace k=aiverse::genesis::kinfolk; if (!k::wantsBeasts(in)) return k::of(in); auto wild=in; wild.upright=wild.strange=false; return k::of(in,made::kinds(wild));
 }
 inline constexpr int kWide=1024;
-inline Peopled peopled(std::string_view text, int moons=0) {
-    Peopled o; const planet::Json numbers(text); made::B::Input in; if (!made::read(numbers,in)) return o; const double age=in.ageGyr=numbers.number("make.ageGyr",4.57); const auto kin=whoLives(in); const auto& folk=kin.traits; o.no=folk.no; o.under=kin.under; if (!folk.present || !kin.ashore()) return o;
+inline Peopled peopled(std::string_view text, int moons=0, bool limbs=false) {      // limbs: a city of theirs is shown, so somebody lives there, whatever is told of the life (Kindred.h)
+    Peopled o; const planet::Json numbers(text); made::B::Input in; if (!made::read(numbers,in)) return o; const double age=in.ageGyr=numbers.number("make.ageGyr",4.57); auto kin=whoLives(in); if (limbs && (!kin.traits.present || !kin.ashore())) { kin={}; kin.traits=aiverse::genesis::kindred::look(in.planet,in.seed,in.starK,age,in.folk || in.small || !in.cast.empty(),true); } const auto& folk=kin.traits; o.no=folk.no; o.under=kin.under; if (!folk.present || !kin.ashore()) return o;
     { const auto m=planet::imagine(text,kWide); if (m.globe.empty()) return o; const int w=m.width; o.ground=planet::open({m.globe,w,w/2,m.relief.data(),{w/2,w/4,nullptr,m.life},{w/2,w/4,nullptr,m.ground},{},{}}); if (!o.ground) return o; }
     o.land=nationLand(*o.ground,in,age,numbers.word("plants.ground.habit")=="mat" ? numbers.number("plants.ground.cover") : 0,moons);
     { auto& g=o.land.ground; g.cloud=numbers.number("make.cloud",g.cloud); if (g.cloud<0) g.cloud=.5; g.haze=numbers.number("air.hazeMicroPerM",120)*1e-6; if (numbers.has("plants.canopy.cover")) g.trees=numbers.number("plants.canopy.cover"); if (numbers.word("plants.ground.habit")!="mat") g.grass=numbers.number("plants.ground.cover",0); } o.history=nation::history(o.land,folk); return o;
 }
 /// The same with the towns on the ground `drawn`, which plans then ask and which has to outlive this. A town that would stand in the water there moves a little.
-inline Peopled peopled(const planet::Surface& drawn, std::string_view text, int moons=0) {
-    Peopled o=peopled(text,moons); if (!o.history.any) return o; auto land=nationLand(drawn,[&] { made::B::Input in; made::read(planet::Json(text),in); return in; }(),o.land.ageGyr,o.land.mats,moons); o.land=std::move(land); o.ground.reset(); nation::seat(o.history,o.land); return o;
+inline Peopled peopled(const planet::Surface& drawn, std::string_view text, int moons=0, bool limbs=false) {
+    Peopled o=peopled(text,moons,limbs); if (!o.history.any) return o; auto land=nationLand(drawn,[&] { made::B::Input in; made::read(planet::Json(text),in); return in; }(),o.land.ageGyr,o.land.mats,moons); o.land=std::move(land); o.ground.reset(); nation::seat(o.history,o.land); return o;
 }
 /// What the page asks, for the slider of time: {"from":-9165,"to":3000,"stalled":"none","ways":{"craft":"grown", ...},"steps":[{"year":-9165,"name":"wander",
 /// "ru":"...","en":"...","life":{"ru":"...","en":"..."},"people":2100,"watts":2.1e5,"towns":48,"largest":67,"work":{"gather":0.4, ...}}, ...]}, "ended" if they died out, "remakes": the year from which

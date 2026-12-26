@@ -362,8 +362,9 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
 /// Returns the bytes at world_township_bytes(); 0: nobody lives there then.
 EMSCRIPTEN_KEEPALIVE int world_township(int body, const char* json, int length, int moons, int index, double year, int way, const std::uint8_t* found, int size, int lean) {      // found: a file of Found.h, or nothing
     static std::unique_ptr<world::Townships> kept; static int of=-1; const std::string text(json,std::size_t(length)); township.clear();
-    if (!kept || of!=body || kept->text!=text) { kept.reset(); of=body; kept=std::make_unique<world::Townships>(*bodies[std::size_t(body)],text,moons); townships=&kept; }
-    world::Township t; works.clear(); world::abode::Found f; if (found && size>0 && !f.read(found,std::size_t(size))) std::fputs("township: the file of found houses is damaged\n",stderr); seeds.clear(); if (kept->of(index,year,t,way,&f)) { seeds=world::Townships::sow(t,lean); township=t.packed(); const auto* w=reinterpret_cast<const std::uint8_t*>(t.works.data()); works.assign(w,w+t.works.size()*sizeof(planet::Work)); } return int(township.size());
+    world::Township t; works.clear(); world::abode::Found f; if (found && size>0 && !f.read(found,std::size_t(size))) std::fputs("township: the file of found houses is damaged\n",stderr); seeds.clear(); const bool city=f.place.people>0;
+    if (!kept || of!=body || kept->text!=text || (city ? !kept->any() : kept->limbs)) { kept.reset(); of=body; kept=std::make_unique<world::Townships>(*bodies[std::size_t(body)],text,moons,city); townships=&kept; }      // a whole city tells by itself that somebody lives there
+    if (kept->of(index,year,t,way,&f)) { seeds=world::Townships::sow(t,lean); township=t.packed(); const auto* w=reinterpret_cast<const std::uint8_t*>(t.works.data()); works.assign(w,w+t.works.size()*sizeof(planet::Work)); } return int(township.size());
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_township_bytes() { return township.data(); }
 /// What grows the forms of its houses (AbodeGrown.h): how many, the bytes of one, 0 of one the scene finds by itself. Any worker makes the form of them, bytes at world_form().
