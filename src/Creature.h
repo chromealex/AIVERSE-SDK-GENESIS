@@ -63,13 +63,13 @@ enum class Horn { none, spikes, curved, branched, nose, fan, brow, blade, veil, 
 struct Stuff { enum Kind { Linen, Wool, Felt, Leather, Fur, Leaf, Film, kinds }; int kind=Linen; double thick=.0012, weight=.25, stiff=.15, warm=.1, tight=.2; V colour{.62,.55,.44}; };      // stiff: 0 falls like water, 1 stands by itself; warm: clo; tight: how much rain it keeps out
 /// One garment by its measures. Heights along the body: 0 the ankle, 1 the knee, 2 where the legs part, 3 the waist, 4 the neck; along an arm 0 the shoulder, 1 the wrist. Widths beyond the body as shares of it.
 struct Piece {
-    enum Part { Trunk, Skirt, Legs, Cape, Shank, Cuff, Cowl }; int part=Trunk, layer=0; Stuff of; V trim{.5,.3,.1};
+    enum Part { Trunk, Skirt, Legs, Cape, Shank, Cuff, Cowl, Blanket }; int part=Trunk, layer=0; Stuff of; V trim{.5,.3,.1};
     double top=4, hem=2, sleeve=0, ease=.12, flare=0, sleeveEase=.2, sleeveFlare=0, open=0, girt=-1, girtWide=.036, neck=.042, scoop=0, length=.12, taper=0;      // open: half the gap in front, radians; girt: where a belt draws it in; neck: how wide the hole for the head is; scoop: how deep it goes in front
     bool cuff=false; int close=0, closes=0, band=0, fringe=0, stitch=0;      // close: 1 ties, 2 toggles, 3 a pin, 4 a lace, 5 buckles; band: rows of woven ornament at the hem; fringe: at the hem
 };
 /// A strap: from one place of the body to another; and what hangs on it.
-struct Strap { int way=0; double wide=.02; bool buckle=false, plait=false; V colour{.25,.13,.06}; };      // way: 0 round the waist, 1 over the left shoulder, 2 over the right one, 3 round the chest, 4 and 5 round the thighs
-struct Bag { int kind=0; double at=0, size=1; int on=0; V colour{.35,.2,.1}; };       // kind: 0 a pouch, 1 a bag with a flap, 2 a skin for water, 3 a gourd, 4 a sheath with a blade, 5 a roll of bedding, 6 a coil of cord, 7 a row of tubes, 8 a box; at: angle round the body; on: strap
+struct Strap { int way=0; double wide=.02; bool buckle=false, plait=false; V colour{.25,.13,.06}; };      // way: 0 round the waist, 1 over the left shoulder, 2 over the right one, 3 round the chest, 4 and 5 round the thighs, 6 and 7 round a long body, before and behind
+struct Bag { int kind=0; double at=0, size=1; int on=0; V colour{.35,.2,.1}; };       // kind: 0 a pouch, 1 a bag with a flap, 2 a skin for water, 3 a gourd, 4 a sheath with a blade, 5 a roll of bedding, 6 a coil of cord, 7 a row of tubes, 8 a box; at: angle round the body; on: 0 the belt, 1 a strap over the shoulder, 2 and 3 a long back, before and behind
 struct Jewel { int kind=0; double at=0, size=1; int count=1; V colour{.8,.7,.4}, other{.3,.5,.5}; };     // kind: 0 a string of beads, 1 a plate on the chest, 2 rings on an arm, 3 tassels, 4 a band round the head, 5 a pin
 /// What one of a people wears (Attire.h, Tailor.h).
 struct Clothes { std::vector<Piece> pieces; std::vector<Strap> straps; std::vector<Bag> bags; std::vector<Jewel> jewels; bool boots=false; int motif=0; V cloth{.62,.55,.44}, trim{.7,.3,.1}, leather{.30,.17,.09}, metal{0,0,0}; };
@@ -101,7 +101,6 @@ struct Form {
     double shell=0, crest=0, sac=0, beard=0, vane=0, lift=0;                    // lift: how high it hangs over the ground
     int crests=0, beards=0, vanes=0, leaves=0, swarm=1; bool suckers=false, still=false;      // swarm: of how many bodies one mind is made
     double rock=0; int drums=0, crown=0; bool alike=false;      // rock: a crust of mineral slabs; drums: round skins it hears with; crown: feelers that rise round the top; alike: every limb is a leg and an arm
-    int cloak=0, belts=1, pouches=1; bool harness=false, beads=false, bands=false;      // cloak: 1 a poncho, 2 an apron of leaves
     double mantle=0, mantleLong=1, bag=0, bagLong=1, ruff=0, fin=0, glass=0, glow=0, pattern=0, iron=0; int bags=0, lobes=0, pits=0; bool roof=false; V leaf{.06,.1,.03};      // mantle: half the width of a flat skin that lives on light, lobes: into how many it is cut; bag: radius of the bags of gas it hangs on; ruff: radius of a collar that stands up, in heads; fin: how high a ribbon along the back is; glass, glow, pattern, iron: 0..1, what the skin shows (Minds.h); pits: rows of organs that feel a current; roof: it stands on the lower side of ice
     int wits=0, zooids[4]{}; double bladder=0, unit=0;      // where the mind lives (Minds.h: 1 a pack, 2 a colony, 3 two kinds); of a colony how many bodies think, carry, eat, make; unit: how tall one body is, of the whole
 };
