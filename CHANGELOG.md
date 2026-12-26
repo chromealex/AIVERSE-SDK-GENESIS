@@ -7,6 +7,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - The film about the Universe no longer stands for a quarter of a minute before the Mars of today: Mars is made ready first, Mercury and Venus as far as there is time. The Earth of the triceratops wears the clouds of the film (`examples/world/then.js`), and the two melt into each other while both stand; its shallow seas are whole, not a lace of islands. The animal of the step walks before it is shown, the clock says 66 million years throughout the fall, and the shade under the words ends softly.
+- A foot that stands keeps the slope it came down on, and one first seen standing takes that of the ground round its print (`examples/world/Tread.h`): on the rim of its own print it turned over, as the forefoot in the step of the film did.
 - `tools/site/record.mjs` records the film as a video, with its sound and its words.
 - Doors and windows of the houses a people comes to: a lip round every gap and, by the stuff the model closes it with, a curtain in folds, a skin on ribs or scales that turn in from the rim (`examples/world/AbodeGaps.h`).
 - Settlements on the pages of the planets: a button among the places leads to the biggest one of the people in the year of the scale (`examples/site/towns.js`). Not on phones yet. The browser looks for houses of one skin (`src/SkinsCast.h`), walls are laid of combs, scales, broken stone, lozenges, wedges and waves, and the middle of a town in a forest is a clearing. See docs/folk-houses.md.
