@@ -445,6 +445,12 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(world_made PRIVATE Threads::Threads)
     add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     set_tests_properties(world_made PROPERTIES TIMEOUT 900 PROCESSORS 4)
+    # Bodies that grew and were chosen by their planet, as the scene takes them (examples/world/Descended.h).
+    add_executable(world_grown examples/world/grown_check.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(world_grown PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+    target_link_libraries(world_grown PRIVATE Threads::Threads)
+    add_test(NAME world_grown COMMAND world_grown "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" "Quartz" "Aera")
+    set_tests_properties(world_grown PROPERTIES TIMEOUT 900 PROCESSORS 4)
     # What strange beasts live by: light, heat and food in watts.
     add_executable(world_bargain examples/world/bargain_check.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_bargain PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
@@ -1090,6 +1096,14 @@ add_executable(world_crawl examples/world/crawl_check.cpp "${AIVERSE_ROOT}/engin
 target_include_directories(world_crawl PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
 target_compile_options(world_crawl PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffunction-sections -fdata-sections>)
 target_link_options(world_crawl PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections> $<$<PLATFORM_ID:Darwin>:-Wl,-dead_strip>)
+# Skin over bones and muscles of any plan (src/Integument.h): whole in every clip, feet on the ground.
+if(TARGET world_grown)
+    add_test(NAME world_grown_bodies COMMAND world_grown --bodies "${CMAKE_BINARY_DIR}/grown-bodies")
+    set_tests_properties(world_grown_bodies PROPERTIES FIXTURES_SETUP grown_bodies TIMEOUT 300)
+    add_test(NAME world_grown_skin COMMAND world_skin "${CMAKE_BINARY_DIR}/grown-bodies/table.json" "${CMAKE_BINARY_DIR}/grown-bodies")
+    add_test(NAME world_grown_tread COMMAND world_tread "${CMAKE_BINARY_DIR}/grown-bodies/table.json" "${CMAKE_BINARY_DIR}/grown-bodies")
+    set_tests_properties(world_grown_skin world_grown_tread PROPERTIES FIXTURES_REQUIRED grown_bodies TIMEOUT 600)
+endif()
 # The same for the bodies made from the numbers of invented planets: world_made writes them, world_tread walks them.
 if(TARGET world_made)
     add_test(NAME world_made_bodies COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" --bodies "${CMAKE_BINARY_DIR}/made-bodies")
