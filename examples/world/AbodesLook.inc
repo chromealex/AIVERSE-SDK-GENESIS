@@ -43,7 +43,7 @@ float fade(float size,float foot){ return smoothstep(.45,.12,foot/size); }      
 // A course of things laid side by side, each row shifted: x: 0 at the seam .. 1 in the middle, y: number of the piece, z: way through it, up.
 vec3 course(vec2 q,vec2 size,float shift){ float r=floor(q.y/size.y), x=q.x/size.x+shift*mod(r,2.); vec2 e=vec2(fract(x),fract(q.y/size.y)); vec2 d=min(e,1.-e)*size; return vec3(min(d.x,d.y),dice(vec3(floor(x),r,3.)),e.y); }
 // A hole with a room behind it: the lamp of the room, seen on what stands round it; whether it burns is thrown for every room anew.
-vec3 gloom(vec3 warm,float seed,float night){ return warm*min(v_l.g*2.,1.)*step(dice(vec3(floor(v_own/2.9+.5)+seed)),cMore.y)*night*.42; }
+vec3 gloom(vec3 warm,float seed,float night,float much){ return warm*min(much,1.)*step(dice(vec3(floor(v_own/2.9+.5)+seed)),cMore.y)*night; }
 void main(){
   int s=int(v_stuff.x+.5); vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), skew=cross(dFdx(v_pos)*cAt.w*256.,dFdy(v_pos)*cAt.w*256.), face=dot(skew,skew)>1e-24?normalize(skew):n;
   float far=length(v_pos)*cAt.w, foot=far*cMore.x, seed=v_stuff.y; if(foot>.05) face=n; if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n; if(s==23) face=n;
@@ -210,7 +210,8 @@ void main(){
 #ifdef SUNS
   c+=base*(1.-metal)*moreLight(v_pos,n,face,v,.12,1.,1.)*smoothstep(.02,.2,open);
 #endif
-  vec3 warm=mix(vec3(1.,.60,.27),cGlow.rgb,step(.5,cFace[0].w)), street=cFace[4].rgb*cFace[4].w; if(s!=17&&s<25&&s!=23) c+=base*warm*v_l.g*(.10+.8*night)*.5; if(s==21) c+=gloom(warm,seed,night);
+  vec3 warm=mix(vec3(1.,.60,.27),cGlow.rgb,step(.5,cFace[0].w)), street=cFace[4].rgb*cFace[4].w; if(s!=17&&s<25&&s!=23) c+=base*warm*v_l.g*(.10+.8*night)*.5; if(s==21) c+=gloom(warm,seed,night,v_l.g*2.)*.42; if(made&&v_l.g>.05&&v_l.g<.45) c+=base*(1.-metal)*gloom(warm,seed,night,v_l.g*2.9)*1.5*smoothstep(.7,.4,lift);      // the walls of a room round its lamp
+ 
   if(s==17){ float lit=step(fract(v_l.g*17.31+seed*.731),cMore.y); vec2 e=q-.5; float room=1.-.55*smoothstep(.1,.6,length(e))+.15*sin(q.x*9.+seed); c+=(cGlow.w>-.5?cGlow.rgb:mix(warm,cFace[6].rgb*cFace[12].z,fract(v_l.g*7.7+seed)))*lit*night*.55*room; }
   if(s>=100) night=max(smoothstep(.24,-.04,mu),aMist.w>0.?.85*smoothstep(.80,.30,aMist.w)*smoothstep(.70,.25,mu):0.);      // here the lamps go on as soon as the streets lie in shadow, under thick clouds earlier
   c+=shine*night+always; if(s==19) c=v_c.rgb*(.35+2.4*night); if(s==20){ float x=(q.x/max(1.,1.)-.5), t2=cMore.z; float f=clamp(1.-z/1.35,0.,1.), w=.42*f*f+.05, m=many(vec3(v_own.xy*5.,z*4.-t2*5.)); float core=smoothstep(w,w*.2,length(v_own.xy)+.25*(m-.5)); if(core*f<.12) discard; c=mix(vec3(1.4,.28,.04),vec3(2.2,1.2,.35),core*f)*(.8+1.2*night)*core; }
@@ -228,7 +229,7 @@ layout(location=0) out vec4 o_color;
 const vec4 dimTimes[37]=vec4[](vec4(1.147,.659,.412,.76),vec4(.882,.878,.863,1.),vec4(.745,.682,.552,.84),vec4(.983,.974,.881,.92),vec4(.851,.768,.708,.79),vec4(.201,.337,.392,.96),vec4(1.068,.886,.689,.92),vec4(.906,.894,.843,.92),vec4(.923,.915,.907,.92),vec4(.811,.673,.462,.87),vec4(.456,.456,.456,.9),vec4(.279,.279,.279,.8),vec4(1.022,.969,.912,.92),vec4(.925,.925,.925,.91),vec4(1.009,.992,.979,.92),vec4(1.009,.992,.979,.92),vec4(1.113,.846,.651,.91),vec4(.989,.981,.944,.92),vec4(1.009,.992,.979,.92),vec4(1.009,.992,.978,.92),vec4(1.114,.846,.651,.91),vec4(.989,.98,.944,.92),vec4(.997,.98,.967,.92),vec4(.997,.98,.967,.92),vec4(1.076,.818,.63,.91),vec4(.954,.945,.91,.92),vec4(.97,.94,.925,.95),vec4(.971,.967,.959,.85),vec4(.998,.998,.998,.92),vec4(.7,.7,.7,.92),vec4(.86,.86,.86,.94),vec4(.969,.969,.969,.96),vec4(.861,.861,.861,1.),vec4(1.,1.,1.,1.),vec4(.989,.989,.989,.92),vec4(.962,.962,.962,1.),vec4(.882,.785,.658,1.));
 const vec3 dimPlus[37]=vec3[](vec3(.016,.01,.007),vec3(.01,.005,.002),vec3(.048,.036,.017),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(.486,.535,.561),vec3(0.,0.,0.),vec3(.029,.026,.022),vec3(0.,0.,0.),vec3(.121,.11,.086),vec3(.129,.091,.049),vec3(.095,.079,.042),vec3(0.,0.,0.),vec3(.009,.008,.008),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(.001,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(.031,.02,.013),vec3(.016,.01,.007),vec3(0.,0.,0.),vec3(.038,.01,.002),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(0.,0.,0.),vec3(.057,.054,.048));
 // A hole with a room behind it: the lamp of the room, seen on what stands round it; whether it burns is thrown for every room anew.
-vec3 gloom(vec3 warm,float seed,float night){ return warm*min(v_l.g*2.,1.)*step(dice(vec3(floor(v_own/2.9+.5)+seed)),cMore.y)*night*.42; }
+vec3 gloom(vec3 warm,float seed,float night,float much){ return warm*min(much,1.)*step(dice(vec3(floor(v_own/2.9+.5)+seed)),cMore.y)*night; }
 void main(){
   int s=int(v_stuff.x+.5); if(s==62) discard; vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n); if(dot(n,v)<0.) n=-n; float seed=v_stuff.y, z=v_own.z, lift=dot(n,up);
   if(v_stuff.z<.999&&z>v_stuff.z*cHue.w) discard; float old=clamp(v_stuff.z-2.,0.,1.); if(v_stuff.z>1.5&&z>cHue.w*(1.05-old*.8)+.5*sin(v_own.x*2.1+seed)*sin(v_own.y*1.7)) discard;
@@ -246,7 +247,7 @@ void main(){
 #ifdef SUNS
   c+=base*moreLight(v_pos,n,n,v,.12,1.,1.)*smoothstep(.02,.2,open);
 #endif
-  vec3 warm=mix(vec3(1.,.60,.27),cGlow.rgb,step(.5,cFace[0].w)); if(s==17){ float lit=step(fract(v_l.g*17.31+seed*.731),cMore.y); c+=(cGlow.w>-.5?cGlow.rgb:mix(warm,cFace[6].rgb*cFace[12].z,fract(v_l.g*7.7+seed)))*lit*night*.55*.72; } else if(s<25&&s!=23) c+=base*warm*v_l.g*(.10+.8*night)*.5+(s==21?gloom(warm,seed,night):vec3(0.));
+  vec3 warm=mix(vec3(1.,.60,.27),cGlow.rgb,step(.5,cFace[0].w)); if(s==17){ float lit=step(fract(v_l.g*17.31+seed*.731),cMore.y); c+=(cGlow.w>-.5?cGlow.rgb:mix(warm,cFace[6].rgb*cFace[12].z,fract(v_l.g*7.7+seed)))*lit*night*.55*.72; } else if(s<25&&s!=23) c+=base*warm*v_l.g*(.10+.8*night)*.5+(s==21?gloom(warm,seed,night,v_l.g*2.)*.42:vec3(0.)); if(made&&v_l.g>.05&&v_l.g<.45) c+=base*gloom(warm,seed,night,v_l.g*2.9)*1.5*smoothstep(.7,.4,lift);
   if(s==19||s==20) c=v_c.rgb*(.35+2.4*night); o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }
 )";
