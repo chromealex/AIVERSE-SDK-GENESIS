@@ -108,7 +108,7 @@ class Kin {
 public:
     Kin(const Age& a, const Root& r, int number) : luck_(a.luck^(0x9e3779b97f4a7c15ull*std::uint64_t(number+1))) {
         need_=later::need(fortune::of(std::clamp((a.folk.band-3)/42,0.,1.)),std::max(2.,a.folk.kin),town(a).unitHeads,number); auto b=a; built_=a.from; if (const int k=int(need_.when*2+.5)-1;k>=0) { b.folk=a.then[std::size_t(k)]; built_=a.year[std::size_t(k)]; }
-        plan_=r.plan; site_=need_.on(town(b)); if (!known(r)) { b.folk=a.folk; built_=a.from; site_=need_.on(town(b)); if (!known(r)) return; } for (auto& m:site_.have) { m.press*=r.press; m.pull*=r.press; m.stiff*=r.stiff; } more_=true;
+        const auto lies=[&] { auto s=town(b); s.turned=turned_=.25*(number&3); return need_.on(s); }; /* four quarters of a turn, so that a street finds one whose sunny side lies to the sun */ plan_=r.plan; site_=lies(); if (!known(r)) { b.folk=a.folk; built_=a.from; site_=lies(); if (!known(r)) return; } for (auto& m:site_.have) { m.press*=r.press; m.pull*=r.press; m.stiff*=r.stiff; } more_=true;
     }
     bool step(int turns=100) {
         if (!more_) return true; if (!asked_) { kept_=later::fitted(site_,plan_,luck_+std::uint64_t(round_),kTrials); const auto pays=[&] { return kept_.any && kept_.sum.net>0; }; if (!pays()) kept_=later::live(site_,luck_+std::uint64_t(round_),kTrials,4,true,false); /* nothing like it suits them: they begin anew */ if (!pays()) return !(more_=false); /* what costs more than it gives nobody builds */ asked_=std::make_unique<later::Question>(site_,kept_.plan,kept_.sum,later::Body(site_,kept_.plan,kept_.sum)); return false; }
@@ -120,10 +120,12 @@ public:
     const later::Site& site() const { return site_; }
     double wide() const { return wide_; }
     double built() const { return built_; }
+    /// How it was turned when its windows were chosen (later::Site::turned).
+    double turned() const { return turned_; }
     const std::vector<std::uint8_t>& file() const { return bytes_; }
 private:
     static constexpr int kTrials=3000; static constexpr double kNet=4e5; static constexpr std::size_t kFaces=14000;      // a town has dozens of them where it had four: together they weigh what those did
-    later::Need need_; later::Plan plan_; later::Site site_; later::Kept kept_; std::unique_ptr<later::Question> asked_; std::vector<std::uint8_t> bytes_; std::uint64_t luck_=0; double wide_=0, built_=0; int round_=0; bool more_=false, stands_=false;
+    later::Need need_; later::Plan plan_; later::Site site_; later::Kept kept_; std::unique_ptr<later::Question> asked_; std::vector<std::uint8_t> bytes_; std::uint64_t luck_=0; double wide_=0, built_=0, turned_=0; int round_=0; bool more_=false, stands_=false;
     /// The numbers of its stuffs in that year; false: one of them is no longer made.
     bool known(const Root& r) { int* at[]{&plan_.bear,&plan_.tie,&plan_.skin}; for (std::size_t k=0;k<3;++k) { int i=0; while (i<int(site_.have.size()) && int(site_.have[std::size_t(i)].kind)!=r.kind[k]) ++i; if (i==int(site_.have.size())) return false; *at[k]=i; } return true; }
     void cast() { auto b=std::make_shared<later::Body>(site_,kept_.plan,kept_.sum); wide_=2*b->wide; const auto h=late::of(b,site_,kept_); mass::Raised r; const auto sits=fit::fits(site_,kept_.plan,kept_.sum,*b);
