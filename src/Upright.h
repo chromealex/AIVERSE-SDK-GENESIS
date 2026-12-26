@@ -31,7 +31,7 @@ struct Shape {
     double heightM=1.7, massKg=65, girth=1, head=.15, hip=.5, arm=.44, thick=.052, shoulder=1, pelvis=1, throat=1, neck=.02, belly=0, stoop=0, tail=0, toe=1, web=0, hand=1, foot=1;
     int fingers=4, arms=1, wings=0;                                                                                                             // arms, wings: pairs
     double dome=.35, back=.1, face=1, jaw=.8, chin=.5, brow=.2, muzzle=0, eye=.08, eyeX=.158, eyeY=-.02, aside=.2, lid=.48; int eyes=2, pupil=0;  // aside: how far to the side the eyes look; eyes: 2, 3 or 4; pupil: 0 wide, 1 bead, 2 bar, 3 slit
-    senses::Senses sense; double sharp=1;      // what it notices the world with; sharp: its eye against that of the same life on the Earth
+    senses::Senses sense; double sharp=1, late=0;      // what it notices the world with; sharp: its eye against that of the same life on the Earth; dark: share of its waking life in the night
     double lobes=0, ridge=0, skew=0; bool across=false; double stern=-.22, deep=0, fangs=0, black=0;                                                                                         // the skull: flat lobes to the sides, a thin high crest, one side above the other
     double nose=.5, broad=1, trunk=0, mouth=.11, low=-.292, smile=1, lips=.7, folds=.2;
     int ear=0; double ears=0, point=.6;                                                                                                         // 1 a leaf, 2 round, 3 a fin
@@ -82,8 +82,13 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     // ---- the lives that pay here
     Life& l=o.life; { double* v[]{&l.run,&l.climb,&l.swim,&l.dig,&l.browse,&l.fly}; const double pays[]{.90*(1-.85*wet)*(1-.45*dry)*(1-heavy)*(1-.35*cold),wet*(.35+1.15*light)*(1-heavy),.78*wet+.40*ramp(.6,.95,sea),.72*dry+.80*cold+.60*heavy,1.15*light*(1-.55*wet)*(1-.55*dry),o.hover.pays ? 1.7 : 0.}; double top=1e-6; for (int i=0;i<6;++i) { *v[i]=std::max(0.,pays[i]+.12)*roll(.35,1.45); top=std::max(top,*v[i]); } for (double* k:v) *k=std::pow(*k/top,2.2); }
     if (kin) l=*kin;
-    // Up by day or by night: whichever left the most to a forebear of twenty kilograms who lived so (senses::wakes()).
-    senses::Site here=ground(planet,airKg); here.trees=std::clamp(.75*l.climb+.15*wet,.02,.8); { senses::Life w; w.kg=20; w.head=.17; w.speed=6; w.foeKg=60; w.foeSpeed=14; w.foodKg=l.browse>.6 ? 1 : l.hunt>.5 ? 2 : .2; w.search=.6; w.climbs=l.climb>.5; w.hunts=l.hunt>.5; w.flies=l.fly>.99; l.night=std::clamp((senses::wakes(here,w).dark-.40)/.35,0.,1.); }
+    // Up by day or by night: whichever left the most to the forebears (senses::wakes()): climbers after fruit, diggers after grubs, those who browse, graze or hunt.
+    // GIVEN(forebears): a kilogram and a half to forty, by the seed of the people.
+    senses::Site here=ground(planet,airKg); here.trees=std::clamp(.75*l.climb+.15*wet,.02,.8); { std::uint64_t z=o.seed^0x6e19b7ull; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; const double size=double((z^z>>31)>>11)*0x1p-53;
+        senses::Life w; w.kg=1.5*std::pow(26.,size); w.head=.08*std::pow(w.kg,.29); w.speed=std::min(16.,6*std::pow(w.kg,.2)); w.foeKg=std::min(150.,w.kg*12); w.foeSpeed=12; const double most=std::max({l.run,l.climb,l.dig,l.browse,l.swim}); w.hunts=l.hunt>.5; w.flies=l.fly>.99; w.climbs=!w.flies && l.climb>=most;
+        if (w.hunts) { w.foodKg=w.kg*.3; w.search=1; } else if (w.flies || w.climbs) { w.foodKg=.05; w.search=.6; } else if (l.dig>=most) { w.foodKg=.002; w.search=.6; } else if (l.browse>=most) { w.foodKg=.5; w.search=.25; } else if (l.swim>=most) { w.foodKg=.02; w.search=.7; } else { w.foodKg=.3; w.search=.15; w.grazes=w.kg>5; } o.late=senses::wakes(here,w).dark;
+        // Where the reckoning says less than two thirds for either half it knows little (tests/Waking.cpp): there the seed tells what the line kept to, night, day or both, by the same odds.
+        if (o.late>1/3. && o.late<2/3.) { const double odds=3*o.late-1, lot=double(((z^z>>31)*0x2545f4914f6cdd1dull)>>11)*0x1p-53; if (lot<.6*odds) o.late=.8; else if (lot>1-.6*(1-odds)) o.late=.2; } if (e.locked) o.late=0; l.night=std::clamp((o.late-.40)/.35,0.,1.); }
     const double run=l.run, climb=l.climb, swim=l.swim, dig=l.dig, browse=l.browse, fly=l.fly>.99 ? 1 : 0, night=l.night;
 
     // ---- size: what the pull lets grow, and what the life wants
@@ -102,7 +107,7 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     { const double k=roll(0,1); if (!fly && climb>.55 && G<.8 && k<.85) { o.arms=2; say("Четыре руки","предки жили в кронах: при "+num(G,2)+" земной тяжести хватались всеми лапами сразу"); } else if (!fly && k<(heavy>.4 ? .30 : .13)) { o.arms=2; say("Четыре руки",heavy>.4 ? "предки ходили на шести лапах, чтобы разделить вес; передние четыре освободились" : "предки бегали на шести ногах; когда они поднялись, четыре освободились"); } }
 
     // ---- what its forebears noticed the world with (Senses.h), against a people of the Earth at the same way of life: the air, the light and the warmth of this planet change what an eye and an ear pay
-    double& sharp=o.sharp; double listens=1; { const auto felt=[&](const senses::Site& at) { senses::Life w; w.kg=o.massKg; w.head=o.head*o.heightM; w.speed=fly ? 9 : 6; w.foeKg=60; w.foeSpeed=14; w.foodKg=browse>.6 ? 1 : .2; w.search=.6; w.night=night; w.flies=fly>0; w.climbs=climb>.5; w.hunts=l.hunt>.5; auto s=senses::grown(at,w); s.dark=at.dark>0 ? night : 0; return s; };
+    double& sharp=o.sharp; double listens=1; { const auto felt=[&](const senses::Site& at) { senses::Life w; w.kg=o.massKg; w.head=o.head*o.heightM; w.speed=fly ? 9 : 6; w.foeKg=60; w.foeSpeed=14; w.foodKg=browse>.6 ? 1 : .2; w.search=.6; w.night=night; w.flies=fly>0; w.climbs=climb>.5; w.hunts=l.hunt>.5; auto s=senses::grown(at,w); s.dark=at.dark>0 ? o.late : 0; return s; };
         senses::Site home=here; home.light=home.air=home.bar=home.g=1; home.air=1.2; home.C=15; home.sound=340; home.dark=.5; home.night=1; home.hours=24; home.wind=3;
         o.sense=felt(here); const auto ours=felt(home); sharp=std::clamp(o.sense.eye/std::max(ours.eye,1e-4),.5,2.); listens=std::clamp((o.sense.ear/(o.head*o.heightM)+.25)/(ours.ear/(o.head*o.heightM)+.25),.4,2.); }
 
