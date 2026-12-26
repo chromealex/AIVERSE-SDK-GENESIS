@@ -12,11 +12,15 @@ static int bad=0; static void need(bool ok, const std::string& who, const char* 
 int main() {
     std::set<std::string> trees; std::map<std::string,std::map<std::string,nation::Found>> all;
     for (const auto& p:genesis::world::people::peoples()) {
-        const auto h=ph::with(p.home,p.seed); const auto s=choice::live(h,-10000,6000); const auto finds=discoveries::of(h,s,p.seed); auto& by=all[p.name]; std::string order; int came=0, never=0, edges=0; double last=-1e9;
+        const auto h=ph::with(p.home,p.seed); const auto s=choice::live(h,-10000,6000); goods::Frame hands; hands.massKg=p.home.ground.bodyKg; hands.gravityG=p.home.ground.gravityG; const auto finds=discoveries::of(h,s,p.seed,&hands); auto& by=all[p.name]; std::string order; int came=0, never=0, edges=0; double last=-1e9;
         for (const auto& f:finds) { need(by.emplace(f.id,f).second,p.name,"two of one thing"); need(!f.ru.empty() && !f.en.empty(),p.name,"a thing without a name"); need(f.year>=last,p.name,"out of order"); last=f.year; if (f.year<kNever) { ++came; order+=f.id+" "; } else { ++never; need(!f.whyRu.empty() && !f.whyEn.empty() && f.needs.empty(),p.name,"never came, and nobody says why"); } }
         for (const auto& f:finds) for (const auto& n:f.needs) { ++edges; const auto at=by.find(n); need(at!=by.end() && at->second.year<=f.year,p.name,("rests on what came later: "+f.en).c_str()); }
+        // Tools and machines: hands first, then a beast or the force of a town, which rests on that force; and nothing is found that does worse than bare hands.
+        { double tool=kNever, machine=kNever; int laws=0, clocks=0; for (const auto& f:finds) { const std::string k=f.kind; if (f.year>=kNever) continue; if (k=="tool") tool=std::min(tool,f.year); if (k=="machine") { machine=std::min(machine,f.year); need(!f.needs.empty() || f.howEn.rfind("a beast",0)==0,p.name,("a machine that rests on nothing: "+f.en+", "+f.howEn).c_str()); }
+          if (k=="tool" || k=="machine") need(!f.howRu.empty() && !f.howEn.empty() && (f.fineM>0 || f.times>1 || f.en=="to press"),p.name,("no better than bare hands: "+f.en+", "+f.howEn).c_str()); laws+=k=="law"; clocks+=k=="clock"; if (f.howEn.rfind("the force of the town",0)==0) { bool force=false; for (const auto& n:f.needs) force=force || by[n].kind==std::string("force"); need(force,p.name,"driven by a force they do not have"); } }
+          need(tool<machine && machine<kNever && laws>=3 && clocks>=2,p.name,"machines before tools, or no laws and clocks"); }
         std::printf("%-6s came %d, never %d, edges %d\n",p.name,came,never,edges); need(came>30 && edges>30,p.name,"hardly any tree"); trees.insert(order);
-        const auto again=discoveries::of(h,s,p.seed); bool same=again.size()==finds.size(); for (std::size_t i=0;same && i<finds.size();++i) same=again[i].id==finds[i].id && again[i].year==finds[i].year && again[i].needs==finds[i].needs; need(same,p.name,"not the same twice");
+        const auto again=discoveries::of(h,s,p.seed,&hands); bool same=again.size()==finds.size(); for (std::size_t i=0;same && i<finds.size();++i) same=again[i].id==finds[i].id && again[i].year==finds[i].year && again[i].needs==finds[i].needs; need(same,p.name,"not the same twice");
     }
     need(trees.size()==all.size(),"five peoples","share a tree"); need(discoveries::of(genesis::world::people::peoples()[3].home,{},1).empty(),"no years","have a tree");
     // On the Earth melts rest on fire; without fire and ore they rest on something else, or are not there.

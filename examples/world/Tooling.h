@@ -18,7 +18,7 @@ namespace dig=aiverse::genesis::dig; namespace nation=aiverse::genesis::nation; 
 struct Tooling {
     choice::Home home; choice::Story story; std::unique_ptr<goods::Years> years; goods::Frame frame; devise::Life life;
     explicit Tooling(const nation::History& h) {
-        home=homeOf(h); story=choice::live(home,-10000,3000); years=std::make_unique<goods::Years>(home,story,h.seed); frame=goods::frameOf(h.folk); life=devise::unfold(*years,frame);
+        home=homeOf(h); story=choice::live(home,-10000,3000); years=std::make_unique<goods::Years>(home,story,h.seed); frame=handsOf(h); life=devise::unfold(*years,frame);
     }
     Tooling(const Tooling&)=delete; Tooling& operator=(const Tooling&)=delete;
 };
