@@ -15,6 +15,7 @@
 #include "AbodeTallGrown.h"
 #include "AbodeTallPlaces.h"
 #include "../../src/Rise.h"
+#include "../../src/Storeys.h"
 
 namespace genesis::world::abode {
 
@@ -150,13 +151,19 @@ inline Form grownHall(const Tint& c, int rank) {
     f.high=h.foot+h.rise; f.until=700; f.roots=false; return f;
 }
 
+/// What of a tower shows on its wall (src/Storeys.h): how many storeys of halls, their share of the wall, how much of a floor is too deep for day, who needs none; sixteen steps each, in what is left behind the comma of the number of decks.
+inline double insides(const Tint& c, const Risen& r) {
+    namespace F=aiverse::genesis::facade; const auto& u=grown::kUses[r.use]; const auto& f=c.face.f; F::Place p; p.storeyM=grown::kStorey; p.floor=grown::kBase; F::Storeys s; s.hallUp=std::max(1,int(f[20][2])); s.hallM2=f[20][3]; F::Body b; b.high=r.shape.genes.high; b.m2=r.m2; b.people=r.m2/40/u.room; b.dark=u.dark; b.air=grown::kAir/100; b.liftMps=grown::kLift; b.decks=r.shape.decks;
+    const auto l=r.shape.level(8); auto was=model::Rise::edge(l,r.shape.lobes,0); b.footM2=b.roundM=0; for (int i=1;i<=64;++i) { const auto e=model::Rise::edge(l,r.shape.lobes,i/64.); b.roundM+=std::hypot(e[0]-was[0],e[1]-was[1]); b.footM2+=(was[0]*e[1]-was[1]*e[0])/2; was=e; }
+    const auto o=F::foot(p,s,b); const auto q=[](double v) { return std::clamp(std::round(v*15),0.,15.); }; return ((((o.at>0 ? 0. : std::min(o.up,15))*16+q(o.at>0 ? 0 : o.hall))*16+q(o.core))*16+q(u.dark)+.5)/65536;      // halls by a deck further up are not drawn yet; on Verna all stand at the foot
+}
 /// What the shader has to know of a tower to stand it up (risen_() in AbodesLook.inc): the numbers it was grown with, how far it is round it, what it is made of.
 using Packed=std::array<float,36>;
 inline Packed pack(const Tint& c, const Risen& r, unsigned seed) {
     const auto& g=r.shape.genes; const auto q=[&](unsigned k) { return chance(seed*911ull+3,k); }; Packed o{}; double u=std::log(g.foot); for (int i=0;i<=model::kKnots;++i) { o[std::size_t(i)]=float(u); if (i<model::kKnots) u-=g.k[std::size_t(i)]; }
     const double wide=ringOf(r,r.shape.at[model::kLevels-3].z), rod=std::clamp(45-std::sqrt(std::max(45.*45-wide*wide*4,0.)),6.,45.)+4;      // what stands highest draws the lightning: a rod, as long as it takes to keep a ball of forty-five metres off the walls
     const Rgb own=coat(c,std::clamp(.45+.55*r.year,0.,1.),r.use+1,q(1),q(1)<.30 ? times(mix(c.stone,c.warm,.15*q(3)),1.02+.10*q(4)) : q(1)<.52 ? times(mix(c.stone,c.warm,.55+.4*q(3)),.80+.25*q(4)) : q(1)<.74 ? times(mix(c.dark,Rgb{.16,.20,.25},.6*q(3)),.8+.7*q(4)) : q(1)<.88 ? times(mix(c.stone,Rgb{.34,.45,.52},.7),.75+.2*q(4)) : times(mix(c.dark,Rgb{.46,.24,.13},.75),.8+.3*q(4))), glow=q(5)<.6 ? Rgb{1,.80,.52} : q(5)<.8 ? c.paint : Rgb{.62,.82,1};      // stone, burnt clay, dark metal, metal that has gone blue in the heat, copper
-    const double rest[]{r.shape.at[model::kBody].z,g.high,g.blunt,g.turn, g.lobe[0],g.lobe[1],g.longer[0],g.longer[1], double(g.lobes),double(g.steps),double(g.decks),r.use+.9*q(9), own[0],own[1],own[2],.15+.8*std::clamp(.45+.55*r.year,0.,1.), glow[0],glow[1],glow[2],rod}; for (std::size_t i=0;i<20;++i) o[8+i]=float(rest[i]);
+    const double rest[]{r.shape.at[model::kBody].z,g.high,g.blunt,g.turn, g.lobe[0],g.lobe[1],g.longer[0],g.longer[1], double(g.lobes),double(g.steps),g.decks+insides(c,r),r.use+.9*q(9), own[0],own[1],own[2],.15+.8*std::clamp(.45+.55*r.year,0.,1.), glow[0],glow[1],glow[2],rod}; for (std::size_t i=0;i<20;++i) o[8+i]=float(rest[i]);
     // Metres along the wall over half a lobe, or a quarter of the round: windows are as wide in a furrow as on a rib.
     const double half=g.lobes ? kPi/g.lobes : kPi/2; double run=0; const auto l=r.shape.level(g.high*.3); auto last=model::Rise::edge(l,g.lobes,0); for (int i=1;i<=64;++i) { const auto e=model::Rise::edge(l,g.lobes,half*i/64/(2*kPi)); run+=std::hypot(e[0]-last[0],e[1]-last[1]); last=e; if (i%8==0) o[std::size_t(27+i/8)]=float(run); } return o;
 }

@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- What each storey of a tower is comes out of the model (`src/Storeys.h`, [docs/facade.md](docs/facade.md)) and is no longer thrown: common halls where all pass anyway and as high as the last row needs, nearly shut walls for those who need no day, places in the open where wind and warmth let one sit, walls made new where sun and driven rain have worn them.
 - Walls of the city of Verna close by: panels with joints, reveals as deep as the wall, frames, rooms with floors, blinds and lamps behind the glass, stains under sills and ledges, bleached paint, plant on the roofs with its shade. No geometry was added.
 - Every settlement has the look of its own people, not only Verna: eyes, ears, nose and hours come from `src/Senses.h`. Peoples of the day, of the night and of both halves of it build and light otherwise. Lamps burn behind the openings of houses the model found; before, their windows were black at night.
 - The city of Verna has a core, works and what lies in their smoke, as `src/Metro.h` lays them out: whoever comes to a centre takes up room there, so floor in the core is worth twice as much and towers rise higher. A storey of tanks and pumps rings every tower where six bar of water end, and storeys can be told from farther away on a phone.
