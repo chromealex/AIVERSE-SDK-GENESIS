@@ -10,7 +10,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from nations import ALIEN, near, seen
+from nations import ALIEN, near
 
 CRAFTS = ("cast", "grown", "spun", "frozen", "carved", "reef", "built")
 # Grown by a long search, which another compiler may end in another place as good: made anew only with the rest, or when these are taken out by hand.
@@ -24,7 +24,7 @@ def main(exe, check):
     planets = [b for s in json.loads(text)["systems"] for p in s["planets"] for b in [p, *p.get("moons", [])] if b.get("numbers", {}).get("stage") == "animals"]
 
     def ask(p):
-        r = subprocess.run([exe, str(len(p.get("moons", []))), p["id"].split("-")[-1].capitalize() if p["id"].startswith("life-") else ""], input=json.dumps(seen(p["numbers"]), ensure_ascii=False).encode(), capture_output=True, check=True)
+        r = subprocess.run([exe, str(len(p.get("moons", []))), p["id"].split("-")[-1].capitalize() if p["id"].startswith("life-") else ""], input=json.dumps(p["numbers"], ensure_ascii=False).encode(), capture_output=True, check=True)
         return json.loads(r.stdout) if r.stdout.strip() else None
     with ThreadPoolExecutor(3) as pool:
         told = list(pool.map(ask, planets))

@@ -954,6 +954,8 @@ add_test(NAME site_forge COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 set_tests_properties(site_forge PROPERTIES SKIP_RETURN_CODE 77)
 # Invented systems with life unlike the Earth's.
 add_test(NAME site_alien COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/alien.py")
+# A page reads the seeds of invented planets as they are written.
+add_test(NAME site_seeds COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/seeds.py" "$<TARGET_FILE:genesis_globe>")
 # Places that films have made up.
 add_test(NAME site_films COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/films.py")
 # The camera's way between worlds (needs node).

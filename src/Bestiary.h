@@ -95,6 +95,7 @@ inline void dressed(std::vector<Species>& all, const Input& in) {
     std::vector<std::size_t> furred; for (std::size_t i=0;i<all.size();++i) { const Species was=all[i]; dressed(all[i],in); if (all[i].genome.dye.x<=0) continue;
         const auto near=[&](const Species& s) { double d=1; for (std::size_t k:furred) d=std::min(d,unlike(s.genome,all[k].genome,s.massKg,all[k].massKg)); return d; };
         double best=was.realm<0 ? 1 : near(all[i]); for (std::uint64_t n=1;best<.15 && n<=40;++n) { Species s=was; dressed(s,in,n); if (const double d=near(s);d>best) { best=d; all[i]=std::move(s); } }
+        if (best<.15) { const Species worn=all[i]; for (int m=1;m<6 && best<.15;++m) { Species s=worn; s.genome.marks=creature::Marks((int(worn.genome.marks)+m)%6); if (const double d=near(s);d>best) { best=d; all[i]=std::move(s); } } }      // no colour tells it apart: another pattern does
         furred.push_back(i); }
 }
 
