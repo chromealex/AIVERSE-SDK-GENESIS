@@ -22,15 +22,16 @@
 // Rough: handbook strength, not the elastic body of Cells.h; one storm, one year. What is guessed is marked GIVEN. The same numbers give the same thing. No engine, no files.
 #include "Cells.h"
 #include "Poles.h"
+#include "Woods.h"
 #include <functional>
 
 namespace aiverse::genesis::burden {
 using fabric::Kind; using shelter::kPi; using cells::ramp;
 
-/// What hands and fires can. hand: work of an hour against bare hands; heatHoursMJ: hours for a megajoule; hotK: what their ovens hold; living: how far they lead what grows (3.5: walls, as in Later.h); liftKg: heaviest their machines raise; ironHours, lightHours: hours for a kilogram of iron and of a light metal (magnesium, aluminium), below nought: they have none. All of it is of one people in one year: tools/world/works_table.h reads it out of their history.
-struct Craft { double hand=1, heatHoursMJ=.1, hotK=300, living=0, liftKg=0, rival=.3, ironHours=-1, lightHours=-1; };
-/// A stuff as one sheet or one rod of it. press, pull, stiff: Pa, trusted; sheds: heat through it, W/(m K); soft: folds and cannot be pressed; holds: lets no water by, tight: nor air; sheet: joined of flat pieces, can be taken apart; sets: years till it bears; eats: share of its making a year that keeps it alive.
-struct Stuff { Kind kind=Kind::Cob; double dense=1800, press=1e6, pull=1e5, stiff=1e9, sheds=1, hours=.01, least=.1, lasts=60; bool soft=false, holds=true, grown=false, sheet=false, shines=false, tight=false; double sets=0, eats=0; };
+/// What hands and fires can. hand: work of an hour against bare hands; heatHoursMJ: hours for a megajoule; hotK: what their ovens hold; living: how far they lead what grows (3.5: walls, as in Later.h); liftKg: heaviest their machines raise; ironHours, lightHours: hours for a kilogram of iron and of a light metal (magnesium, aluminium), below nought: they have none; bred: years they have chosen with aim what to plant again. All of it is of one people in one year: tools/world/works_table.h reads it out of their history.
+struct Craft { double hand=1, heatHoursMJ=.1, hotK=300, living=0, liftKg=0, rival=.3, ironHours=-1, lightHours=-1, bred=0; };
+/// A stuff as one sheet or one rod of it. press, pull, stiff: Pa, trusted; sheds: heat through it, W/(m K); soft: folds and cannot be pressed; holds: lets no water by, tight: nor air; sheet: joined of flat pieces, can be taken apart; sets: years till it bears; eats: share of its making a year that keeps it alive; growsM: metres across that it gains in a year, 0: it is not grown.
+struct Stuff { Kind kind=Kind::Cob; double dense=1800, press=1e6, pull=1e5, stiff=1e9, sheds=1, hours=.01, least=.1, lasts=60; bool soft=false, holds=true, grown=false, sheet=false, shines=false, tight=false; double sets=0, eats=0, growsM=0; };
 struct Site { shelter::Place place; shelter::Body body; shelter::Time time; Craft craft; std::vector<Stuff> stuffs; double hands=1, stormPa=400, airW=20, light=1, landHours=.3, beastKg=40, beasts=.5, digHours=1; };
 
 // How far below what it bears a stuff is trusted. Strength scatters from piece to piece and so do storms, a seventh of themselves; both together as v. A wall f times as strong as it need be breaks with the chance that luck lies ln f / v out,
@@ -47,6 +48,12 @@ inline double trusted(Kind k) {
 // GIVEN(burden-mown): by hand 400 m2 of growth are mown in an hour, 0.4 kg dry on each where it grows as in a meadow, and are carried half a kilometre; by their tools and fields.
 /// Hours of bare hands for a kilogram of dry plants at the wall.
 inline double mown(const Site& s) { return 1/(400*.4*std::max(.05,s.place.grow))+1000/(std::max(.2,s.body.walkMps)*3600*s.body.loadKg); }
+/// Metres across that a living wall gains in a year. It is watered and fed with cut plants, for its own leaves would not do: a square metre of closed wall a centimetre thicker is five kilograms of wood, and a strip of ground four metres wide under its crown gives a wall three metres high a quarter of that.
+/// So neither rain nor light holds it, but warmth, and what breeding has made of it. In every round of choosing they keep the best tenth: of what sets those apart (a quarter from tree to tree) a third is handed on, a seventh a round (breeder's equation, as in Husbandry.h; planted woods gained 10 to 30 in a hundred), and a round is seven years, till a tree shows what it is.
+// GIVEN(burden-breeds): a tenth kept, a scatter of a quarter, a third of it handed on, seven years a round, and never more than three times the wild one, as maize, hens and planted poplars came to; by the breeding of the plants of the planet themselves.
+inline double grows(const shelter::Place& at, double bred) { auto p=at; p.rainMm=3000; return genesis::woods::thickens(p,3,0)*std::min(3.,dmath::exp(1.75*.33*.25/7*std::max(0.,bred))); }
+// GIVEN(burden-slender): crowded stems stand a hundred times as high as they are thick, so a wall of saplings rises a metre while it gains a centimetre.
+inline constexpr double kSlender=100;
 // GIVEN(burden-beast): what climbs by night is as heavy as a leopard, 40 kg, lighter where the pull is strong; by the beasts of the place itself.
 inline Site site(const cells::Site& from, const Craft& c) {
     Site s; s.place=from.place; s.body=from.body; s.time=from.time; s.craft=c; s.light=from.light; const auto& p=s.place; s.hands=dmath::pow(std::max(1.,c.hand),-.7); s.stormPa=.5*p.airDense*p.stormMps*p.stormMps; s.landHours=std::max(.05,from.landHours); s.beasts=p.beasts; s.beastKg=40*std::min(2.,9.81/p.gravity); s.digHours=1.2*s.hands;
@@ -54,7 +61,7 @@ inline Site site(const cells::Site& from, const Craft& c) {
     const auto add=[&](Kind k, double lasts) -> Stuff& { const auto& q=fabric::kPhysics[std::size_t(k)]; Stuff o; o.kind=k; const double safe=trusted(k); o.dense=q.dense; o.press=q.press*1e6/safe; o.pull=q.pull*1e6/safe; o.stiff=q.stiff*1e9; o.sheds=q.leads; o.hours=q.hours*s.hands+q.making*c.heatHoursMJ; o.least=q.least; o.lasts=lasts; s.stuffs.push_back(o); return s.stuffs.back(); };
     { auto& o=add(Kind::Cob,60-54*ramp(200,900,p.rainMm)); o.holds=false; o.sets=.4; } { auto& o=add(Kind::Hide,8); o.soft=true; o.least=.004; o.sheet=true; } if (p.trees>.05) { auto& o=add(Kind::Timber,40); o.sheet=true; }
     if (c.hotK>=1000) { auto& o=add(Kind::Fired,200); o.least=.03; o.sets=.1; } if (c.hotK>=1500) { auto& o=add(Kind::Cast,900); o.least=.05; o.tight=true; }
-    if (c.living>=3.5 && p.grow>.1) { auto& o=add(Kind::Living,120); o.sheds=std::sqrt(.6*.38); o.grown=true; o.sets=2; o.hours+=std::min(8.5*s.time.foodHours*.4,1.25*mown(s))*s.hands; o.eats=.05; }
+    if (c.living>=3.5 && p.grow>.1) { auto& o=add(Kind::Living,120); o.sheds=std::sqrt(.6*.38); o.grown=true; o.growsM=grows(p,c.bred); o.sets=o.least/o.growsM; o.hours+=std::min(8.5*s.time.foodHours*.4,1.25*mown(s))*s.hands; o.eats=.05; }
     // Metal is had when their history has a price for it, not when an oven is hot: a world without iron near the ground builds of what it has. A light metal: 2700 kg a m3, 240 MPa, 70 GPa, and it does not rust.
     if (c.ironHours>=0) { auto& o=add(Kind::Metal,90); o.hours=fabric::kPhysics[std::size_t(Kind::Metal)].hours*s.hands+c.ironHours; o.sheet=o.shines=o.tight=true; if (c.hotK>=1700) { auto& r=add(Kind::Reinforced,120); r.hours=.004*s.hands+1.2*c.heatHoursMJ+.04*c.ironHours; r.least=.06; r.sets=.15; } }
     if (c.lightHours>=0) { auto& o=add(Kind::Metal,150); o.dense=2700; o.press=o.pull=240e6/trusted(Kind::Metal); o.stiff=70e9; o.sheds=160; o.hours=1.5*fabric::kPhysics[std::size_t(Kind::Metal)].hours*s.hands+c.lightHours; o.sheet=o.shines=o.tight=true; }
@@ -93,7 +100,7 @@ struct Form { int n=1; double a=2, tall=3, corner=1; std::array<double,kKnots> w
 inline double apart(const Form& q) { return q.lap>0 ? 2*q.a*(1-q.lap) : 2*(q.a+(q.ribs>1 ? q.deep : 0))+q.gap+(q.points>0 ? q.pointM*.5 : 0); }
 inline double pairs(const Form& q) { const double n=q.n; return n<2 ? 0 : std::max(n-1,std::floor(q.corner>.5 ? 3*n-std::sqrt(12*n-3) : 2*n-2*std::sqrt(n))); }
 enum class Why : std::uint8_t { Worth, Heat, Raid, Skin, Ribs, Points, Legs, Ground, Carry, Land, Walk, count }; inline constexpr int kWhys=int(Why::count);
-struct Sum { double net=-1e18, over=0, kg=0, warmC=0, fast=1, breakS=0, stops=0, holds=0, m2=0, build=0, legM=0, reachM=0, pointRootM=0, tipM=0, wallM=0, tubeR=0, tubeT=0, seamM2=0; std::array<double,kWhys> why{}; std::array<float,kSlices> thick{}, along{}, round{}; };      // thick: of the skin, foot to top; along, round: newtons a metre in it when full, pulled above 0
+struct Sum { double net=-1e18, over=0, growsY=0, kg=0, warmC=0, fast=1, breakS=0, stops=0, holds=0, m2=0, build=0, legM=0, reachM=0, pointRootM=0, tipM=0, wallM=0, tubeR=0, tubeT=0, seamM2=0; std::array<double,kWhys> why{}; std::array<float,kSlices> thick{}, along{}, round{}; };      // growsY: years till all that is grown bears; thick: of the skin, foot to top; along, round: newtons a metre in it when full, pulled above 0
 
 /// The outline: r in metres and z over its own foot. The knots lie closer to the top, so that what closes there closes round and not in a tip.
 struct Line { std::array<double,kSlices+1> r{}, z{}; };
@@ -169,12 +176,16 @@ inline Sum judge(const Site& s, const Ask& k, const Form& q) {
         else why(Why::Walk,-goes*(go*(k.fluid>0 ? std::sqrt(N) : 1)+k.outH)); if (q.lap>0 && k.fluid<=0) why(Why::Walk,-goes*go); }
     o.build+=joints; why(Why::Carry,-joints/std::min(60.,skin.lasts)-.015*joints);
     // While it is put up again and dries, nobody has it: three in ten of them build.
+    // What is grown bears only when its thickest part is as thick, and its top as high, as they are meant to be. Thorns come out of a wall that stands already: shoots, not rings.
+    { double widest=0, tall=0, rate=0; if (skin.grown) { widest=o.wallM; for (float t:o.thick) widest=std::max(widest,double(t)); tall=H; rate=skin.growsM; } if (bone.grown) { widest=std::max({widest,q.legs>0 ? o.legM : 0.,q.ribs>1 ? q.ribM : 0.}); if (q.legs>0) tall+=raised; rate=bone.growsM; } if (rate>0) o.growsY=std::max(widest,tall/kSlender)/rate; }
     // GIVEN(burden-carry): what cannot be lifted whole is taken apart and put together again, half of the work of making it if it is joined of sheets, all of it if it was cast or grown in one, thrice that where nobody can breathe; whole it costs a hundredth of an hour a kilogram; ways are as wide as three of them are high; by their machines and ways.
-    if (k.moves>0) { const double lift=s.craft.liftKg/std::max(.05,G/9.81), wideWay=3*s.body.heightM; const bool whole=!(skin.grown && raised<=0) && o.kg<=lift && 2*q.a<=wideWay && H<=wideWay; why(Why::Carry,-k.moves/25*(whole ? N*o.kg*.01*s.hands : o.build*(skin.sheet ? .5 : 1)*(k.overPa>0 ? 3 : 1))); if (!whole && k.heads>0) why(Why::Carry,-k.moves/25*k.worth*std::min(3.,o.build*(skin.sheet ? .5 : 1)*(k.overPa>0 ? 3 : 1)/(.3*k.heads*1700)+skin.sets)); }
+    if (k.moves>0) { const double lift=s.craft.liftKg/std::max(.05,G/9.81), wideWay=3*s.body.heightM; const bool whole=!(skin.grown && raised<=0) && o.kg<=lift && 2*q.a<=wideWay && H<=wideWay; why(Why::Carry,-k.moves/25*(whole ? N*o.kg*.01*s.hands : o.build*(skin.sheet ? .5 : 1)*(k.overPa>0 ? 3 : 1))); if (!whole && k.heads>0) why(Why::Carry,-k.moves/25*k.worth*std::min(3.,o.build*(skin.sheet ? .5 : 1)*(k.overPa>0 ? 3 : 1)/(.3*k.heads*1700)+(skin.grown ? o.growsY : skin.sets))); }
     const double pack=N>1 ? (4-(4-3.46)*q.corner)*1. : 4, each=.5*D; why(Why::Land,-N*pack*each*each*s.landHours);
     const double worth=k.worth*std::min(1.,got); why(Why::Worth,worth); if (o.fast<1) { const double full=std::min(1.,got/std::max(.01,o.fast)), loss=k.worth*std::max(0.,full-got); why(Why::Worth,loss); why(Why::Heat,-loss); } if (got<.6) fail(.6-got); 
     // Nobody lets a treasure be stolen when a watch is cheaper: one of them awake all year goes round as often as it takes to break in.
     const double yard=std::sqrt(N*pack)*each*4, watch=8760*(1+yard/(std::max(60.,o.breakS)*s.body.walkMps)); why(Why::Raid,-std::min(worth*k.raid,watch)*(1-o.stops));
+    // GIVEN(burden-ahead): the next one is planted so long before the old one falls that they never go without; by how well they foresee what they will need. It costs the ground of two for those years, and the work in it lies idle: what lies idle grows dearer by e in the years they are patient for.
+    if (o.growsY>0) { const double lasts=std::min(60.,skin.lasts); why(Why::Land,o.why[std::size_t(Why::Land)]*o.growsY/lasts); why(Why::Skin,-o.build*(dmath::exp(std::min(9.,o.growsY/std::max(1.,s.time.patience)))-1)/lasts); }
     for (double v:o.why) o.net+=v; if (o.over>0) o.net-=(.3+o.over)*std::max(100.,k.worth); return o;
 }
 

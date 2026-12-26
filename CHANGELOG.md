@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- How long a living wall grows comes out of warmth, breeding and height instead of two years set by hand (`burden::grows`), and waiting costs land and idle work. A whole living town, houses, hall, vats and the cover of its ground, is built by `tools/world/living_city.h` and `cover_city.h`. See [docs/burden.md](docs/burden.md).
 - The engine of the cards (`examples/stage`) builds its programs behind the page, and the portraits of who lives on a planet keep it for three minutes: on Windows without a card each planet with animals stopped the page for 12 to 36 s.
 - A living cover on the ground round a settlement ([docs/mat.md](docs/mat.md), `src/Mat.h`, `examples/world/MatLayer.h`): who needs one is reckoned for every people from food, drag, drink, dust and warmth against labour, footing, sickness and strangers who eat along; it creeps out from the houses with the years, ends where food or water does, carries its food in veins that thicken by use, and leaves the ways bare. `view.townMat()` says whether there is one and why.
 - Whole cities have streets and people: squares where the houses leave the most room, a path from every door, and up to 4200 residents who live by them (`examples/world/CityStreets.h`, `Dwellers.h` with a fire on each square). Towers of a city keep more of their shape from afar on a computer. See docs/folk-houses.md.
