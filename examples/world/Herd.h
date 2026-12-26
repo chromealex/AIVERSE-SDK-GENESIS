@@ -494,7 +494,7 @@ private:
     static bool low(Deed d) { return d==Deed::Lie || d==Deed::Guard; }
     /// The body in one deed, `t` seconds of its own life.
     void act(const Kind& k, const Beast& b, Deed d, float t, Pose& p) const {
-        const auto& m=*k.model; p=k.rest; if (k.as==Rolling::As::Hoop && d==Deed::Run) { curls(k,b,1,p); return; } const bool steps=strides(d), lies=low(d) && k.moves.lies(); if (lies) p=k.moves.down; const int own=k.trade(d), clip=own>=0 ? own : d==Deed::Run && k.moves.clip>=0 ? k.moves.clip : steps ? k.walk : d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : lies ? -1 : d==Deed::Work && k.work>=0 ? k.work : k.idle;
+        const auto& m=*k.model; p=k.rest; if (k.as==Rolling::As::Hoop && d==Deed::Run) { curls(k,b,1,p); return; } const bool steps=strides(d), lies=low(d) && k.moves.lies(); if (lies) p=k.moves.down; const int own=k.trade(d), clip=own>=0 ? own : d==Deed::Run && k.moves.clip>=0 ? k.moves.clip : steps ? k.walk : d==Deed::Fly ? (k.fly>=0 ? k.fly : k.idle) : d==Deed::Glide ? (k.glide>=0 ? k.glide : k.idle) : lies ? -1 : d==Deed::Work && k.work>=0 ? k.work : k.idle;
         if (clip>=0) { const auto& c=m.clips[std::size_t(clip)]; const double ph=steps ? b.phase : t/std::max(.05,double(c.duration))+b.id*.37; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*double(c.duration)),p); }
         if (k.as==Rolling::As::Ball || k.as==Rolling::As::Rider) curls(k,b,b.curl,p); if (k.as==Rolling::As::Ball) return;
         const float s=float(b.id%97)*.61f, slow=std::sin(t*.37f+s), quick=std::sin(t*2.3f+s);
@@ -548,7 +548,7 @@ private:
         p.dir=b.dir; p.heading=b.heading; p.asked=f.seconds; return p;
     }
     const std::vector<mat4>& beat(Kind& k, const Beast& b, float t) {
-        Deed d=b.blend<.5f ? b.was : b.act; const bool wheel=k.as==Rolling::As::Ball || (k.as==Rolling::As::Hoop && d==Deed::Run && b.curl>.5f); if (k.as!=Rolling::As::None && d==Deed::Run && !wheel) d=k.as==Rolling::As::Hoop ? Deed::Stand : Deed::Walk; const int clip=d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : d==Deed::Work ? k.work : k.trade(d);
+        Deed d=b.blend<.5f ? b.was : b.act; const bool wheel=k.as==Rolling::As::Ball || (k.as==Rolling::As::Hoop && d==Deed::Run && b.curl>.5f); if (k.as!=Rolling::As::None && d==Deed::Run && !wheel) d=k.as==Rolling::As::Hoop ? Deed::Stand : Deed::Walk; const int clip=d==Deed::Fly ? (k.fly>=0 ? k.fly : k.idle) : d==Deed::Glide ? (k.glide>=0 ? k.glide : k.idle) : d==Deed::Work ? k.work : k.trade(d);      // folk on wings hang in the air when idle
         const double ph=wheel ? b.rolled/Rolling::round(k.wheel) : strides(d) ? b.phase : clip>=0 ? t/std::max(.05,double(k.model->clips[std::size_t(clip)].duration))+b.id*.37 : b.id*.0625; const int i=std::min(kBeats-1,int((ph-std::floor(ph))*kBeats));
         auto& out=k.beats[int(d)][i]; if (!out.empty()) return out;
         Beast q; q.id=std::uint32_t(i); q.phase=(i+.5)/kBeats; q.curl=wheel ? 1.f : 0.f; q.rolled=wheel ? q.phase*Rolling::round(k.wheel) : q.phase*k.stride; const float at=clip>=0 ? float(((i+.5)/kBeats-std::fmod(i*.37,1.0)+1)*double(k.model->clips[std::size_t(clip)].duration)) : float(i)*1.7f;
