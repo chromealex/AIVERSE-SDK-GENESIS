@@ -1458,6 +1458,7 @@ add_test(NAME things COMMAND things)
 # What stands on the ground beside it, if it pays (src/Yard.h, src/YardCast.h, docs/yard.md).
 add_executable(yard tests/Yard.cpp)
 target_include_directories(yard PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(yard PRIVATE Threads::Threads)
 add_test(NAME yard COMMAND yard)
 # What stands in the streets (src/Street.h, src/StreetCast.h, docs/street.md).
 add_executable(street tests/Street.cpp)
@@ -1479,6 +1480,12 @@ find_package(Threads REQUIRED)
 target_link_libraries(later PRIVATE Threads::Threads)
 add_test(NAME later COMMAND later)
 
+# The same late house reckoned anew for others, and who gets which house of a town (src/LaterKin.h, examples/world/Whose.h, docs/folk-houses.md).
+add_executable(later_kin tests/LaterKin.cpp)
+target_include_directories(later_kin PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(later_kin PRIVATE Threads::Threads)
+add_test(NAME later_kin COMMAND later_kin)
+
 # What sits on such a building: ledges, decks, porches, cisterns, each because it pays (src/LaterFit.h, docs/later.md).
 add_executable(later_fit tests/LaterFit.cpp)
 target_include_directories(later_fit PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1494,6 +1501,7 @@ add_executable(borne tests/Borne.cpp)
 target_include_directories(borne PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
 target_compile_options(borne PRIVATE ${genesis_no_contract})
 add_test(NAME borne COMMAND borne)
+
 
 # How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
 add_executable(spin tests/Spin.cpp)

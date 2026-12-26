@@ -19,7 +19,7 @@ struct Plan { std::vector<std::uint8_t> head, tail; std::vector<std::vector<std:
 
 class Village {
 public:
-    Village(const std::string& numbers, std::string_view who_, double year_) : site(shelterSite(planet::Json(numbers))), radius(planet::Json(numbers).number("radiusKm",6371)*1e3), who(who_), year(year_) {
+    Village(const std::string& numbers, std::string_view who_, double year_) : site(shelterSite(numbers)), radius(planet::Json(numbers).number("radiusKm",6371)*1e3), who(who_), year(year_) {
         using namespace aiverse::genesis; if (!site.present) return; const auto whose=dwellWho(site,who); if (!whose.present || whose.sea) return; dwellBody(site,whose.kg,whose.heightM); const auto& m=whose.mover; if (m.still || site.treeM<=0 || !(m.flies() || m.grip>=.5)) return;      // who neither flies nor climbs well stays on the ground (docs/grove.md)
         folk=dwellFolk(site,false,own::seed(site.seed,who,own::Of::towns),year+kSpan+20); folk.people.mover=m; able=folk.planted<=year-10;
     }
