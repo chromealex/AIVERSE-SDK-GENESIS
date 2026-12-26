@@ -106,6 +106,8 @@ Labels:
 | Whether a people likes a house as a whole, what it adds and paints for looks | `src/Liking.h` | experimental | [liking.md](liking.md) *RU* |
 | A settlement that grows by itself: places of houses, trodden ways, common places, a wall, fields | `src/Dwell.h` | experimental | [dwell.md](dwell.md) *RU* |
 | A town that grows by itself: streets, squares, walls, quays, the price of ground; other towns for those who fly, swim or think as one | `src/City.h` | experimental | [city.md](city.md) *RU* |
+| A great city out of a village: middles, works, halls, how high they build, with nobody telling where | `src/Metro.h` | experimental | [metro.md](metro.md) *RU* |
+| What a piece of a town looks like for a price of the ground: courts, rows, blocks, found and not given | `src/Weave.h` | experimental | [metro.md](metro.md) *RU* |
 | A town of fliers in a wood that grows together: trunks, then spires, then one building | `src/SpireTown.h` | experimental | [spire-town.md](spire-town.md) *RU* |
 | A town on the floor of the sea that light, waves, current and lime make into a reef | `src/ReefTown.h` | experimental | [reef-town.md](reef-town.md) *RU* |
 | Current, storm and tide of a sea, from the moons, the star, the air and the spin of its planet | `src/SeaWeather.h` | experimental | [reef-town.md](reef-town.md) *RU* |
