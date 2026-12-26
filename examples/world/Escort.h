@@ -12,7 +12,7 @@ using planet::Vec;
 
 class Escort {
 public:
-    enum What { Nothing, Rocket, Station, Ship, Satellite, Mine, Yard };
+    enum What { Nothing, Rocket, Station, Ship, Satellite, Mine, Yard, Far, Ferry };
     /// at: its middle; size: half its length, m; stand: a place on the ground from which it is watched, used while ground() is on.
     struct Target { Vec at, up, along; double size=30; Vec stand; bool there=true; };
 
@@ -21,6 +21,8 @@ public:
     void join(Vec eye, Vec back, Vec up) { from_=eye; fromBack_=back; fromUp_=up; join_=0; }
     /// From the side the light falls on, a little to one side of it. sun: towards it, in the axes of the body.
     void lit(Vec sun) { sun_=sun; bright_=true; }
+    /// From exactly this side, in the axes of the body.
+    void from(Vec way) { sun_=way; bright_=exact_=true; }
     /// From so many of its sizes away at first.
     void away(double reach) { reach_=want_=std::clamp(reach,1.35,4000.); }
     void leave() { what_=Nothing; join_=1; }
@@ -38,7 +40,7 @@ public:
 
     void step(double dt, const Target& t) {
         body_up_=t.up; reach_*=std::pow(want_/reach_,1-std::exp(-dt*6)); pass_=fresh_ ? 1 : std::min(pass_+dt/2.2,1.);
-        const Vec side=planet::normalize(planet::cross(t.along,t.up)), ahead=planet::cross(t.up,side); if (bright_) { bright_=false; yaw_=std::atan2(planet::dot(side,sun_),planet::dot(ahead,sun_))+.75; pitch_=std::clamp(std::asin(std::clamp(planet::dot(t.up,sun_),-1.,1.))*.5+.12,-.6,.7); } const Vec out=(ahead*std::cos(yaw_)+side*std::sin(yaw_))*std::cos(pitch_)+t.up*std::sin(pitch_);
+        const Vec side=planet::normalize(planet::cross(t.along,t.up)), ahead=planet::cross(t.up,side); if (bright_ && exact_) { bright_=exact_=false; yaw_=std::atan2(planet::dot(side,sun_),planet::dot(ahead,sun_)); pitch_=std::asin(std::clamp(planet::dot(t.up,sun_),-1.,1.)); } else if (bright_) { bright_=false; yaw_=std::atan2(planet::dot(side,sun_),planet::dot(ahead,sun_))+.75; pitch_=std::clamp(std::asin(std::clamp(planet::dot(t.up,sun_),-1.,1.))*.5+.12,-.6,.7); } const Vec out=(ahead*std::cos(yaw_)+side*std::sin(yaw_))*std::cos(pitch_)+t.up*std::sin(pitch_);
         // From the one to the other over the hills between them, not through them.
         gap_=t.size*reach_; const Vec with=t.at+out*(t.size*reach_); const double far=planet::length(t.at-t.stand), k=pass_*pass_*(3-2*pass_), g=ground_ ? k : 1-k;
         eye_=with+(t.stand-with)*g+t.up*(std::min(far*.18,400.)*4*k*(1-k)); const Vec to=planet::normalize(t.at-eye_); back_=to*-1.; const Vec up=std::fabs(planet::dot(back_,t.up))>.9995 ? ahead : planet::normalize(eye_)*g+t.up*(1-g); right_=planet::normalize(planet::cross(up,back_)); up_=planet::cross(back_,right_);
@@ -55,6 +57,6 @@ public:
     double gap() const { return ground_ ? 1e300 : gap_; }
 
 private:
-    int body_=-1, which_=0; What what_=Nothing; bool ground_=true, fresh_=true, bright_=false; Vec sun_; double gap_=1e300, yaw_=.9, pitch_=.1, reach_=4.2, want_=4.2, near_=1, pass_=1, zoom_=1, join_=1; Vec from_, fromBack_{0,0,1}, fromUp_{0,1,0}; Vec eye_, right_{1,0,0}, up_{0,1,0}, back_{0,0,1}, body_up_;
+    int body_=-1, which_=0; What what_=Nothing; bool ground_=true, fresh_=true, bright_=false, exact_=false; Vec sun_; double gap_=1e300, yaw_=.9, pitch_=.1, reach_=4.2, want_=4.2, near_=1, pass_=1, zoom_=1, join_=1; Vec from_, fromBack_{0,0,1}, fromUp_{0,1,0}; Vec eye_, right_{1,0,0}, up_{0,1,0}, back_{0,0,1}, body_up_;
 };
 } // namespace genesis::world

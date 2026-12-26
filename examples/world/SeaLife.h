@@ -18,7 +18,7 @@
 namespace genesis::world {
 
 /// Sizes of a model, metres: known as soon as it is loaded.
-struct LifeShape { double half=1, length=1, low=0, high=1; int levels=1; };
+struct LifeShape { double half=1, length=1, low=0, high=1; int levels=1; bool grown=false; };      // grown: moved by its joints, with four levels of thousands of faces to few (DescendedSea.h)
 /// One body in the frame: place in metres from the eye in the body's axes, size; which way its head points, phase; its back, share of the stroke
 /// and how much of it is drawn, see packed().
 struct LifeRow {
@@ -140,7 +140,7 @@ public:
                 Shoal::Around o; o.guide=a.p; o.ahead=a.v; o.feared=here_; o.speed=s->speed; o.turn=std::clamp(s->speed/std::max(length,.08)*1.1,.5,3.5); o.shy=2.2+half*3; o.bare=1.1+half*1.5; o.rate=beating(s->m,s->speed,length*a.size); o.ceiling=-half*.4;
                 o.floor=[&](double x, double z) { return bedNear(x,z,v)+std::min(s->off.from,.3); };
                 if (a.school.empty()) {
-                    a.school.fill(a.many,length*(loose ? 9 : length>1 ? 1.5 : .95),loose ? 0 : 1,rnd_,a.p,a.v,s->speed);
+                    a.school.fill(a.many,m->grown && !loose ? half*2.6 : length*(loose ? 9 : length>1 ? 1.5 : .95),loose ? 0 : 1,rnd_,a.p,a.v,s->speed);
                     if (v.still) for (int i=0;i<40;++i) { for (std::size_t c=0;c<3;++c) o.guide[c]+=a.v[c]*s->speed*.04; a.school.step(.04,o); }     // a school that has been under way
                 } else a.school.step(dt,o);
                 for (const auto& q:a.school.fish()) {
@@ -470,6 +470,9 @@ private:
             const auto [i,fresh]=index_.try_emplace({kind.file,&kind,level},lots_.size());
             if (fresh) lots_.push_back({&kind,level,{},m.half,m.length});
             lots_[i->second].rows.push_back({{float(at.x),float(at.y),float(at.z)},float(k),{float(ahead.x),float(ahead.y),float(ahead.z)},float(std::fmod(phase,kTurn*64)),{float(up.x),float(up.y),float(up.z)},LifeRow::packed(much,part)}); };
+        if (m.grown) {
+            const double from[3]={count>8 ? 260. : 150.,count>8 ? 100. : 60.,22.}, wide=v.phone ? 1.6 : 1; int l=0; while (l<last && size<from[l]*wide*1.1) ++l; const double full=l ? life::smooth(from[l-1]*wide*.9,from[l-1]*wide*1.1,size) : 0; if (full<=0 || share<1) add(l,share); else { add(l-1,full); add(l,-full); }
+            noted(v,kind,m,still,k,at,size,d); return; }
         // A plant with a model for the nearest metres shows it where the eye is among its blades, however tall it stands; a phone never does.
         if (close && !v.phone) {
             const double tall=m.high*k*kind.form[1], along=std::clamp(-planet::dot(at,up),0.,tall), way=planet::length(at+up*along), g=v.still ? double(way<kNearPlant*.87) : life::smooth(kNearPlant,kNearPlant*.75,way);

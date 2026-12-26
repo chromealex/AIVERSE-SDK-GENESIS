@@ -2,6 +2,7 @@
 // What carries the loads of a settlement (Haul.h), counted from numbers: no model is loaded, and nothing is taken from our own carts and ships. Bustle.h draws them.
 // Metres for a body of 1.72 m, x forward, y to the left, z up. A wheel, a leg and a rod turn or stretch as a whole, so each is a part of its own.
 #include "HamletKit.h"
+#include "../../src/Cart.h"
 #include "../../src/Nation.h"
 #include <array>
 #include <map>
@@ -17,7 +18,7 @@ constexpr Any as(Stuff s) { return {std::uint8_t(s)}; }
 constexpr double kPi=planet::kPi;
 
 /// Baskets: on the back of a tame beast. Rod: a metre along x, stretched to a thread, a leg, a mast. Mast: the arm over the road, its thread points at y 0. Mouth: of a burrow, its way out along x.
-enum Part { kRim, kHoop, kBody, kLeg, kFoot, kBaskets, kPod, kRod, kArm, kGlider, kCapsule, kMouth, kSled, kHull, kSail, kCargo, kJar, kPack, kSheaf, kParts };      // from kJar on: what people bear; a metre is a metre, they come in the size of who bears them
+enum Part { kRim, kHoop, kBody, kLeg, kFoot, kBaskets, kPod, kRod, kArm, kGlider, kCapsule, kMouth, kSled, kHull, kSail, kBed, kWheel, kCargo, kJar, kPack, kSheaf, kParts };      // from kJar on: what people bear; a metre is a metre, they come in the size of who bears them
 constexpr double kRimR=1.18;        // of the wheel
 
 /// Colours of what a craft makes: shares of light given back, linear.
@@ -105,6 +106,27 @@ inline Mesh hull(const Hues& h) {
 /// A leaf that stands on the hull and catches the wind: along x, its foot at 0.
 inline Mesh sail(const Hues& h) { Mesh m; m.lit(1,0,.1,.3); const auto at=[](double u, double v) { const double w=1.15*std::pow(std::sin(kPi*std::clamp(.06+.9*v,0.,1.)),.8); return V{.15-.55*v*v+w*(u-.38),.42*std::sin(kPi*u)*std::sin(kPi*std::min(v*.9+.08,1.)),.35+3.0*v}; }; m.sheet(14,18,at,h.woven,as(kWing)); V p{.12,0,-.05}; for (int i=0;i<=14;++i) { const V q=at(.38,i/14.); m.pipe(p,q,.045-.0022*i,h.trim,as(kShell),7); p=q; } for (int k=1;k<7;++k) { V a=at(0,k/7.); for (int i=1;i<=6;++i) { const V b=at(i/6.,k/7.+.05*std::sin(kPi*i/6)); m.pipe(a,b,.014,h.trim,as(kCord),4); a=b; } } return m; }
 
+/// The numbers of a bed: how high its floor lies, where its axles are, how far aside its wheels.
+struct Bed { double floor, axle, side; }; inline Bed bedOf(const aiverse::genesis::cart::Cart& c) { const double R=c.wheelM; return {c.wheels ? std::max(R*.9,.16)+.05 : .24,c.wheels>2 ? c.longM*.34 : 0,c.wideM/2+.035+.05*R}; }
+/// What bears the load between the wheels, in the metres the model gives it: a floor on two beams, sides that lean out, ribs over them, and before it a shaft for whoever pulls, or a round brow with lights where a force of its own does.
+inline Mesh bed(const Hues& h, const aiverse::genesis::cart::Cart& c) {
+    Mesh m; m.lit(1,0,.45,.55); const double L=c.longM/2, W=c.wideM/2, t=std::max(.018,.02*c.wideM+.01), up=.42*c.highM; const auto b=bedOf(c); const double z=b.floor;
+    const auto side=[&](double u, double v, double out) { const double x=(2*u-1)*L, a=2*v-1, lean=1+.10*std::pow(std::fabs(a),3.), end=1-.16*std::pow(std::fabs(2*u-1),6.); return V{x*(1+.04*std::fabs(a)),a*W*lean*end*out,z+up*std::pow(std::fabs(a),7.)*(1+.22*std::pow(std::fabs(2*u-1),4.))+(out<1 ? t : 0)}; };
+    m.sheet(18,16,[&](double u, double v) { return side(u,v,1); },h.shell,as(kShell)); m.lit(.7,0,.5,.6); m.sheet(18,16,[&](double u, double v) { return side(u,1-v,.965); },h.woven*.8,as(kWoven)); m.lit(1,0,.45,.55);
+    for (int s:{-1,1}) { V p=side(0,s>0,1); for (int i=1;i<=12;++i) { const V q=side(i/12.,s>0,1); m.pipe(p,q,t*1.5,h.trim,as(kShell),6); p=q; } m.pipe({-L*.96,s*W*.55,z-t*1.6},{L*.98,s*W*.55,z-t*1.6},t*1.7,h.trim,as(kShell),6); }
+    for (int i=0;i<5;++i) { const double u=.1+.2*i; V p=side(u,0,1.01); for (int k=1;k<=14;++k) { const V q=side(u,k/14.,1.01); m.pipe(p-V{0,0,t*.4},q-V{0,0,t*.4},t*.8,h.trim*.85,as(kShell),5); p=q; } }
+    for (int e:{-1,1}) { const std::size_t n=9; for (std::size_t i=0;i+1<n;++i) { const double v0=double(i)/(n-1), v1=double(i+1)/(n-1); const V a=side(e>0,v0,1), d=side(e>0,v1,1), top{0,0,up*.62}; m.quad(a,d,V{d.x,d.y,std::max(d.z,z+top.z)},V{a.x,a.y,std::max(a.z,z+top.z)},h.shell*.9,as(kShell)); } }
+    if (c.wheels) for (int k=0;k<(c.wheels>2 ? 2 : 1);++k) { const double x=c.wheels>2 ? (k ? 1 : -1)*b.axle : 0; m.pipe({x,-b.side,c.wheelM},{x,b.side,c.wheelM},std::max(.02,.045*c.wheelM+.01),h.trim*.8,as(kShell),8); for (int s:{-1,1}) m.pipe({x,s*W*.55,c.wheelM},{x,s*W*.55,z},t*1.3,h.trim*.8,as(kShell),6); }
+    else for (int s:{-1,1}) for (int e:{-1,1}) m.block({e*L*.6,s*W*.62,z-.09},{L*.24,W*.16,.055},h.trim*.7,as(kShell),{1,0,0},{0,1,0},.02);      // what the field holds
+    if (c.driven) { egg(m,{L*1.0,0,z+up*.5},{.20*c.wideM+.05,W*.86,up*.62},h.shell,kShell,18,10,.6); for (int s:{-1,1}) lamp(m,{L+.18*c.wideM,s*W*.5,z+up*.55},.04+.02*c.wideM,h); m.lit(1,.8,0,0); m.block({-L*1.005,0,z+up*.45},{.02,W*.5,.03},h.glow,as(kGlow)); }
+    else { const double far=c.beasts ? 1.7 : c.crew>2 ? 1.75 : .95; if (c.beasts==1 || c.crew==1) for (int s:{-1,1}) m.pipe({L*.9,s*W*.55,z-t},{L+far,s*.34,.86},t*1.25,h.trim,as(kShell),6); else m.pipe({L*.9,0,z-t},{L+far,0,.86},t*1.5,h.trim,as(kShell),6); m.pipe({L+far-.12,-.42,.86},{L+far-.12,.42,.86},t*1.2,h.trim,as(kShell),6); lamp(m,{L*.98,W*.8,z+up*1.25},.05,h); } return m;
+}
+/// Round y, a metre of radius: a tyre, a felly, bent spokes and a hub. The drawing gives its size.
+inline Mesh wheel(const Hues& h) {
+    Mesh m; m.lit(1,0,.7,.55); ring(m,.955,.075,.045,h.trim*.6,kShell,36); ring(m,.88,.05,.04,h.shell,kShell,36); m.turned({0,-.13,0},{0,1,0},{{0,0},{.10,.0},{.17,.05},{.17,.21},{.10,.26},{0,.26}},14,h.shell,as(kShell));
+    for (int i=0;i<9;++i) { const double a=2*kPi*i/9; V p{.15*std::cos(a),0,.15*std::sin(a)}; for (int k=1;k<=3;++k) { const double r=.15+.72*k/3, b=a+.28*std::sin(kPi*k/3.); const V q{r*std::cos(b),0,r*std::sin(b)}; m.pipe(p,q,.034-.004*k,h.trim,as(kShell),5); p=q; } } return m;
+}
+
 /// A jar with a neck and two ears, in the hands: the middle of it at 0.
 inline Mesh jar(const Hues& h) { Mesh m; m.lit(1,0,.35,.5); const std::size_t from=m.points.size(); m.turned({0,0,-.17},{0,0,1},{{0,0},{.075,.0},{.135,.07},{.16,.15},{.145,.23},{.085,.29},{.062,.33},{.085,.365},{.07,.365},{.05,.33},{0,.30}},18,h.shell*1.3,as(kShell)); m.uneven(from,.006,.09,3); for (int s:{-1,1}) { V p{0,s*.12,.09}; for (int i=1;i<=6;++i) { const double a=kPi*i/6.; const V q{0,s*(.12+.075*std::sin(a)-.045*i/6.),.09+.07*i/6.}; m.pipe(p,q,.013,h.trim,as(kShell),6); p=q; } } ring(m,.15,.012,.008,h.trim,kShell,24); return m; }
 /// A tall basket on the back, its straps before: x forward, the wall that lies on the back at 0.
@@ -115,8 +137,8 @@ inline Mesh pack(const Hues& h) {
 /// Poles and long stems over the shoulder, bound twice: along x.
 inline Mesh sheaf(const Hues& h) { Mesh m; m.lit(1,0,.3,.5); for (int i=0;i<9;++i) { const double a=2.4*i, r=.018*std::sqrt(double(i)), o=.22*(hamlet::dice(5,unsigned(i))-.5), y=r*std::cos(a), z=r*std::sin(a); m.pipe({-.95+o,y*1.5,z*1.5-.03},{.75+o,y,z},.015+.007*hamlet::dice(6,unsigned(i)),Colour{.26,.17,.09,.1}*(.7+.7*hamlet::dice(7,unsigned(i))),as(kCord),6); } for (double x:{-.45,.35}) { m.turned({x,0,0},{1,0,0},{{.055,-.02},{.068,-.01},{.068,.01},{.055,.02}},10,h.cord,as(kCord)); } return m; }
 
-inline Mesh make(Part p, nation::Craft craft, bool strong) {
-    const auto h=hues(craft); switch (p) { case kRim: return rim(h); case kHoop: return hoop(h,strong); case kBody: return body(h); case kLeg: return leg(h); case kFoot: return foot(h); case kBaskets: return baskets(h); case kPod: return pod(h,strong); case kRod: return rod(h); case kArm: return arm(h); case kGlider: return glider(h,strong); case kCapsule: return capsule(h); case kMouth: return mouth(h); case kSled: return sled(h,strong); case kHull: return hull(h); case kSail: return sail(h); case kJar: return jar(h); case kPack: return pack(h); case kSheaf: return sheaf(h); default: return cargo(h); }
+inline Mesh make(Part p, nation::Craft craft, bool strong, const aiverse::genesis::cart::Cart& cart={}) {
+    const auto h=hues(craft); switch (p) { case kRim: return rim(h); case kHoop: return hoop(h,strong); case kBody: return body(h); case kLeg: return leg(h); case kFoot: return foot(h); case kBaskets: return baskets(h); case kPod: return pod(h,strong); case kRod: return rod(h); case kArm: return arm(h); case kGlider: return glider(h,strong); case kCapsule: return capsule(h); case kMouth: return mouth(h); case kSled: return sled(h,strong); case kHull: return hull(h); case kSail: return sail(h); case kBed: { auto c=cart; if (!c.known) { c.longM=2.2; c.wideM=1; c.highM=.9; c.wheelM=.45; c.wheels=4; c.driven=strong; c.beasts=1; } return bed(h,c); } case kWheel: return wheel(h); case kJar: return jar(h); case kPack: return pack(h); case kSheaf: return sheaf(h); default: return cargo(h); }
 }
 
 /// The triangles of a thing seen from afar, by the points it has: of all in one cell of a grid of `cell` metres only the first is left, and what falls together goes.
