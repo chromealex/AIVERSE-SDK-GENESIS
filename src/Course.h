@@ -12,6 +12,7 @@
 #include "Automat.h"
 #include "Choice.h"
 #include "Devise.h"
+#include "Lore.h"
 #include "Phenomena.h"
 #include <algorithm>
 #include <array>
@@ -24,32 +25,43 @@ namespace ph=phenomena; using ph::Said;
 // GIVEN(questions): the five questions; every people is asked the same, the answers are its own.
 enum class Side : std::uint8_t { Food, Work, Home, Lore, Mind }; inline constexpr int kSides=5;
 /// Answers. Food: the key of choice::Thing, -1 nothing yet. Work: 0 themselves, 1 beasts, 2 a star, 16+source*8+form a force that is led. Home: 0 the planet, 1 some beyond it, 2 some at other stars, 3 most beyond it.
-/// Lore: 0 in heads, 1 more than half in marks. Mind: 0 themselves, 1 most of the work goes on without anybody.
+/// Lore: 0 in heads, 1 in marks: more than half of what they know, or, where nobody has reckoned that, the counts of their towns. Mind: 0 themselves, 1 most of the work goes on without anybody.
 using Leads=std::array<int,kSides>;
 struct Turn { double year=0; Side side=Side::Food; int was=0, is=0; };
 struct Stage { double from=0, to=0, people=0, watts=0; Leads leads{}; std::vector<Turn> turns; ph::Follow after; };      // people, watts for each: in its last year; turns: what began it, the first stage has none; after: what follows from the form that is led
 struct Course { std::vector<Stage> stages; const Stage* at(double year) const { const Stage* o=nullptr; for (const auto& s:stages) if (s.from<=year) o=&s; return o; } };
 /// Share of what they know that is in marks and can be read, by years, as decline::Tale::rows has it.
 using Kept=std::vector<std::pair<double,double>>;
+/// People of the greatest town of one land: those whom the others can feed, shared out among towns as Decline.h does.
+// GIVEN(lands): the people live in two dozen lands, as in Decline.h, all alike.
+inline double townOf(const choice::Year& y) { const double urban=std::max(y.people-y.away,0.)/24*std::max(1-.9/std::max(y.hand,.9),0.); return urban/(std::max(dmath::log(std::max(urban/1000,1.)),0.)+1); }
+/// Does it pay such a town to set its counts down in marks (Lore.h)?
+inline bool counts(const choice::Home& home, const choice::Year& y) {
+    lore::Desk d; for (std::size_t i=0;i<d.kg.size();++i) d.kg[i]=y.kg[i]; const auto& g=home.ground; d.wet=nation::Ground::ramp(150,700,g.rainMm); d.warmC=g.warmC; d.fine=y.skill[std::size_t(weigh::Skill::Fine)]; d.patience=home.folk.patience; return lore::pays(townOf(y),lore::marks(d),d.patience);
+}
 
-inline std::string told(Side side, int lead, bool ru) {
-    const auto say=[&](Said s) { return std::string(ru ? s.ru : s.en); };
+// GIVEN(course-words): a sentence for every answer; the order in which they are said is the people's own.
+inline constexpr std::array<Said,ph::kSources> kGives{{{"силу даёт солнце","their force comes from the sun"},{"силу даёт ветер","their force comes from the wind"},{"силу дают реки","their force comes from rivers"},{"силу даёт жар недр","their force comes from the heat of the depths"},{"силу даёт топливо","their force comes from fuel"},{"силу даёт пресная вода у солёной","their force comes from fresh water beside salt"},{"силу дают живые поля","their force comes from living fields"}}};
+inline constexpr std::array<Said,ph::kForms> kLed{{{"её передают светом","it is led as light"},{"её передают жаром","it is led as great heat"},{"её передают теплом","it is led as warmth"},{"её передают движением","it is led as motion"},{"её передают давлением","it is led as pressure"},{"её передают током","it is led as current"},{"её передают звуком","it is led as sound"},{"её передают живым соком","it is led as living sap"},{"её передают горючим газом","it is led as burning gas"}}};
+/// One answer in words: one sentence, for a force two.
+inline std::vector<Said> said(Side side, int lead) {
     switch (side) {
-        case Side::Food: { if (lead<0) return say({"кормятся чем придётся","eat what they come by"}); const int way=(lead>>5)&15; const bool sea=(lead&3)==int(choice::Place::Sea);
-            if (way&fare::Beast) return say({"кормят стада","live by their herds"}); if (way&fare::Lamp) return say({"кормят поля под своим светом","live by fields under light of their own"}); if (!way) return sea ? say({"кормит море","live by what the sea gives"}) : say({"кормит то, что растёт само","live by what grows by itself"});
-            if (sea) return say({"кормят поля в море","live by fields in the sea"}); return way&fare::Led ? say({"кормят поля, к которым подвели воду","live by fields with water led to them"}) : say({"кормят поля","live by their fields"}); }
-        case Side::Work: { if (!lead) return say({"работают сами","do the work themselves"}); if (lead==1) return say({"работают звери","beasts do the work"}); if (lead==2) return say({"больше всего силы даёт звезда","most of their force is of the star"});
-            const int s=(lead-16)/ph::kForms, f=(lead-16)%ph::kForms; return (ru ? "работает сила: " : "a force does the work: ")+say(ph::kSourceSaid[std::size_t(s)])+(ru ? ", ведут " : ", led as ")+say(ph::kFormSaid[std::size_t(f)]); }
-        case Side::Home: { static constexpr std::array<Said,4> k{{{"живут на своей планете","live on their planet"},{"ушли с планеты","have left the planet"},{"дошли до других звёзд","have come to other stars"},{"большинство живёт не на планете","most live away from the planet"}}}; return say(k[std::size_t(lead)]); }
-        case Side::Lore: return lead ? say({"знания держат в знаках","keep what they know in marks"}) : say({"знания держат в головах","keep what they know in their heads"});
-        case Side::Mind: return lead ? say({"за работой почти никто не следит","the work goes on with hardly anybody to mind it"}) : say({"за работой следят сами","mind the work themselves"});
+        case Side::Food: { if (lead<0) return {{"едят что придётся","they eat what they come by"}}; const int way=(lead>>5)&15; const bool sea=(lead&3)==int(choice::Place::Sea);
+            if (way&fare::Beast) return {{"кормят стада","they live by their herds"}}; if (way&fare::Lamp) return {{"кормят поля под своим светом","they live by fields under light of their own"}};
+            if (!way) return {sea ? Said{"кормит море","they live by what the sea gives"} : Said{"кормит то, что растёт само","they live by what grows by itself"}}; if (sea) return {{"кормят поля в море","they live by fields in the sea"}};
+            return {way&fare::Led ? Said{"кормят поля, к которым подвели воду","they live by fields with water led to them"} : Said{"кормят поля","they live by their fields"}}; }
+        case Side::Work: { if (!lead) return {{"работают сами","they do the work themselves"}}; if (lead==1) return {{"работают звери","beasts do the work"}}; if (lead==2) return {{"больше всего силы дают полотна у звезды","most of their force comes from sheets round the star"}}; return {kGives[std::size_t((lead-16)/ph::kForms)],kLed[std::size_t((lead-16)%ph::kForms)]}; }
+        case Side::Home: { static constexpr std::array<Said,4> k{{{"живут на своей планете","they live on their planet"},{"впервые ушли с планеты","they have left the planet for the first time"},{"дошли до других звёзд","they have come to other stars"},{"большинство живёт не на планете","most live away from the planet"}}}; return {k[std::size_t(lead)]}; }
+        case Side::Lore: return {lead ? Said{"города ведут счёт знаками","their towns count in marks"} : Said{"счёт держат в голове","they keep count in their heads"}};
+        case Side::Mind: return {lead ? Said{"за работой почти никто не следит","the work goes on with hardly anybody to mind it"} : Said{"за работой следят сами","they mind the work themselves"}};
     }
     return {};
 }
 /// What a stage is called: what began it; the first one, how they live.
-inline std::string told(const Stage& s, bool ru) {
-    std::string o; if (s.turns.empty()) return told(Side::Food,s.leads[0],ru)+", "+told(Side::Work,s.leads[1],ru); for (const auto& t:s.turns) { if (!o.empty()) o+=", "; o+=told(t.side,t.is,ru); } return o;
+inline std::vector<Said> said(const Stage& s) {
+    std::vector<Said> o; const auto put=[&](Side side, int lead) { for (const auto& q:said(side,lead)) o.push_back(q); }; if (s.turns.empty()) { put(Side::Food,s.leads[0]); put(Side::Work,s.leads[1]); } for (const auto& t:s.turns) put(t.side,t.is); return o;
 }
+inline std::string told(const Stage& s, bool ru) { std::string o; for (const auto& q:said(s)) { if (!o.empty()) o+=", "; o+=ru ? q.ru : q.en; } return o; }
 
 /// machines need the devices they are made of; what is left out is never asked.
 inline Course of(const choice::Home& home, const choice::Story& story, const ph::Tale& tale, const devise::Life* devices=nullptr, const automat::Life* machines=nullptr, const Kept* kept=nullptr) {
@@ -68,7 +80,9 @@ inline Course of(const choice::Home& home, const choice::Story& story, const ph:
             for (int i=0;i<devise::kNeeds;++i) { const auto& w=devise::kWant[std::size_t(i)]; const auto& by=c.by[std::size_t(i)]; (by.row[0]<0 || by.from<=devise::From::Walk ? own : by.from==devise::From::Beast ? beasts : force)+=w.want*w.joule; }
             q[1]=led && force>std::max(own,beasts) ? led : beasts>own; }
         q[2]=y.away>.5*y.people ? 3 : y.year>=stars ? 2 : y.year>=off ? 1 : 0;
-        if (kept && !kept->empty()) { while (k+1<kept->size() && (*kept)[k+1].first<=y.year) ++k; q[3]=(*kept)[k].first<=y.year && (*kept)[k].second>.5; }
+        // Until somebody tells how much of what they know is written: the marks of a town that has to count its stores.
+        if (!kept) q[3]=(!all.empty() && all.back()[3]) || counts(home,y);
+        else if (!kept->empty()) { while (k+1<kept->size() && (*kept)[k+1].first<=y.year) ++k; q[3]=(*kept)[k].first<=y.year && (*kept)[k].second>.5; }
         if (machines && !machines->years.empty()) { rowAt(machines->years,m,y.year); q[4]=machines->years[m].all<.5; }
         all.push_back(q);
     }
