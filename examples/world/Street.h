@@ -39,12 +39,12 @@ public:
         d.glslVertex=c.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.textureSlots=0; d.label="Street, shadow"; castShader_=dev.createShader(d); if (!castShader_.valid()) return fail("street: shadow");
         d.glslVertex=g.c_str(); d.glslFragment=h.c_str(); d.uniformSlots=2; d.label="Street, under things"; underShader_=dev.createShader(d); if (!underShader_.valid()) return fail("street: under things");
         d.glslVertex=q.c_str(); d.glslFragment=w.c_str(); d.label="Street, lamps of cars"; sparkShader_=dev.createShader(d); if (!sparkShader_.valid()) return fail("street: lamps of cars");
-        gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.attrCount=5; p.label="Street";
+        gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.indexType=gfx::IndexType::UInt16; p.attrCount=5; p.label="Street";
         for (int i=0;i<5;++i) p.attrs[i]={std::uint32_t(i),i==3 ? gfx::VertexFormat::UByte4N : gfx::VertexFormat::UByte4,std::uint32_t(4*i)};
-        pipe_=dev.createPipeline(p); p.blend=gfx::BlendMode::Premultiplied; p.depthWrite=false; clearPipe_=dev.createPipeline(p);
+        pipe_=dev.createPipeline(p); p.cull=gfx::CullMode::None; openPipe_=dev.createPipeline(p); p.cull=gfx::CullMode::Back; p.blend=gfx::BlendMode::Premultiplied; p.depthWrite=false; clearPipe_=dev.createPipeline(p);
         p.shader=castShader_; p.blend=gfx::BlendMode::Opaque; p.depthWrite=true; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; castPipe_=dev.createPipeline(p);
         gfx::PipelineDesc u; u.shader=underShader_; u.indexType=gfx::IndexType::UInt16; u.cull=gfx::CullMode::None; u.blend=gfx::BlendMode::Premultiplied; u.depthWrite=false; u.stride=4; u.attrs[0]={0,gfx::VertexFormat::UByte4,0}; u.attrCount=1; u.label="Street, under things"; underPipe_=dev.createPipeline(u); u.shader=sparkShader_; u.label="Street, lamps of cars"; sparkPipe_=dev.createPipeline(u);
-        if (!pipe_.valid() || !clearPipe_.valid() || !castPipe_.valid() || !underPipe_.valid() || !sparkPipe_.valid()) return fail("street: pipelines");
+        if (!pipe_.valid() || !openPipe_.valid() || !clearPipe_.valid() || !castPipe_.valid() || !underPipe_.valid() || !sparkPipe_.valid()) return fail("street: pipelines");
         const std::uint8_t corner[16]={0,0,0,0,1,0,0,0,0,1,0,0,1,1,0,0}; const std::uint16_t two[6]={0,1,2,2,1,3}; gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=sizeof corner; b.data=corner; quad_=dev.createBuffer(b); b.type=gfx::BufferType::Index; b.size=sizeof two; b.data=two; quadIndex_=dev.createBuffer(b);
         return quad_.valid() && quadIndex_.valid();
     }
@@ -154,13 +154,15 @@ public:
             for (std::size_t at=0;at<sparks_.size();at+=kLot) { const auto n=std::min<std::size_t>(kLot,sparks_.size()-at); std::copy_n(sparks_.begin()+std::ptrdiff_t(at),n,b.one); dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(6,0,0,std::uint32_t(n)); }
             return;
         }
-        dev.setPipeline(pass==Cast ? castPipe_ : pass==Clear ? clearPipe_ : pipe_);
-        if (pass!=Cast) { bind(); for (int i=0;i<2;++i) if (const auto t=i ? form_ : look_; t.valid()) etcBind(dev,4+i,t,view_[i],sampler_); dev.setUniforms(3,shared,sharedSize); }
         if (pass!=Cast && !look_.valid()) return;
+        const auto use=[&](gfx::PipelineHandle p) { dev.setPipeline(p); if (pass!=Cast) { bind(); for (int i=0;i<2;++i) if (const auto t=i ? form_ : look_; t.valid()) etcBind(dev,4+i,t,view_[i],sampler_); dev.setUniforms(3,shared,sharedSize); } };
+        use(pass==Cast ? castPipe_ : pass==Clear ? clearPipe_ : pipe_); bool open=false;
         dev.setVertexBuffer(points_); dev.setIndexBuffer(index_);
         const auto lot=[&](std::size_t kind, int l, std::size_t n) { if (!n) return; dev.setUniforms(0,&b,sizeof b); const auto& m=kinds_[kind].part[l]; if (m.count) dev.drawIndexed(m.count,m.first,m.base,std::uint32_t(n)); };
         for (std::size_t i=0;i<kinds_.size();++i) for (int l=0;l<(pass==Clear ? 1 : kDetails);++l) {
             if (pass==Clear && !clear(i)) continue; std::size_t n=0;
+            // Through the clear windows of a near car one sees the inner side of its body.
+            if (const bool in=pass==Solid && clear(i) && l==0 && !heap_[i][0].empty(); in!=open) { open=in; use(in ? openPipe_ : pipe_); dev.setVertexBuffer(points_); dev.setIndexBuffer(index_); }
             if (pass==Cast) { const auto& s=kinds_[i].size; const double far=std::max({s[0],s[1],s[2]})*1.2+1+(int(i)==town::Wire ? 70 : 0); for (const auto& c:cast_[i]) if (c.detail==l && f.falls(c.one.at,far)) { b.one[n++]=c.one; if (n==kLot) lot(i,l,n), n=0; } }
             else for (const auto& o:heap_[i][std::size_t(l)]) { b.one[n++]=o; if (n==kLot) lot(i,l,n), n=0; }
             lot(i,l,n);
@@ -173,7 +175,7 @@ public:
     }
     void shutdown(gfx::Device& dev) {
         for (auto* b:{&points_,&index_,&quad_,&quadIndex_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
-        for (auto* p:{&pipe_,&clearPipe_,&castPipe_,&underPipe_,&sparkPipe_}) if (p->valid()) { dev.destroyPipeline(*p); *p={}; }
+        for (auto* p:{&pipe_,&openPipe_,&clearPipe_,&castPipe_,&underPipe_,&sparkPipe_}) if (p->valid()) { dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&shader_,&castShader_,&underShader_,&sparkShader_}) if (s->valid()) { dev.destroyShader(*s); *s={}; }
         rest(dev); kinds_.clear(); heap_.clear();
     }
@@ -205,7 +207,7 @@ private:
     struct Beam { double far; float at[3], ahead[3], length; bool brake; int under; }; struct Casts { int detail; One one; }; struct Below { int kind; One one; };
     static bool clear(std::size_t kind) { return kind<town::kThings && town::kGlazed[kind]; }
     std::vector<Kind> kinds_; std::vector<std::array<std::vector<One>,kDetails>> heap_; std::vector<std::vector<Casts>> cast_; std::vector<Below> under_; std::vector<One> sparks_; std::vector<Beam> beams_; float dusk_=0;
-    gfx::BufferHandle points_, index_, quad_, quadIndex_; gfx::ShaderHandle shader_, castShader_, underShader_, sparkShader_; gfx::PipelineHandle pipe_, clearPipe_, castPipe_, underPipe_, sparkPipe_;
+    gfx::BufferHandle points_, index_, quad_, quadIndex_; gfx::ShaderHandle shader_, castShader_, underShader_, sparkShader_; gfx::PipelineHandle pipe_, openPipe_, clearPipe_, castPipe_, underPipe_, sparkPipe_;
     EtcStack stack_; gfx::TextureHandle look_, form_; gfx::TextureViewHandle view_[2]; gfx::SamplerHandle sampler_; std::uint32_t has_=0; std::string error_;
 
     static constexpr const char* kBlock=R"(

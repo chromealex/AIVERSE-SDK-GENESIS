@@ -23,7 +23,7 @@ public:
         const std::string pose=std::string(kBlock)+kPose, v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+TownLight::glsl(5,6)+shared+pose+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+shared+kBlock+kFragment, c=pose+kCast;
         gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=7; d.label="People"; shader_=dev.createShader(d); if (!shader_.valid()) return fail("people");
         d.glslVertex=c.c_str(); d.glslFragment="void main() {}\n"; d.uniformSlots=1; d.label="People, shadow"; castShader_=dev.createShader(d); if (!castShader_.valid()) return fail("people: shadow");
-        gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.attrCount=5; p.label="People"; for (int i=0;i<5;++i) p.attrs[i]={std::uint32_t(i),i==3 ? gfx::VertexFormat::UByte4N : gfx::VertexFormat::UByte4,std::uint32_t(4*i)};
+        gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.indexType=gfx::IndexType::UInt16; p.attrCount=5; p.label="People"; for (int i=0;i<5;++i) p.attrs[i]={std::uint32_t(i),i==3 ? gfx::VertexFormat::UByte4N : gfx::VertexFormat::UByte4,std::uint32_t(4*i)};
         pipe_=dev.createPipeline(p); p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; castPipe_=dev.createPipeline(p);
         return (pipe_.valid() && castPipe_.valid()) || fail("people: pipelines");
     }

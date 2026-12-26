@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- What is closed is drawn from one side, in the picture and in the shadows: people, cars and things of the streets, trains and planes, life of the sea, the bark of trees, shadows of houses and animals, and houses on phones. Models wound inside out are turned round (`tools/world/sides.py`): the wheels of every car (they took the light from the wrong side), some freight cars, the barrel sponge, sardines, sharks and other fish, parts of robes.
 - What stands in a house follows from the body too ([docs/things.md](docs/things.md), `src/Things.h`, `src/ThingsCast.h`): what a people sleeps, sits, eats and strikes on, its fire, stores, tools and lamps, out of weight, limbs, stuffs and warmth, with no list of furniture. All of it stands where it can be reached, in the rooms of `Hollows.h` or before the door, and is drawn only for who is near; a house without it is read as before.
 - Rooms of `Hollows.h` are as large as what is done in them asks: the thickness of inner walls (up to 60 cm) was not taken off their floor and breadth, so winged peoples got strips half a metre wide. Now a bed and a body beside it have to fit. All houses found by this search change a little.
 - Things in a house cost at most a tenth of the triangles of that house, near by and on a phone.

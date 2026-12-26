@@ -123,11 +123,11 @@ public:
         const std::string bubbleV=std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kBubbleVertex; bubble_=shader(bubbleV,light+kBubble,map+1,"sea bubbles");
         litter_=shader(std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kMurkVertex,light+kMurk,map+1,"sea litter");
         if (!life3d_.valid() || !castShader_.valid() || !flake_.valid() || !bubble_.valid() || !litter_.valid()) return false;
-        gfx::PipelineDesc p; p.shader=life3d_; p.stride=16; p.attrCount=4; p.cull=gfx::CullMode::None; p.label="sea life";
+        gfx::PipelineDesc p; p.shader=life3d_; p.stride=16; p.attrCount=4; p.label="sea life";
         for (std::uint32_t i=0;i<4;++i) p.attrs[i]={i,gfx::VertexFormat::UByte4,i*4};
-        solid_=dev.createPipeline(p);
-        auto q=p; q.blend=gfx::BlendMode::Premultiplied; clear_=dev.createPipeline(q);
-        q=p; q.shader=castShader_; q.depthOnly=true; q.depthBiasConstant=2; q.depthBiasSlope=2.5f; cast_=dev.createPipeline(q);
+        solid_=dev.createPipeline(p); auto both=p; both.cull=gfx::CullMode::None; solidBoth_=dev.createPipeline(both);
+        auto q=both; q.blend=gfx::BlendMode::Premultiplied; clear_=dev.createPipeline(q);
+        q=p; q.shader=castShader_; q.depthOnly=true; q.depthBiasConstant=2; q.depthBiasSlope=2.5f; cast_=dev.createPipeline(q); q.cull=gfx::CullMode::None; castBoth_=dev.createPipeline(q);
         q={}; q.shader=flake_; q.indexType=gfx::IndexType::None; q.cull=gfx::CullMode::None; q.blend=gfx::BlendMode::Additive; q.depthWrite=false; q.label="sea flakes"; flakes_=dev.createPipeline(q);
         q.shader=bubble_; q.blend=gfx::BlendMode::Premultiplied; q.label="sea bubbles"; bubbles_=dev.createPipeline(q);
         q.shader=litter_; q.label="sea litter"; litters_=dev.createPipeline(q);
@@ -136,7 +136,7 @@ public:
             lantern_.init(dev,light,map+1,map,phone_) && siltPass_.init(dev,light,slots,phone_) && lampPass_.init(dev,"sea lamp",{light+"uniform highp sampler2D tex"+std::to_string(rows)+",tex"+std::to_string(map+1)+";\n#define LAMP_GI tex"+std::to_string(rows)+"\n#define LAMP_GLOW tex"+std::to_string(map+1)+(phone_ ? "\n#define FILL .05\n" : "\n#define FILL .02\n#define LOOKS 10\n")+Lamp::kGather+(phone_ ? kNoCorners : kCorners)+kLamp,map+2,blocks,scene,gfx::BlendMode::Additive,false,false,false,true}) &&
             raysPass_.init(dev,"sea rays",{optics+"in vec2 vUv; void main(){ o=vec4(vec3(seaCaustic((vUv*2.-1.)*RAYS,7.,.22)*.25),1.); }\n",slots,4,scene});
         if (!ok) error_=siltPass_.error()+eyePass_.error()+lantern_.error()+lampPass_.error()+raysPass_.error();
-        return ok && solid_.valid() && clear_.valid() && cast_.valid() && flakes_.valid() && bubbles_.valid() && litters_.valid();
+        return ok && solid_.valid() && clear_.valid() && cast_.valid() && solidBoth_.valid() && castBoth_.valid() && flakes_.valid() && bubbles_.valid() && litters_.valid();
     }
     const std::string& error() const { return error_; }
 
@@ -177,7 +177,7 @@ public:
         raise(f,level,v);
         if (lamp_>0) {
             const Vec up=planet::normalize(f.eye), at{u_.lamp.x,u_.lamp.y,u_.lamp.z}, to{u_.aim.x,u_.aim.y,u_.aim.z};
-            const auto beasts=[&](gfx::Device& d, const Frame& g) { Block b=u_; matrix(b.clip,g.sunClip,g); b.unit.y=0; d.setPipeline(cast_); draw(d,b,nullptr,Shadow); };
+            const auto beasts=[&](gfx::Device& d, const Frame& g) { Block b=u_; matrix(b.clip,g.sunClip,g); b.unit.y=0; draw(d,b,nullptr,Shadow); };
             lantern_.shadow(dev,f,at,to,up,stage,[&](const Frame& g) { beasts(dev,g); },survey_ ? .11 : .05);
             LampBounce::Lamp l; l.at=f.eye+at; l.to=to; l.half=kHalfLight; const Vec lost=sea_.lossAlong(); const double way=std::min(ahead_,12.);
             l.colour={float(lamp_*u_.tint.x*std::exp(-lost.x*way)),float(lamp_*u_.tint.y*std::exp(-lost.y*way)),float(lamp_*u_.tint.z*std::exp(-lost.z*way))};
@@ -192,7 +192,7 @@ public:
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || !lots_ || dark_>.9 || f.column.moving) return;
         Block b=u_; matrix(b.clip,f.sunClip,f); b.unit.y=0;
-        dev.setPipeline(cast_); draw(dev,b,nullptr,Shadow);
+        draw(dev,b,nullptr,Shadow);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_) return;
@@ -200,7 +200,7 @@ public:
         const bool alone=blind(); if (!alone) pass(eyePass_);
         lantern_.bind(dev);
         if (lamp_>0 || rayShare_>0) { lampPass_.use(dev,alone); sea_.bind(dev,f); const int n=sea_.textures(); dev.setTexture(n,rays_); dev.setTexture(n+1,lantern_.bounce.sheet()); lantern_.bind(dev); dev.setTexture(n+3,lamp_>0 ? lantern_.sheet() : none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
-        if (lots_) { dev.setPipeline(solid_); draw(dev,u_,&f,Solid); dev.setPipeline(clear_); draw(dev,u_,&f,Clear); }
+        if (lots_) { draw(dev,u_,&f,Solid); draw(dev,u_,&f,Clear); }
         siltPass_.draw(dev);
         dev.setPipeline(flakes_); sea_.bind(dev,f); lantern_.bind(dev); dev.setTexture(sea_.textures(),none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(phone_ ? 600*6 : 3200*6);
         if (u_.litter.w>0) { dev.setPipeline(litters_); dev.draw((phone_ ? 7000 : 48000)*6); }
@@ -253,7 +253,7 @@ public:
     void shutdown(gfx::Device& dev) override {
         for (auto& [f,m]:models_) free(dev,m);
         models_.clear(); lantern_.shutdown(dev); siltPass_.shutdown(dev); drop(dev,places_); drop(dev,rays_); drop(dev,none_);
-        for (auto* p:{&solid_,&clear_,&cast_,&flakes_,&bubbles_,&litters_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
+        for (auto* p:{&solid_,&clear_,&cast_,&solidBoth_,&castBoth_,&flakes_,&bubbles_,&litters_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&life3d_,&castShader_,&flake_,&bubble_,&litter_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
         for (auto* p:{&eyePass_,&lampPass_,&raysPass_}) p->shutdown(dev);
     }
@@ -274,7 +274,7 @@ private:
     std::vector<float> rows_; std::vector<int> first_;
     Block u_{}; Vec white_{}, entered_{}, stirred_{}; std::size_t fish_=0;
     gfx::TextureHandle places_, rays_, none_;
-    gfx::ShaderHandle life3d_, castShader_, flake_, bubble_, litter_; gfx::PipelineHandle solid_, clear_, cast_, flakes_, bubbles_, litters_; Murk murk_;
+    gfx::ShaderHandle life3d_, castShader_, flake_, bubble_, litter_; gfx::PipelineHandle solid_, clear_, cast_, solidBoth_, castBoth_, flakes_, bubbles_, litters_; Murk murk_;
     Program eyePass_, lampPass_, raysPass_; Lamp lantern_;
     std::string error_, vertex_, beast_, flakeV_, flakeF_;
 
@@ -405,14 +405,22 @@ private:
     }
     static float4 hides(const LifeModel& k, double length) { const Hide h=Hide::sea(k.file,k.move,float(length)); return {float(h.kind),h.size,h.much,0}; }
     enum Part { Solid, Shadow, Clear };
-    void draw(gfx::Device& dev, Block b, const Frame* f, int part) {
+    /// The bodies made here (SeaMade.h, DescendedSea.h) have fins of one sheet and are drawn from both sides; those of files have been through tools/world/sides.py.
+    static bool made(const LifeLot& l) { return l.kind->file.starts_with("sea:"); }
+    void draw(gfx::Device& dev, const Block& b, const Frame* f, int part) {
         if (rows_.empty()) return;
+        if (part==Clear) { dev.setPipeline(clear_); lots(dev,b,f,part,[](const LifeLot&) { return true; }); return; }
+        for (const bool two:{false,true}) if (std::any_of(lots_->begin(),lots_->end(),[&](const LifeLot& l) { return made(l)==two; })) {
+            dev.setPipeline(part==Shadow ? two ? castBoth_ : cast_ : two ? solidBoth_ : solid_); lots(dev,b,f,part,[&](const LifeLot& l) { return made(l)==two; });
+        }
+    }
+    template<class Pick> void lots(gfx::Device& dev, Block b, const Frame* f, int part, Pick&& pick) {
         const int skin=sea_.textures();
         if (f) sea_.bind(dev,*f);
         dev.setTexture(skin+1,places_);
         for (std::size_t i=0;i<lots_->size();++i) {
             const LifeLot& lot=(*lots_)[i]; const double clear=SeaLife::clear(lot.kind->file); const int n=first_[i+1]-first_[i];
-            if (n<1 || (part==Clear)!=(clear>0)) continue;
+            if (n<1 || (part==Clear)!=(clear>0) || !pick(lot)) continue;
             const auto found=models_.find(lot.kind->file);
             if (found==models_.end() || found->second.state!=Model::Ready) continue;
             const Model& m=found->second; const LifeModel& k=*lot.kind; const std::size_t level=std::size_t(part==Shadow ? std::min(m.shape.levels-1,std::max(lot.level,1)) : lot.level);
