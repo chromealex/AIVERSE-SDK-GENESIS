@@ -40,11 +40,44 @@ inline std::vector<Gap> gapsOf(const mass::Cast& c) {
     return all;
 }
 
+/// How the edge of a gap is made, by how its wall holds together. Frame: laths bent round it; Blocks: wedges on their ends; Rounded: stroked smooth; Bound: rolled in and wound with cord; Healed: it grew over by itself.
+enum class Edge : std::uint8_t { Frame, Blocks, Rounded, Bound, Healed };
+inline Edge edgeOf(aiverse::genesis::fabric::Kind k) {
+    using J=aiverse::genesis::fabric::Joint; using K=aiverse::genesis::fabric::Kind; if (k==K::Living || k==K::Grown || k==K::Lime || k==K::Bone) return Edge::Healed; if (k==K::Turf) return Edge::Blocks; const auto i=std::size_t(k); if (i>=aiverse::genesis::fabric::kPhysics.size()) return Edge::Healed;
+    switch (aiverse::genesis::fabric::kPhysics[i].joined) { case J::Pegged: return Edge::Frame; case J::Laid: case J::Mortar: return Edge::Blocks; case J::Moulded: case J::Poured: case J::Cut: case J::Frozen: return Edge::Rounded; case J::Sewn: case J::Woven: case J::Tied: return Edge::Bound; default: return Edge::Healed; }
+}
+/// The load that went through the wall where the gap is now goes round it, so the edge holds as much matter as was cut out at its side. GIVEN(edge-share): a third of that, for a shell gives way there.
+template <class Look> void edge(Mesh& m, const Gap& g, const Look& rim, double u, unsigned seed, bool far) {
+    namespace fb=aiverse::genesis::fabric; const auto one=[&](unsigned k) { return chance(seed,k); }; const auto over=[&](V p) { p.z=std::max(p.z,g.sill-.03); return p; }; const Edge way=edgeOf(fb::Kind(std::max(int(g.wall)-1,0))); const auto away=[&](double a) { const V t=g.at(a+.06,1)-g.at(a-.06,1), n=cross(t,g.out), ray=g.X*std::cos(a)+g.Y*std::sin(a); return dot(n,n)<1e-12 ? ray : unit(dot(n,ray)<0 ? n*-1. : n); };      // square to the edge, not from the middle
+    const double size=std::clamp(std::sqrt(.33*g.thick*g.mean),.035*u,.17*u), depth=.45*g.thick+.05, slack=.035;
+    // Round the gap from a0 on by a share of it; p: how square its section is; wide, high: over the skin; b runs round the section, uv in metres along and across.
+    const auto ring=[&](double a0, double span, int nu, int nv, double p, double wide, double high, double down, const std::function<double(double,double)>& swell, const std::function<std::array<double,2>(double,double,double,double)>& uv, Colour k, Stuff what) {
+        const auto P=[&](double s, double t) { const double a=a0+span*s, b=2*kPi*t, c=std::cos(b), e=std::sin(b), q=swell(s,b); const auto sq=[&](double x) { return std::copysign(std::pow(std::fabs(x),2/p),x); }; const V ray=away(a); return over(g.at(a,1)+ray*((.5*wide*(1+sq(c)*q))-slack)+g.out*(.5*(high*q-down)+.5*(high*q+down)*sq(e))); };
+        const auto base=std::uint32_t(m.points.size()); std::vector<double> along(std::size_t(nu)+1,0.), across(std::size_t(nv)+1,0.); for (int i=1;i<=nu;++i) { const V d=P(double(i)/nu,.25)-P(double(i-1)/nu,.25); along[std::size_t(i)]=along[std::size_t(i-1)]+std::sqrt(dot(d,d)); } for (int j=1;j<=nv;++j) { const V d=P(.5,double(j)/nv)-P(.5,double(j-1)/nv); across[std::size_t(j)]=across[std::size_t(j-1)]+std::sqrt(dot(d,d)); }
+        for (int j=0;j<=nv;++j) for (int i=0;i<=nu;++i) { const double s=double(i)/nu, t=double(j)/nv, h=.5/nu, w=.35/nv; const V du=P(s+h,t)-P(s-h,t), dv=P(s,t+w)-P(s,t-w); V n=cross(dv,du); n=dot(n,n)>1e-20 ? unit(n) : g.out; const auto q=uv(along[std::size_t(i)],across[std::size_t(j)],s,t); m.point(P(s,t),n,k,as(what),q[0],q[1]); }
+        const auto W=std::uint32_t(nu+1); for (int j=0;j<nv;++j) for (int i=0;i<nu;++i) { const std::uint32_t a=base+std::uint32_t(j)*W+std::uint32_t(i); m.face(a,a+W,a+W+1,a+1); } };
+    const auto calm=[](double, double) { return 1.; }; const double round=[&] { double l=0; for (int i=0;i<Gap::N;++i) { const V d=g.at(2*kPi*(i+1)/Gap::N,1)-g.at(2*kPi*i/Gap::N,1); l+=std::sqrt(dot(d,d)); } return l; }();
+    m.lit(1,.12,.45,.2); switch (way) {
+        case Edge::Frame: {      // two or three laths, one over the other, each begun elsewhere
+            const int laths=far ? 1 : 2; for (int i=0;i<laths;++i) ring(6.28*one(30+unsigned(i)),2*kPi,far ? 18 : 60,far ? 4 : 12,7,size*(i ? .80 : 1.35),size*(i ? .95 : .55),depth,[&](double s, double) { return 1+.035*std::sin(2*kPi*s*2+6*one(4)+i); },[](double l, double w, double, double) { return std::array<double,2>{w,l+.7}; },rim.k*(i ? .95 : 1.05),rim.s); break; }
+        case Edge::Blocks: {      // no arch without wedges: they stand on the gap with their narrow ends
+            const double each=std::clamp(1.1*size,.09,.24); const int n=far ? 1 : std::clamp(int(std::lround(round/each)),9,96); std::array<double,97> turn{}; { double l=0; int q=1; V last=g.at(0,1); for (int i=1;i<=384 && q<n && q<96;++i) { const V p=g.at(2*kPi*i/384,1), d=p-last; l+=std::sqrt(dot(d,d)); last=p; while (q<n && q<96 && l>=round*q/n) turn[std::size_t(q++)]=2*kPi*i/384; } while (q<=std::min(n,96)) turn[std::size_t(q++)]=2*kPi; }      // each as long as the next along the edge
+            if (n==1) { ring(0,2*kPi,18,4,5,size*1.5,size*.35,depth,calm,[](double l, double w, double, double) { return std::array<double,2>{l,w}; },rim.k,rim.s); break; }
+            for (int i=0;i<n;++i) { const double a=turn[std::size_t(i)], b=a+(turn[std::size_t(i)+1]-a)*.93, q=.90+.20*chance(seed+unsigned(i)*13,5), shade=.86+.28*chance(seed+unsigned(i)*13,6); ring(a,b-a,4,8,5,size*1.7*q,size*.30*(.7+.6*chance(seed+unsigned(i)*13,7)),depth,[&](double s, double) { return 1-.10*std::pow(std::fabs(2*s-1),6); },[&](double, double, double, double) { return std::array<double,2>{.31+.62*i,.29+.58*i}; },rim.k*shade,rim.s);
+                const double h=size*.24, w=size*1.6*q; for (const auto& [at,back]:{std::pair{a,true},{b,false}}) { const V ray=away(at), o=g.at(at,1)-ray*slack; V c[4]{over(o-g.out*depth),over(o+ray*w-g.out*depth),over(o+ray*w+g.out*h),over(o+g.out*h)}; if (back) std::swap(c[1],c[3]); m.quad(c[0],c[1],c[2],c[3],rim.k*shade*.8,as(rim.s)); } }
+            break; }
+        case Edge::Rounded: ring(6.28*one(4),2*kPi,far ? 18 : 56,far ? 5 : 14,2,size*2.6,size*.62,depth,[&](double s, double) { const double a=2*kPi*s; return 1+.10*std::sin(3*a+6*one(5))+.06*std::sin(7*a+6*one(6)); },[](double l, double w, double, double) { return std::array<double,2>{l,w}; },rim.k,rim.s); break;
+        case Edge::Bound: {
+            const double r=size*.95; ring(6.28*one(4),2*kPi,far ? 18 : 60,far ? 5 : 10,2,r*1.7,r*.8,depth*.8,[&](double s, double) { return 1+(far ? 0 : .07*std::sin(2*kPi*s*std::round(round/.13))); },[](double l, double w, double, double) { return std::array<double,2>{l,w}; },rim.k*.92,rim.s); if (far) break;
+            const int turns=std::max(8,int(round/.13)), steps=turns*9; const double t0=.0075*u; const auto C=[&](double s) { const double a=2*kPi*s, b=2*kPi*turns*s; const V ray=away(a); return over(g.at(a,1)+ray*(.85*r*(1+1.04*std::cos(b))-slack)+g.out*(.5*(.8*r-.8*depth)+.5*(.8*r+.8*depth)*1.05*std::sin(b))); };
+            m.sheet(steps,4,[&](double s, double t) { const V d=unit(C(s+.0005)-C(s-.0005)), x=unit(cross(std::fabs(d.z)<.9 ? V{0,0,1} : V{1,0,0},d)), y=cross(d,x); return C(s)+x*(t0*std::cos(-2*kPi*t))+y*(t0*std::sin(-2*kPi*t)); },rim.k*.75,as(kRope)); break; }
+        case Edge::Healed: { const double q=size*(.75+.4*one(1)), wave=.06+.10*one(2), n=3+std::floor(5*one(3)); ring(0,2*kPi,far ? 14 : 56,far ? 4 : 10,2.2,q*2.1,q,depth,[&](double s, double) { const double a=2*kPi*s; return (1+wave*std::sin(n*a+6*one(4))+.05*std::sin(11*a))*(g.door ? 1.15-.25*std::sin(a) : 1); },[](double l, double w, double, double) { return std::array<double,2>{l,w}; },rim.k*.9,rim.s); break; }
+    }
+}
 /// Its lip and what closes it. of(stuff): colour and look of a stuff; u: Style::unit; far: with a tenth of the triangles.
 template <class Of> void close(Mesh& m, const Gap& g, const Of& of, double u, unsigned seed, bool far) {
     namespace fb=aiverse::genesis::fabric; const auto one=[&](unsigned k) { return chance(seed,k); }; const auto over=[&](V p) { p.z=std::max(p.z,g.sill-.03); return p; }; const double inside=-(.45*g.thick+.02); const auto& rim=of(g.wall);
-    // The lip: where a gap is cut the edge heals over, thicker at the foot.
-    { const double q=std::clamp(.17*g.mean,.04*u,.13*u)*(.8+.5*one(1)), wave=(.06+.10*one(2)), n=3+std::floor(5*one(3)); m.lit(1,.12,.45,.7); m.sheet(far ? 14 : 48,far ? 3 : 7,[&](double s, double t) { const double a=2*kPi*s, b=-2*kPi*t, k=q*(1+wave*std::sin(n*a+6*one(4)))*(g.door ? 1.25-.35*std::sin(a) : 1); const V ray=g.X*std::cos(a)+g.Y*std::sin(a); return over(g.at(a,1,-.1*q)+ray*(k*std::cos(b)*.9+.15*k)+g.out*(k*std::sin(b))); },rim.k*.86,as(rim.s)); }
+    edge(m,g,rim,u,seed,far);
     if (!g.in) return; const auto kind=fb::Kind(g.in-1); const auto& pane=of(g.in); const bool clear=kind==fb::Kind::Glass || kind==fb::Kind::Film, soft=kind==fb::Kind::Hide || kind==fb::Kind::Felt || kind==fb::Kind::Woven || kind==fb::Kind::Thread || kind==fb::Kind::Thatch || kind==fb::Kind::Reed || kind==fb::Kind::Living;
     m.lit(1,clear ? .7 : .3,.3,.5); if (clear) {
         const double swell=.16*g.mean; m.sheet(far ? 12 : 30,far ? 2 : 5,[&](double s, double t) { const double k=1.05*(1-t)+1e-4; return over(g.at(2*kPi*s,k,inside+swell*(1-k*k))); },pane.k,as(kVeil));
