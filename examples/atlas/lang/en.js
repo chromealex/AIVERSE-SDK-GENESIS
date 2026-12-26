@@ -7116,5 +7116,11 @@ GENESIS_LANG({
 "Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"The width of the dish was worked out: the wider it is, the less power a message takes, but the heavier it gets.",
 "Жителей здесь {n}, каждый остаётся на {d} дней.":"{n} live here, each stays for {d} days.",
 "Корабль к звёздам":"The ship to the stars",
-"Таким он уйдёт к другой звезде. На борту {n} спящих. На старте он весит {t} тыс. тонн, из них {p} % топлива. В пути он проведёт {y} лет, а тела спящих постареют на {a}. Сейчас его ещё нет.":"This is how it will leave for another star. {n} sleepers are aboard. It weighs {t} thousand tonnes at the start, {p} % of that is fuel. The way takes {y} years, and the bodies of the sleepers age by {a}. It does not exist yet."
+"Таким он уйдёт к другой звезде. На борту {n} спящих. На старте он весит {t} тыс. тонн, из них {p} % топлива. В пути он проведёт {y} лет, а тела спящих постареют на {a}. Сейчас его ещё нет.":"This is how it will leave for another star. {n} sleepers are aboard. It weighs {t} thousand tonnes at the start, {p} % of that is fuel. The way takes {y} years, and the bodies of the sleepers age by {a}. It does not exist yet.",
+"Паром":"Ferry",
+"Первый спутник":"The first satellite",
+"Паром возит жителей станции домой и обратно. Мест в нём {n}, а паромов {k}: столько нужно, чтобы все могли улететь сразу.":"The ferry takes those who live on the station home and back. It has {n} seats, and there are {k} ferries: so many are needed for all to leave at once.",
+"Тупой конец обгорает о воздух, и после каждого полёта его кладут заново.":"Its blunt end is burnt by the air and is laid anew after every flight.",
+"Тупой конец раскаляется о воздух и сам отдаёт это тепло светом.":"Its blunt end grows red hot in the air and gives that heat off as light.",
+"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"With it everything began. It weighs {m} kg and only sends a signal. The length of its rods, {l} cm, follows from the wave it sings on."
 });

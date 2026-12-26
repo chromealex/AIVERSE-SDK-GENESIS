@@ -498,6 +498,9 @@ foreach(mode IN ITEMS 0 1)
     # A home in orbit and what flies there without folk (docs/spaceflight.md).
     add_executable(core_outpost tests/Outpost.cpp)
     add_test(NAME core_outpost COMMAND core_outpost)
+    # The craft for the folk of that home, and the first thing a people puts up (docs/spaceflight.md).
+    add_executable(core_ferry tests/Ferry.cpp)
+    add_test(NAME core_ferry COMMAND core_ferry)
     # The ship to another star as a thing one could stand before (docs/starfaring.md).
     add_executable(core_farship tests/Farship.cpp)
     add_test(NAME core_farship COMMAND core_farship)

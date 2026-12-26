@@ -7212,5 +7212,11 @@ GENESIS_LANG({
 "Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"A largura da antena saiu do cálculo: quanto mais larga, menos energia a ligação gasta, mas mais ela pesa.",
 "Жителей здесь {n}, каждый остаётся на {d} дней.":"Aqui vivem {n}; cada um fica {d} dias.",
 "Корабль к звёздам":"A nave para as estrelas",
-"Таким он уйдёт к другой звезде. На борту {n} спящих. На старте он весит {t} тыс. тонн, из них {p} % топлива. В пути он проведёт {y} лет, а тела спящих постареют на {a}. Сейчас его ещё нет.":"É assim que ela partirá para outra estrela. A bordo vão {n} adormecidos. Na partida pesa {t} mil toneladas, das quais {p} % são combustível. A viagem dura {y} anos e os corpos dos adormecidos envelhecem {a}. Ainda não existe."
+"Таким он уйдёт к другой звезде. На борту {n} спящих. На старте он весит {t} тыс. тонн, из них {p} % топлива. В пути он проведёт {y} лет, а тела спящих постареют на {a}. Сейчас его ещё нет.":"É assim que ela partirá para outra estrela. A bordo vão {n} adormecidos. Na partida pesa {t} mil toneladas, das quais {p} % são combustível. A viagem dura {y} anos e os corpos dos adormecidos envelhecem {a}. Ainda não existe.",
+"Паром":"Balsa",
+"Первый спутник":"O primeiro satélite",
+"Паром возит жителей станции домой и обратно. Мест в нём {n}, а паромов {k}: столько нужно, чтобы все могли улететь сразу.":"A balsa leva os moradores da estação para casa e de volta. Tem {n} lugares, e há {k} balsas: o necessário para que todos possam partir ao mesmo tempo.",
+"Тупой конец обгорает о воздух, и после каждого полёта его кладут заново.":"A sua ponta romba queima no ar e é refeita depois de cada voo.",
+"Тупой конец раскаляется о воздух и сам отдаёт это тепло светом.":"A sua ponta romba fica em brasa no ar e devolve esse calor em forma de luz.",
+"С него всё началось. Он весит {m} кг и только подаёт сигнал. Длину стержней, {l} см, задала волна, на которой он звучит.":"Com ele começou tudo. Pesa {m} kg e só emite um sinal. O comprimento das hastes, {l} cm, vem da onda em que ele soa."
 });
