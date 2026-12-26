@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Ice planets and gas planets of the invented systems have peoples of each visitor's own on the site, under the ice or in the clouds, with the scale of their years (`GenesisOwn.far`, `examples/site/works.js`, `GenesisGas.barK`); moons have none. The words about life on such planets no longer rule it out, and a neighbour is not remade where somebody lives. Flying to another star no longer leaves its peoples uncounted.
 - Doors and windows of the houses a people comes to: a lip round every gap and, by the stuff the model closes it with, a curtain in folds, a skin on ribs or scales that turn in from the rim (`examples/world/AbodeGaps.h`).
 - Settlements on the pages of the planets: a button among the places leads to the biggest one of the people in the year of the scale (`examples/site/towns.js`). Not on phones yet. The browser looks for houses of one skin (`src/SkinsCast.h`), walls are laid of combs, scales, broken stone, lozenges, wedges and waves, and the middle of a town in a forest is a clearing. See docs/folk-houses.md.
 - Nations: living skin, shell, ice, reef, thread and film look as what they are made of asks for: how deep light goes, what comes through a wall by day and from the lamps at night, sheen, wetness, pores and lines of growth (`src/Gleam.h`, docs/building-stuffs.md).
