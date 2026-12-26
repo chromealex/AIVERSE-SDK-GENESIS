@@ -125,6 +125,17 @@ public:
             if (look.tame>=0 && haul->beast(w,at)) { b.id=kFirst+0x0c000000u+(w.id*2u+1u&0x03ffffffu); b.kind=look.tame; b.size=float(w.size/body_); put(b,at.x,at.z,w.turn,w.walked); out.push_back(b); } }
         return out;
     }
+    /// Whom a number of beasts() is: one of the town, an animal of a pen, or who walks beside a carrier or bears it.
+    struct Whose { const One* one=nullptr; const Tame* tame=nullptr; const Haul::Wain* wain=nullptr; bool beast=false; };
+    Whose whose(std::uint32_t id, const Haul* haul=nullptr) const {
+        Whose o; if (id<kFirst) return o; const std::uint32_t n=id-kFirst; for (auto i:near_) if (!all_[i].inside && (all_[i].id&0x0fffffffu)==n) { o.one=&all_[i]; return o; }
+        if (n>=0x0c000000u) { if (haul) for (const auto& w:haul->all()) if (w.led && w.out>0) for (std::uint32_t k:{0u,1u}) if ((w.id*2u+k&0x03ffffffu)==n-0x0c000000u) { o.wain=&w; o.beast=k; return o; } }
+        else if (n>=0x08000000u) for (const auto& q:tame_) if ((q.id&0x07ffffffu)==n-0x08000000u) { o.tame=&q; return o; }
+        return o;
+    }
+    /// How many of the house of somebody are told here, themselves too, and how many of those are children.
+    std::array<int,2> kin(const One& q) const { std::array<int,2> o{}; for (const auto& r:all_) if (r.home==q.home) { ++o[0]; o[1]+=r.child(); } return o; }
+    const nation::Plot* plot(int i) const { return i>=0 && std::size_t(i)<town_.plots.size() ? &town_.plots[std::size_t(i)] : nullptr; }
     /// Families have their colour: light, dark, red or grey, and everybody a shade of their own; the old turn grey.
     std::array<double,3> coat(const One& q) const {
         static constexpr double of[6][3]{{1.02,1,.97},{.60,.54,.50},{.98,.70,.52},{1.24,1.22,1.18},{.74,.77,.84},{.86,.74,.58}}; const auto house=std::uint32_t(q.home>=0 ? town_.plots[std::size_t(q.home)].id : q.id); const auto &a=of[std::size_t(dice(house,30)*6)%6], &b=of[std::size_t(dice(q.id,34)*6)%6];

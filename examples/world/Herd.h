@@ -257,6 +257,8 @@ public:
         for (const auto& b:all_) if (b.id==id) { const Kind& k=*kinds_[std::size_t(b.kind)]; at=middle(b,i->second.height); radius=.5*std::hypot(k.length,k.top)*b.size; return true; }
         return false;
     }
+    /// Its picture from the side added to what is told of it already.
+    void drawn(std::uint32_t id, Told& out) const { for (const auto& b:all_) if (b.id==id) { const auto& s=kinds_[std::size_t(b.kind)]->side; out.side(s,s.wide()*b.size,s.tall()*b.size); return; } }
     /// An animal from its side, as its model stands, metres; empty: it is not here.
     void side(std::uint32_t id, Told& out) const { for (const auto& b:all_) if (b.id==id) { const auto& s=kinds_[std::size_t(b.kind)]->side; out=Told("side"); out.side(s,s.wide()*b.size,s.tall()*b.size); return; } }
     void casts(const Frame& f, Casts& out) override { if (f.body==body_ && trample) for (const auto& t:trample->told()) out.changed.push_back({t.at,t.radius}); if (f.body==body_ && rows_) out.moving.insert(out.moving.end(),stand_.begin(),stand_.end()); }

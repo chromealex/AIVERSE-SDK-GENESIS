@@ -1507,11 +1507,15 @@ public:
             else { const double r=std::max(2.,t*.004); const Vec e=normalize(cross(std::fabs(up.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},up)), n=cross(up,e); const auto lies=[&](Vec q) { double v=h; ground.height(b,normalize(up+q*(r/R)),R,v); return v; }; out.number("slope",std::atan(std::hypot(lies(e)-lies(e*-1),lies(n)-lies(n*-1))/(2*r))*180/planet::kPi); }
             settlers.ground(b,up,out); if (cities && b==earth) if (const int g=cities->ground(up)) out.text("town",g==1 ? "hard" : g==2 ? "lawn" : "park"); }
         for (const auto& l:layers) { if (l.get()==herd) continue; Told own; if (const double t=l->told(b,eye,d,best,own);t>0 && t<best) { best=t; out=std::move(own); } if (l.get()==settlers.abodes) continue; if (const double t=l->solidHit(b,eye,d,best);t>0 && t<best-.05) { best=t; out=Told("made"); out.text("layer",l->name()); } }
+        if (herd && herd->body()==b) if (const auto hit=herd->struck(b,eye,d,best,.024*std::tan(camera.fovY*.5)); hit.id && hit.way<best) if (Told own=toldOf(hit.id); !own.empty()) { best=hit.way; out=std::move(own); herd->drawn(hit.id,out); }
         if (Told own; true) if (const double t=settlers.told(b,eye,d,best,[&](Vec q) { double h=0; return ground.height(b,q,R,h) ? h : NAN; },own);t>0 && t<best) { best=t; out=std::move(own); }
         if (out.empty()) {      // the sky, from under it
             if (!hard || submerged || high>3e4 || dot(d,normalize(eye))<=0) return {}; const float3 sun=views[i].frame.sun; out=Told("sky"); const Vec to=views[i].frame.toBodyAxis(sun); out.number("body",b).number("star",std::asin(std::clamp(dot(to,normalize(eye)),-1.,1.))*180/planet::kPi).yes("air",extra[i].airy); return out.json(); }
         const Vec at=normalize(eye+d*best); out.number("body",b).number("lat",planet::latitude(at)).number("lon",planet::longitude(at)).number("metres",best); return out.json();
     }
+    /// One who lives in a settlement or works at a place, by the number of its Beast; empty: an animal of the wild, or nobody.
+    Told toldOf(std::uint32_t id) const { Told o; if (id>=Clinkers::kFirst && id<Dwellers::kFirst) return Told("clinker"); if (settlers.body()==pose_.body && settlers.person(id,o)) o.number("id",id); return o; }
+    std::string toldBeast(std::uint32_t id) const { return toldOf(id).json(); }
     /// Metres along a ray to the ground or the water that is drawn there, below zero: past the body. deep: of the water.
     double groundAlong(int body, Vec eye, Vec dir, bool& wet, double& deep) const {
         const double R=space.bodies[std::size_t(body)].radius; wet=false; deep=0; if (ground.folds(body)) { Ground::Hit hit; return ground.cast(body,eye,dir,length(eye)+R*2,hit) ? hit.way : -1; }
@@ -3852,6 +3856,8 @@ EMSCRIPTEN_KEEPALIVE double world_apart(int body) { return app->apart(body); }
 EMSCRIPTEN_KEEPALIVE const char* world_beast_side(unsigned id) { static std::string s; s=app->beastSide(id); return s.c_str(); }
 /// The thing under a point of the page, whatever it is but an animal: a flat object of JSON (Told.h), empty: nothing that can say what it is.
 EMSCRIPTEN_KEEPALIVE const char* world_told(double x, double y) { static std::string s; s=app->toldAt(x,y); return s.c_str(); }
+/// One of a settlement again, by the `id` world_told() gave: what they do now. Empty: gone indoors or out of sight.
+EMSCRIPTEN_KEEPALIVE const char* world_told_of(unsigned id) { static std::string s; s=app->toldBeast(id); return s.c_str(); }
 /// A plant of the herbarium of a planet (planet/Herbs.h) by its number in the list: the name and the reason the model gave it and what it lives by; empty: there is none. `numbers`: of the planet, as the workers get them.
 EMSCRIPTEN_KEEPALIVE const char* world_species(const char* numbers, int which) {
     static std::string s; s.clear(); const auto all=planet::herbs(planet::Json(numbers)); if (which<0 || std::size_t(which)>=all.size()) return s.c_str(); const auto& q=all[std::size_t(which)];

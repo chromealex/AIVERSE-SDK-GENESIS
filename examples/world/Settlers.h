@@ -92,6 +92,23 @@ public:
             each(s); }
     }
 
+    /// For a press on one of beasts(): who that is and what of their life made it so. False: nobody of the place. beast: which of town().kinds they are.
+    bool person(std::uint32_t id, Told& out) const {
+        const auto& p=town_.plan; const auto& f=town_.folk; const auto about=[&](Township::Who who) -> Told& { return out.number("row",town_.kinds[std::size_t(who)]).number("people",hive() || town_.homes.whole>0 ? town_.homes.population : p.population).number("era",int(town_.era)).number("year",town_.year); };
+        if (id>=0xa0000000u && id<0xc0000000u && hive()) {
+            for (const auto& b:shown_) if (b.id==id) { const auto n=id-0xa0000000u; for (const auto& q:hivefolk::about(planet::dot(b.dir,x_)*radius_,planet::dot(b.dir,y_)*radius_,seconds_,town_.homes.whole,town_.homes.seed)) if (q.id==n) {
+                out=Told("person"); out.number("caste",q.caste).number("act",int(b.act)); about(q.caste==hivefolk::Carrier ? Township::Child : q.caste==hivefolk::Keeper ? Township::Elder : q.caste==hivefolk::Speaker ? Township::Woman : Township::Man); return true; } }
+            return false; }
+        const auto w=life_.whose(id,laid_ ? &haul_ : nullptr); const auto land=[&] { out.number("cold",f.coldC).number("hot",f.hotC).number("warm",sky_.warm); };
+        if (w.tame || (w.wain && w.beast)) { out=Told("tame"); about(Township::Tame); if (w.tame) out.yes("led",w.tame->leader!=0).number("act",int(w.tame->act)); else out.number("carry",int(w.wain->kind)).number("load",w.wain->load); return true; }
+        if (w.wain) { out=Told("person"); about(w.wain->id&1 ? Township::Woman : Township::Man).text("does","driver").number("carry",int(w.wain->kind)).number("load",w.wain->load).number("act",int(w.wain->moving ? Deed::Walk : Deed::Stand)); land(); return true; }
+        if (!w.one) return false; const auto& q=*w.one; out=Told("person"); static constexpr const char* trades[]{"child","gather","hunt","farm","herd","craft","smith","build","trade","study","fish","elder","digger"};
+        about(q.child() ? Township::Child : q.trade==Trade::Elder ? Township::Elder : q.id&1 ? Township::Woman : Township::Man).text("does",trades[int(q.trade)]).number("age",q.age).number("life",f.lifeYears).number("grown",f.grownYears).number("tall",f.heightM*q.size).number("mean",f.heightM).number("act",int(q.act)).number("aim",int(q.aim)).yes("talks",q.group>1).yes("meets",q.group==1).yes("flies",!q.sky.empty()).number("speech",int(customs_.speech)); land();
+        if (const auto* h=life_.plot(q.home)) { const auto kin=life_.kin(q); out.text("home",nation::kKindNames[std::size_t(h->kind)]).number("kin",kin[0]).number("young",kin[1]).yes("round",h->round); }
+        if (const auto* h=life_.plot(q.work)) out.text("work",nation::kKindNames[std::size_t(h->kind)]).number("hands",h->workers);
+        if (bustle) for (const auto& h:bustle->held) if (h.id==q.id) { static constexpr const char* of[]{"jar","bundle","basket","poles"}; out.text("bears",of[h.what]); break; }
+        return true;
+    }
     /// For a press, as Layer::told(): a building, a carrier, what somebody holds, what a road or a yard is. height: metres of the ground over the radius.
     double told(int body, Vec eye, Vec dir, double far, const std::function<double(Vec)>& height, Told& out) const {
         if (body!=body_ || !abodes || away(body,eye)>kFar) return -1; double best=-1, most=far; const auto dot=[](Vec a, Vec b) { return planet::dot(a,b); }; const auto& p=town_.plan;
@@ -105,6 +122,10 @@ public:
                 const auto& q=*own; out.text("what",nation::kKindNames[std::size_t(q.kind)]).number("built",q.built).number("width",q.width).number("depth",q.depth).number("storeys",q.storeys).number("below",q.below).yes("gone",q.gone<=town_.year).number("beds",q.beds).number("jobs",q.jobs).number("sleepers",q.sleepers).number("workers",q.workers).number("material",int(q.material));
                 // From how many people on a town has one, and for how many: the rule that put it here.
                 for (const auto& r:nation::detail::kRules) if (r.kind==q.kind && town_.era>=r.from && town_.era<=r.to) { out.number("least",r.least).number("each",r.each); break; }
+                // What a place is among the others: how many of its kind stand, how far it is from the fire, what the town is short of that it gives.
+                int alike=0, before=0; const nation::Plot* fire=nullptr; for (const auto& r:p.plots) { if (r.gone<=town_.year || r.progress<1) continue; if (r.kind==q.kind) { ++alike; before+=r.built<q.built; } if (r.kind==nation::Kind::Hearth && !fire) fire=&r; } out.number("alike",alike).number("before",before); if (fire && fire!=own) out.number("off",std::hypot(q.x-fire->x,q.z-fire->z)); out.number("across",p.radius*2);
+                using K=nation::Kind; const auto& n=p.needs; if (const double lack=q.kind==K::Well ? n.water : q.kind==K::Store || q.kind==K::Pen || q.kind==K::Mill || q.kind==K::Dock ? n.food : q.kind==K::Tower ? n.safety : NAN; std::isfinite(lack)) out.number("lack",lack);
+                if (q.kind==K::Hearth) { out.number("figure",int(customs_.figure)).number("speech",int(customs_.speech)).number("rounds",customs_.rounds).yes("relay",customs_.relay).number("hour",sky_.hour); }
             }
         }
         if (laid_) for (const auto& w:haul_.all()) {
@@ -129,7 +150,7 @@ public:
 private:
     /// The people of a hive, from the clock (HiveFolk.h), on the floor of its city.
     template<class Stride> void swarm(const Now& now, const Dwellers::Look& look, const Stride& stride) {
-        if (!abodes) return; const double high=std::asin(std::clamp(planet::dot(now.sun,up_),-1.,1.))*180/planet::kPi; abodes->awake=std::clamp(.5-high/12,0.,1.); if (away(body_,now.eye)>0) return; const auto at=place(now.eye);
+        if (!abodes) return; const double high=std::asin(std::clamp(planet::dot(now.sun,up_),-1.,1.))*180/planet::kPi; abodes->awake=std::clamp(.5-high/12,0.,1.); seconds_=now.seconds; if (away(body_,now.eye)>0) return; const auto at=place(now.eye);
         for (const auto& q:hivefolk::about(at.x,at.z,now.seconds,town_.homes.whole,town_.homes.seed)) { Beast b; b.kind=q.caste==hivefolk::Carrier ? look.child : q.caste==hivefolk::Keeper ? look.elder : look.grown[q.caste==hivefolk::Speaker]; if (b.kind<0) continue; b.dir=over(q.x,q.y); double h=0; if (!abodes->floor(body_,b.dir,h)) continue;
             b.id=0xa0000000u+q.id; b.flies=true; b.high=h; b.led=true; b.size=float(q.size); b.phase=q.walked/std::max(stride(b.kind)*b.size,.05); static constexpr Deed as[]{Deed::Stand,Deed::Walk,Deed::Carry,Deed::Talk,Deed::Work,Deed::Build}; b.was=b.act=as[int(q.does)]; const float t=float(.92+.16*(q.id*2654435761u>>24)/255.); b.tint[0]=b.tint[1]=b.tint[2]=t;
             Vec e=planet::cross({0,1,0},b.dir); e=planet::length(e)>1e-9 ? planet::normalize(e) : Vec{1,0,0}; const Vec n=planet::cross(b.dir,e), w=x_*std::cos(q.turn)+y_*std::sin(q.turn); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); shown_.push_back(b); }
