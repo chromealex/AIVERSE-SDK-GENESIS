@@ -107,6 +107,8 @@ Labels:
 | A settlement that grows by itself: places of houses, trodden ways, common places, a wall, fields | `src/Dwell.h` | experimental | [dwell.md](dwell.md) *RU* |
 | A town that grows by itself: streets, squares, walls, quays, the price of ground; other towns for those who fly, swim or think as one | `src/City.h` | experimental | [city.md](city.md) *RU* |
 | A town of fliers in a wood that grows together: trunks, then spires, then one building | `src/SpireTown.h` | experimental | [spire-town.md](spire-town.md) *RU* |
+| A town on the floor of the sea that light, waves, current and lime make into a reef | `src/ReefTown.h` | experimental | [reef-town.md](reef-town.md) *RU* |
+| Current, storm and tide of a sea, from the moons, the star, the air and the spin of its planet | `src/SeaWeather.h` | experimental | [reef-town.md](reef-town.md) *RU* |
 | Living in a wood and up on trunks or posts: what height saves and costs each kind of body | `src/Grove.h` | experimental | [grove.md](grove.md) *RU* |
 | How a people leaves its planet and how large its ships grow | `src/Ascent.h`, `src/Vessel.h` | experimental | [spaceflight.md](spaceflight.md) |
 | How a people leaves its planet and how large its ships grow | `src/Ascent.h`, `src/Vessel.h`, `src/Outpost.h` | experimental | [spaceflight.md](spaceflight.md) |
