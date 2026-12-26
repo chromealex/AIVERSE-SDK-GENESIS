@@ -76,7 +76,7 @@ struct Stand {
     double spots=0, spot=.02, core=0, bands=0, coat=0, veins=0, plates=0, gloss=0, saddle=0, strokes=0, stripe=0, eyeband=0, bib=0, pale=.5, shade=.46;      // the skin
     double sip=0, gape=0, sneer=0, tusk=0, tuskUp=1, jowl=0, bristle=0, bend=0, flare=0, hoops=14, span=0, vane=1, ribs=9; int tusks=0;      // one that sips on the wing (HoverBody.h): the mouth, how far it stands open and on which side more; tusks in pairs, the length of the first, whether it stands in the lower jaw; how the trunk bends, widens at its tip and is ringed; a wing: its length in heights, its breadth against the usual, its ribs
     // Tresses.h: flesh that grows from the skull in tresses (pairs of them, one at the nape, length and thickness, how far they rise first), a great bare skull (width, height, length, furrow), pleats of loose skin, the marks of the face
-    int locks=0, lockCount=0, ringKind=0, pleats=0; bool nape=false, lockAhead=true; double lock=0, lockFat=.1, rise=0, lockCurl=0, rings=4, ringDark=1, bulb=0, bulbs[4]{1,1,1,1}, veil=0, veils[6]{}; V lockAt[4], lockWay[4], crown{.6,.55,.45};
+    int locks=0, lockCount=0, ringKind=0, pleats=0; bool nape=false, lockAhead=true; double lock=0, lockFat=.1, rise=0, lockCurl=0, rings=4, ringDark=1, bulb=0, bulbs[4]{1,1,1,1}, veil=0, veils[7]{}, lockFrom=1.02, lockTurn=1.33, lockHigh=.86, lockEven=0; int mids=0, lockForm=0, cap=0, pose=0; V lockAt[6], lockWay[6], crown{.6,.55,.45}, ring{.03,.02,.02}, paint{.6,.55,.45};
     Clothes wear;
     wild::Wild wild;      // WildBody.h
 };
