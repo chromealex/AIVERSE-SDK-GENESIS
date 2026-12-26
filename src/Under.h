@@ -5,6 +5,7 @@
 //   const auto g=under::seek(then, under::soil(then), under::Gear::Belt, {.kg=4000, .mps=3, .yearKm=5000});      // g.known; g.drag: share of its weight; g.pressPa: on the ground
 //   under::going(under::soil(then), {.gear=under::Gear::Leg, .count=6, .radiusM=.15}, weightN);                  // of a given one: drag and pressure
 #include "Cabin.h"
+#include "Dig.h"
 
 namespace aiverse::genesis::under {
 using goods::Make; using nation::Said;
@@ -12,8 +13,15 @@ enum class Gear : std::uint8_t { Wheel, Belt, Leg, Skin, Log }; inline constexpr
 inline constexpr std::array<Said,kGears> kGearSaid{{{"колёса","wheels"},{"гусеницы","belts"},{"ноги","legs"},{"кожа, которая ползёт","a creeping skin"},{"катки","rollers"}}};
 /// stiff: Pa for every metre it is pressed in; most: Pa it bears before it gives way sidewards; rough: metres of the bumps on it; broad: of what is laid for them to run on; step: what lies in the way, which it has to get over.
 struct Soil { double stiff=8e6, most=2e5, rough=.004, broad=1e9, step=.1; };
-// GIVEN(soils): wet living ground is pressed in by a metre under 1.5 MPa and gives way at 60 kPa, dry rock and clay ten to thirty times harder; paving and rails hardly at all; to come out of the ground of the place (Mineral.h).
-inline Soil soil(const goods::Then& t) { const auto& g=t.state.ground; const double soft=std::clamp(.25+.5*nation::Ground::ramp(200,1400,g.rainMm)+.3*g.mats-.3*g.rock,.1,1.); return {1.5e6*std::pow(30.,1-soft),6e4*std::pow(12.,1-soft),.006}; }
+// The ground of the place. Rain that does not dry up again, and warmth, turn rock into clay; where it is dry the grains stay whole and hold each other by their angle alone, and that weighs less on a small world.
+// Water takes the hold out of clay, roots give some back, a mat of moss or humus is light and soft; under frost all of it is stone. What it bears before it gives way sidewards is Terzaghi's sum for a foot a hand wide.
+// GIVEN(soils): in the uppermost hand of ground two thirds of what holds deeper down; it gives way when it is pressed in by four hundredths of a metre; roots add three thousand pascal. Grains and clay as in Dig.h.
+inline Soil soil(const goods::Then& t) {
+    const auto& g=t.state.ground; const auto mix=[](double a, double b, double q) { return a+(b-a)*q; }; const double dries=58.9*std::clamp(g.homeC,1.,35.), wet=g.rainMm/(g.rainMm+dries), warm=std::clamp(g.homeC/25,0.,1.), clay=std::clamp(1.1*wet*warm,0.,.6), sand=std::clamp(1-1.7*wet,0.,1-clay), loam=1-clay-sand, mat=std::clamp(.5*g.mats,0.,1.);
+    const auto S=dig::soil(dig::Kind::Sand), L=dig::soil(dig::Kind::Loam), C=dig::soil(dig::Kind::Clay); double holds=(sand*S.cohesion+loam*L.cohesion+clay*C.cohesion)*2/3*(1-.7*std::pow(wet,.5)), leans=sand*S.friction+loam*L.friction+clay*C.friction, dense=sand*S.density+loam*L.density+clay*C.density; holds=holds*(1-.5*mat)+3e3*std::clamp(g.trees+g.grass,0.,1.); leans*=1-.25*mat; dense*=1-.4*mat;
+    if (g.homeC<-3 && wet>.1) { holds=dig::soil(dig::Kind::Frozen).cohesion; leans=.6; } const double up=leans+std::sqrt(1+leans*leans), Nq=std::exp(3.14159265*leans)*up*up, Nc=(Nq-1)/leans, Nw=2*(Nq+1)*leans, wide=.1; const double bears=1.3*holds*Nc+.4*dense*std::max(g.gravityG,.02)*9.80665*wide*Nw;
+    const double most=std::clamp(std::exp(mix(std::log(bears),std::log(3e6),std::clamp(g.rock,0.,1.)*.6)),1e4,3e6); return {most/.04,most,.006+.008*std::clamp(g.rock,0.,1.)};
+}
 inline constexpr Soil kPaved{2e9,3e6,.004,1e9,.03}, kRailed{4e11,4e8,.0005,.07,0};
 /// radiusM: of a wheel, a roller, the ends of a belt, a sole; wideM: how broad each is; longM: what of a belt or a skin lies on the ground; thickM: of the rim, the belt; kg: of all of them.
 struct Under { bool known=false; Gear gear=Gear::Wheel; int make=0, count=4; double radiusM=.4, wideM=.08, longM=0, thickM=.02, axleM=.02, kg=0, drag=0, pressPa=0, sinkM=0, work=1e30; };
