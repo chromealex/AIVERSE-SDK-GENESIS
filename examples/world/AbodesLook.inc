@@ -36,7 +36,7 @@ void main(){ int s=int(v_stuff.x+.5); if(s==20||s==23||s==40||s==42||s==62||s==1
 )";
     static constexpr const char* kGrain=R"(
 float dice(vec3 i){ i=mod(i,289.); return fract(sin(dot(i,vec3(127.1,311.7,74.7)))*4375.8547); }
-float speck(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return mix(mix(mix(dice(i),dice(i+vec3(1,0,0)),f.x),mix(dice(i+vec3(0,1,0)),dice(i+vec3(1,1,0)),f.x),f.y),mix(mix(dice(i+vec3(0,0,1)),dice(i+vec3(1,0,1)),f.x),mix(dice(i+vec3(0,1,1)),dice(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float speck(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.-2.*f); vec3 a=fract(i*.1031), b=fract((i+1.)*.1031); vec4 X=vec4(a.x,b.x,a.x,b.x), Y=vec4(a.yy,b.yy), s=Y*Y+31.32*(X+Y), l=s+(2.*X+31.32)*a.z, h=s+(2.*X+31.32)*b.z; l=mix(fract((X+Y+l+l)*(a.z+l)),fract((X+Y+h+h)*(b.z+h)),f.z); l.xy=mix(l.xy,l.zw,f.y); return mix(l.x,l.y,f.x); }      // eight corners at once, as in Matter.h
 float many(vec3 p){ return speck(p)*.55+speck(p*2.13+7.)*.28+speck(p*4.7+3.)*.17; }
 float column_(vec3 p,float runs){ return smoothstep(.50,.74,runs)*smoothstep(.35,.65,many(p*.05+3.)); }
 // Six corners: x how far to the wall (half a cell is .5), zw the middle.

@@ -47,7 +47,7 @@ public:
     static constexpr int kMap=1024, kWide=2048, kLight=512, kFields=48;       // side of the map of a town, of a city, of its light
     double awake=.6;            // share of the houses with a light in the window
     Abodes(std::function<void()> sun, std::function<const Air*(int)> air, Height height, bool lean=false, bool paged=false) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), lean_(lean), paged_(paged) {}
-    inline static int trial=0;      // for a measurement (world_town.mjs --parts): 1 depth first, 2 all walls plain, 4 coarser houses, 8 no shadows thrown, 16 no ground of the town, 32 no glass, 64 no walls
+    inline static int trial=0;      // for a measurement (world_town.mjs --parts): 1 colour at once, not depth first, 2 all walls plain, 4 coarser houses, 8 no shadows thrown, 16 no ground of the town, 32 no glass, 64 no walls
     const char* name() const override { return "abodes"; }
     const std::string& error() const { return error_; }
     int host() const override { return body_; }
@@ -124,7 +124,7 @@ public:
         const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; int on=-1;
         const auto fine=[&](std::span<const One* const> all) { return std::size_t(std::partition_point(all.begin(),all.end(),[&](const One* o) { return !(trial&2) && o->away*pixel<kPlain; })-all.begin()); };
         // First how far the near walls are, then their colour: a house in many poles, thatches and rooms covers itself over and over, and every layer was coloured.
-        if (trial&1) { bool any=false; for (int l:{0,3,1}) for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) if (!m.drawn[l].empty()) { std::span<const One* const> all=m.drawn[l]; if (l==1 && m.mass>=0) all=all.first(fine(all)); if (all.empty()) continue; if (!any) { any=true; dev.setPipeline(deepPipe_); a->bind(dev,at_); } put(dev,f,s,m,l,all,{}); } }
+        if (!(trial&1)) { bool any=false; for (int l:{0,3,1}) for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) if (!m.drawn[l].empty()) { std::span<const One* const> all=m.drawn[l]; if (l==1 && m.mass>=0) all=all.first(fine(all)); if (all.empty()) continue; if (!any) { any=true; dev.setPipeline(deepPipe_); a->bind(dev,at_); } put(dev,f,s,m,l,all,{}); } }
         for (const auto& [l,plain]:{std::pair{0,false},{3,false},{1,false},{1,true},{2,true},{4,true}}) for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) if (!m.drawn[l].empty()) {      // the near ones first: they hide the others, and what is hidden costs little
             std::span<const One* const> all=m.drawn[l]; const bool dim=(plain && m.mass>=0) || (trial&2); if (l==1) { const auto cut=m.mass<0 && !(trial&2) ? all.size() : fine(all); all=plain ? all.subspan(cut) : all.first(cut); if (all.empty()) continue; }
             if (on!=int(dim)) { on=dim; dev.setPipeline(dim ? dimPipe_ : pipe_); sun_(); a->bind(dev,at_); matter_.bind(dev,kMatter); if (f.groundSheet.valid()) dev.setTexture(kMatter+2,f.groundSheet); } put(dev,f,s,m,l,all,{}); }
