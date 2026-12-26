@@ -4,7 +4,7 @@
 #include "../../src/Burden.h"
 #include "../../src/Tall.h"
 #include "home_view.h"
-#include "peoples_table.h"
+#include "works_table.h"
 #include <cstring>
 #include <memory>
 using namespace aiverse::genesis; using namespace burden; using view::V; using view::nrm; using view::dot; using view::cross; using view::rnd;
@@ -44,7 +44,7 @@ const char* ru(Kind k) { switch (k) { case Kind::Cob: return "глина"; case 
 }
 int main(int argc, char** argv) {
     if (argc<6) return 2; const std::string bodies=argv[1], deed=argv[4], craft=argv[5], out=std::string(argv[2])+"/"+argv[3]+"."+deed+"."+craft; const auto seed=std::uint64_t(argc>6 ? std::atoi(argv[6]) : 7); const bool thin=deed=="thin";
-    for (const auto& r:peoples::rows()) { if (std::strcmp(r.id,argv[3])) continue; auto m=peoples::made(r); Craft c; if (craft=="grown") c.hand=3, c.living=4, c.heatHoursMJ=.03; else c.hand=8, c.hotK=1900, c.liftKg=20000, c.heatHoursMJ=.02;
+    for (const auto& r:peoples::rows()) { if (std::strcmp(r.id,argv[3])) continue; auto m=peoples::made(r); const auto st=peoples::story(r,7); const double year=peoples::year(r,*st,std::max(1.,std::atof(craft.c_str()))); if (year>1e8) { std::fprintf(stderr,"%s never get so far\n",r.id); return 1; } const Craft c=peoples::craft(r,*st,year); std::fprintf(stderr,"%s, year %.0f: hand %.1f, oven %.0f K, living %.1f, iron %.2f h, light metal %.2f h, lifts %.0f kg\n",r.id,year,c.hand,c.hotK,c.living,c.ironHours,c.lightHours,c.liftKg);
         const double heads=2000; // Such works stand in the midst of a town of three hundred thousand; what gathers light stands outside it, on ploughed land.
         if (deed=="brew" || deed=="well") m.site.landHours=tall::land(3e5,25,m.site.body.walkMps,3)*dmath::pow(c.hand,-.7); if (deed=="glean") m.site.landHours=std::min(m.site.landHours,.3); auto s=site(m.site,c); Look l=look(r,thin);
         if (thin) { s.place.gravity*=.2; s.place.airDense=1e-6; s.place.beasts=0; s.stormPa=0; s.place.trees=0; }      // a moon with a fifth of their pull
