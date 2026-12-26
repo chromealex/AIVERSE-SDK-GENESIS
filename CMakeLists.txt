@@ -167,7 +167,7 @@ list(APPEND files BodyValidation.h)
 # Bodies grown from genes and chosen by their planet (docs/descent.md).
 list(APPEND files Soma.h Embryo.h Descent.h Flesh.h)
 # Plants grown from genes and chosen by their planet, and what they are to others (docs/verdure.md).
-list(APPEND files Sprout.h Verdure.h Fodder.h)
+list(APPEND files Sprout.h Verdure.h Fodder.h Lumber.h)
 list(APPEND files History.h)
 list(APPEND files Atlas.h)
 # Can the finished body live on its planet: bones, muscles, flight, heat, stance (docs/mechanics.md).
@@ -1507,6 +1507,9 @@ add_test(NAME bonds COMMAND bonds)
 # What a planet is made of out of its star, weight and light, against rock of the Earth, Mars, Venus, the Moon and Mercury (src/Lithos.h, docs/lithos.md).
 add_executable(lithos tests/Lithos.cpp)
 add_test(NAME lithos COMMAND lithos)
+# The wood of a planet in the hands of its people (src/Lumber.h).
+add_executable(lumber tests/Lumber.cpp)
+add_test(NAME lumber COMMAND lumber)
 # Ways off a planet, put together of what holds, what drives and what is thrown back (src/Upways.h, docs/upways.md).
 add_executable(upways tests/Upways.cpp)
 add_test(NAME upways COMMAND upways)

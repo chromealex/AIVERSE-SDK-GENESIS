@@ -12,7 +12,7 @@
 
 namespace aiverse::genesis::lithos {
 /// All against the same stuff on the Earth. there: it can be had at all; heat: force of its fire; hours: work of hands; clear: of glass, one can look through it.
-struct Wall { bool there=true, clear=true; double press=1, pull=1, stiff=1, dense=1, heat=1, hours=1; const char* why=""; };
+struct Wall { bool there=true, clear=true; double press=1, pull=1, stiff=1, dense=1, heat=1, hours=1, leads=1; const char* why=""; };
 using Walls=std::array<Wall,std::size_t(fabric::Kind::count)>;
 
 /// GPa and kg/m3 of the minerals [handbooks of rock physics, rounded], in the order of Grain.
@@ -38,7 +38,7 @@ inline Walls walls(const Planet& p) {
     return o;
 }
 /// A stuff as the rock of that planet gives it: fabric::kPhysics on the Earth. Where walls[k].there is false nobody has it.
-inline fabric::Physics of(const Walls& walls, fabric::Kind k) { auto q=fabric::kPhysics[std::size_t(k)]; const auto& w=walls[std::size_t(k)]; q.press*=w.press; q.pull*=w.pull; q.stiff*=w.stiff; q.dense*=w.dense; q.making*=w.heat; q.hours*=w.hours; q.clear=q.clear && w.clear; return q; }
+inline fabric::Physics of(const Walls& walls, fabric::Kind k) { auto q=fabric::kPhysics[std::size_t(k)]; const auto& w=walls[std::size_t(k)]; q.press*=w.press; q.pull*=w.pull; q.stiff*=w.stiff; q.dense*=w.dense; q.leads*=w.leads; q.making*=w.heat; q.hours*=w.hours; q.clear=q.clear && w.clear; return q; }
 /// Metals.h, World::rich: what this crust holds against the Earth's. Metals that Lithos.h does not follow stay 0 and are reckoned as before.
 inline std::array<double,metals::kMetals> rich(const Planet& p) {
     using metals::Metal; std::array<double,metals::kMetals> o{}; constexpr std::pair<Metal,Element> all[]{{Metal::Iron,Fe},{Metal::Aluminium,Al},{Metal::Magnesium,Mg},{Metal::Titanium,Ti},{Metal::Manganese,Mn},{Metal::Chromium,Cr},{Metal::Nickel,Ni},{Metal::Copper,Cu},{Metal::Zinc,Zn}}; for (const auto& [m,e]:all) o[std::size_t(m)]=std::max(have(p,e),1e-6); return o;

@@ -26,7 +26,7 @@ inline Means of(const choice::Home& home, const choice::Story& s, const shelter:
     // Work: what is left of the year when they have eaten. Of that some two thirds is done by hand in one place, where a roof helps.
     const double free=1-std::min(1.,.9/t.hand); t.farm=1-free; t.indoor=.08+.65*free; t.speed=1; t.foodHours=.9*shelter::kHours/(b.watts*shelter::kYear/1e6); t.haulKm=t.stay<1 ? .4 : .8;
     t.fuelHours=std::min(b.fire && g.tame && g.fuel>.05 ? .05/g.fuel : shelter::kNone,p.jouleWork>0 && p.watts>300 ? p.jouleWork*1e6*shelter::kHours+.01 : shelter::kNone); const double fine=skill(Skill::Fine); const bool power=p.watts>300 && fine>=6 && t.fuelHours<shelter::kNone; t.lamps=t.lifts=power; if (power) { t.lumen=std::min(150.,15*dmath::pow(2.,fine-6)); t.cools=t.fuelHours/3; }
-    auto& h=m.hands; h.walls=lithos::walls(shelter::rockOf(g)); h.fire=b.fire && g.tame; h.trees=g.trees>.05; h.plants=std::max({g.trees,g.mats,g.grass})>.05; h.ice=g.warmC<-9; h.stone=g.rock>.02; h.fine=skill(Skill::Fine); h.living=skill(Skill::Living);
+    auto& h=m.hands; h.walls=shelter::wallsOf(g); h.fire=b.fire && g.tame; h.trees=g.trees>.05; h.plants=std::max({g.trees,g.mats,g.grass})>.05; h.ice=g.warmC<-9; h.stone=g.rock>.02; h.fine=skill(Skill::Fine); h.living=skill(Skill::Living);
     const double heat=skill(Skill::Heat); h.heat=heat<4 || p.has(Stuff::Glass) ? heat : 3.9; h.spin=p.has(Stuff::Thread) ? skill(Skill::Spin) : std::min(4.9,skill(Skill::Spin)); return m;
 }
 /// A whole people: its story, and what it has found to work with.

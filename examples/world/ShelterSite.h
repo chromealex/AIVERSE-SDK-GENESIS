@@ -15,6 +15,8 @@ inline ShelterSite shelterSite(const planet::Json& j) {
     if (j.word("plants.ground.habit")=="mat") g.mats=j.number("plants.ground.cover",0); else g.grass=j.number("plants.ground.cover",0); g.trees=j.number("plants.canopy.cover",0);
     // The poles they can have are the stems that grow there (src/Woods.h, src/Poles.h). A trunk is as thick as src/PlantPlan.h makes it for that height and weight.
     g.treeM=j.number("plants.canopy.heightM",0); g.ribs=j.word("plants.canopy.stem")!="woody"; { const double tall=g.treeM; g.footM=j.number("plants.canopy.stemM",g.ribs ? .11*tall : std::max(.012*tall,.45*std::pow(tall/24,1.5)*std::sqrt(g.gravityG)*(j.word("plants.canopy.habit")=="columnar" ? .45 : 1))); }
+    // What the wood is, where somebody has let the plants of the planet come out of selection (src/Verdure.h, Lumber.h); else it is that of the Earth.
+    g.woodDense=j.number("plants.canopy.wood.denseKgM3",0); g.woodStiffPa=j.number("plants.canopy.wood.stiffPa",1.078e10*g.woodDense/550); g.woodStrongPa=j.number("plants.canopy.wood.strongPa",4.90e7*g.woodDense/550); g.woodHollow=j.number("plants.canopy.wood.hollow",0);
     o.work=g_::nation::craftwork(g); o.place=g_::shelter::place(o.work.ground,j.number("tiltDeg",23),365.25*std::pow(j.number("make.env.12",1000)/1000,1.5)); o.body=g_::shelter::body(folk); return o;
 }
 /// The same planet and people for the story of src/Choice.h. No other bodies: they matter only to those who have left.
