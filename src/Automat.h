@@ -126,7 +126,7 @@ inline Life unfold(const goods::Years& y, const devise::Life& devices, const Fra
     using namespace detail; Life o; std::map<int,double> tried; std::array<bool,kPulls> pulls{}; std::array<bool,kGates> gates{}; std::array<bool,kSenses> feels{}; bool release=false, pattern=false, waves=false; double last=-1e9, trueM=1, pitch=0; std::array<double,kNeeds> left; left.fill(1);
     for (const auto& c:devices.years) {
         const Then t=y.at(c.year); const double dt=last<-1e8 ? 25 : c.year-last; last=c.year; Scene s{t,c,f,c.fineM,t.state.ground.gravityG,t.craft()}; s.pitch=pitch; if (feels[int(Sense::Warmth)]) s.kept=.1; else if (t.net) s.kept=4;
-        const double trials=std::sqrt(t.state.people)*std::min(t.spare,3.)*dt/devise::detail::kTrials;
+        const double trials=std::sqrt(t.state.people)*std::min(t.spare,3.)*t.asks*dt/devise::detail::kTrials;
         // bits: as in Devise.h, what is new in it. True once enough has been tried.
         const auto finds=[&](int kind, int what, double bits) { auto& h=tried[kind*16+what]; h+=trials*pow(2.,-bits); const double luck=-dmath::log(std::max(metals::detail::chance(y.seed,std::uint64_t(kind*16+what)+91000),1e-6)); if (h<luck) return false; o.finds.push_back({c.year,kind,what}); return true; };
         const bool law=c.knows(Tie::Shape) || c.knows(Tie::Mass);
