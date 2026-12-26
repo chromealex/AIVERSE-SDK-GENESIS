@@ -127,6 +127,10 @@ add_test(NAME becoming COMMAND becoming)
 add_executable(cloak tests/Cloak.cpp)
 target_include_directories(cloak PRIVATE src)
 add_test(NAME cloak COMMAND cloak)
+# What sticks to a hide and what takes it off (src/Grime.h, docs/grime.md).
+add_executable(grime tests/Grime.cpp)
+target_include_directories(grime PRIVATE src)
+add_test(NAME grime COMMAND grime)
 # Whether a body made of bones and muscle moves, how fast and at what price, against living animals (src/Locomotion.h, docs/locomotion.md).
 add_executable(locomotion tests/Locomotion.cpp)
 target_include_directories(locomotion PRIVATE src)
@@ -1455,6 +1459,10 @@ add_test(NAME things COMMAND things)
 add_executable(yard tests/Yard.cpp)
 target_include_directories(yard PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME yard COMMAND yard)
+# What stands in the streets (src/Street.h, src/StreetCast.h, docs/street.md).
+add_executable(street tests/Street.cpp)
+target_include_directories(street PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME street COMMAND street)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
 target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1731,6 +1739,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME site_space COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/space.js")      # the way of a sound to the ear (docs/sound.md)
     add_test(NAME site_cries COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cries.js" "$<$<TARGET_EXISTS:voices>:$<TARGET_FILE:voices>>")      # the calls of animals as the page sings them (docs/voice.md)
     add_test(NAME site_why COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/why.js")      # why an animal is so, the camera beside it
+    add_test(NAME site_things COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/things.js")      # what any other thing is, its size beside a person
     add_test(NAME site_journal COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/journal.js")
     add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words
 endif()

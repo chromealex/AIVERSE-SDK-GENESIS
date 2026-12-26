@@ -126,7 +126,9 @@ public:
             // Who stands sets the feet back under the body, one leg after another; who walks waits for the clip as long as the leg can reach.
             const bool beside=!st.legs[(i+1)%n].down || !st.legs[(i+n-1)%n].down; const double bound=going>.5 ? kLate : kStray;
             if (far[i]>bound && far[i]>worst && (far[i]-std::fabs(ahead(i))*planet::length(flat(t-ax.root))/reach>kLate*(1.5+.7*wheels) || (!beside && flying<int(std::max<std::size_t>(1,wheels>.3 && begun<.3 ? n/2 : n/3))))) { worst=far[i]; late=i; } }
-        const std::size_t with=wheels>.3 && n==4 && late<n ? (late+2)%4 : n; const bool both=with<n && far[with]>.2*kStray && st.legs[(late+1)%4].down && st.legs[(late+3)%4].down;      // the other end of the diagonal goes along
+        // The other end of the diagonal goes along, also with a foot that left the ground just before the turn became a quick one.
+        std::size_t first=late; if (late==n && flying==1 && begun<.5) for (std::size_t i=0;i<n;++i) if (!st.legs[i].down && st.legs[i].own) first=i;
+        const std::size_t with=wheels>.1 && n==4 && first<n ? (first+2)%4 : n; const bool both=with<n && st.legs[with].down && far[with]>.2*kStray && st.legs[(first+1)%4].down && st.legs[(first+3)%4].down;
         for (std::size_t i=0;i<n;++i) { Step& s=st.legs[i]; const Leg& l=rig.legs[i]; const Vec t=want(i); const bool lifted=going>.15 && !l.down(phase);
             if (s.down && (lifted || i==late || (both && i==with))) { s.down=false; s.own=!lifted; s.s=0; s.off=flat(s.hold-t); }
             if (!s.down) {

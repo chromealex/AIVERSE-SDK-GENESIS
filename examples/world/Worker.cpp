@@ -3,6 +3,7 @@
 #include "Bc7.h"
 #include "CaveForm.h"
 #include "Census.h"
+#include "Told.h"
 #include "CisternForm.h"
 #include "GrottoForm.h"
 #include "Archon.h"
@@ -213,7 +214,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_kinds(const char* json, int length, const
 }
 /// One of them whole. `which` of the parts: 0 the .glb without pictures, 1 to 3 its pictures, size x size x 4 bytes: colour, normals, roughness. 0: there is none.
 EMSCRIPTEN_KEEPALIVE made::Whole* world_creature(const char* json, int length, int kind, int size) {
-    if (const auto* g=descended(json,length)) return kind>=0 && kind<int(g->kinds.size()) ? new made::Whole(made::whole(*g,kind,size)) : nullptr;
+    if (const auto* g=descended(json,length)) return g->body(kind) ? new made::Whole(made::whole(*g,kind,size)) : nullptr;
     const auto* l=listed(json,length); return l && kind>=0 && kind<int(l->kinds.size()) ? new made::Whole(made::whole(*l,kind,size)) : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_creature_part(const made::Whole* o, int which) { return which==0 ? reinterpret_cast<const std::uint8_t*>(o->glb.data()) : which==1 ? o->skin.colour.data() : which==2 ? o->skin.normal.data() : o->skin.orm.data(); }
@@ -427,6 +428,14 @@ EMSCRIPTEN_KEEPALIVE const char* world_deep(int body, double lat, double lon) {
 EMSCRIPTEN_KEEPALIVE const char* world_marsh(int body, double lat, double lon) {
     words.clear(); const auto& s=*bodies[std::size_t(body)]; Vec at; double way=0; if (!planet::nearestMarsh(s,planet::direction(lat,lon),at,&way)) return words.c_str();
     char t[96]; std::snprintf(t,sizeof t,"%.7f %.7f %.2f %.0f",planet::latitude(at),planet::longitude(at),s.mire(at).warm,way); words=t; return words.c_str();
+}
+/// What the ground of a place is and what grows there, for a card about it (examples/site/things.js): shares 0..1 of the few metres round it, degrees, metres; a flat object of JSON.
+EMSCRIPTEN_KEEPALIVE const char* world_place(int body, double lat, double lon, double step) {
+    words.clear(); const auto& s=*bodies[std::size_t(body)]; const Vec d=planet::direction(lat,lon); double a, b; const int face=planet::faceOf(d,a,b), level=std::clamp(int(std::floor(std::log2(s.radius()*planet::kPi/2/(std::max(step,1.)*8)))),1,24); const double k=std::ldexp(1.,level), u=std::clamp((a+1)/2*k,0.,k-1e-6), v=std::clamp((b+1)/2*k,0.,k-1e-6);
+    constexpr int n=8, W=n+3; double high[W*W]{}; planet::Cover c[W*W]{}; s.fill({face,level,std::int32_t(u),std::int32_t(v)},n,high,c); const int i=1+int(std::lround((u-std::floor(u))*n)), j=1+int(std::lround((v-std::floor(v))*n)); const auto& p=c[j*W+i];
+    world::Told o("place"); const auto part=[&](const char* key, double x) { o.number(key,x/255); }; part("sand",p.sand); part("soil",p.soil); part("rock",p.rock); part("snow",p.snow); part("grass",p.grass); part("trees",p.trees); part("wet",p.wet); part("ice",p.ice); part("lava",p.lava); part("lake",p.lake);
+    if (p.deep>0) o.number("deep",p.deep); const auto w=s.climate(d); o.number("warmth",w.warmC).number("year",w.yearC).number("cold",w.coldC).number("wood",w.trees); if (const auto m=s.mire(d); m.share>0) o.number("mire",m.share).number("warmMire",m.warm);
+    words=o.json(); return words.c_str();
 }
 /// The years since people landed on a body with a camp (planet/Verdure.h): what is filled from now on is as green as that.
 EMSCRIPTEN_KEEPALIVE void world_verdure(int body, double years) { if (const auto* v=planet::verdureOf(bodies[std::size_t(body)].get())) v->years(years); }
