@@ -91,7 +91,12 @@ inline void place(Mesh& m, V p, double r, const Tint& c, unsigned seed, bool fin
     if (q(1)<.55) rested(m,p+V{0,0,.05},q(2)*2*kPi,seed,c,fine);
 }
 
-inline void tree(Mesh& m, V p, double s, unsigned luck) { const Colour lawn{.05,.05,.052,.3}; const auto tip=m.point(p+V{0,0,s*1.75},{0,0,1},lawn,as(kDeep),p.x,p.y); for (int k=0;k<=7;++k) { const double b=2*kPi*k/7; const V d{std::cos(b),std::sin(b),0}; const auto o=m.point(p+d*(s*(.8+.3*chance(luck*7+unsigned(k%7),80)))+V{0,0,s*.85},unit(d+V{0,0,.6}),lawn,as(kDeep),p.x+d.x*s,p.y+d.y*s); m.point(p+d*(s*.35)+V{0,0,s*.1},unit(d-V{0,0,.6}),lawn,as(kDeep),p.x+d.x*s,p.y+d.y*s); if (k) { m.index.insert(m.index.end(),{tip,o-2,o}); m.face(o-1,o+1,o,o-2); } } }
+/// A crown on its stem, no two alike; the shader gives it leaves and a ragged edge. What is a tree is told by .6 in its colour.
+inline void tree(Mesh& m, V p, double s, unsigned luck) {
+    const Colour leaf{.05,.05,.052,.6}; constexpr int n=8; constexpr double up[]{.02,.50,.92,1.38,1.70}, wide[]{.09,.66,1.,.80,.42}; const double tall=.85+.4*chance(luck,81); const auto first=std::uint32_t(m.points.size());
+    for (int r=0;r<5;++r) for (int k=0;k<n;++k) { const double b=2*kPi*(k+.5*(r&1))/n, lump=r ? .78+.44*chance(luck*7+unsigned(r*n+k),80) : 1; const V at{std::cos(b)*wide[r]*lump*s,std::sin(b)*wide[r]*lump*s,(up[r]+(r ? .14*(chance(luck*11+unsigned(r*n+k),82)-.5) : 0))*tall*s}; m.point(p+at,unit(at-V{0,0,(r ? .85 : 0)*tall*s}),leaf,as(kDeep),p.x+at.x,p.y+at.y); }
+    const auto tip=m.point(p+V{0,0,s*1.86*tall},{0,0,1},leaf,as(kDeep),p.x,p.y); for (int r=0;r<4;++r) for (int k=0;k<n;++k) { const auto a=first+std::uint32_t(r*n+k), b=first+std::uint32_t(r*n+(k+1)%n), c=a+n, d=b+n; if (r&1) m.index.insert(m.index.end(),{a,b,d,a,d,c}); else m.index.insert(m.index.end(),{a,b,c,b,d,c}); } for (int k=0;k<n;++k) m.index.insert(m.index.end(),{tip,first+std::uint32_t(4*n+k),first+std::uint32_t(4*n+(k+1)%n)});
+}
 /// What a roof carries: heads of shafts, what cools the house, tanks, pipes. Low, but a city is seen from above by all who fly.
 inline void gear(Mesh& m, V p, double size, double turn, Colour k, Colour dark, double pick) {
     const V X{std::cos(turn),std::sin(turn),0}; if (pick<.30) slab(m,p,size*.5,size*.42,-.2,size*(.35+pick),k,k,.9,1,turn);
