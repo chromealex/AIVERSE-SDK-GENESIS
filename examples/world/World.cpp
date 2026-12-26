@@ -644,7 +644,7 @@ public:
         const double lat=planet::latitude(dir)*kPi/180, dec=planet::latitude(s)*kPi/180, hour=12+(planet::longitude(dir)-planet::longitude(s))/15, cover=std::clamp(rain->now.cover,0.,1.);
         const auto at=[this,own,lat,dec,hour,turns,dir](double ago, double cover) { double h=hour+ago*turns; const double up=std::sin(lat)*std::sin(dec)+std::cos(lat)*std::cos(dec)*std::cos((h-12)*kPi/12), stray=planet::Hourly::stray(dir,jd-ago/24); h-=24*std::floor(h/24);
             return own ? hourly.air(h,up,cover,stray) : planet::Wetness::of(lent.day,lent.place,h,up,cover,stray); };
-        const double usual=own ? hourly.cloud() : lent.place.cloud; airNow=at(0,cover); p.air=&airNow; p.before=[at,cover,usual](double ago) { return at(ago,.7*cover+.3*usual); }; return true;
+        p.when={jd,hour-24*std::floor(hour/24),turns,ls}; const double usual=own ? hourly.cloud() : lent.place.cloud; airNow=at(0,cover); p.air=&airNow; p.before=[at,cover,usual](double ago) { return at(ago,.7*cover+.3*usual); }; return true;
     }
     /// True while something falls, blows or dries.
     bool rains(int near, Vec dir, double far, double dt) {
@@ -658,7 +658,7 @@ public:
         if (x.bands.known) groundC+=x.bands.hour(dir,space.axes(near,jd).in(starward(near,sunOf(near))),rain->now.cover,x.sea && p.high-altitude<=0);      // snow lies by the mean of these weeks, what falls and the thermometer go by the hour
         p.groundC=groundC; if (c.kind==planet::Clime::Water && !p.out && altitude<6e4) hours(near,dir,p.high-altitude,o.ls==0 && y.kind==planet::YearOf::None ? 0 : p.ls,p); if (c.kind==planet::Clime::Methane) groundC=p.groundC=-179;
         if (c.kind==planet::Clime::Water && altitude<2e4) { const Vec s=space.axes(near,jd).in(starward(near,sunOf(near))); p.fogged=planet::WeatherRules::fog(c,dir,jd,dot(s,dir),std::remainder(planet::longitude(s)-planet::longitude(dir),360.)>0,rain->now.cover,groundC); }
-        p.jd=jd; if (c.kind==planet::Clime::Water && !p.out && altitude<2e4) airs(near,dir,p.high-altitude,p.ls,p);
+        p.when.jd=jd; if (c.kind==planet::Clime::Water && !p.out && altitude<2e4) airs(near,dir,p.high-altitude,p.ls,p);
         const bool nears=haboob && haboob->step(dt,near,altitude); if (front) haboob->place(dir,altitude,space.axes(near,jd).in(starward(near,sunOf(near))),p.front,p.within,p.lit,p.wall);
         for (;skip>0;skip-=.1) { rain->known(); if (haboob) haboob->step(.1,near,altitude); rain->step(p,c,.1); }
         // Between slopes the fog gathers in banks and rags: at dawn, under a low sky after rain, or when somebody wants it.
@@ -1093,7 +1093,8 @@ public:
         co_yield 0;
         // What falls from the clouds, after them.
         auto wet=std::make_unique<Rain>(Rain::Hooks{[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this](int body, Vec dir) { return floorAt(body,dir); },clouds,lean ? nullptr : &stood,
-            [this](int body, Vec dir, double& h, int& fine) { double sea=0; if (!ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,&sea,0,&fine)) return false; if (extra[std::size_t(body)].sea && h<0 && sea>=0) h=NAN; return true; }},lean ? RainQuality::phone() : RainQuality{});
+            [this](int body, Vec dir, double& h, int& fine) { double sea=0; if (!ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,&sea,0,&fine)) return false; if (extra[std::size_t(body)].sea && h<0 && sea>=0) h=NAN; return true; },
+            [this](int body, Vec dir, double& h) { return ground.drawn(body,dir,space.bodies[std::size_t(body)].radius,h); },[this](int body, Vec at, double reach, std::vector<Boulder>& out) { if (stones) stones->stands(body,at,reach,.03,out); }},lean ? RainQuality::phone() : RainQuality{});
         if (rain=wet.get(); !add(std::move(wet))) rain=nullptr;
         co_yield 0;
         // The fall of the asteroid over the glade of the film, over all the weather.

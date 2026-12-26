@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Splashes of rain stay where they fell while the camera moves and turns, and are drawn out of the weight, speed and skin of the drop, the weight of the place and its air (`examples/planet/Splash.h`): a crown, droplets, rings on water, a pit in wet sand, a flat scatter off stone. Streaks are thinner and shorter, puddles mirror the sky above them.
 - Dew, drops, frost and drying in the scene have a reason now: one balance of warmth (`src/Wet.h`) wets leaves, stone, roofs and fur by rain, fog and nights under the dew point, and sun, wind and dry air take the water away ([docs/weather.md](docs/weather.md)).
 - On planets whose climate the model made, clouds, rain, fog, wind and thunder follow the place, the hour and the season (`src/Hours.h`, `examples/planet/Hourly.h`), snow melts in patches in spring, and the planet itself says how far the sea is (`src/Coast.h`).
 - Nights and snowy springs are reckoned by the air over the ground (`src/Daily.h`): nine layers up to two kilometres, stirred by the wind and stilled by a cold ground, instead of a formula with a typed share for the night; a sea near by brings its air. 38 normals of the Earth's stations are missed by 24 % on the mean, nine of them looked up only afterwards by 20 %.

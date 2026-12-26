@@ -610,6 +610,14 @@ foreach(mode IN ITEMS 0 1)
       target_link_libraries(planet_vortex${mode} PRIVATE host${mode})
       add_test(NAME planet_vortex${mode} COMMAND planet_vortex${mode})
     endforeach()
+    # What dew, rain and frost leave on things, by the clock and after a hand on the sun (examples/planet/Wetness.h).
+    add_executable(planet_wetness tests/PlanetWetness.cpp ${AIVERSE_ROOT}/engine/core/FixedMath.cpp)
+    target_link_libraries(planet_wetness PRIVATE host0)
+    add_test(NAME planet_wetness COMMAND planet_wetness)
+    # What a drop does where it lands: crown, droplets, rings, a pit (examples/planet/Splash.h).
+    add_executable(planet_splash tests/PlanetSplash.cpp ${AIVERSE_ROOT}/engine/core/FixedMath.cpp)
+    target_link_libraries(planet_splash PRIVATE host0)
+    add_test(NAME planet_splash COMMAND planet_splash)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)

@@ -1,6 +1,6 @@
 #pragma once
 // How wet the scene is round the eye: one film of water (src/Wet.h) on each sort of thing, for every layer and for whoever asks. No renderer. docs/weather.md, "Роса, капли и высыхание".
-//   Wetness w; w.step(body,dir,radius,jd,dt,now,before);    // now: the air at this moment; before(h): that of h hours ago, by the model of the planet
+//   Wetness w; w.step(body,dir,radius,{jd,hour,turns,ls},dt,now,before);    // now: the air at this moment; before(h): that of h hours ago, by the model of the planet
 //   w.leaf(), w.stone(), w.roof(), w.hair(), w.soil()       // 0..1 of it under water; w.rime(): white frost on leaves; w.film(Wetness::Leaf): millimetres
 // The clock of the scene dries things: at its true pace a wet leaf takes half an hour of sun. After a leap in time or place the films are worked out from the thirty hours before.
 #include "../../src/Hours.h"
@@ -14,15 +14,18 @@ namespace genesis::planet {
 class Wetness {
 public:
     using Air=aiverse::genesis::wet::Air; using Film=aiverse::genesis::wet::Film; using Before=std::function<Air(double)>; enum Kind { Leaf, Roof, Stone, Hair, Soil, kKinds };
+    /// hour: of the place; turns: hours of it in one of ours; ls: longitude of the star. A hand on the sun or on the season moves these two and leaves jd alone.
+    struct Moment { double jd=0, hour=12, turns=1, ls=0; };
     /// True: what is seen has changed since the last time it was true.
-    bool step(int body, Vec dir, double radiusM, double jd, double dt, const Air& now, const Before& before) {
-        namespace w=aiverse::genesis::wet; double hours=(jd-jd_)*24;
-        if (body!=body_ || hours<-1e-6 || hours>1.5 || planet::length(dir-at_)*radiusM>2e4) {
+    bool step(int body, Vec dir, double radiusM, const Moment& at, double dt, const Air& now, const Before& before) {
+        namespace w=aiverse::genesis::wet; double hours=(at.jd-was_.jd)*24; const double drawn=std::fabs(std::remainder(at.hour-was_.hour-moved_-hours*at.turns,24.));      // by a hand on the sun
+        moved_+=hours*at.turns;
+        if (body!=body_ || hours<-1e-6 || hours>1.5 || drawn>.75 || std::fabs(std::remainder(at.ls-was_.ls,360.))>5 || planet::length(dir-at_)*radiusM>2e4) {
             films_={}; rains_=0; if (before) for (double ago=30;ago>0;ago-=.5) all(before(ago),.5);
             if (now.rainMmh>.05) { for (int k=0;k<kKinds;++k) films_[std::size_t(k)].water=thing(k).holdsMm; rains_=1; }      // who comes in the middle of a rain finds all wet
-            hours=0; body_=body; at_=dir;
+            hours=0; moved_=0; was_=at; body_=body; at_=dir;
         }
-        jd_=jd; all(now,std::max(hours,std::min(dt,1.)/3600)); if (now.rainMmh>0) rains_=1; else if (films_[Leaf].water<=0) rains_=0;
+        was_.jd=at.jd; all(now,std::max(hours,std::min(dt,1.)/3600)); if (now.rainMmh>0) rains_=1; else if (films_[Leaf].water<=0) rains_=0;
         const std::array<double,7> is{leaf(),roof(),stone(),hair(),soil(),rime(),frost()}; double off=0; bool ends=false; for (std::size_t k=0;k<is.size();++k) { off=std::max(off,std::fabs(is[k]-told_[k])); ends|=(is[k]>0)!=(told_[k]>0); }
         if (off<.006 && !ends) return false;
         told_=is; return true;
@@ -47,7 +50,8 @@ public:
 private:
     static const aiverse::genesis::wet::Thing& thing(int k) { namespace w=aiverse::genesis::wet; static constexpr w::Thing all[]={w::kLeaf,w::kRoof,w::kStone,w::kHair,w::kSoil}; return all[k]; }
     void all(const Air& a, double hours) { for (int k=0;k<kKinds;++k) { auto& f=films_[std::size_t(k)]; if (a.rainMmh<=0 && f.water<=0 && f.rime<=0 && a.dewC<a.airC-9 && a.fogG<=0) continue; aiverse::genesis::wet::step(f,thing(k),a,hours); } }
-    std::array<Film,kKinds> films_{}; std::array<double,7> told_{}; double jd_=0, rains_=0; int body_=-1; Vec at_{0,1,0};
+    std::array<Film,kKinds> films_{}; std::array<double,7> told_{}; Moment was_; double moved_=0, rains_=0;      // was_.hour, was_.ls: when the films were worked out anew; moved_: hours that have gone by since
+    int body_=-1; Vec at_{0,1,0};
 };
 
 } // namespace genesis::planet
