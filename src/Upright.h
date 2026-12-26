@@ -7,6 +7,7 @@
 //
 // Hovering is reckoned as for a helicopter: the air must be thrown down at v = sqrt(W/(2 rho A)), and the work for each kilogram is g v / 0.55.
 #include "Biome.h"
+#include "WildKin.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -35,6 +36,7 @@ struct Shape {
     double mane=0, horns=0, curl=0, gills=0, hood=0, knobs=0;
     double spots=0, spot=.02, core=0, bands=0, coat=0, veins=0, plates=0, gloss=0, saddle=0, strokes=0, stripe=0, eyeband=0, bib=0, pale=.5, dark=.5; bool blueBlood=false;      // the skin
     double sip=0, gape=0, sneer=0, tusk=0, tuskUp=1, jowl=0, bristle=0, bend=0, flare=0, hoops=14, span=0, vane=1, ribs=9; int tusks=0;      // who sips on the wing: as in Stand (Creature.h); span: the length of a wing in heights of the body
+    wild::Wild wild;                                                                                                                           // takes after frogs or apes: WildKin.h
     // the finish of the head (Tresses.h): tresses of flesh, a great bare skull, pleats of loose skin, the marks of a face
     int locks=0, ringKind=0, pleats=0; bool nape=false, lockAhead=true; double lock=0, lockFat=.1, rise=0, lockCurl=0, rings=4, ringDark=1, bulb=0, bulbs[4]{1,1,1,1}, veil=0, veils[6]{};
     std::vector<Reason> why;
@@ -153,7 +155,9 @@ inline Shape look(const biome::Planet& planet, std::uint64_t seed, double starK,
     const double cover=std::max({climb,swim,fly,.8*heavy}); { const double k=roll(0,1); if (k<.35+.45*cover) { o.spots=roll(.55,.85); o.spot=roll(.016,.022)+.012*std::max(heavy,fly)+.008*swim; o.core=fly || heavy>.5 || roll(0,1)<.25 ? roll(.35,.55) : 0; } else if (k<.62+.3*browse) { o.bands=roll(.6,.85); say("Полосы на коже",browse>.5 ? "в роще высоких стволов они прячут силуэт" : "издали по ним узнают своих"); } if (browse>.7 && !o.bands) { o.bands=roll(.6,.8); o.spots=0; say("Полосы на коже","в роще высоких стволов они прячут силуэт"); } }
     if (run>.5 && !o.plates) o.strokes=roll(.6,1); if (o.bands && roll(0,1)<.7) o.stripe=1; if (dry>.5 || roll(0,1)<.12) o.eyeband=roll(.7,1); if (swim>.5 || roll(0,1)<.2) o.bib=roll(.6,1); if (o.veil>0) o.strokes=o.stripe=o.eyeband=o.bib=0; if (o.bulb>0) { o.strokes=o.stripe=o.bands=0; std::erase_if(o.why,[](const Reason& k) { return k.trait=="Полосы на коже"; }); } if (o.saddle>.4) say("Тёмная спина и светлый живот","солнце бьёт сверху"); if (o.black>.3) {} else if (dim>.5) say("Светлая кожа","ультрафиолета почти нет, прятаться от него незачем"); else if (o.gloss) say("Влажная гладкая кожа","дождя выпадает "+num(rain,0)+" мм в год");
     o.blueBlood=(cold>.5 || (o2<.13 && !other)) && roll(0,1)<.7; if (o.blueBlood) say("Голубая кровь",cold>.5 ? "медь носит кислород на холоде лучше железа" : "медь удерживает кислород там, где его мало");
-    if (fly && o.trunk>0) burly(o,G,airKg); return o;
+    if (fly && o.trunk>0) burly(o,G,airKg);
+    if (!other) wild::look(o,rain,T,airKg/1.2);
+    return o;
 }
 
 } // namespace aiverse::genesis::upright

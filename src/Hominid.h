@@ -30,12 +30,12 @@ inline Gaze gaze(const Face& f) { if (f.kin==Upright) return {f.own.eye,unit(f.o
 inline double mouthAt(const Face& f, double z) { return f.kin==Furred ? -.232+.085*std::pow(std::clamp((.50+.18*f.muzzle-z)/.30,0.,1.),1.6) : -.185+.150*std::pow(std::clamp((.44+.09*f.muzzle-z)/.42,0.,1.),1.15); }
 inline double mouthEnd(const Face& f) { return f.kin==Furred ? .235+.12*f.muzzle : .080; }
 
-inline double standing(const Face& f, V p);
+inline double standing(const Face& f, V p); inline double wildHead(const Stand& u, V p);
 /// The middle of a lobe of the skull, x heads out to the side o; from the middle of the head, in heads.
 inline V lobeWay(const Stand& u, int o, double x) { return {o*x,.150+u.skew*.26*o*x+(.10+.22*u.lobes)*std::max(0.,x-.18),-.085-.05*u.back-.10*x}; }
 /// The head as a distance in shares of its height.
 inline double head(const Face& f, V p) {
-    if (f.kin==Upright) return standing(f,p);
+    if (f.kin==Upright) return f.own.wild.on() ? wildHead(f.own,p) : standing(f,p);
     const V q{std::fabs(p.x),p.y,p.z}; const double b=f.broad, M=.18*f.muzzle; double d;
     if (f.kin==Furred) {
         d=egg(p,{0,.095,-.060},{.350*b,.330,.385});                                          // the skull, and round cheeks
@@ -73,12 +73,13 @@ inline double head(const Face& f, V p) {
 }
 
 struct Maker : detail::Maker {
-    const Face& f; const double H, s; V mid; struct Side { int arm=-1, elbow=-1, hand=-1, near=-1, far=-1; V sh, el, wr, way, palm; double sign=1; }; Side side[4]; std::vector<int> tails_, wings_; std::vector<V> ways_; std::vector<std::array<int,2>> feet_; int neck_=-1, tool[4]{-1,-1,-1,-1}; double girth;
+    const Face& f; const double H, s; V mid; struct Side { int arm=-1, elbow=-1, hand=-1, near=-1, far=-1; V sh, el, wr, way, palm; double sign=1; }; Side side[4]; std::vector<int> tails_, wings_; std::vector<V> ways_; std::vector<std::array<int,2>> feet_; int pole_=-1, neck_=-1, tool[4]{-1,-1,-1,-1}; double girth;
     explicit Maker(const Genome& q):detail::Maker(q),f(q.face),H(q.trunk),s(q.skull),girth(q.wide) {}
     int neck() const { return neck_; }
     V local(V p) const { return (p-mid)*(1/s); }
 
     // ---- one that stands as we do: UprightBody.h
+    static constexpr double kHold=.52; void wildFlesh(); void apeEar(int o); void wildPoses(); void paws(); double crouch() const; std::pair<V,Q> posed(const Clip& c, int k, int b) const; void reach(Clip& c, int k, int i, V to, V pole, V way, V palm) const; void knuckled(V at, V way, V bend, V down, double L, double r, std::vector<int> own, int kind, double slim, double knob, double disc);      // WildBody.h
     void raise(); void parts(); void hover(); void flap(int o); void hang(Clip& c); void fronds(); void tresses(); void lobe(int o); void also(); bool foot_(int c) const { for (const auto& k:feet_) if (k[1]==c) return true; return false; }
     void eyeballs() { const auto z=gaze(f); for (int i:{1,-1}) { double t=0; for (int k=0;k<60;++k) { const double e=creature::hominid::head(f,z.at+z.look*t); if (e>-1e-4) break; t+=std::max(-e*.8,1e-3); } const V p=z.at+z.look*t, look{i*z.look.x,z.look.y,z.look.z}; eyes.push_back({mid+V{i*p.x,p.y,p.z}*s-look*(g.eye*(.46+(f.kin==Upright ? .30*f.own.deep : 0))),g.eye,head}); ways_.push_back(look); }
         if (f.kin==Upright && f.own.eyes>2) for (int i:{1,-1}) { if (f.own.eyes==3 && i<0) break; const V from=f.own.more, way=unit(f.own.wide); double t=0; for (int k=0;k<60;++k) { const double e=creature::hominid::head(f,from+way*t); if (e>-1e-4) break; t+=std::max(-e*.8,1e-3); } const V p=from+way*t, look{i*way.x,way.y,way.z}; const double r=g.eye*f.own.few; eyes.push_back({mid+V{i*p.x,p.y,p.z}*s-look*(r*.46),r,head}); ways_.push_back(look); } }
@@ -223,12 +224,12 @@ struct Maker : detail::Maker {
     void lean(Clip& c, int k, int b, double pitch, double yaw=0) const { c.turns[std::size_t(b)][std::size_t(k)]=about({0,1,0},yaw)*about({1,0,0},pitch); }
     void show(Clip& c, int which) const { if (!valves_.empty()) { const std::string_view n=c.name; const double open=n=="Idle" ? .95 : n=="Talk" ? 1.20 : n=="Sit" ? 1.05 : n=="Work" || n=="Dig" ? .55 : n=="Build" ? .80 : .16; for (std::size_t i=0;i<valves_.size();++i) { sway(c,valves_[i],{0,1,0},.035,double(i)*.4); put(c,valves_[i],{0,1,0},(i ? -1 : 1)*open); } } for (std::size_t i=0;i<fed_.size();++i) sway(c,fed_[i],i%3==2 ? V{0,0,1} : V{1,0,0},i%3==2 ? .10 : .16,double(i)*1.7,1+int(i%2)); c.size.assign(body.bones.size(),1); for (int i=0;i<4;++i) c.size[std::size_t(tool[i])]=i==which ? 1 : .001; }
     /// Both feet where they stand, for clips that do not walk. wide, ahead: how far the left one stands out and before the right one, in metres.
-    void stand(Clip& c, double wide=0, double ahead=0) const { for (int k=0;k<kKeys;++k) for (const auto& l:legs) { const V F=at(l.foot); const double o=F.x>0 ? 1 : -1; foot(c,k,l,F+V{o*wide,0,o*ahead},0,{o*.12,0,1}); } }
+    void stand(Clip& c, double wide=0, double ahead=0) const { const double low=f.kin==Upright ? crouch() : 0; for (int k=0;k<kKeys;++k) { if (low>0) c.root[std::size_t(k)].y-=low; for (const auto& l:legs) { const V F=at(l.foot); const double o=F.x>0 ? 1 : -1; foot(c,k,l,F+V{o*(wide+low*.28),0,o*ahead},0,{o*(low>0 ? .62 : .12),0,1}); } } }
 
     /// The tail sways by itself in every clip; up: how far it is lifted out of the way, of who sits.
     void wag(Clip& c, double amp, double up=0) const { for (std::size_t i=0;i<tails_.size();++i) { sway(c,tails_[i],{0,1,0},amp,double(i)*.8); if (up!=0) put(c,tails_[i],{1,0,0},i ? up*.30 : up); } }
     void stride(const char* name, bool load) {
-        const double duty=.60, reach=g.hip*.60, seconds=g.hip*.60/duty/g.speed; Clip c=clip(name,seconds); const double sink=g.hip*(load ? .030 : .022), bob=g.hip*.020;
+        const double duty=.60, reach=g.hip*.60, seconds=g.hip*.60/duty/g.speed; Clip c=clip(name,seconds); const double sink=g.hip*(load ? .030 : .022)+(f.kin==Upright ? crouch()*.62 : 0), bob=g.hip*.020;
         for (int k=0;k<kKeys;++k) { const double t=double(k)/kKeys; c.root[std::size_t(k)]={g.wide*0+.010*H*std::sin(2*kPi*t),-sink-bob*std::cos(4*kPi*t),0};
             for (const auto& l:legs) { const double p=std::fmod(t+l.phase+2,1.), q=p<duty ? p/duty : (p-duty)/(1-duty); const bool down=p<duty; const double z=(down ? .5-q : -.5+q*q*(3-2*q))*reach, lift=down ? 0 : std::sin(kPi*q)*g.hip*.055, roll=down ? -.16*smooth(.14,.0,q)+.62*std::pow(smooth(.55,1.,q),1.3) : .62*(1-smooth(.0,.45,q))-.16*smooth(.6,1.,q); foot(c,k,l,at(l.foot)+V{0,lift+std::max(0.,-roll)*0,z},roll,{0,0,1}); }
             const double w=std::sin(2*kPi*t+.5*kPi); lean(c,k,spine[1],load ? -.05 : .03,-.05*w); lean(c,k,spine[2],load ? -.05 : .02,-.09*w); lean(c,k,necks[0],0,.08*w); lean(c,k,head,-.04+.012*std::cos(4*kPi*t),.05*w); }
@@ -260,7 +261,7 @@ struct Maker : detail::Maker {
         for (int l=whole ? 0 : kCopies-1;l<kCopies;++l) { std::vector<Sheet> all; { const double more=f.kin==Upright && !l && detail_>1 ? (f.own.sip>0 ? 1.70 : 1.45) : 1; all.push_back(trunk(int(rows[l][0]*(f.own.sip>0 && !l ? 1.4 : 1)),int(rows[l][1]*more),int(rows[l][2]*more/2)*2)); } for (std::size_t c=1;c<chains.size();++c) if (!chains[c].bare && !foot_(int(c))) all.push_back(wrap(int(c),limb[l][0],limb[l][1])); weld(all); for (const auto& k:feet_) { all.push_back(wrap(k[1],std::max(6,limb[l][0]/2),limb[l][1])); detail::Weld::whole(all.back()); }
             int hair=0; for (const auto& t:thin) { if (l==3 && (t.kind==210 || t.kind==232 || t.kind==233)) continue; if (l>=2 && t.kind==210) continue; if (t.kind==263 && l && (l==3 || (hair++)%(l==1 ? 2 : 5))) continue; if (l>=2 && (t.kind==264 || t.kind==266)) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1; all.push_back(plain(t,l==0 ? R : std::max(3,int(R*fine[l])),l==0 ? C : std::max(4,int((t.kind==210 ? std::min(C,24) : C)*fine[l])/2*2))); if (t.kind==210 || t.kind==247) { all.back().long_*=2.2; all.back().round*=2.2; } if (t.kind==261) { all.back().long_*=1.9; all.back().round*=1.7; } if (t.kind==234 && f.own.sip>0) { all.back().long_*=1.35; all.back().round*=1.35; } if (t.kind==267) { all.back().long_*=.80; all.back().round*=.80; } if (t.kind==248) { all.back().long_*=1.35; all.back().round*=1.7; } all.back().limb=t.kind; if (t.kind==210) for (auto& p:all.back().points) { p.n=unit(mix(flesh.slope(p.p,s*.01),p.n,smooth(.14,.34,p.u))); const double open=scale()*.22; p.open=float(std::clamp(.5+.5*std::min(flesh.at(p.p+p.n*open)/open,flesh.at(p.p+p.n*open*.4)/(open*.4)),f.kin==Upright ? .78 : .25,1.)); } if (t.kind!=210) detail::Weld::whole(all.back()); }
             if (l<3) for (const auto& e:eyes) all.push_back(ball(e,l==0 ? 20 : l==1 ? 12 : 8,l==0 ? 1 : 2)); body.copies.push_back(std::move(all)); }
-        stride("Walk",false); rest(); work(); stride("Carry",true); dig(); build(); sit(); talk(); also();
+        stride("Walk",false); rest(); work(); stride("Carry",true); dig(); build(); sit(); talk(); also(); if (f.kin==Upright && f.own.wild.on()) wildPoses();
         body.length=.30*H; body.tall=H; body.wide=.5*H; body.speed=g.speed; body.size=scale(); body.eye=g.eye; body.genome=g; return body;
     }
 };
@@ -268,9 +269,10 @@ struct Maker : detail::Maker {
 /// The skin at a place of the body at rest: coat, bare skin or plumage with the marks of the kind. big, mid, fine: noise of three sizes.
 struct Dot { V colour; float rough=.5f, high=0, open=1; double glow=0; };
 inline Dot tan(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine);
+inline Dot wildTan(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine);
 inline Dot stain(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine);
 inline Dot dye(const Body& b, V P, V N, const Sheet& s, double u, double v, float big, float mid, float fine) {
-    if (b.genome.face.kin==Upright) return tan(b,P,N,s,u,v,big,mid,fine); if (b.genome.face.kin==Strange) return stain(b,P,N,s,u,v,big,mid,fine);
+    if (b.genome.face.kin==Upright && b.genome.face.own.wild.on()) return wildTan(b,P,N,s,u,v,big,mid,fine); if (b.genome.face.kin==Upright) return tan(b,P,N,s,u,v,big,mid,fine); if (b.genome.face.kin==Strange) return stain(b,P,N,s,u,v,big,mid,fine);
     const Genome& g=b.genome; const Face& f=g.face; const double S=g.skull, H=g.trunk; const V q=(P-b.headAt)*(1/S); const double x=std::fabs(q.x), M=.18*f.muzzle; Dot o; const bool body_=s.limb<200, on=s.limb<0 && q.y>-.50 && dot(q,q)<1.1, limb=s.limb>0 && body_; const bool fur=f.kin==Furred, bare=f.kin==Crested, bird=f.kin==Plumed;
     double eye=9; for (const V& y:b.eyes) eye=std::min(eye,len(P-y)/g.eye); const auto bell=[](double d, double w) { return std::exp(-d*d/(w*w)); };
     const float grain=detail::flat(float(v*s.round/H*520),float(u*s.long_/H*70),7u), grain2=detail::flat(float(v*s.round/H*150),float(u*s.long_/H*26),9u);
