@@ -115,4 +115,12 @@ void spread() {
     CHECK(!pa::splayed(croc(300,.05)) && pa::holds(croc(300,.05))>2);
     const auto mind=[](double thick, double g) { return pa::spread(385,g,6,.18,.18,.37,thick,0); }; CHECK(!pa::walks(mind(.085,9.81)).can && pa::holds(mind(.085,9.81))<1 && pa::holds(mind(.085,1.))>3); CHECK(pa::walks(mind(.22,9.81)).can);      // thin legs do not bear nearly 400 kg even drawn in, thick ones walk
 }
-int main() { try { running(); gaits(); others(); poses(); feet(); limits(); spread(); pace(); return 0; } catch (const std::exception& e) { std::fprintf(stderr,"locomotion: %s\n",e.what()); return 1; } }
+/// A grown body: fibres as long as its joints ask for, and the pose it carries itself in.
+void grown() {
+    const lo::World earth; const auto two=beast(45,.85,2,true); auto lank=two; for (auto& m:lank.muscles) { const double far=m.fibre+m.tendon; m.fibre=std::max(m.fibre,.9*far); m.tendon=far-m.fibre; m.area=m.kg/(1060*m.fibre); m.force=250e3*m.area; }      // the flesh of a limb laid along the whole of it
+    const auto cured=lo::fibred(lank); double was=0, now=0; for (std::size_t i=0;i<lank.muscles.size();++i) { const auto &a=lank.muscles[i], &m=cured.muscles[i]; if (two.rods[std::size_t(m.joint)].order<1) continue; was+=a.force*a.lever; now+=m.force*m.lever; CHECK(m.kg==a.kg && m.fibre>0 && m.fibre<=a.fibre*1.0001 && m.tendon>=0); } std::printf("legs with short fibres turn their joints %.1f times as hard\n",now/was); CHECK(now>1.2*was);
+    const auto up=lo::poised(cured,earth); const auto f=lo::exact(up.body); const auto g=lo::stroll(f,earth); CHECK(up.even && f.legs==2 && g.can && !lo::leaves(f,g)); double apart=std::fabs(g.phase[0]-g.phase[1]); apart=std::min(apart,1-apart); std::printf("two legs walk %.2f m/s, a foot is down for %.2f, one %.2f of a cycle after the other\n",g.speed,g.duty,apart); CHECK(apart>.3 && g.duty>.5);
+    const auto m=lo::step(up.body,f,earth,g); CHECK(m.can && m.miss<.02*f.height);
+    CHECK(lo::ease(.75,.5)>4 && lo::ease(.75,.5)<4.4 && lo::ease(.75,1)<lo::ease(.75,.5));      // what legs must hold so that slow fibres alone carry a walk
+}
+int main() { try { running(); grown(); gaits(); others(); poses(); feet(); limits(); spread(); pace(); return 0; } catch (const std::exception& e) { std::fprintf(stderr,"locomotion: %s\n",e.what()); return 1; } }

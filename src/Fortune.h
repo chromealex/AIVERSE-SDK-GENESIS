@@ -19,6 +19,8 @@ template<class F> void walk(const Fortune& f, F&& each) { constexpr int N=600; d
 } // namespace detail
 /// What the poorest `share` of the houses have together, of everything.
 inline double upTo(const Fortune& f, double share) { double had=0, n=0; detail::walk(f,[&](double w, double k) { const double q=std::clamp(share-n,0.,k); had+=q*w; n+=k; }); return std::min(had,1.); }
+/// What one house has that stands at `place` from the poorest, 0, to the richest, 1: for whoever builds each house by itself.
+inline double at(const Fortune& f, double place) { double n=0, last=0, o=-1; detail::walk(f,[&](double w, double k) { if (o<0 && n+k>=place) o=w; n+=k; if (n<.9999) last=w; }); return o<0 ? last : std::min(o,last); }
 /// What a house has on the whole, of those from share a to share b, the mean of all being 1.
 inline double mean(const Fortune& f, double a, double b) { return (upTo(f,b)-upTo(f,a))/std::max(b-a,1e-9); }
 } // namespace aiverse::genesis::fortune

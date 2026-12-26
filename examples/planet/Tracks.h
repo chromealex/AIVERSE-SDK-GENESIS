@@ -112,7 +112,7 @@ public:
     double pressed(const Vec& d, double step) const {
         double fell=0, lift=0;
         for (const auto& c:craters_) if (length(d-c.middle)*radius()<c.reach) fell+=bowl(c,d,step).lift;
-        for (const auto& c:paws_) if (length(d-c.middle)*radius()<c.reach) fell+=pad(c,d,step).lift;
+        Trod trod; for (const auto& c:paws_) if (length(d-c.middle)*radius()<c.reach) trod.add(c,pad(c,d,step)); fell+=trod.lift();
         if (step>coarsest) return fell;
         for (const auto& s:sections_) {
             if (s.chunks.empty() || length(d-s.middle)*radius()>s.reach) continue;
@@ -134,13 +134,15 @@ public:
             }
         }
         if (step>coarsest) return;
+        std::vector<Trod> trod;
         for (const auto& c:paws_) {
-            if (length(tile.at(.5,.5)-c.middle)*R>c.reach+tile.side(R)*.9+4*step || step>c.reach) continue;
+            if (length(tile.at(.5,.5)-c.middle)*R>c.reach+tile.side(R)*.9+4*step || step>c.reach) continue; trod.resize(std::size_t(n+3)*std::size_t(n+3));
             for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) {
                 const Vec d=tile.at(double(i)/n,double(j)/n); if (length(d-c.middle)*R>=c.reach) continue;
-                const Print p=pad(c,d,step); const auto at=std::size_t((j+1)*(n+3)+i+1); height[at]+=p.lift; tint(cover[at],p.shade);
+                trod[std::size_t((j+1)*(n+3)+i+1)].add(c,pad(c,d,step));
             }
         }
+        for (std::size_t i=0;i<trod.size();++i) if (trod[i].any) { height[i]+=trod[i].lift(); tint(cover[i],trod[i].shade()); }
         const Vec middle=tile.at(.5,.5); const double around=tile.side(R)*.9+4*step;
         const int w=n+3; const auto count=std::size_t(w)*std::size_t(w);
         std::vector<Near> near; std::vector<int> touched; std::vector<Print> prints;
@@ -195,6 +197,11 @@ private:
     std::unique_ptr<Surface> ground_;
     std::vector<Crater> craters_;
     struct Paw { Vec middle, ahead, out; double size=1, reach=0; bool hind=false; std::uint32_t seed=0; };
+    /// Feet that stood on one place: the ground bears there what it bore the first time, so the second goes no deeper than the deeper of the two would alone. A hind foot comes down in the print of the fore one at nearly every step.
+    struct Trod { double down=0, up=0, dark=1, pale=1, soft=.01; bool any=false;
+        void add(const Paw& c, const Print& p) { any=true; soft=.01*c.size; down=std::min(down,p.lift); up=std::max(up,p.lift); dark=std::min(dark,p.shade); pale=std::max(pale,p.shade); }
+        double lift() const { return down+up*std::max(0.,1+down/soft); }      // the rim of one is trodden down by the other
+        double shade() const { return dark*pale; } };
     std::vector<Paw> paws_;                 // of paw(), the last ones
     std::vector<Section> sections_;         // the walks of tread() last
     std::ptrdiff_t walks_=0; std::uint32_t trodden_=0;
