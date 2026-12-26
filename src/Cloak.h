@@ -14,12 +14,13 @@
 //   weight   what is carried slows down, what is grown is flesh not used for children; fibres drag in water and in the air unless they branch and close
 // The colours, by light (paint()):
 //   light    that of the star after air or water (Pigment.h), on the ground, on leaves, under trees
-//   eyes     of who hunts and who is hunted: three kinds of cells spread over the light there is; what they can tell apart by receptor noise [Vorobyev & Osorio 1998]
+//   eyes     of who hunts and who is hunted (Senses.h): as many kinds of cells as the light there is pays for; what they can tell apart by receptor noise [Vorobyev & Osorio 1998]
 //   pigments a dark one, a rusty one, one out of plants that eat light, blood in a thin skin, and layers that throw back one colour; skin scatters the rest [Kubelka & Munk 1931]
 //   hiding   like a random sample of what lies behind [Endler 1978]: its mean, its contrast, its grain and its direction; paler below, where the light does not come [Thayer 1909]
 //   heat     a dark back takes the sun, which is good in the cold; ultraviolet and germs ask for dark too
 // GIVEN marks what is put in by hand and what could take its place. SI units, temperatures in C; colours linear.
 #include "Pigment.h"
+#include "Senses.h"
 #include <memory>
 #include <vector>
 
@@ -31,6 +32,8 @@ inline double tanh_(double x) { const double a=e_(2*std::clamp(x,-20.,20.)); ret
 inline double mix(double a, double b, double t) { return a+(b-a)*t; }
 inline double part(double x) { return std::clamp(x,0.,1.); }
 
+/// The eye that looks at it: that of who hunts it, or of its prey if it hunts. radius: m; facets: like an insect's; any: false where nobody around has eyes.
+struct Eye { double radius=.008; bool facets=false, any=true; };
 /// Who wears it.
 struct Beast {
     double kg=1, area=.1, length=.4, round=.05;       // m2 of skin, m, m: half its thickness
@@ -46,6 +49,7 @@ struct Beast {
     double plants=.5;                                 // share of its food that has the pigments of plants in it, through those it eats too
     double leaves=.3;                                 // share of its time among what is green, on it or up in it
     double venom=0;                                   // 0..1: how often whoever bites it is sorry
+    Eye eye;                                          // who looks at it
     int kin=1;                                        // kinds of like body in the same place
     std::uint64_t seed=1;                              // of its lineage: which dyes come easily
     std::uint64_t own=0;                               // of the kind itself: which ground it keeps to
@@ -57,6 +61,8 @@ struct Place {
     double depth=-1;                                   // m of water over it, below 0: in the air
     double open=1;                                     // in water: 1 only water lies behind it, 0 the bottom
     double shore=0;                                    // share of its life in the water, for who lives in both
+    double moon=1;                                     // light of its nights, ours 1 (senses::nightlight())
+    double iron=1; bool copper=false;                   // iron in the soil, ours 1: for the rusty dye; copper: the blood of the place carries its oxygen with copper and is blue
     double light=1, uv=1;                              // of an Earth noon above whatever shades it; uv: of the Earth's
     double starK=5772, pressurePa=101325;               // air over it
     double trees=.2, grass=.5, tall=5, snow=0;          // shares of the ground under crowns, under stalks and under snow; m: how high the crowns are
@@ -165,7 +171,7 @@ inline constexpr int kBands=38;                        // 350 to 1090 nm, 20 nm 
 using Spectrum=std::array<double,kBands>;
 inline double nm(int i) { return 350+20*i; }
 /// Amounts of what colours a skin: absorption against scattering, and layers that throw one colour back.
-struct Dyes { double dark=0, rust=0, food=0, layers=0, nm=480; };
+struct Dyes { double dark=0, rust=0, food=0, layers=0, nm=480; bool screen=false; };      // screen: what is eaten is the dye plants keep off strong light with, not the one that feeds them
 struct Colours {
     RGB back{}, belly{}, mark{}, sign{}; Dyes backDyes, bellyDyes, markDyes, signDyes;
     Marks marks=Marks::plain; double contrast=0, grain=0, share=0;      // contrast 0..1; grain: m from one mark to the next; share: of the skin that is marked
@@ -175,7 +181,7 @@ struct Colours {
 
 namespace detail {
 /// What the light, the eyes and the land of a place look like.
-struct Scene { Spectrum light{}, heat{}; std::array<Spectrum,3> cell{}; double dim=0, behind[3]{}, grains=0, grain=.05, along=0, shade=0, below=.1, under=0; Spectrum land{}, leaf{}, dirt{}; double foodNm=460; };      // light: photons; heat: energy; dim: noise of the cells in this light; behind: what they catch of the land; grains: spread of its lightness (of logarithms); along: 1 the pattern stands upright, 0 it is the same all round; shade: share of the land in shadow; below: light from below against that from above; under: how much of the light comes from one side
+struct Scene { Spectrum light{}, heat{}; std::array<Spectrum,4> cell{}; int kinds=0; double dim=0, behind[4]{}, blur=0, grains=0, grain=.05, along=0, shade=0, below=.1, under=0; Spectrum land{}, leaf{}, dirt{}; double foodNm=460, screenNm=520; };      // light: photons; heat: energy; dim: noise of the cells in this light; behind: what they catch of the land; grains: spread of its lightness (of logarithms); along: 1 the pattern stands upright, 0 it is the same all round; shade: share of the land in shadow; below: light from below against that from above; under: how much of the light comes from one side
 inline double lobe(double l, double mu, double a, double b) { return pigment::detail::lobe(l,mu,a,b); }
 /// A colour of three numbers as a spectrum: three broad curves, level beyond the visible.
 inline Spectrum spread(const RGB& c) { Spectrum o; for (int i=0;i<kBands;++i) { const double l=nm(i), r=1/(1+e_(-(l-590)/14)), b=1/(1+e_((l-495)/12)); o[std::size_t(i)]=c[0]*r+c[2]*b+c[1]*std::max(0.,1-r-b); } return o; }
@@ -186,7 +192,7 @@ inline Scene scene(const Beast& b, const Place& p) {
     Scene s; pigment::Light in=p.leaf; in.starK=p.starK; in.pressurePa=p.pressurePa; in.gravityG=p.g/9.80665; in.oxygen=p.oxygen/std::max(p.pressurePa/101325,1e-6); in.depthM=.35*std::max(0.,p.depth); /* nobody stays at one depth */ const auto top=pigment::detail::surface(in); const auto leaf=pigment::of(p.leaf);
     const auto at=[&](double l) { return std::size_t(std::clamp(int((l-pigment::detail::kLo)/pigment::detail::kStep+.5),0,pigment::detail::kN-1)); };
     for (int i=0;i<kBands;++i) { const auto k=std::size_t(i); s.light[k]=top.photons[at(nm(i))]; s.heat[k]=top.energy[at(nm(i))]; const double x=std::clamp((nm(i)-400)/50,0.,14.99); s.leaf[k]=mix(double(leaf.reflectance[std::size_t(x)]),double(leaf.reflectance[std::size_t(x)+1]),x-std::floor(x))/1000; }
-    s.foodNm=double(leaf.accessoryNm)+40;
+    s.foodNm=double(leaf.accessoryNm)+40; s.screenNm=double(leaf.screenNm);
     // Land: wet soil is darker; snow; stalks and leaves; and in water the veil of the water itself, or the bottom where it is near.
     const Spectrum sand=spread(p.sand), soil=spread(p.soil);
     // GIVEN(keeps): of the grounds of one place every kind keeps to its own, by lot: drier or damper, among leaves or beside them; by where its food and its holes are.
@@ -196,9 +202,19 @@ inline Scene scene(const Beast& b, const Place& p) {
     const double canopy=p.trees*(wet(p) ? 0 : 1); for (std::size_t k=0;k<std::size_t(kBands);++k) { const double f=1-canopy+canopy*(.05+.5*s.leaf[k]); s.light[k]*=f; s.heat[k]*=f; }
     // Where no daylight comes there is what lives make themselves: a little blue, for as far as it goes.
     { double sum=0; for (double v:s.light) sum+=v; if (p.light<1e-5 || !(sum>0)) for (int i=0;i<kBands;++i) s.light[std::size_t(i)]=s.heat[std::size_t(i)]=lobe(nm(i),480,25,35); }
-    // GIVEN(eyes): three kinds of cells, their tops at the sixth, the half and five sixths of the photons between 340 and 650 nm, 45 nm wide at 500 (what catches longer waves fires by its own warmth [Ala-Laurila et al. 2004]); a twentieth of noise in good light, more where photons are few. By the eyes that come out of descent.
-    double sum=0; for (int i=0;i<kBands && nm(i)<=650;++i) sum+=s.light[std::size_t(i)]; double run=0; int have=0; for (int i=0;i<kBands && have<3;++i) { run+=s.light[std::size_t(i)]; while (have<3 && run>=sum*(have*2+1)/6) { const double c=nm(i), w=45*c/500; double all=0; for (int j=0;j<kBands;++j) { const double v=lobe(nm(j),c,w,w*.8)*s.light[std::size_t(j)]; s.cell[std::size_t(have)][std::size_t(j)]=v; all+=v; } for (auto& v:s.cell[std::size_t(have)]) v/=std::max(all,1e-300); ++have; } }
-    const double lit=std::max(1e-5,p.light*(1-.9*canopy)*mix(1,.1,b.night)); s.dim=std::sqrt(.0025+3e-5/lit*.05); for (int c=0;c<3;++c) for (std::size_t k=0;k<std::size_t(kBands);++k) s.behind[c]+=s.cell[std::size_t(c)][k]*s.land[k];
+    // How many kinds of cells pay, one to four, and where they stand: their tops part the photons between 340 and 650 nm evenly, 45 nm wide at 500 (what catches longer waves fires by its own
+    // warmth [Ala-Laurila et al. 2004]). Every kind takes cells from the others, so each of them counts less light; more kinds tell more of what there is to tell apart here.
+    // GIVEN(noise): a cell counts a twentieth wrong in good light and fires sixteen times a glance by itself; a mark is looked at with a hundred cells, from 25 body lengths. By the eyes that come out of descent.
+    double sum=0; for (int i=0;i<kBands && nm(i)<=650;++i) sum+=s.light[std::size_t(i)]; const double fine=senses::detail::fine(b.eye.radius,b.eye.facets), pupil=b.eye.facets ? 1.3*std::sqrt(b.eye.radius*5.5e-7) : .9*b.eye.radius;
+    const double noon=std::max(1e-7,p.light*(1-.9*canopy)), lit=senses::kNoon*noon*e_(part(b.night)*dmath::log(std::max(senses::kNight*p.moon/senses::kNoon,1e-12))), counts=.617*fine*fine*pupil*pupil*lit*.3*.08; s.blur=fine*25*b.length;
+    const auto cells=[&](int n, std::array<Spectrum,4>& to) { double run=0; int have=0; for (int i=0;i<kBands && have<n;++i) { run+=s.light[std::size_t(i)]; while (have<n && run>=sum*(have*2+1)/(2*n)) { const double c=nm(i), w=45*c/500; double all=0; auto& own=to[std::size_t(have)]; for (int j=0;j<kBands;++j) { const double v=lobe(nm(j),c,w,w*.8)*s.light[std::size_t(j)]; own[std::size_t(j)]=v; all+=v; } for (auto& v:own) v/=std::max(all,1e-300); ++have; } }
+        const double share=counts/n; return std::sqrt(.0025*n/3+(share+16)/(share*share*100/n)); };
+    // GIVEN(kinds): one more kind must make one more pair in twenty-four of the things around it, leaves, ripe fruit, soil, sand, snow, easier to tell apart; by what the nerves behind it cost.
+    std::array<Spectrum,5> things{s.leaf,s.leaf,soil,sand,sand}; for (int i=0;i<kBands;++i) { const auto k=std::size_t(i); things[1][k]=mix(.05,.45,1-lobe(nm(i),s.foodNm,70,38)); things[4][k]=.8; }
+    double most=-1; for (int n=1;n<=4;++n) { std::array<Spectrum,4> to{}; const double noise=cells(n,to); double c[5][4]; for (int t=0;t<5;++t) for (int q=0;q<n;++q) { double v=0; for (std::size_t k=0;k<std::size_t(kBands);++k) v+=to[std::size_t(q)][k]*things[std::size_t(t)][k]; c[t][q]=dmath::log(std::max(v,1e-6)); }
+        double tells=0; for (int a=0;a<5;++a) for (int e=a+1;e<5;++e) { double hue=0, mean=0; for (int q=0;q<n;++q) { mean+=(c[a][q]-c[e][q])/n; for (int o=q+1;o<n;++o) { const double d=c[a][q]-c[e][q]-c[a][o]+c[e][o]; hue+=d*d/(n*noise*noise); } } const double dull=.10+noise*.4, steps=hue+mean*mean/(dull*dull); tells+=steps/(steps+20)/10; }
+        if (const double gives=tells-n/24.;gives>most) { most=gives; s.cell=to; s.kinds=n; s.dim=noise; } }
+    for (int c=0;c<s.kinds;++c) for (std::size_t k=0;k<std::size_t(kBands);++k) s.behind[c]+=s.cell[std::size_t(c)][k]*s.land[k];
     // Spots of sun under trees are pictures of the star: the longer the way from the gap and the larger the star in the sky, the wider they are. Haze and thick air blur the shadows away.
     const double column=p.pressurePa/101325/(p.g/9.80665), direct=e_(-.30*column-.4*(1-p.dry)*std::min(1.,column)), wide=.0093*std::sqrt(std::max(p.leaf.flux,1e-3))*pow_(5772/p.starK,2), day=p.light>0 ? 1 : 0; s.under=direct*day;
     const double flecks=1.5*direct*std::sqrt(std::max(0.,4*p.trees*(1-p.trees)))*part(p.trees*1.6), stalks=.9*direct*p.grass*(1-p.trees)*part(p.tall/1.), litter=.30*(1-p.snow);
@@ -209,58 +225,58 @@ inline Scene scene(const Beast& b, const Place& p) {
 /// What a skin with these dyes throws back. pale: how strongly its own stuff scatters; thin: how much of the blood shows.
 struct Paper { double scatters=1, own=.02, blood=0; bool copper=false; };
 /// The curves of the dyes, reckoned once.
-struct Curves { Spectrum own{}, dark{}, rust{}, food{}, blood{}; std::array<Spectrum,6> layer{}; static constexpr double tops[6]{400,440,480,520,560,610}; Paper paper; Spectrum dirt{}; double dust=0;
-    Curves(const Paper& q, double foodNm, const Spectrum& mud, double much) : paper(q), dirt(mud), dust(much) { for (int i=0;i<kBands;++i) { const auto k=std::size_t(i); const double l=nm(i), t=550/l; own[k]=q.own*t*t/q.scatters; dark[k]=t*t*t/q.scatters; rust[k]=dark[k]*t*t*t; food[k]=2.2*lobe(l,foodNm,70,38)/q.scatters; blood[k]=q.blood*(q.copper ? 1.2*lobe(l,600,60,70)+1.6*lobe(l,345,30,30) : 3*lobe(l,415,18,16)+.9*lobe(l,542,16,14)+.9*lobe(l,577,10,10)+.12)/q.scatters; for (std::size_t n=0;n<6;++n) layer[n][k]=.5*lobe(l,tops[n],40,42); } }
+struct Curves { Spectrum own{}, dark{}, rust{}, food{}, screen{}, blood{}; std::array<Spectrum,6> layer{}; static constexpr double tops[6]{400,440,480,520,560,610}; Paper paper; Spectrum dirt{}; double dust=0;
+    Curves(const Paper& q, double foodNm, const Spectrum& mud, double much, double screenNm=520) : paper(q), dirt(mud), dust(much) { for (int i=0;i<kBands;++i) { const auto k=std::size_t(i); const double l=nm(i), t=550/l; own[k]=q.own*t*t/q.scatters; dark[k]=t*t*t/q.scatters; rust[k]=dark[k]*t*t*t; food[k]=2.2*lobe(l,foodNm,70,38)/q.scatters; screen[k]=2.2*lobe(l,screenNm,60,45)/q.scatters; blood[k]=q.blood*(q.copper ? 1.2*lobe(l,600,60,70)+1.6*lobe(l,345,30,30) : 3*lobe(l,415,18,16)+.9*lobe(l,542,16,14)+.9*lobe(l,577,10,10)+.12)/q.scatters; for (std::size_t n=0;n<6;++n) layer[n][k]=.5*lobe(l,tops[n],40,42); } }
     /// Light that is scattered back out of a thick layer: Kubelka and Munk.
-    Spectrum looks(const Dyes& d) const { Spectrum o; for (std::size_t i=0;i<std::size_t(kBands);++i) { const double k=own[i]+blood[i]+d.dark*dark[i]+d.rust*rust[i]+d.food*food[i]; o[i]=1+k-std::sqrt(k*k+2*k); } if (d.layers>0) { std::size_t n=0; while (n<5 && tops[n]<d.nm-1) ++n; const bool known=std::fabs(tops[n]-d.nm)<1; for (std::size_t i=0;i<std::size_t(kBands);++i) o[i]+=d.layers*(1-o[i])*(known ? layer[n][i] : .5*lobe(nm(int(i)),d.nm,40,42)); } for (std::size_t i=0;i<std::size_t(kBands);++i) o[i]=mix(.012+.965*o[i],dirt[i],dust); return o; } };
+    Spectrum looks(const Dyes& d) const { Spectrum o; for (std::size_t i=0;i<std::size_t(kBands);++i) { const double k=own[i]+blood[i]+d.dark*dark[i]+d.rust*rust[i]+d.food*(d.screen ? screen : food)[i]; o[i]=1+k-std::sqrt(k*k+2*k); } if (d.layers>0) { std::size_t n=0; while (n<5 && tops[n]<d.nm-1) ++n; const bool known=std::fabs(tops[n]-d.nm)<1; for (std::size_t i=0;i<std::size_t(kBands);++i) o[i]+=d.layers*(1-o[i])*(known ? layer[n][i] : .5*lobe(nm(int(i)),d.nm,40,42)); } for (std::size_t i=0;i<std::size_t(kBands);++i) o[i]=mix(.012+.965*o[i],dirt[i],dust); return o; } };
 
-struct Seen { double c[3]{}, ln[3]{}; void known() { for (int k=0;k<3;++k) ln[k]=dmath::log(std::max(c[k],1e-6)); } };      // ln: its logarithms, by known()
-inline Seen catches(const Spectrum& R, const Scene& s) { Seen o; for (int c=0;c<3;++c) for (std::size_t k=0;k<std::size_t(kBands);++k) o.c[c]+=R[k]*s.cell[std::size_t(c)][k]; o.known(); return o; }
+struct Seen { double c[4]{}, ln[4]{}; void known() { for (int k=0;k<4;++k) ln[k]=dmath::log(std::max(c[k],1e-6)); } };      // ln: its logarithms, by known()
+inline Seen catches(const Spectrum& R, const Scene& s) { Seen o; for (int c=0;c<s.kinds;++c) for (std::size_t k=0;k<std::size_t(kBands);++k) o.c[c]+=R[k]*s.cell[std::size_t(c)][k]; o.known(); return o; }
 /// Steps that an eye just tells apart. Lightness is a poor sign where shadows fall, so it counts for less than hue.
-inline double apart(const Seen& a, const Seen& b, double noise) {
-    double d[3]; for (int k=0;k<3;++k) d[k]=a.ln[k]-b.ln[k]; const double hue=((d[2]-d[1])*(d[2]-d[1])+(d[2]-d[0])*(d[2]-d[0])+(d[1]-d[0])*(d[1]-d[0]))/(3*noise*noise), light=(d[0]+d[1]+d[2])/3, dull=.10+noise*.4; return std::sqrt(hue+light*light/(dull*dull)); }
+inline double apart(const Seen& a, const Seen& b, const Scene& s) {
+    const int n=s.kinds; double d[4], hue=0, light=0; for (int k=0;k<n;++k) { d[k]=a.ln[k]-b.ln[k]; light+=d[k]/n; for (int i=0;i<k;++i) hue+=(d[k]-d[i])*(d[k]-d[i]); } const double dull=.10+s.dim*.4; return std::sqrt(hue/(n*s.dim*s.dim)+light*light/(dull*dull)); }
 inline double notices(double steps) { return steps*steps/(steps*steps+20); }
-inline double lightness(const Seen& a) { return (a.c[0]+a.c[1]+a.c[2])/3; }
+inline double lightness(const Seen& a) { return (a.c[0]+a.c[1]+a.c[2]+a.c[3]); }
 /// Dyes a cover can carry. Fibres hold the first two alone; vanes, horn and soft skin what is eaten and layers as well.
 inline std::vector<Dyes> palette(Kind k, double plants) {
-    std::vector<Dyes> o; const bool fur=k==Kind::fur; static constexpr double a[]{0,.03,.12,.4,1.2,4,14,30}, r[]{0,.1,.6,2.5}, f[]{0,.5,3}; for (double dark:a) for (double rust:r) for (double food:f) { if (food>0 && (fur || plants<.03)) continue; o.push_back({dark,rust,food,0,0}); if (fur) continue; for (double l:{400.,440.,480.,520.,560.,610.}) for (double much:{.18,.6}) if (dark>=.1) o.push_back({dark,rust,food,much,l}); } return o; }
+    std::vector<Dyes> o; const bool fur=k==Kind::fur; static constexpr double a[]{0,.03,.12,.4,1.2,4,14,30}, r[]{0,.1,.6,2.5}, f[]{0,.5,3}; for (double dark:a) for (double rust:r) for (double food:f) { if (food>0 && (fur || plants<.03)) continue; o.push_back({dark,rust,food,0,0}); if (food>0 && dark<=.4 && rust<=.1) o.push_back({dark,rust,food,0,0,true}); if (fur) continue; for (double l:{400.,440.,480.,520.,560.,610.}) for (double much:{.18,.6}) if (dark>=.1) o.push_back({dark,rust,food,much,l}); } return o; }
 }
 
 /// The colours of who wears `h`. others: the signs of its kin in the same place, not to be mistaken for.
 inline Colours paint(const Beast& b, const Place& p, const Hide& h, const std::vector<RGB>& others={}) {
     using namespace detail; Colours o; const Kind k=kind(h,b); Place seen=p; if (p.depth<0 && p.shore>.45) { seen.depth=5; seen.snow=0; seen.open=std::min(p.open,.9); }      // who lives in both is hunted in the water
-    const Scene s=scene(b,seen); Paper paper; const bool hairy=k==Kind::fur || k==Kind::feathers; paper.scatters=hairy ? 1.6 : k==Kind::skin || k==Kind::slime ? .8 : 1.2; paper.own=hairy ? .025 : .05; paper.blood=hairy ? 0 : .10*e_(-h.horn/4e-5)*(b.warm>0 ? 1 : .5);
+    const Scene s=scene(b,seen); Paper paper; const bool hairy=k==Kind::fur || k==Kind::feathers; paper.scatters=hairy ? 1.6 : k==Kind::skin || k==Kind::slime ? .8 : 1.2; paper.copper=p.copper; paper.own=hairy ? .025 : .05; paper.blood=hairy ? 0 : .10*e_(-h.horn/4e-5)*(b.warm>0 ? 1 : .5);
     // What a watt of sun is worth to it, by how its warmth stands with a dark and with a pale back.
     const auto need=[&](double takes) { const Heat q=heat(h,b,p,takes); return b.warm*(.9*q.want+(.10+.35*p.dry)*q.over)/std::max(b.fieldW,1e-12); }; // Half of the hot hours can be spent in the shade.
     const double heatDark=need(.9)-need(.3), cool=wet(p) ? 0 : (1-b.warm)*(1-b.night)*.18*std::min(p.light*(1-.85*p.trees),1.5)*(part((24-p.C-p.day*.5)/14)-part((p.C+p.day-30)/10));      // cold blood gains from it until it is too hot
-    const double sunny=.12*tanh_((.5*heatDark-cool)/.12), bare=1-shaggy(h), look=part(.15+b.hunted+.6*b.seeks), damp=(1-p.dry)*part((p.C+5)/25);
+    const double sunny=.12*tanh_((.5*heatDark-cool)/.12), bare=1-shaggy(h), look=b.eye.any ? part(.15+b.hunted+.6*b.seeks) : 0, damp=(1-p.dry)*part((p.C+5)/25);
     // Dust and mud: whoever walks the ground wears some of it, and more who crawls; snow washes it off.
-    const double dust=wet(p) ? 0 : (.12+.14*p.dry+.12*b.rubs)*(1-p.snow)*(1-.7*b.leaves)*(b.flies ? .3 : 1); const Curves curves(paper,s.foodNm,s.dirt,dust); Seen land; for (int c=0;c<3;++c) land.c[c]=s.behind[c]; land.known();
+    const double dust=wet(p) ? 0 : (.12+.14*p.dry+.12*b.rubs)*(1-p.snow)*(1-.7*b.leaves)*(b.flies ? .3 : 1); const Curves curves(paper,s.foodNm,s.dirt,dust,s.screenNm); Seen land; for (int c=0;c<s.kinds;++c) land.c[c]=s.behind[c]; land.known();
     // GIVEN(leaning): every lineage makes some dyes a little more easily than others, and every kind once more, by lot; by its genes for them.
     std::uint64_t r=b.seed*0x9e3779b97f4a7c15ull; const auto lot=[&] { r^=r>>30; r*=0xbf58476d1ce4e5b9ull; r^=r>>27; r*=0x94d049bb133111ebull; r^=r>>31; return double(r>>11)/9007199254740992.; }; double leanDark=.02*(lot()-.5), leanRust=.06*(lot()-.5), leanFood=.05*(lot()-.35), leanLayers=.05*(lot()-.35); if (b.own) { r=b.own*0xd1342543de82ef95ull+5; leanDark+=.12*(lot()-.5); leanRust+=.26*(lot()-.5); leanFood+=.04*(lot()-.5); leanLayers+=.04*(lot()-.5); }
-    double all=0; for (double v:s.heat) all+=v; struct One { Dyes d; Seen see; double takes=0, costs=0; }; std::vector<One> dyes; double brightest=0; const auto price=[&](One& q) { const auto& d=q.d; const double dark=d.dark/(d.dark+.5), rust=d.rust/(d.rust+.8), food=d.food/(d.food+1); q.costs=.006*dark+.003*dmath::log(1+d.dark)+leanDark*dark+(.008+leanRust)*rust+(.02+leanFood)*food+(.02+leanLayers)*d.layers; q.costs+=.05*damp*(1-dark)*(hairy ? 1 : .4)+.10*bare*std::min(p.uv*p.light*(1-.85*p.trees),3.)*(1-b.night)*(1-.75*(d.dark+.5*d.rust)/(d.dark+.5*d.rust+.5))*e_(-h.horn/5e-5)*e_(-std::max(0.,p.depth)/3); };
+    double all=0; for (double v:s.heat) all+=v; struct One { Dyes d; Seen see; double takes=0, costs=0; }; std::vector<One> dyes; double brightest=0; const auto price=[&](One& q) { const auto& d=q.d; const double dark=d.dark/(d.dark+.5), rust=d.rust/(d.rust+.8), food=d.food/(d.food+1); q.costs=.006*dark+.003*dmath::log(1+d.dark)+leanDark*dark+(.008+leanRust)*rust/std::max(p.iron,.2)+(.02+leanFood)*food+(.02+leanLayers)*d.layers; q.costs+=.05*damp*(1-dark)*(hairy ? 1 : .4)+.10*bare*std::min(p.uv*p.light*(1-.85*p.trees),3.)*(1-b.night)*(1-.75*(d.dark+.5*d.rust)/(d.dark+.5*d.rust+.5))*e_(-h.horn/5e-5)*e_(-std::max(0.,p.depth)/3); };
     const auto dyed=[&](const Dyes& d) { One q; q.d=d; const auto R=curves.looks(d); q.see=catches(R,s); double back=0; for (std::size_t i=0;i<std::size_t(kBands);++i) back+=R[i]*s.heat[i]; q.takes=1-back/std::max(all,1e-300); price(q); return q; };
     // The coarse table. Layers lie on top of the dyes, so what they add is reckoned once for every wavelength and not for every amount.
-    { const auto table=palette(k,b.plants); dyes.reserve(table.size()); std::array<std::array<double,4>,6> gain{}; const double through=.965*(1-dust); const auto sums=[&](const auto& f) { std::array<double,4> o{}; for (std::size_t i=0;i<std::size_t(kBands);++i) { const double v=f(i); o[0]+=v*s.cell[0][i]; o[1]+=v*s.cell[1][i]; o[2]+=v*s.cell[2][i]; o[3]+=v*s.heat[i]; } return o; }; std::array<double,4> bare_{};
+    { const auto table=palette(k,b.plants); dyes.reserve(table.size()); std::array<std::array<double,5>,6> gain{}; const double through=.965*(1-dust); const auto sums=[&](const auto& f) { std::array<double,5> o{}; for (std::size_t i=0;i<std::size_t(kBands);++i) { const double v=f(i); for (int c=0;c<s.kinds;++c) o[std::size_t(c)]+=v*s.cell[std::size_t(c)][i]; o[4]+=v*s.heat[i]; } return o; }; std::array<double,5> bare_{};
       for (const auto& d:table) { if (d.layers<=0) { const auto R=curves.looks(d); bare_=sums([&](std::size_t i) { return R[i]; }); bool more=k!=Kind::fur && d.dark>=.1; if (more) for (std::size_t n=0;n<6;++n) gain[n]=sums([&](std::size_t i) { const double under=(R[i]-dust*curves.dirt[i]-.012*(1-dust))/through; return through*(1-under)*curves.layer[n][i]; }); }
-        One q; q.d=d; auto v=bare_; if (d.layers>0) { std::size_t n=0; while (n<5 && Curves::tops[n]<d.nm-1) ++n; for (int c=0;c<4;++c) v[std::size_t(c)]+=d.layers*gain[n][std::size_t(c)]; } for (int c=0;c<3;++c) q.see.c[c]=v[std::size_t(c)]; q.see.known(); q.takes=1-v[3]/std::max(all,1e-300); price(q); brightest=std::max(brightest,lightness(q.see)); dyes.push_back(q); } }
+        One q; q.d=d; auto v=bare_; if (d.layers>0) { std::size_t n=0; while (n<5 && Curves::tops[n]<d.nm-1) ++n; for (int c=0;c<5;++c) v[std::size_t(c)]+=d.layers*gain[n][std::size_t(c)]; } for (int c=0;c<4;++c) q.see.c[c]=v[std::size_t(c)]; q.see.known(); q.takes=1-v[4]/std::max(all,1e-300); price(q); brightest=std::max(brightest,lightness(q.see)); dyes.push_back(q); } }
     std::vector<std::unique_ptr<One>> fine; const auto best=[&](const auto& cost) -> const One* { const One* own=&dyes[0]; double least=1e18; for (const auto& q:dyes) { const double c=cost(q); if (c<least) { least=c; own=&q; } }
         One top=*own; for (double much:{.55,.28,.14,.07}) for (int v=0;v<5;++v) for (int s=-1;s<2;s+=2) { Dyes d=top.d; double* all[]{&d.dark,&d.rust,&d.food,&d.layers,&d.nm}; if (*all[v]<=0 || (v==4 && d.layers<=0)) continue; *all[v]=v==4 ? std::clamp(d.nm+s*much*50,390.,640.) : *all[v]*e_(s*much); d.layers=std::min(d.layers,.9); const One q=dyed(d); const double c=cost(q); if (c<least) { least=c; top=q; } }
         fine.push_back(std::make_unique<One>(top)); return fine.back().get(); };      // the best of a coarse table, then a little to every side
     // ---- the back: hiding, warmth, ultraviolet and germs in one sum. In shade and sun it is right in the mean.
-    const One* back=best([&](const One& q) { return .55*look*notices(apart(q.see,land,s.dim))+sunny*(q.takes-.6)/.6+q.costs; });
+    const One* back=best([&](const One& q) { return .55*look*notices(apart(q.see,land,s))+sunny*(q.takes-.6)/.6+q.costs; });
     // Whoever is no good to eat may as well be seen, if hunters learn it before all are gone: then loud pays more than hidden.
-    const double hidden=notices(apart(back->see,land,s.dim))*(1-b.venom), known=(1-.95*b.venom)*(1-b.venom)+.10*(1-b.venom)+.05; const One* loud=nullptr; if (b.venom>.2 && known<.35+.65*hidden) { loud=best([&](const One& q) { return -notices(apart(q.see,land,s.dim)*.35)-.25*lightness(q.see)/std::max(brightest,1e-9)+q.costs; }); if (apart(loud->see,land,s.dim)>8) { back=loud; o.aim=Aim::warns; } else loud=nullptr; }
+    const double hidden=notices(apart(back->see,land,s))*(1-b.venom), known=(1-.95*b.venom)*(1-b.venom)+.10*(1-b.venom)+.05; const One* loud=nullptr; if (b.venom>.2 && known<.35+.65*hidden) { loud=best([&](const One& q) { return -notices(apart(q.see,land,s)*.35)-.25*lightness(q.see)/std::max(brightest,1e-9)+q.costs; }); if (apart(loud->see,land,s)>8) { back=loud; o.aim=Aim::warns; } else loud=nullptr; }
     // ---- marks: the spread, grain and direction of what lies behind. A small animal lies on one patch, a large one covers many.
-    const double fits=1/(1+pow_(s.grain/(.45*b.length),2)), rough=s.grains*fits*look; const One* mark=back; o.grain=std::clamp(s.grain,.035*b.length,.45*b.length); const double step=std::min(1.6,rough*1.3); const bool light=s.shade>.55;
-    if (loud) { mark=best([&](const One& q) { return -notices(apart(q.see,back->see,s.dim)*.3)+q.costs; }); o.contrast=1; o.share=.4; o.grain=.16*b.length; o.marks=lot()<.5 ? Marks::stripes : Marks::blotches; }
-    else if (step>.32) { Seen want=back->see; for (double& v:want.c) v=std::min(.85,v*e_(light ? step : -step)); want.known(); mark=best([&](const One& q) { return notices(apart(q.see,want,s.dim))+q.costs; }); o.contrast=part(step/1.0); o.share=std::clamp(light ? 1-s.shade : s.shade,.15,.6); o.marks=s.along>.55 ? Marks::stripes : wet(p) ? Marks::net : o.grain>.12*b.length ? Marks::blotches : Marks::spots; }
+    const double fits=1/(1+pow_(s.grain/(.45*b.length),2)), rough=s.grains*fits*look; const One* mark=back; o.grain=std::clamp(s.grain,.035*b.length,.45*b.length); const double clear=e_(-.5*pow_(s.blur/o.grain,2)), step=std::min(1.6,rough*1.3)*clear; const bool light=s.shade>.55;
+    if (loud) { mark=best([&](const One& q) { return -notices(apart(q.see,back->see,s)*.3)+q.costs; }); o.contrast=1; o.share=.4; o.grain=.16*b.length; o.marks=lot()<.5 ? Marks::stripes : Marks::blotches; }
+    else if (step>.32) { Seen want=back->see; for (double& v:want.c) v=std::min(.85,v*e_(light ? step : -step)); want.known(); mark=best([&](const One& q) { return notices(apart(q.see,want,s))+q.costs; }); o.contrast=part(step/1.0); o.share=std::clamp(light ? 1-s.shade : s.shade,.15,.6); o.marks=s.along>.55 ? Marks::stripes : wet(p) ? Marks::net : o.grain>.12*b.length ? Marks::blotches : Marks::spots; }
     // ---- the belly: lighter by as much as less light falls on it, as far as white goes; where light is the same all round or nobody looks, the cheapest.
-    { const double up=e_(-dmath::log(std::max(s.below,.02))*.75*(.35+.65*s.under)); Seen want=back->see; for (double& v:want.c) v=std::min(.8,v*up); want.known(); const double much=look*(p.light>1e-4 ? 1 : 0); const One* belly=best([&](const One& q) { return .4*much*notices(apart(q.see,want,s.dim)*.5)+.02*notices(apart(q.see,back->see,s.dim))+q.costs*.5; }); if (loud) belly=back; o.belly=rgb(curves.looks(belly->d)); o.bellyDyes=belly->d; }
+    { const double up=e_(-dmath::log(std::max(s.below,.02))*.75*(.35+.65*s.under)); Seen want=back->see; for (double& v:want.c) v=std::min(.8,v*up); want.known(); const double much=look*(p.light>1e-4 ? 1 : 0); const One* belly=best([&](const One& q) { return .4*much*notices(apart(q.see,want,s)*.5)+.02*notices(apart(q.see,back->see,s))+q.costs*.5; }); if (loud) belly=back; o.belly=rgb(curves.looks(belly->d)); o.bellyDyes=belly->d; }
     // ---- the sign: a small patch that kin see from near. The more kinds alike live there, the more it is worth and the larger it is; at night only its lightness tells.
     // GIVEN(sign): worth a tenth of all children where many kinds are alike; by matings with the wrong kind counted in the place.
-    { std::vector<Seen> taken; for (const auto& c:others) taken.push_back(catches(spread(c),s)); const One* sign=best([&](const One& q) { double least=apart(q.see,back->see,s.dim); for (const auto& t:taken) least=std::min(least,1.5*apart(q.see,t,s.dim)); return -.10*notices(least*.6)+q.costs*.3; }); const double worth=.10*(1-1./(1+std::max(0,b.kin-1)*.5)), risk=.55*look*notices(apart(sign->see,land,s.dim)); o.signShare=p.light<1e-5 ? 0 : std::clamp(.12*worth/(worth+risk*.25+1e-9),0.,.12); if (b.kin<2) o.signShare=0; o.sign=rgb(curves.looks(sign->d)); o.signDyes=sign->d; }
-    const auto finish=[&](const One* q, RGB& c, Dyes& d) { c=rgb(curves.looks(q->d)); d=q->d; }; finish(back,o.back,o.backDyes); finish(mark,o.mark,o.markDyes); o.takes=back->takes; o.seen=notices(apart(back->see,land,s.dim));
+    { std::vector<Seen> taken; for (const auto& c:others) taken.push_back(catches(spread(c),s)); const One* sign=best([&](const One& q) { double least=apart(q.see,back->see,s); for (const auto& t:taken) least=std::min(least,1.5*apart(q.see,t,s)); return -.10*notices(least*.6)+q.costs*.3; }); const double worth=.10*(1-1./(1+std::max(0,b.kin-1)*.5)), risk=.55*look*notices(apart(sign->see,land,s)); o.signShare=p.light<1e-5 ? 0 : std::clamp(.12*worth/(worth+risk*.25+1e-9),0.,.12); if (b.kin<2) o.signShare=0; o.sign=rgb(curves.looks(sign->d)); o.signDyes=sign->d; }
+    const auto finish=[&](const One* q, RGB& c, Dyes& d) { c=rgb(curves.looks(q->d)); d=q->d; }; finish(back,o.back,o.backDyes); finish(mark,o.mark,o.markDyes); o.takes=back->takes; o.seen=notices(apart(back->see,land,s));
     if (!loud) { const double hides=.55*look*(1-o.seen); if (hides<.04 || p.light<1e-6) o.aim=std::fabs(sunny)>.02 ? (sunny<0 ? Aim::warms : Aim::shades) : Aim::free_; else if (std::fabs(sunny)>hides) o.aim=sunny<0 ? Aim::warms : Aim::shades; }
     o.gloss=k==Kind::slime ? .22 : k==Kind::skin ? mix(.62,.40,part(h.wax)) : k==Kind::scales ? .42 : k==Kind::plates ? .5 : .72; if (wet(p)) o.gloss=std::min(o.gloss,.4);
     return o; }

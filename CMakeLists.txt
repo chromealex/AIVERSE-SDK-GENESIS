@@ -462,6 +462,9 @@ foreach(mode IN ITEMS 0 1)
     # What the model says of a people that thinks has its words in every language (src/Upright.h, src/Minds.h).
     add_executable(people_words tests/PeopleWords.cpp)
     add_test(NAME people_words COMMAND people_words "${CMAKE_SOURCE_DIR}/examples/atlas/lang")
+    # Eyes, ears, echo and voice against beasts of the Earth (src/Senses.h).
+    add_executable(senses tests/Senses.cpp)
+    add_test(NAME senses COMMAND senses)
     # Which branch of the tree of life comes to think, against beasts of the Earth (src/Thought.h).
     add_executable(world_thought tests/Thought.cpp)
     add_test(NAME world_thought COMMAND world_thought)
@@ -519,6 +522,7 @@ foreach(mode IN ITEMS 0 1)
     if(Python3_Interpreter_FOUND)
         add_test(NAME site_spaceports COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/spaceports.py" "$<TARGET_FILE:world_spaceport_told>" --check)
         set_tests_properties(site_spaceports PROPERTIES TIMEOUT 600)
+        add_test(NAME site_nights COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/nights.py" --check)
         add_test(NAME site_mines COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/mines.py" "$<TARGET_FILE:skymetal>" --check)
         add_test(NAME site_waves COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/waves.py" "$<TARGET_FILE:world_diaspora_told>" --check)
     endif()
