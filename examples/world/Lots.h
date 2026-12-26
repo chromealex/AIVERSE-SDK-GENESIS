@@ -20,7 +20,7 @@ namespace uphill=aiverse::genesis::uphill; namespace lay=aiverse::genesis::lay;
 struct Frontage { double x=0, y=0, looks=0, worth=0, slope=0, since=0; int row=0; lay::Use use=lay::Use::open; };      // x, y: where the front wall may begin; looks: radians against the clock from the east, towards the street; worth: hours a year a head saves by living there; slope: metres it falls to a metre; row: 0 at the street, others behind it; since: when the first house stood there
 class Lots {
 public:
-    static constexpr int kRows=4, kMost=170;      // GIVEN(lots.rows): no more than four houses deep behind a street; by what a way through the yards costs
+    static constexpr int kRows=8, kMost=170;      // GIVEN(lots.rows): no more than four houses deep behind a street, looked at every half a house; by what a way through the yards costs
     /// Fills a square of n by n places so many metres apart round the middle, rows from the south, with metres of height, NaN where water stands: all at once, for the ground is slow to ask.
     using Ground=std::function<void(double, int, float*)>;
     /// ground: nothing: all is flat. far: metres from the middle that are looked at.
@@ -47,9 +47,9 @@ public:
     /// From the front that is worth most to the one worth least, until place() says it is enough (below 0). deep: metres from one row to the next; kept: ground of that use, not where houses may stand.
     void settle(double deep, double heads, const std::function<double(const Frontage&)>& place, lay::Use kept=lay::Use::home) const {
         struct Next { double hours; int line, side, row; double s; bool operator<(const Next& o) const { return hours!=o.hours ? hours>o.hours : std::tie(line,side,row,s)>std::tie(o.line,o.side,o.row,o.s); } }; std::priority_queue<Next> all;
-        const auto front=[&](const Next& n) { const auto& l=lines_[std::size_t(n.line)]; const auto q=l.on(n.s); const double g=n.side ? 1 : -1, off=l.wide*.5+1.2+n.row*deep; Frontage f; f.x=q[0]-q[3]*g*off; f.y=q[1]+q[2]*g*off; f.looks=std::atan2(-q[2]*g,q[3]*g); f.row=n.row; f.slope=slope(f.x,f.y); const double bx=f.x-std::cos(f.looks)*deep*.4, by=f.y-std::sin(f.looks)*deep*.4; f.use=use(bx,by); if (const int i=index(bx), j=index(by);f.use==lay::Use::home) { f.worth=town_.worth[at(i,j)]; f.since=town_.since[at(i,j)]; } else f.since=1e9; return f; };
+        const auto front=[&](const Next& n) { const auto& l=lines_[std::size_t(n.line)]; const auto q=l.on(n.s); const double g=n.side ? 1 : -1, off=l.wide*.5+1.2+n.row*deep*.5; Frontage f; f.x=q[0]-q[3]*g*off; f.y=q[1]+q[2]*g*off; f.looks=std::atan2(-q[2]*g,q[3]*g); f.row=n.row; f.slope=slope(f.x,f.y); const double bx=f.x-std::cos(f.looks)*deep*.4, by=f.y-std::sin(f.looks)*deep*.4; f.use=use(bx,by); if (const int i=index(bx), j=index(by);f.use==lay::Use::home) { f.worth=town_.worth[at(i,j)]; f.since=town_.since[at(i,j)]; } else f.since=1e9; return f; };
         // Ground nobody was reckoned to live on is taken once the other is full.
-        const auto push=[&](Next n) { const auto& l=lines_[std::size_t(n.line)]; if (n.s>l.at.back()) return; const auto f=front(n); const bool may=f.use==kept || (kept==lay::Use::home && f.use==lay::Use::open); n.hours=!may ? 1e21 : hours(f.x,f.y,heads)+level(f.slope,deep*.7,heads)+n.row*deep*way_.trips*2/way_.walkMps/3600-f.worth+(f.use==lay::Use::open ? 1e5+std::hypot(f.x,f.y) : 0); if (n.hours>1e20) n.hours=1e21; all.push(n); };
+        const auto push=[&](Next n) { const auto& l=lines_[std::size_t(n.line)]; if (n.s>l.at.back()) return; const auto f=front(n); const bool may=f.use==kept || (kept==lay::Use::home && f.use==lay::Use::open); n.hours=!may ? 1e21 : hours(f.x,f.y,heads)+level(f.slope,deep*.7,heads)+n.row*deep*.5*way_.trips*2/way_.walkMps/3600-f.worth+(f.use==lay::Use::open ? 1e5+std::hypot(f.x,f.y) : 0); if (n.hours>1e20) n.hours=1e21; all.push(n); };
         for (int i=0;i<int(lines_.size());++i) for (int g=0;g<2;++g) for (int r=0;r<kRows;++r) push({0,i,g,r,deep*.3});
         while (!all.empty()) { auto n=all.top(); all.pop(); double go=0; if (n.hours<1e20) { go=place(front(n)); if (go<0) return; } n.s+=go>0 ? go : 4; push(n); }
     }
