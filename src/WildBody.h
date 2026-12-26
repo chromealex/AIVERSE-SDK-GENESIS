@@ -176,7 +176,7 @@ inline Dot wildTan(const Body& b, V P, V N, const Sheet& s, double u, double v, 
         if (on) {
             const double a=round_(q), L=gapeLine(U,a), in=gapes(U,a), d=y-L; const auto fold=[&](double k, double by, double to) { high+=by*k; dark=std::max(dark,to*k); };
             C=mix(C,g.belly,.65*smooth(.10,-.02,d)*smooth(1.4,1.1,a)); if (w.bars>0) C=mix(C,g.mark,.85*w.bars*smooth(.30,.60,std::sin(a*13+.8*mid))*smooth(.115,.075,std::fabs(d-.02))*in); C=mix(C,mix(f.blood,g.belly,.5),.30*in*smooth(.050,.024,std::fabs(d)));
-            fold(in*smooth(.0085,.0030,std::fabs(d)),-5.,.90); { const double end=std::hypot(a-w.gape-.01,d*2.4); fold(smooth(.26,.10,end)*std::pow(.5+.5*std::cos(std::atan2(d*2.4,a-w.gape)*9+mid),3.),-3.,.30); }
+            fold(in*smooth(.0085,.0030,std::fabs(d)),-5.,.90); { const double end=std::hypot(a-w.gape-.01,d*2.4); fold(smooth(.02,.09,end)*smooth(.30,.12,end)*smooth(-.02,.06,a-w.gape)*std::pow(.5+.5*std::cos(std::atan2(d*2.4,a-w.gape)*5+mid+7*end),2.),-1.5,.20); }
             for (int i=0;i<4;++i) fold(bell(d-.052-.024*i-.010*mid,.0062)*smooth(.25,.5,a)*smooth(1.35,1.,a)*(1-.2*i),-2.2*U.folds,.20*U.folds);      // lines above the lip
             // The throat: folds that let the bag out, across it and down.
             { const double t=smooth(L-.05,L-.13,y)*smooth(-.35,.0,q.z), pleat=std::sin(std::atan2(q.x,q.z+.25)*34+1.1*mid+3*y); fold(t*w.pleats*std::pow(.5+.5*pleat,3.),-3.4,.28); fold(t*std::pow(.5+.5*std::sin(y*120+1.6*mid+a*3),4.)*(1-.5*w.sac),-2.4,.22); C=mix(C,mix(f.blood,g.belly,.62),.28*t*w.sac); const double vein=smooth(.07,.015,std::fabs(noise(S*.09,51))); C=mix(C,mix(f.blood,g.mark,.4),.30*t*w.sac*vein); high+=1.2*t*w.sac*vein; }
