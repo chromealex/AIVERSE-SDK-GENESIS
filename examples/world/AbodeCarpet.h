@@ -7,7 +7,7 @@
 //   lanes(far, seed, put)              where they fly, `put` gets every Stand
 #include "AbodeRideGrown.h"
 #include "AbodeWorks.h"
-#include "RideForm.h"
+#include "FlyerForm.h"
 #include <functional>
 
 namespace genesis::world::abode {
@@ -58,7 +58,7 @@ inline constexpr double kSway=14;      // metres a lane is wide: the towers of p
 /// The colours of a craft: whoever owns it chose them.
 inline hamlet::Livery livery(const Tint& c, double a, double b, Stuff s) { return {tone(a<.5 ? mix(c.stone,{.9,.9,.88},.4) : a<.78 ? times(c.dark,.9) : mix(c.stone,a<.9 ? c.paint : c.second,.45),.55+.3*b),tone(times(c.dark,.22),.95),tone(times(c.dark,.7),.4),int(s)}; }
 /// The craft one that lives here has, at rest on p; own: which of them all.
-inline void rested(Mesh& m, V p, double turn, unsigned own, const Tint& c, bool fine) { const auto& all=grown::craft(); if (all.empty()) return; double q=chance(own,71); std::size_t i=0; while (i+1<all.size() && (q-=all[i].share)>0) ++i; hamlet::ridden(m,p,{std::cos(turn),std::sin(turn),0},all[i].r,livery(c,chance(own,72),chance(own,73),kPaint),fine,false); }
+inline void rested(Mesh& m, V p, double turn, unsigned own, const Tint& c, bool fine) { const auto& all=grown::craft(); if (all.empty()) return; double q=chance(own,71); std::size_t i=0; while (i+1<all.size() && (q-=all[i].share)>0) ++i; hamlet::flown(m,p,{std::cos(turn),std::sin(turn),0},all[i].form,livery(c,chance(own,72),chance(own,73),kPaint),fine,false,all[i].clear); }
 /// A stretch of a way between the towers, two pieces long, with all its heights: how many fly there, how far apart, how high and how fast is what src/Ride.h found. One height goes one way, the next one
 /// the other; those of the ways that cross lie between. The shader moves them along x: uv.x is where along the lane one belongs, uv.y four times its pace in steps, below zero
 /// for the way back, and on the hull how far ahead of its middle a point is, for the lamp on its nose and the one on its tail. plain: for a phone, no closer look.
@@ -66,7 +66,7 @@ inline Form lane(const Tint& c, unsigned own, bool plain=false) {
     Form f; const double L=kPiece*2, km=L/1000, ways=2*1000/kPiece; const int full=int(own)%kBusy, heights=std::max(1,int(std::ceil(grown::kLow[1]/2))); const double each=grown::kLow[0]*kNow/ways*km*(full==0 ? .33 : full==1 ? 1 : 2)/heights; const auto& all=grown::craft();
     for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; m.lit(1,0,0,.3); for (int h=0;h<heights && !all.empty();++h) { const auto q=[&](unsigned k) { return chance(own*733ull+unsigned(h)*19+5,k); }; const int n=int(each+q(1)); for (int i=0;i<n;++i) { const auto w=[&](unsigned k) { return chance(own*4099ull+unsigned(h*64+i)*31,k); };
                 // A height has one pace, or the quicker would run into the slower.
-                double luck=q(2); std::size_t kind=0; while (kind+1<all.size() && (luck-=all[kind].share)>0) ++kind; const auto& r=all[kind].r; const double way=h&1 ? -1 : 1, x=L*((i+.15+.7*w(1))/n-.5), y=kSway*(w(2)-.5), z=grown::kLow[2]*2*h+4*(w(3)-.5); const auto from=m.points.size(); hamlet::ridden(m,{x,y,z},{way,0,0},r,livery(c,w(4),w(5),kFlyer),!far && !plain,true); for (std::size_t j=from;j<m.points.size();++j) { auto& k=m.points[j]; const double ahead=(k.x-x)*way/(r.longM/2), hull=std::fabs(ahead)<1.01 && std::fabs(k.y-y)<r.wideM*.45 && k.z-z<hamlet::clearance(r)+r.highM*.8 ? ahead*.99 : 0; k.u=float(x); k.v=float(way*steps(r.mps)*4+hull); } } }
+                double luck=q(2); std::size_t kind=0; while (kind+1<all.size() && (luck-=all[kind].share)>0) ++kind; const auto& r=all[kind].r; const auto& o=all[kind].form; const double way=h&1 ? -1 : 1, x=L*((i+.15+.7*w(1))/n-.5), y=kSway*(w(2)-.5), z=grown::kLow[2]*2*h+4*(w(3)-.5); const auto from=m.points.size(); hamlet::flown(m,{x,y,z},{way,0,0},o,livery(c,w(4),w(5),kFlyer),!far && !plain,true,all[kind].clear); for (std::size_t j=from;j<m.points.size();++j) { auto& k=m.points[j]; const double ahead=(k.x-x)*way/(o.hull.longM/2), hull=std::fabs(ahead)<1.01 && std::fabs(k.y-y)<o.hull.wideM*.51 && k.z-z<o.hull.floorM+o.hull.highM*.8 ? ahead*.99 : 0; k.u=float(x); k.v=float(way*steps(r.mps)*4+hull); } } }
         m.settle(); } f.high=20; f.until=260; f.roots=false; f.least=2; return f;
 }
 
