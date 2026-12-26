@@ -1422,6 +1422,12 @@ set_tests_properties(bred PROPERTIES TIMEOUT 300)
 add_executable(accrete tests/Accrete.cpp)
 target_include_directories(accrete PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME accrete COMMAND accrete)
+# How a building looks: glass, shade, colour, lamps, signs and gardens out of the star, the heat and the senses (src/Facade.h, docs/facade.md).
+add_executable(facade tests/Facade.cpp)
+target_include_directories(facade PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME facade COMMAND facade)
+set_tests_properties(facade PROPERTIES TIMEOUT 120)
+
 # What stands free, as a smooth outline from the ground to the top, and the low houses between (src/Rise.h, docs/tall.md).
 add_executable(rise tests/Rise.cpp)
 target_include_directories(rise PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1518,6 +1524,10 @@ add_executable(goods tests/Goods.cpp)
 add_test(NAME goods COMMAND goods)
 add_executable(carriage tests/Carriage.cpp)
 add_test(NAME carriage COMMAND carriage)
+# What a people rides in its towns, and that nobody is made to fly (src/Ride.h, src/RideOf.h, docs/ride.md).
+add_executable(ride tests/Ride.cpp)
+target_link_libraries(ride PRIVATE Threads::Threads)
+add_test(NAME ride COMMAND ride)
 add_executable(devise tests/Devise.cpp)
 add_test(NAME devise COMMAND devise)
 # Clocks, reckoning and things that mind themselves, out of physics (src/Automat.h, docs/automat.md).

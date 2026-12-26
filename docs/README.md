@@ -80,6 +80,7 @@ Labels:
 | Houses anywhere in a section of the land: in rock, under ice, on the bottom of the sea, under an overhang, down at a hot spring | `src/Deep.h` | experimental | [deep.md](deep.md) *RU* |
 | Buildings without parts: matter put down and taken away cell by cell | `src/Cells.h` | experimental | [cells.md](cells.md) *RU* |
 | What is high or wide: towns that grow into the air, halls without a post, towers of a smooth outline | `src/Tall.h`, `src/Rise.h` | experimental | [tall.md](tall.md) *RU* |
+| How a building looks: glass, shade, colour, lamps, signs and gardens out of the star, the heat and the senses | `src/Facade.h` | experimental | [facade.md](facade.md) *RU* |
 | A house of many places: rooms, storeys, stairs, hearth and yard out of noise, smoke, eyes, work and the price of land | `src/Rooms.h` | experimental | [rooms.md](rooms.md) *RU* |
 | Where all ways of building meet: each brings matter, one reckoning weighs it | `src/Ways.h` | experimental | [ways.md](ways.md) *RU* |
 | Found houses drawn out, widened, bent and set beside themselves, as long as it pays | `src/Reshape.h` | experimental | [ways.md](ways.md) *RU* |
@@ -97,6 +98,7 @@ Labels:
 | Metal from asteroids: whether it pays a people, and what it does it with | `src/Skymetal.h` | experimental | [skymetal.md](skymetal.md) *RU* |
 | Engines a people comes to by itself, chemical and not, and their fuels | `src/Thrust.h`, `src/Fuels.h` | experimental | [engines.md](engines.md) *RU* |
 | Ways off a planet, put together out of parts | `src/Upways.h`, `src/Fuels.h` | experimental | [upways.md](upways.md) *RU* |
+| What a people rides in its towns: seats, pace, blades, wings, tubes and how many fly | `src/Ride.h`, `src/RideOf.h` | experimental | [ride.md](ride.md) *RU* |
 | Tools, clothes and carriage a people comes to by itself | `src/Goods.h`, `src/Carriage.h` | experimental | [goods.md](goods.md) *RU* |
 | Devices out of mechanics alone, and what a people can do in a year | `src/Devise.h` | experimental | [devise.md](devise.md) *RU* |
 | Clocks, reckoning machines and things that mind themselves, out of physics | `src/Automat.h`, `src/Mind.h` | experimental | [automat.md](automat.md) *RU* |

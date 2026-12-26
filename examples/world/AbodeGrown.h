@@ -37,12 +37,12 @@ inline std::uint32_t clumped(std::vector<hamlet::Point>& points, std::vector<std
 } // namespace grown
 
 struct Grown {
-    Weight weight[kWeights]; V mid; double size=1, until=130, high=3, clump=1e9, middling=1e9, dim=1e9, ring[3]{}; bool cut=false, bent=false;      // clump, middling, dim: how near to each other corners of the weights 2, 3 and 4 have become one; ring: middle and radius of walls that go round, 0 for others; cut: it goes into the ground; bent: Form::bent
+    Weight weight[kWeights]; V mid; double size=1, until=130, high=3, clump=1e9, middling=1e9, dim=1e9, ring[3]{}; bool cut=false, bent=false, shaped=false;      // clump, middling, dim: how near to each other corners of the weights 2, 3 and 4 have become one; ring: middle and radius of walls that go round, 0 for others; cut: it goes into the ground; bent, shaped: Form::bent, Form::shaped; the second is not written, no worker makes such a form
     std::vector<hamlet::Wall> walls; std::vector<Laid> laid; std::vector<std::pair<V,V>> doors; std::vector<V> smoke;
     std::size_t bytes() const { std::size_t n=0; for (const auto& w:weight) n+=w.points.size()*sizeof(hamlet::Point)+w.index.size()*4; return n; }
     std::vector<std::uint8_t> packed() { std::vector<std::uint8_t> o; o.reserve(bytes()+4096); grown::Pen p{&o}; auto m=kMark; p(m); each(p); return o; }
     bool unpack(const std::uint8_t* from, std::size_t n) { grown::Pen p{nullptr,from,from+n}; std::uint32_t m=0; p(m); if (m!=kMark) return false; each(p); if (!p.good || p.at!=p.end) return false; for (const auto& w:weight) { if (w.casts>w.index.size() || w.sheer>w.casts) return false; for (auto i:w.index) if (i>=w.points.size()) return false; } return true; }
-    static constexpr std::uint32_t kMark=0x34575247u;      // "GRW4": another one with every change of what is written or how it is counted
+    static constexpr std::uint32_t kMark=0x35575247u;      // "GRW5": another one with every change of what is written or how it is counted
 private:
     template<class P> void each(P& p) { for (auto& w:weight) { p(w.points); p(w.index); p(w.casts); p(w.sheer); } p(mid); p(size); p(until); p(high); p(clump); p(middling); p(dim); p(ring); p(cut); p(bent); p(walls); p(laid); p(smoke); std::vector<V> d; for (const auto& [a,b]:doors) { d.push_back(a); d.push_back(b); } p(d); doors.clear(); for (std::size_t i=0;i+1<d.size();i+=2) doors.push_back({d[i],d[i+1]}); }
 };
@@ -51,7 +51,8 @@ private:
 /// Triangles of a far mesh that thinning could not bring down, as in a skin full of holes: a phone changes sooner to the one whose corners are put together, which is finer for it.
 inline constexpr int kLacy=6000;
 inline Grown cook(Form& f, double unit, bool flat=false, bool lean=false) {
-    Grown o; const auto& n=f.near.index.empty() ? f.far : f.near; o.mid=(n.low+n.high)*.5; const auto h=(n.high-n.low)*.5; o.size=std::sqrt(camp::dot(h,h)); o.until=f.until; o.high=f.high; o.walls=f.walls; o.laid=f.laid; o.doors=f.doors; o.smoke=f.smoke; o.cut=bool(f.pit); o.bent=f.bent;
+    Grown o; const auto& n=f.near.index.empty() ? f.far : f.near; o.mid=(n.low+n.high)*.5; const auto h=(n.high-n.low)*.5; o.size=std::sqrt(camp::dot(h,h)); o.until=f.until; o.high=f.high; o.walls=f.walls; o.laid=f.laid; o.doors=f.doors; o.smoke=f.smoke; o.cut=bool(f.pit); o.bent=f.bent; o.shaped=f.shaped;
+    if (f.shaped) { int l=0; for (auto* q:{&f.near,&f.far,&f.remote,&f.middle}) { auto& w=o.weight[l++]; w.points=q->packed(); w.index=q->index; w.casts=std::uint32_t(w.index.size()); } o.clump=4; o.middling=.4; return o; }      // its corners are no places: nothing to measure, nothing to put together
     {   // walls that look away from one middle go round it
         const auto& q=f.near; double sum[4]{}, ok=0; const auto wall=[&](auto&& each) { for (std::size_t i=0;i+2<q.index.size();i+=3) { const auto &a=q.points[q.index[i]], &b=q.points[q.index[i+1]], &c=q.points[q.index[i+2]]; const double ux=b.x-a.x, uy=b.y-a.y, uz=b.z-a.z, vx=c.x-a.x, vy=c.y-a.y, vz=c.z-a.z, nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, n=std::sqrt(nx*nx+ny*ny+nz*nz); if (n<1e-9 || std::fabs(nz)>.6*n || std::min({a.z,b.z,c.z})<-.1) continue; each((a.x+b.x+c.x)/3.,(a.y+b.y+c.y)/3.,nx/n,ny/n,n); } };
         wall([&](double x, double y, double, double, double n) { sum[0]+=x*n; sum[1]+=y*n; sum[2]+=n; }); if (sum[2]>0) { const double x0=sum[0]/sum[2], y0=sum[1]/sum[2]; wall([&](double x, double y, double nx, double ny, double n) { const double r=std::hypot(x-x0,y-y0); sum[3]+=r*n; if (std::fabs((x-x0)*nx+(y-y0)*ny)>.90*r*std::hypot(nx,ny)) ok+=n; }); if (ok>.72*sum[2]) { o.ring[0]=x0; o.ring[1]=y0; o.ring[2]=sum[3]/sum[2]; } } }
