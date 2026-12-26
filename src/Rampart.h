@@ -62,7 +62,7 @@ inline bool same(const Rampart& a, const Rampart& b) { return a.how==b.how && (!
 /// A new entry where anything one can see has changed and stays so for another century.
 inline std::vector<Rampart> years(const later::Tale& t, double step=100) {
     std::vector<Rampart> all, o; for (double y=-9900;y<=t.until;y+=step) { auto k=seek(besieged(t,y)); k.w.year=float(y); all.push_back(k.w); }
-    const Rampart* was=nullptr; for (std::size_t i=0;i<all.size();++i) { const auto& a=all[i]; if (was ? same(*was,a) : !a.how) continue; if (i+1<all.size() && !same(a,all[i+1])) continue; o.push_back(a); was=&a; } return o; }
+    const Rampart* was=nullptr; for (std::size_t i=0;i<all.size();++i) { const auto& a=all[i]; if (was ? same(*was,a) : !a.how) continue; if (i+1<all.size() && !same(a,all[i+1])) continue; o.push_back(a); was=&a; } if (o.empty() && !all.empty()) o.push_back(all.front()); return o; }      // one entry without a wall says: it was reckoned, and there is none
 
 inline std::string told(const Kept& k, bool ru=false) {
     char o[400]; const auto& w=k.w; if (!w.how) { const std::string y=k.why; return ru ? y=="over" ? "стены нет: через неё перелетают или переплывают" : y=="rooted" ? "стены нет: грабить никто не ходит" : y=="afar" ? "стены нет: её ломают издалека" : "стены нет: она дороже набегов" : y=="over" ? "no wall: they come over it" : y=="rooted" ? "no wall: nobody comes to rob" : y=="afar" ? "no wall: it is broken from afar" : "no wall: raids are cheaper"; }

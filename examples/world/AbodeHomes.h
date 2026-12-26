@@ -199,7 +199,7 @@ inline Form hall(const Land& l, const Style& s, double R, unsigned seed) {
     f.high=H*1.9; f.until=300; f.smoke={{0,0,2}}; settleDown(f,u,1,seed); sky(f,u); return f;
 }
 /// A way that hangs between two trunks, along x, `L` from the middle of one to that of the other, with lights under it.
-inline Form hangway(const Land& l, const Style& s, double L) {
+inline Form drawnHangway(const Land& l, const Style& s, double L) {
     Form f; const Hues h=hues(l,s); const double u=s.unit, z=5.6*u, sag=-L*.07; for (int far=0;far<2;++far) { const Build b{far ? f.far : f.near,!far,u,L/2,s,h,1}; Mesh& m=b.m; m.lit(1,0,.3,.6); const auto C=[=](double t) { return V{L*(t-.5),0,z+sag*4*t*(1-t)}; }; skin(m,b.n(10,6),b.n(int(L/u*2),6),[&](double a, double t) { return C(t)+V{0,.62*u*std::cos(a),.09*u*std::sin(a)*(1+.5*std::sin(t*L/u*9))}; },2.5*u,L,tone(mix(h.rind,h.dark,.3),.2),kTimber); for (int g:{-1,1}) { strand(m,C(0)+V{0,g*.5*u,1.1*u},C(1)+V{0,g*.5*u,1.1*u},sag*.92,.045*u,.045*u,tone(h.rind,.3),kRope,b.n(14,4),b.n(6,3)); if (b.fine) for (int i=1;i<int(L/u);++i) { const double t=i*u/L; const V p=C(t)+V{0,g*.56*u,0}; strand(m,p,p+V{0,-g*.06*u,1.1*u-sag*.08*4*t*(1-t)},0,.03*u,.03*u,tone(h.rind,.3),kRope,1,4); } }
         m.lit(1,1,.2,.3); for (int i=0;i<3;++i) { const double t=.27+.23*i; m.turned(C(t)-V{0,0,.05*u},{0,0,-1},{{0,-.06*u},{.13*u,.1*u},{.17*u,.32*u},{0,.55*u}},b.n(9,5),tone(h.second,.5),as(kGlow)); } m.lit(1,0,.3,.6); } f.high=z+1.2*u; f.until=130; return f;
 }

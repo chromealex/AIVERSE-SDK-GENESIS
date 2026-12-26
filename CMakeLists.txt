@@ -1464,6 +1464,11 @@ add_executable(rampart tests/Rampart.cpp)
 target_include_directories(rampart PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
 target_compile_options(rampart PRIVATE ${genesis_no_contract})
 add_test(NAME rampart COMMAND rampart)
+# The ways between houses that hang in trees, or none (src/Hangway.h, docs/hangway.md).
+add_executable(hangway tests/Hangway.cpp)
+target_include_directories(hangway PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+target_compile_options(hangway PRIVATE ${genesis_no_contract})
+add_test(NAME hangway COMMAND hangway)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
 target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
