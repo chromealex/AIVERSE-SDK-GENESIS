@@ -530,8 +530,11 @@ async function wonders(w){      // four at most where creatures live: those come
   if(w.soil!==soil)return;if(scene.view.soil(w.id)!==soil)return wonders(w);      // changed again while the places were looked for
   const gates=list.filter(v=>v.kind==='gate'&&free(v));list=list.filter(free);if(!list.length){w.soil=null;return;}
   w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living||w.set==='films'?4:9).flatMap(v=>{const {kind,lat,lon,distance,tilt,heading,sun}=v,[title,text]=kind==='cone'?volcano(v):VISTAS[kind];return [{title,text,say:VISTAS[kind][1],lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:v.fire?17:10})},...(kind==='gate'?{gates}:{})},...v.lake?[{title:"Озеро лавы",text:"Плиты тёмной корки плавают по расплаву, расходятся светящимися трещинами и тонут у стен.",lat:v.lake[0],lon:v.lake[1],fair:'clear',go:{lat:v.lake[0],lon:v.lake[1],distance:v.lake[2]*2,tilt:50,heading,hour:17}}]:[]];});
+  if(w.town)w.highlights.unshift(w.town);
   if(ground(now)===w){const p=$('#story'),told=p?p.textContent:'';places(w);if(told)say(told);if(landed===w)pins(w);}
 }
+// The settlement of its people stands first among the places of a planet (towns.js).
+addEventListener('genesis:town',e=>{const {world:w,place}=e.detail,had=(w.highlights||[]).some(h=>h.town);w.town=place;if(!place&&!had)return;w.highlights=(w.highlights||[]).filter(h=>!h.town);if(place)w.highlights.unshift(place);if(ground(now)!==w)return;const p=$('#story'),told=p?p.textContent:'';places(w);if(told)say(told);if(landed===w)pins(w);});
 function places(w){
   const list=(w.highlights||[]).map(h=>T(h.title));story=w.cat||w.kids||w.sun||w.rogue?w.line:'';spots.hidden=!list.length&&!story;
   spots.innerHTML=`<p id="story" aria-live="polite"></p><div class="scrolls">${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;if(story)say(story);spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;kinds();if(w.living&&alien)alien.buttons();if(w.film&&films)films.buttons(w);

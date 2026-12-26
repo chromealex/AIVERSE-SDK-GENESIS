@@ -45,6 +45,7 @@ struct Ground {
     double gravityG=1, radius=6.371e6, ageGyr=4.6, airPa=101325, molar=.02897, oxygenPermille=210, warmC=15, rainMm=900, cloud=.5, flux=1, dayHours=24;
     double red=2;                           // the light its soil gives back in red over that in blue: rust
     double trees=0, mats=0, grass=0;        // 0..1 of the soil
+    double treeM=-1, footM=0; bool ribs=false;      // the tallest plants: m high, m thick at the foot; -1: nobody has said; ribs: flesh with thin ribs of wood in it
     double homeC=15, ice=0, rock=.4, shore=.2;      // about the places they live at
     double sea=.5; std::uint64_t seed=1;    // sea: share of the planet; seed: for the luck of ores
     double haze=1.2e-4;                     // 1/m, near the ground
