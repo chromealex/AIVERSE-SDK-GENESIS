@@ -2036,8 +2036,8 @@ async function mount(canvas, o) {
           const b = new Uint8Array(await inflate(await got('.glb.gz', 'arrayBuffer'))); if (!o.lean) await Promise.all(files); const id = put(b); spent(b);
           for (let i = 0; i < 3 && id >= 0; i++) { const q = await files[i], pic = o.lean ? await unfold(q, 1024) : q; await rest(); heap(pic.data, p => M._world_beast_picture(id, i, pic.width, pic.height, p)); spent(pic.data); } return id;
         };
-        // Its pictures wait unpacked in the engine; the next one comes once they are done, or after some seconds: behind the film of the Universe nothing may be drawn for a while.
-        const id = await inTurn(async () => { const id = await bring(b => heap(new TextEncoder().encode(file + '\0'), n => heap(b, p => M._world_beast(n, p, b.length, speed)))); for (let i = 0; o.lean && M._world_packing() > 1 && i < 80; i++) await new Promise(r => setTimeout(r, 50)); return id; }); if (id < 0) throw new Error('does not open');
+        // Its pictures wait unpacked in the engine; the next one comes once they are done, a minute at most, or some seconds after the last frame: behind the film of the Universe nothing may be drawn for a while.
+        const id = await inTurn(async () => { const id = await bring(b => heap(new TextEncoder().encode(file + '\0'), n => heap(b, p => M._world_beast(n, p, b.length, speed)))); let drawn = this.state().frames; for (let i = 1; o.lean && M._world_packing() > 1 && i < 1200; i++) { await new Promise(r => setTimeout(r, 50)); if (i % 80) continue; const n = this.state().frames; if (n === drawn) break; drawn = n; } return id; }); if (id < 0) throw new Error('does not open');
         fine.set(id, () => bring(b => heap(b, p => M._world_beast_sharpen(id, p, b.length)) ? id : -1)); return id;
       })().catch(e => { delete all[file]; throw e; });
     },
