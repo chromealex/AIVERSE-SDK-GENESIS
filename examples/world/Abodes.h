@@ -52,7 +52,6 @@ public:
     static constexpr int kMap=1024, kWide=2048, kLight=512, kFields=48;       // side of the map of a town, of a city, of its light
     double awake=.6;            // share of the houses with a light in the window
     Abodes(std::function<void()> sun, std::function<const Air*(int)> air, Height height, bool lean=false, bool paged=false) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), lean_(lean), paged_(paged) {}
-    inline static int trial=0;      // for a measurement (world_town.mjs --parts): 1 colour at once, not depth first, 2 all walls plain, 4 coarser houses, 8 no shadows thrown, 16 no ground of the town, 32 no glass, 64 no walls
     const char* name() const override { return "abodes"; }
     const std::string& error() const { return error_; }
     int host() const override { return body_; }
@@ -77,7 +76,7 @@ public:
     }
 
     bool init(gfx::Device& dev) override {
-        if (!matter_.init(dev,lean_)) return fail(dev,"abodes: matter"); const bool many=paged_ || Suns::many>0; at_=many ? 4 : 1; const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", head=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart, v=head+airGlsl(at_)+kBlock+kRisen+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(at_)+kBlock+(many ? pagedShadowGlsl()+sunsShade("cAt.w") : std::string(kShadowGlsl))+kGrain+Matter::glsl(kMatter,lean_)+"uniform highp sampler2D tex10,tex11,tex12,tex13;\n"+kLies+footing::glsl()+kRoom+kFragment+kFragmentRest, c=std::string(kBlock)+kRisen+kCast;
+        if (!matter_.init(dev,lean_)) return fail(dev,"abodes: matter"); const bool many=paged_ || Suns::many>0; at_=many ? 4 : 1; const std::string apart=std::string(Suns::many ? "#define SUNS_APART\n" : "")+(Matter::kSpare ? "#define MT_SPARE\n" : ""), head=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart, v=head+airGlsl(at_)+kBlock+kRisen+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(at_)+kBlock+(many ? pagedShadowGlsl()+sunsShade("cAt.w") : std::string(kShadowGlsl))+kGrain+Matter::glsl(kMatter,lean_)+"uniform highp sampler2D tex10,tex11,tex12,tex13;\n"+kLies+footing::glsl()+kRoom+kFragment+kFragmentRest, c=std::string(kBlock)+kRisen+kCast;
         gfx::ShaderDesc d; d.uniformSlots=many ? kSunUniforms : 3; d.textureSlots=many ? std::max<int>(kSunTextures,kMatter+6) : kMatter+6; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.label="abodes"; shader_=dev.createShader(d); if (!shader_.valid()) return fail(dev,"abodes");
         { std::string g=f; g.resize(g.rfind(kFragment)); g+=kGlass; d.glslFragment=g.c_str(); d.label="abodes, glass"; sheer_=dev.createShader(d); if (!sheer_.valid()) return fail(dev,"abodes, glass"); }
         { std::string g=f; g.resize(g.rfind(kFragment)); g+=kDim; d.glslFragment=g.c_str(); d.label="abodes, far off"; dim_=dev.createShader(d); if (!dim_.valid()) return fail(dev,"abodes, far off"); }
@@ -124,24 +123,24 @@ public:
     }
     void casts(const Frame& f, Casts& out) override { if (f.body!=body_) return; std::uint64_t k=0; for (auto& s:sites_) { ++k; if (!s.shown) continue; if (s.moved) { log_.again(k); s.moved=false; } if (planet::length(s.at-f.eye)<s.half+5000 && log_.tell(k,f.eye,250)) out.changed.push_back({s.at,s.half+60}); } log_.sweep(); }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_ || !f.column.still() || (trial&8)) return; dev.setPipeline(castPipe_);
+        if (f.body!=body_ || !f.column.still()) return; dev.setPipeline(castPipe_);
         for (auto& s:sites_) if (s.shown && f.column.meets(s.at-f.eye,s.half+60)) for (auto& m:s.forms) { if (m.flat) continue; some_.clear(); const int lod=m.count[4] && f.column.texel>m.dim*(lean_ ? .2 : .4) ? 4 : m.count[2] && f.column.texel>m.clump*(lean_ ? .2 : .4) ? 2 : m.count[1] && (f.column.texel>.10 || !m.count[0]) ? 1 : 0; if (m.loose) { for (const auto& l:m.drawn) for (const One* o:l) if (const Vec mid=place(s,*o,m); m.size>f.column.texel*.75 && f.column.meets(mid-f.eye,m.size)) some_.push_back(o); } else for (const auto& o:m.all) { if (!o.stands || (m.band && close(s,o,f)!=(m.band==1))) continue; const Vec mid=place(s,o,m); const double r=sizeOf(m,o); if (r>f.column.texel*.75 && planet::length(mid-f.eye)<4000 && f.column.meets(mid-f.eye,r)) some_.push_back(&o); } put(dev,f,s,m,lod,some_,f.sunClip,true); }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return;
-        if (f.groundDepth.valid() && !(trial&16)) for (auto& s:sites_) if (s.laid) lay(dev,f,s,*a); if (trial&64) return;
+        if (f.groundDepth.valid()) for (auto& s:sites_) if (s.laid) lay(dev,f,s,*a);
         for (auto& s:sites_) if (s.shown && !s.shapes.empty()) shades(dev,f,s);
         const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; int on=-1;
-        const auto fine=[&](std::span<const One* const> all) { return std::size_t(std::partition_point(all.begin(),all.end(),[&](const One* o) { return !(trial&2) && o->away*pixel<kPlain; })-all.begin()); };
+        const auto fine=[&](std::span<const One* const> all) { return std::size_t(std::partition_point(all.begin(),all.end(),[&](const One* o) { return o->away*pixel<kPlain; })-all.begin()); };
         // First how far the near walls are, then their colour: a house in many poles, thatches and rooms covers itself over and over, and every layer was coloured.
-        if (!(trial&1)) { bool any=false; for (int l:{0,3,1}) for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) if (!m.drawn[l].empty()) { std::span<const One* const> all=m.drawn[l]; if (l==1 && m.mass>=0) all=all.first(fine(all)); if (all.empty()) continue; if (!any) { any=true; dev.setPipeline(deepPipe_); a->bind(dev,at_); } put(dev,f,s,m,l,all,{}); } }
+        { bool any=false; for (int l:{0,3,1}) for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) if (!m.drawn[l].empty()) { std::span<const One* const> all=m.drawn[l]; if (l==1 && m.mass>=0) all=all.first(fine(all)); if (all.empty()) continue; if (!any) { any=true; dev.setPipeline(deepPipe_); a->bind(dev,at_); } put(dev,f,s,m,l,all,{}); } }
         for (const auto& [l,plain]:{std::pair{0,false},{3,false},{1,false},{1,true},{2,true},{4,true}}) for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) if (!m.drawn[l].empty()) {      // the near ones first: they hide the others, and what is hidden costs little
-            std::span<const One* const> all=m.drawn[l]; const bool dim=(plain && m.mass>=0) || (trial&2); if (l==1) { const auto cut=m.mass<0 && !(trial&2) ? all.size() : fine(all); all=plain ? all.subspan(cut) : all.first(cut); if (all.empty()) continue; }
+            std::span<const One* const> all=m.drawn[l]; const bool dim=plain && m.mass>=0; if (l==1) { const auto cut=m.mass<0 ? all.size() : fine(all); all=plain ? all.subspan(cut) : all.first(cut); if (all.empty()) continue; }
             if (on!=int(dim)) { on=dim; dev.setPipeline(dim ? dimPipe_ : pipe_); sun_(); a->bind(dev,at_); matter_.bind(dev,kMatter); if (f.groundSheet.valid()) dev.setTexture(kMatter+2,f.groundSheet); } put(dev,f,s,m,l,all,{}); }
     }
     /// Clear glass over all that stands behind it.
     void blend(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets || (trial&32)) return; bool any=false;
+        if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return; bool any=false;
         for (auto& s:sites_) if (s.shown) for (auto& m:s.forms) for (int l=0;l<kLevels;++l) if (m.sheer[l] && !m.drawn[l].empty()) { if (!any) { any=true; dev.setPipeline(sheerPipe_); sun_(); a->bind(dev,at_); matter_.bind(dev,kMatter); if (f.groundSheet.valid()) dev.setTexture(kMatter+2,f.groundSheet); } put(dev,f,s,m,l,m.drawn[l],{},false,true); }
         if (!(sky.wet>.03)) return;
         // What runs off the roofs next to the eye.
@@ -378,7 +377,7 @@ private:
     double fineTo() const { return lean_ ? abode::kCoarseFrom*.43 : abode::kCoarseFrom; }
     bool close(const Site& s, const One& o, const Frame& f) const { return planet::length(f.eye-s.at-s.x*o.ax-s.y*o.ay)<fineTo(); }
     void sort(Site& s, const Frame& f, double pixel) {
-        for (auto& m:s.forms) { m.missed=1e300; if (!m.count[0] && !m.count[1]) continue; for (const auto& o:m.all) { if (!o.stands || (m.band && close(s,o,f)!=(m.band==1))) continue; const Vec mid=place(s,o,m); const double r=sizeOf(m,o), d=std::max(planet::length(mid-f.eye)-r,0.); if (!m.flat) close_=std::min(close_,d<.5 ? .3 : d); if (2*r/std::max(d,1.)/pixel<(m.flat ? 9 : m.least) || (m.flat && d>(lean_ ? 45 : 110)) || f.needed(mid,r)<1) continue; const double coarse=d*pixel*(lean_ ? m.count[1]>abode::kLacy*3 ? 7 : 3 : 1.4)*(trial&4 ? 4 : 1)/o.scale; const bool far=d*(trial&4 ? 4 : 1)>m.until && m.count[1]; if (!far) { if (m.fine) m.seen=tick_; else m.missed=std::min(m.missed,d); } m.drawn[far || !m.fine ? m.count[4] && coarse>m.dim ? 4 : m.count[2] && coarse>m.clump ? 2 : 1 : m.count[3] && d*pixel*(lean_ ? 3.6 : 2.4)>m.middling*o.scale ? 3 : 0].push_back(&o); o.away=d; } for (auto& q:m.drawn) std::sort(q.begin(),q.end(),[](const One* a, const One* b) { return a->away<b->away; }); }
+        for (auto& m:s.forms) { m.missed=1e300; if (!m.count[0] && !m.count[1]) continue; for (const auto& o:m.all) { if (!o.stands || (m.band && close(s,o,f)!=(m.band==1))) continue; const Vec mid=place(s,o,m); const double r=sizeOf(m,o), d=std::max(planet::length(mid-f.eye)-r,0.); if (!m.flat) close_=std::min(close_,d<.5 ? .3 : d); if (2*r/std::max(d,1.)/pixel<(m.flat ? 9 : m.least) || (m.flat && d>(lean_ ? 45 : 110)) || f.needed(mid,r)<1) continue; const double coarse=d*pixel*(lean_ ? m.count[1]>abode::kLacy*3 ? 7 : 3 : 1.4)/o.scale; const bool far=d>m.until && m.count[1]; if (!far) { if (m.fine) m.seen=tick_; else m.missed=std::min(m.missed,d); } m.drawn[far || !m.fine ? m.count[4] && coarse>m.dim ? 4 : m.count[2] && coarse>m.clump ? 2 : 1 : m.count[3] && d*pixel*(lean_ ? 3.6 : 2.4)>m.middling*o.scale ? 3 : 0].push_back(&o); o.away=d; } for (auto& q:m.drawn) std::sort(q.begin(),q.end(),[](const One* a, const One* b) { return a->away<b->away; }); }
         if (s.pads>=0) hang(s,f,pixel);
     }
     /// What hangs on the towers near by: it is laid out for every picture anew, for in the whole city there is far too much of it to keep.
