@@ -24,8 +24,8 @@ class Yard {
 public:
     std::vector<Age> ages;
     Yard(const std::string& numbers, std::string_view who) : at_(shelterSite(planet::Json(numbers))) {
-        if (!at_.present) return; const auto b=dwellWho(at_,who); if (!b.present || b.sea || (!b.like && (b.mind.home==minds::Home::ice || b.mind.home==minds::Home::clouds))) return;      // those of the sea floor, under ice and in the clouds have no towns in the scene yet
-        dwellBody(at_,b.kg,b.heightM); luck_=own::seed(at_.seed,who,own::Of::houses); fate_=who.empty() ? at_.seed : own::seed(at_.seed,who,own::Of::history); t_.who=shape(b); const int minds_=t_.who.minds; auto body=at_.body; body.wideM=t_.who.wideM; body.climbs=t_.who.climbs;
+        if (!at_.present) return; const auto b=met(at_,who); if (!b.present || b.sea || (!b.like && (b.mind.home==minds::Home::ice || b.mind.home==minds::Home::clouds))) return;      // those of the sea floor, under ice and in the clouds have no towns in the scene yet
+        if (at_.life.who.empty() || b.mind.swarm>1) dwellBody(at_,b.kg,b.heightM);      /* of a mind in many bodies each has a bed of its own */ luck_=own::seed(at_.seed,who,own::Of::houses); fate_=who.empty() ? at_.seed : own::seed(at_.seed,who,own::Of::history); t_.who=shape(b); const int minds_=t_.who.minds; auto body=at_.body; body.wideM=t_.who.wideM; body.climbs=t_.who.climbs;
         t_.at.place=at_.place; t_.at.body=body; t_.at.light=at_.work.ground.flux; t_.at.eyes=at_.folk.bigEyes*(at_.folk.day ? 1 : 3); t_.kg=b.kg; t_.light=(at_.starK<3600 ? .35 : at_.starK<5000 ? .7 : 1)*(at_.work.ground.airPa>1.013e6 ? .1 : 1); t_.band=double(at_.folk.band)/minds_; t_.fire=at_.folk.fire; t_.luck=luck_;
         using hollows::Moves; if (t_.who.moves==Moves::Flies) { t_.wingM=1.9*dmath::pow(b.kg/12,.36); t_.flyMps=b.mover.flyMps; } else if (t_.who.moves==Moves::Floats) { t_.wingM=t_.who.wideM; t_.flyMps=3; }
         t_.home=shelterHome(at_); t_.frame=goods::frameOf(at_.folk); t_.frame.flies=t_.who.moves==Moves::Flies || t_.who.moves==Moves::Floats; able_=true;
@@ -47,6 +47,12 @@ public:
     static hollows::Who shape(const DwellBody& b) {
         using hollows::Moves; hollows::Who w; w.highM=b.heightM; if (b.like) { const auto& u=b.form; w.longM=.18*b.heightM*u.girth; w.wideM=.27*b.heightM*u.girth; w.climbs=u.life.climb>.55 || u.wings>0; if (u.wings>0) w.moves=Moves::Flies; return w; }
         const auto& m=b.mind; const auto& k=m.ways; w.longM=std::max(m.length,.2)*b.heightM; w.wideM=std::max(m.wide*b.heightM,b.kg/(400*w.longM*b.heightM)); w.minds=std::max(1,m.swarm); w.eyes=m.eyes>0; w.basks=m.still; w.moves=m.still ? Moves::Stays : m.home==minds::Home::air || k.bag>.99 ? Moves::Floats : k.wing>.99 ? Moves::Flies : k.crawl>.99 ? Moves::Crawls : Moves::Walks; w.climbs=b.mover.grip>=.5 || w.moves==Moves::Flies || w.moves==Moves::Floats; w.turns=(w.longM<w.wideM*1.3 && m.legs!=1) || w.moves==Moves::Crawls; return w;
+    }
+    /// Whose town it is. A visitor named in the numbers meets the people the scene shows them, body and beasts and all (NationLand.h, whoLives); else dwellWho() tells who would stand there.
+    static DwellBody met(const ShelterSite& s, std::string_view who) {
+        if (s.life.who.empty()) return dwellWho(s,who); DwellBody o; const auto& in=s.life; const auto seed=own::seed(in.seed,in.who); auto body=s.body; o.kg=s.folk.massKg; o.heightM=s.folk.heightM;
+        if (kinfolk::wantsBeasts(in)) { auto wild=in; wild.upright=wild.strange=false; o.mind=minds::look(in.planet,seed,in.starK,in.ageGyr,in.airKg,bestiary::forebears(made::kinds(wild)),in.world); if (!o.mind.present) return o; if (o.mind.wits==minds::Wits::pack) o.kg=o.mind.unitKg; else o.mind.swarm=1; o.sea=o.mind.home==minds::Home::seabed; body.kg=o.kg; o.mover=grove::ofMinds(o.mind,body,s.place); o.present=true; return o; }
+        o.like=o.present=true; o.form=upright::look(in.planet,seed,in.starK,in.ageGyr,in.airKg); if (o.form.present) o.mover=grove::ofUpright(o.form,body,s.place); else o.form.girth=s.folk.girth; return o;
     }
 private:
     ShelterSite at_; later::Tale t_; std::uint64_t luck_=0, fate_=0; bool able_=false; int turn_=0, age_=0, heads_=0; std::array<double,3> from_{1e9,1e9,1e9}; std::vector<int> order_;
