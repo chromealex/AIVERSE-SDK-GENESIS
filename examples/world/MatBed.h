@@ -10,11 +10,11 @@ namespace genesis::world {
 
 /// How they get about, as their body in the bestiary has it; a people without one there goes on two legs. gait: a genome of theirs, null: none.
 inline mat::Folk eaters(const kindred::Traits& t, const aiverse::genesis::creature::Genome* body, bool flies) {
-    mat::Folk f; f.kg=t.massKg; f.foodW=t.foodKgDay*5.6e6/86400; f.wideM=.27*t.heightM*t.girth; f.loadKg=t.loadKg; f.walkMps=t.walkMps; f.band=t.band; f.minds=t.bodies; f.whole=t.hive; f.fire=t.fire; f.meat=t.food==kindred::Food::meat; if (flies) f.moves=mat::Moves::Flies; if (t.rooted) f.moves=mat::Moves::Stays;
+    mat::Folk f; f.kg=t.massKg; f.foodW=t.foodKgDay*5.6e6/86400; f.wideM=.27*t.heightM*t.girth; f.loadKg=t.loadKg; f.walkMps=t.walkMps; f.band=t.band; f.minds=t.bodies; f.whole=t.oneMother; f.fire=t.fire; f.meat=t.food==kindred::Food::meat; if (flies) f.moves=mat::Moves::Flies; if (t.rooted) f.moves=mat::Moves::Stays;
     if (body) { using P=aiverse::genesis::creature::Plan; if (body->plan==P::serpent) f.moves=mat::Moves::Crawls; else if (body->plan==P::floater) f.moves=mat::Moves::Floats; f.legs=body->plan==P::upright ? 2 : body->plan==P::radial ? body->legs : body->legs*2; f.crust=body->cover==aiverse::genesis::creature::Cover::chitin || body->cover==aiverse::genesis::creature::Cover::plates; } return f;
 }
-inline Sod sod(const Township& o, const nation::History& h, const nation::Land& land, const planet::Json& numbers, double starK, bool hive, const aiverse::genesis::creature::Genome* body) {
-    Sod s; mat::Folk f=eaters(h.folk,body,o.wings>0); f.whole=hive; f.people=std::max(o.homes.population,1.); mat::Place p; p.ground=h.work.ground; p.starK=starK; p.windMps=aiverse::genesis::shelter::place(p.ground,numbers.number("tiltDeg",23)).windMps; p.under=h.under;
+inline Sod sod(const Township& o, const nation::History& h, const nation::Land& land, const planet::Json& numbers, double starK, const aiverse::genesis::creature::Genome* body) {
+    Sod s; mat::Folk f=eaters(h.folk,body,o.wings>0); f.people=std::max(o.homes.population,1.); mat::Place p; p.ground=h.work.ground; p.starK=starK; p.windMps=aiverse::genesis::shelter::place(p.ground,numbers.number("tiltDeg",23)).windMps; p.under=h.under;
     const auto v=mat::judge(f,p); s.any=v.any; s.lit=v.lit; s.why=int(v.why); s.net=v.net; s.hours=v.hours; s.share=v.share; s.wet=v.wet; s.quick=v.quick; s.frontM=v.frontM; s.m2=v.m2; if (!v.any || o.homes.whole>=abode::kWhole) return s;
     const auto& t=o.homes; const Vec up=planet::normalize(t.up), X=planet::normalize(planet::cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)), Y=planet::cross(up,X); std::vector<mat::Mouth> mouths; double from=o.year;
     // Where they put its food down: at their houses. A city of one tissue feeds it from its rim.
