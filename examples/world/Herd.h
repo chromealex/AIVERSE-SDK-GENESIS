@@ -769,8 +769,8 @@ void main(){
   if(v_lamp.r+v_lamp.g+v_lamp.b>0.0){ vec3 to=(vec3(v_left.w,v_sun.w,v_sky.w)-v_pos)*h_misc.w; float far=dot(to,to); to*=inversesqrt(max(far,1e-6)); c+=base*v_lamp.rgb*(max(dot(N,to)*0.88+0.12,0.0)*mix(1.0,ao,0.4)/max(far,0.25)+0.055*ao); }      // the lamp of a room, and what its walls give back
   if(aTorch.x>0.0) c+=base*torchOn(v_pos,N,flatN,h_misc.w)*ao;
   if(look==6){      // a wing: the sun comes through it, and its two faces lie so near each other that they colour what they mirror
-    vec3 film=0.55+0.45*cos(6.2831853*(nv*1.7+own*1.3+dot(v_rest,vec3(1.1,2.3,0.7))/max(h_color.a,0.3)+vec3(0.0,0.33,0.67))); c+=base*v_sun.rgb*max(-nl,0.0)*0.8*shade;
-    c=c*own+film*(v_sun.rgb*spec*shade*1.5+mirror*2.5+v_sky.rgb*pow(1.0-nv,3.0)*0.5)*(1.0-own); o_color=vec4(rtsEncodeScene(c*v_left.rgb+v_haze.rgb*own),own); return; }
+    vec3 film=0.78+0.22*cos(6.2831853*(nv*1.7+own*1.3+dot(v_rest,vec3(1.1,2.3,0.7))/max(h_color.a,0.3)+vec3(0.0,0.33,0.67))); c+=base*v_sun.rgb*max(-nl,0.0)*0.8*shade;
+    c=c*own+film*(v_sun.rgb*spec*shade*1.2+mirror*2.0+v_sky.rgb*pow(1.0-nv,3.0)*0.5)*(1.0-own); o_color=vec4(rtsEncodeScene(c*v_left.rgb+v_haze.rgb*own),own); return; }
   o_color=vec4(rtsEncodeScene(c*v_left.rgb+v_haze.rgb),1.0);
 }
 )";
