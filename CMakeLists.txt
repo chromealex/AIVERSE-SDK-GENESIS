@@ -1442,6 +1442,12 @@ find_package(Threads REQUIRED)
 target_link_libraries(later PRIVATE Threads::Threads)
 add_test(NAME later COMMAND later)
 
+# What sits on such a building: ledges, decks, porches, cisterns, each because it pays (src/LaterFit.h, docs/later.md).
+add_executable(later_fit tests/LaterFit.cpp)
+target_include_directories(later_fit PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(later_fit PRIVATE Threads::Threads)
+add_test(NAME later_fit COMMAND later_fit)
+
 # How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
 add_executable(spin tests/Spin.cpp)
 target_include_directories(spin PRIVATE "${CMAKE_SOURCE_DIR}/src")
