@@ -7383,6 +7383,7 @@ GENESIS_LANG({
 "машина на гусеницах":"una máquina de orugas",
 "ползущая машина":"una máquina que repta",
 "машина на винтах":"una máquina con hélices",
+"машина на крыльях у самой воды":"una nave alada a ras del agua",
 "капсула в трубе":"una cápsula en un tubo",
 "лодка на вёслах":"una barca de remos",
 "баржа за зверем":"una barcaza tirada por una bestia",

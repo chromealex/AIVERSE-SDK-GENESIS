@@ -1,6 +1,7 @@
 #pragma once
 // What carries the loads of a settlement (Haul.h), counted from numbers: no model is loaded, and nothing is taken from our own carts and ships. Bustle.h draws them.
 // Metres for a body of 1.72 m, x forward, y to the left, z up. A wheel, a leg and a rod turn or stretch as a whole, so each is a part of its own.
+#include "FlyerForm.h"
 #include "HamletKit.h"
 #include "../../src/Cart.h"
 #include "../../src/Nation.h"
@@ -137,8 +138,9 @@ inline Bed bedOf(const aiverse::genesis::cart::Cart& c) {
     return {std::max(R*1.05,.1),c.wheels>2 ? .5*c.longM-std::max(R,.12*c.longM) : 0,c.wideM/2+u.wideM/2+.03};
 }
 /// What bears the load between the wheels, in the metres the model gives it: a floor on two beams, sides that lean out, ribs over them, and before it a shaft for whoever pulls, or a round brow with lights where a force of its own does.
-/// The body that was found, on what was found for it to stand on: axles, belts round their ends, legs, a skin that creeps; the rounds that hold it in the air. Wheels turn, so Bustle.h puts them there.
+/// The body that was found, on what was found for it to stand on: axles, belts round their ends, legs, a skin that creeps; or the whole craft that holds itself in the air. Wheels turn, so Bustle.h puts them there.
 inline Mesh stood(const Hues& h, const aiverse::genesis::cart::Cart& c) {
+    if (c.craft.known) { Mesh o; o.lit(1,0,.4,.4); const auto skin=hueOf(c.craft.hull.make,h.shell); hamlet::flown(o,{0,0,0},{1,0,0},c.craft,{skin,skin*.8,hueOf(c.craft.frame,h.trim),int(kShell)},true,true); return o; }
     using aiverse::genesis::under::Gear; const auto b=bedOf(c); const auto& u=c.under; const auto& f=c.cabin; Mesh m=pod(h,c,b.floor); const double L=c.longM/2; const auto frame=hueOf(f.frame,h.trim), own=hueOf(u.make,h.trim); m.lit(1,0,.4,.4);
     if (u.known && (u.gear==Gear::Wheel || u.gear==Gear::Log)) for (int k=0;k<std::max(1,c.wheels/2);++k) { const double at=c.wheels>2 ? b.axle*(1-2.*k/(c.wheels/2-1)) : 0; m.pipe({at,-b.side,c.wheelM},{at,b.side,c.wheelM},std::max(u.axleM,.008),frame,as(kShell),8); for (int s:{-1,1}) m.pipe({at,s*c.wideM*.36,c.wheelM},{at,s*c.wideM*.36,b.floor+.06},std::max(u.axleM,.008),frame,as(kShell),6); }
     if (u.known && u.gear==Gear::Belt) for (int s:{-1,1}) { const double half=u.longM/2, r=u.radiusM; std::vector<V> way; const int n=10; for (int i=0;i<=n;++i) { const double a=-kPi/2+kPi*i/n; way.push_back({half-r+r*std::cos(a),0,r+r*std::sin(a)}); } for (int i=0;i<=n;++i) { const double a=kPi/2+kPi*i/n; way.push_back({-half+r+r*std::cos(a),0,r+r*std::sin(a)}); } way.push_back(way.front());
@@ -146,12 +148,11 @@ inline Mesh stood(const Hues& h, const aiverse::genesis::cart::Cart& c) {
         const int wheels=std::max(2,int(u.longM/(2.4*r))); for (int i=0;i<wheels;++i) { const double x=-half+r+(2*half-2*r)*i/(wheels-1); m.turned({x,s*b.side-u.wideM*.42,r},{0,1,0},{{0,0},{r*.93,0},{r*.93,u.wideM*.84},{0,u.wideM*.84}},18,frame,as(kShell)); } }
     if (u.known && u.gear==Gear::Leg) { const int pairs=u.count/2; for (int k=0;k<pairs;++k) for (int s:{-1,1}) { const double x=L*(.8-1.6*k/std::max(pairs-1,1)), fore=((k+(s>0))%2 ? 1 : -1)*.22*u.longM; const V hip{x,s*c.wideM*.45,b.floor+.08}, knee{x+fore*.3,s*(c.wideM*.5+.28*u.longM),b.floor*.95}, foot{x+fore,s*(c.wideM*.5+.2*u.longM),.03}; m.pipe(hip,knee,u.wideM/2,own,as(kShell),9); m.pipe(knee,foot,u.wideM*.4,own,as(kShell),9); m.turned({foot.x,foot.y,0},{0,0,1},{{0,0},{u.radiusM,0},{u.radiusM,.03},{0,.05}},16,own,as(kShell)); } }
     if (u.known && u.gear==Gear::Skin) m.sheet(40,6,[&](double p, double v) { return V{-u.longM/2+u.longM*p,(v-.5)*u.wideM,u.thickM*(1.2+std::sin(2*kPi*p*4))}; },own,as(kShell));
-    if (c.blades>0) { const double high=b.floor+f.highM+.18, R=c.bladeM; for (int i=0;i<c.blades;++i) { const double a=kPi/4+2*kPi*i/c.blades, far=R*1.04*std::sqrt(2.); const V hub{far*std::cos(a),far*std::sin(a),high}; m.pipe({std::cos(a)*L*.6,std::sin(a)*c.wideM*.35,b.floor+f.highM*.96},hub,.02+.01*R,frame,as(kShell),8); for (int k=0;k<2;++k) { const double t=.7*i+kPi*k; const V d{std::cos(t),std::sin(t),0}, w{-d.y,d.x,0}; m.sheet(8,1,[&](double p, double v) { return hub+d*(R*p)+w*((v-.5)*.13*R*(1-.45*p))+V{0,0,.03+(v-.5)*.05*R*(1-p)}; },own,as(kShell)); m.sheet(8,1,[&](double p, double v) { return hub+d*(R*p)+w*((.5-v)*.13*R*(1-.45*p))+V{0,0,.025+(.5-v)*.05*R*(1-p)}; },own,as(kShell)); } } }
     if (!c.driven) { const double far=c.beasts ? 1.7 : .95, z=b.floor+.1; for (int s:{-1,1}) m.pipe({L*.95,s*c.wideM*.36,z},{L+far,s*.34,.86},std::max(u.axleM,.015),frame,as(kShell),6); m.pipe({L+far-.12,-.42,.86},{L+far-.12,.42,.86},std::max(u.axleM,.015),frame,as(kShell),6); }
     return m;
 }
 inline Mesh bed(const Hues& h, const aiverse::genesis::cart::Cart& c) {
-    if (c.cabin.known) return stood(h,c);
+    if (c.cabin.known || c.craft.known) return stood(h,c);
     Mesh m; m.lit(1,0,.45,.55); const double L=c.longM/2, W=c.wideM/2, t=std::max(.018,.02*c.wideM+.01), up=.42*c.highM; const auto b=bedOf(c); const double z=b.floor;
     const auto side=[&](double u, double v, double out) { const double x=(2*u-1)*L, a=2*v-1, lean=1+.10*std::pow(std::fabs(a),3.), wall=2.2+7*c.flat, end=1-.16*std::pow(std::fabs(2*u-1),6.); return V{x*(1+.04*std::fabs(a)),a*W*lean*end*out,z+up*std::pow(std::fabs(a),wall)*(1+.22*std::pow(std::fabs(2*u-1),4.))+(out<1 ? t : 0)}; };
     m.sheet(18,16,[&](double u, double v) { return side(u,v,1); },h.shell,as(kShell)); m.lit(.7,0,.5,.6); m.sheet(18,16,[&](double u, double v) { return side(u,1-v,.965); },h.woven*.8,as(kWoven)); m.lit(1,0,.45,.55);

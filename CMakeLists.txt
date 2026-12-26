@@ -1378,6 +1378,11 @@ add_executable(facade tests/Facade.cpp)
 target_include_directories(facade PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME facade COMMAND facade)
 set_tests_properties(facade PROPERTIES TIMEOUT 120)
+# Which storey of a tower is what: halls, places in the open, walls without windows, walls made new (src/Storeys.h, docs/facade.md).
+add_executable(storeys tests/Storeys.cpp)
+target_include_directories(storeys PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME storeys COMMAND storeys)
+set_tests_properties(storeys PROPERTIES TIMEOUT 120)
 
 # What stands free, as a smooth outline from the ground to the top, and the low houses between (src/Rise.h, docs/tall.md).
 add_executable(rise tests/Rise.cpp)
@@ -1494,6 +1499,10 @@ target_link_libraries(craft PRIVATE Threads::Threads)
 add_test(NAME craft COMMAND craft)
 add_executable(fittings tests/Fittings.cpp)
 add_test(NAME fittings COMMAND fittings)
+add_executable(hover tests/Hover.cpp)
+add_test(NAME hover COMMAND hover)
+add_executable(track tests/Track.cpp)
+add_test(NAME track COMMAND track)
 add_executable(devise tests/Devise.cpp)
 add_test(NAME devise COMMAND devise)
 # Clocks, reckoning and things that mind themselves, out of physics (src/Automat.h, docs/automat.md).

@@ -2,7 +2,7 @@
 // The face of a city out of src/Facade.h: from the numbers of a planet and the body of its people to what AbodesLook.inc reads. For the worker: some thirty milliseconds. No renderer.
 //   folk.face=facing(numbers, history.folk, history.ways.craft, land, folk, era, up);      up: of the planet, where the town stands
 //   coated(face, young, use, dice, other)       the colour of one wall: young 0..1, use: any number that tells what a house is for, dice 0..1
-#include "../../src/Facade.h"
+#include "../../src/Storeys.h"
 #include "../../src/Senses.h"
 #include "AbodeFabric.h"
 #include "TasteNation.h"
@@ -24,10 +24,11 @@ inline looks::Folk folkOf(const planet::Json& j, const Land& l, const aiverse::g
     looks::Folk f; f.eye=who.senses; f.day=t.day; f.both=t.both(); f.sees=here.see>0; f.hear=std::clamp(who.senses.hear*near(here.hear,home.hear),0.,1.); f.smell=std::clamp((.25+.6*t.snout)*near(here.smell,home.smell),0.,1.); f.field=here.field; if (t.sensed) f.eye.touch=here.touch;
     f.need=f.sees ? std::clamp(here.need/ours().need/(t.sensed ? 1 : t.bigEyes*t.bigEyes),.02,4.) : 1; f.heightM=t.heightM; f.watts=t.warmBlooded ? 3.6*std::pow(t.massKg,.75)*1.2 : .5*std::pow(t.massKg,.75); f.comfortC=std::clamp(21-7*t.fur+(t.warmBlooded ? 0 : 6),8.,32.); f.plants=t.food==aiverse::genesis::kindred::Food::plants ? 1 : t.food==aiverse::genesis::kindred::Food::meat ? .1 : .5; f.charm=std::max(.02,who.weight); f.comeMps=flies ? 14 : t.walkMps; return f; }
 
-inline Front faceOf(const looks::Look& o, const std::vector<looks::Coat>& coats, planet::Vec up) {
+inline Front faceOf(const looks::Look& o, const looks::Storeys& t, const std::vector<looks::Coat>& coats, planet::Vec up) {
     Front q; q.known=true; q.seed=std::uint32_t(o.asked.seed); const auto put=[&](int i, double a, double b, double c, double d) { q.f[i][0]=float(a); q.f[i][1]=float(b); q.f[i][2]=float(c); q.f[i][3]=float(d); }; const auto& y=o.side[1]; const auto& a=o.side[0]; const double H=o.asked.storeyM;
     put(0,y[0].glass,y[1].glass,y[2].glass,o.bayM); put(1,a[0].glass,a[1].glass,a[2].glass,o.blunt); put(2,y[0].lies*H,y[1].lies*H,y[2].lies*H,o.tall); put(3,y[0].stands*o.bayM,y[1].stands*o.bayM,y[2].stands*o.bayM,o.side[1][0].wool); for (int i=0;i<3;++i) { const auto c=o.asked.folk.sees ? o.lamp[std::size_t(i)].screen() : looks::Rgb{0,0,0}; put(4+i,c[0],c[1],c[2],i==0 ? o.ways : i==1 ? (o.asked.folk.day ? 1 : 0) : double(int(o.sign.by))); }
     for (int i=0;i<3;++i) { const auto c=i<o.sign.hues ? o.sign.hue[std::size_t(i)].screen() : looks::Rgb{0,0,0}; put(7+i,c[0],c[1],c[2],i==0 ? o.sign.letterM : i==1 ? o.sign.hues : o.sign.glows); } put(10,o.garden.ground,o.garden.roof,o.garden.pool,o.garden.walkM); { const planet::Vec star=o.asked.sky.locked ? planet::Vec{1,0,0} : planet::Vec{0,up.y>=0 ? -1. : 1.,0}, to=star-up*planet::dot(star,up); const double k=1/std::max(std::sqrt(planet::dot(to,to)),1e-9); put(11,to.x*k,to.y*k,to.z*k,H); } put(12,o.asked.folk.sees,o.lamp[1].perWatt,std::sqrt(std::min(1.,o.asked.folk.need)),looks::tier(o.asked.sky.gravity));
+    for (int k=0;k<3;++k) { const auto& v=t.open[std::size_t(k)]; put(13+k,v[0],v[1],v[2],v[3]); } put(16,t.sky[0],t.sky[1],t.sky[2],t.sky[3]); put(17,t.shut[0],t.shut[1],t.shut[2],t.shut[3]); put(18,t.life[0],t.life[1],t.life[2],t.rain); put(19,t.span,t.cradleM,t.rows,t.hallGlass); put(20,t.dwellM,t.nicheM,t.hallUp,t.hallM2);
     q.coats=int(std::min<std::size_t>(coats.size(),8)); for (int i=0;i<q.coats;++i) { const auto k=std::size_t(i); for (std::size_t c=0;c<3;++c) q.coat[i][c]=float(coats[k].colour[c]); q.coat[i][3]=float(o.share[k]); q.work[i]=float(coats[k].hours); } return q; }
 
 // GIVEN(facade-fading): a coat is seen in the middle of its life: light has bleached half of what gives it colour, and dust and the wall under it show through by three.
@@ -39,5 +40,5 @@ inline std::vector<looks::Coat> coatsOf(const Land& l, const fabric::People& now
 
 inline looks::Place facadeOf(const planet::Json& j, const aiverse::genesis::kindred::Traits& t, int craft, const Land& l, const Folk& f, int era, planet::Vec up, bool flies) {
     const auto w=tasteWorld(j); const auto who=taste::folk(t,taste::kinOf(t,w.rainMm),w,craft); fabric::People now; now.way=fabric::Way(int(manner(l,f))); now.age=era; now.can=l.can[std::size_t(era)]; now.fire=f.fire; now.taste=f.seed; now.tallM=f.tall; looks::Place p; p.sky=skyOf(j,l,up); p.folk=folkOf(j,l,t,who,flies); p.coats=coatsOf(l,now,who); p.storeyM=1.905*t.heightM; p.roomM2=40*t.heightM/1.7; p.lines=era>=int(Era::Electric) || !f.fire; p.hotK=1900; p.seed=f.seed; const auto k=fabric::weave(l.place,now).wall.kind; p.brittle=k!=fabric::Kind::Metal && k!=fabric::Kind::Grown && k!=fabric::Kind::Carbon && k!=fabric::Kind::Woven && k!=fabric::Kind::Timber && k!=fabric::Kind::Plastic; return p; }
-inline Front facing(const planet::Json& j, const aiverse::genesis::kindred::Traits& t, int craft, const Land& l, const Folk& f, int era, planet::Vec up, bool flies=true) { const auto p=facadeOf(j,t,craft,l,f,era,up,flies); return faceOf(looks::look(p),p.coats,up); }
+inline Front facing(const planet::Json& j, const aiverse::genesis::kindred::Traits& t, int craft, const Land& l, const Folk& f, int era, planet::Vec up, bool flies=true) { const auto p=facadeOf(j,t,craft,l,f,era,up,flies); const auto o=looks::look(p); return faceOf(o,looks::storeys(p,o),p.coats,up); }
 } // namespace genesis::world::abode

@@ -11,7 +11,7 @@
 
 namespace aiverse::genesis::cabin {
 using goods::Make;
-struct Ask { double loadKg=300, mps=5, wideM=1.4, streetM=3, yearKm=5000, tonKm=.05, kgM3=400; Make rope=Make::Thread; bool stands=false, shafts=false; };      // wideM: there is room for so much; tonKm: work of a year for a ton over a km, as Carriage.h has it; stands: on what Under.h finds, not on a thread; shafts: whoever pulls it holds it level, so it may stand on one axle
+struct Ask { double loadKg=300, mps=5, wideM=1.4, streetM=3, yearKm=5000, tonKm=.05, kgM3=400; Make rope=Make::Thread; bool stands=false, shafts=false; int riders=0; };      // wideM: there is room for so much; tonKm: work of a year for a ton over a km, as Carriage.h has it; stands: on what Under.h finds, not on a thread; shafts: whoever pulls it holds it level, so it may stand on one axle; riders: so many sit in it, a seat has six tenths of their height to itself
 /// bend: of the section, 2 an ellipse, 12 a box; nose: how much of its length its ends take to close, 0: flat walls; hang: rods; doors: sides one loads from. skinM, ribM: how thick; barM, ropeM, mastM, beamM: radii; gapM: from mast to mast.
 struct Form { bool known=false; int hull=0, frame=0, mast=0; double longM=0, wideM=0, highM=0, bend=2, nose=0, doorM=.5, skinM=0, ribM=0, barM=0, ropeM=0, mastM=0, beamM=0, gapM=17, sagM=.6, kg=0, work=1e30; int ribs=0, hang=1, doors=1; };
 
@@ -57,9 +57,10 @@ inline Form seek(const goods::Then& t, const goods::Frame& f, const Ask& a) {
     const int frame=stiffest(t,a.tonKm*a.yearKm/1000); if (frame<0) return {};
     const auto& stiff=t.stuff[std::size_t(frame)]; const double bears=stiff.pa/kSafe, drawn=a.tonKm*a.yearKm/1000*.5, trips=a.yearKm*1000/std::max(400.,a.mps*200), pieces=trips*a.loadKg/kPiece, step=t.hand/kHours/std::max(f.walkMps,.1)/3600, reach=f.arm+.3*f.heightM;
     static const std::array<detail::Cut,6> cuts{detail::cut(2),detail::cut(2.5),detail::cut(3.2),detail::cut(4.5),detail::cut(7),detail::cut(12)}; Form best;
-    for (const auto& c:cuts) for (const double tall:{.6,.7,.8,.9,1.,1.15,1.3,1.5,1.7}) for (const double nose:{0.,.2,.4,.7,1.}) for (const double w:{.35,.45,.55,.65,.75,.85,1.}) {
-        const double W=a.wideM*w, H=W*tall; if (H>(a.stands ? 1. : 1.2)*f.heightM) continue;      // nobody stows higher than the arms go
-        const double area=c.fills*W*H, held=(kPours+(1-kPours)*c.room/c.fills)*(1-.55*nose), L=V/(area*held); if (L<W*.6 || L>W*6 || W/2+L*L/(8*a.streetM)>.5*a.streetM) continue;
+    for (const auto& c:cuts) for (const double tall:{.6,.7,.8,.9,1.,1.15,1.3,1.5,1.7,2.,2.4}) for (const double nose:{0.,.2,.4,.7,1.}) for (const double w:{.35,.45,.55,.65,.75,.85,1.}) {
+        const double W=a.wideM*w, H=W*tall; if (H>(a.stands && a.riders<=0 ? 1. : 1.2)*f.heightM) continue;      // nobody stows higher than the arms go
+        if (a.riders>0 ? H<.98*f.heightM : tall>1.7) continue;      // who sits is three quarters as high, on a seat of a quarter
+        const double area=c.fills*W*H; const double held=(kPours+(1-kPours)*c.room/c.fills)*(1-.55*nose); double L=V/(area*held); if (a.riders>0) L=std::max(L,std::ceil(a.riders/(W>.8*f.heightM ? 2. : 1.))*.6*f.heightM/(1-.45*nose)+.1); if (L<W*.6 || L>W*6 || W/2+L*L/(8*a.streetM)>.5*a.streetM) continue;
         const double around=4*std::hypot(W/2,H/2)*(1+.12*(1-2/c.n))*1.05, drop=c.round*H/2, belly=(W*W/16+drop*drop)/(2*drop), sharp=detail::corner(c.n,W/2,H/2), skinArea=around*L*(1-.3*nose)+2*area*(1-nose), press=std::max(P/(W*std::pow(.5,1/c.n)*2*L*.5),gust), front=.5*rho*a.mps*a.mps*(.25+.65*(1-nose)*(1-nose))*area;
         const double door=std::max(.36*f.heightM,.35); if (door>L*.8) continue;
         for (int k=0;k<goods::kMakes;++k) { if (!usable(k)) continue; const auto& m=t.stuff[std::size_t(k)]; const auto& way=kWays[std::size_t(k)]; const double s=m.pa/kSafe; for (int hang=1;hang<=3;++hang) {
