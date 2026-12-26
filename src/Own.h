@@ -15,7 +15,7 @@ enum class Of : std::uint64_t { people, history, houses, towns, goods, sounds, b
 /// The visitor every test and every comparison speaks of.
 inline constexpr std::string_view kTest="test";
 /// The number of the rules: raise it whenever the same planet and visitor would come out otherwise, so that what a page has kept is reckoned anew.
-inline constexpr int kRules=14;
+inline constexpr int kRules=16;
 
 inline std::uint64_t seed(std::uint64_t planet, std::string_view who, Of what=Of::people) {
     if (who.empty() && what==Of::people) return planet;

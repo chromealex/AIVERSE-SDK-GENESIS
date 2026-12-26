@@ -1095,7 +1095,7 @@ public:
         if (herd) herd->stones=[this](int i, Vec at, double reach, double least, std::vector<Boulder>& out) { standing(i,at,reach,least,out); };
         if (herd) { herd->trample=&trample; if (forest) forest->trample=&trample; }
         if (herd) herd->solid=[this](int i, Vec from, Vec way, double far) { double t=-1; for (const auto& l:layers) if (l.get()!=herd) if (const double q=l->solidHit(i,from,way,t>0 ? t : far);q>0) t=q; return t; };
-        if (herd) { if (prints=std::make_unique<Prints>(lean); prints->init(*dev)) { ground.prints=herd->prints=prints.get(); herd->snow=[this](Vec d) { const auto& v=views[std::size_t(herd->body())]; return std::max(double(v.air.block.season.x),ground.white(herd->body(),d)); }; } else prints.reset(); }
+        if (herd) { if (prints=std::make_unique<Prints>(lean); prints->init(*dev)) { ground.prints=herd->prints=prints.get(); herd->snow=[this](Vec d) { const auto& v=views[std::size_t(herd->body())]; return std::max(double(v.air.block.season.x),ground.white(herd->body(),d)); }; herd->bed=[this,town=paving()](Vec d) { return bedded(herd->body(),d,town); }; } else prints.reset(); }
         if (herd) herd->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto w=std::make_unique<FaunaLayer>();
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
@@ -1234,6 +1234,8 @@ public:
         const double sharp=2*std::tan(camera.fovY*.5)/std::max(1,dev->framebufferHeight());
         rules.boulders=[this,b](Vec at, double reach, double least, std::vector<Boulder>& out) { standing(b,at,reach,least,out); };
         rules.light=[this,b](Vec d) { return lightAt(b,d); }; rules.shore=extra[std::size_t(b)].sea ? 1.5 : -1e30;
+        // GIVEN(courts): they court while the days grow longer, so that the young come with the food; where there are no seasons it is always a little. By how long the young are carried.
+        rules.courts=[this,b](Vec d) { Years::Orbit o; if (yearOf(b,o).kind==planet::YearOf::None) return .4; const double w=std::min(1.,std::fabs(d.y)*std::fabs(o.tilt)/12); return .4*(1-w)+w*std::max(0.,std::cos(seasonOf(b,o)*planet::kPi/180)*(d.y<0 ? -1 : 1)); };
         // Where the camera is going to stand, for the flock that meets it there.
         rules.fresh=soon || (here && seconds-cut_<20 && share<.97); if (soon) { const Vec up=landing.dir, e=normalize(cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)), n=cross(up,e); double h=0; ground.height(b,up,R,h);
             rules.from=up*(R+h+landing.distance*std::cos(landing.tilt))-(n*std::cos(landing.heading)+e*std::sin(landing.heading))*(landing.distance*std::sin(landing.tilt)); }
@@ -1251,7 +1253,7 @@ public:
             std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
         }
         listen(b,all); if (settlers.body()==near) std::erase_if(all,[&](const Beast& o) { return settlers.away(near,o.dir*R)<=0; });      // no herd grazes between houses
-        all.insert(all.end(),folk.begin(),folk.end()); herd->show(here || !folk.empty() ? near : -1,std::move(all));
+        all.insert(all.end(),folk.begin(),folk.end()); if (near>=0) herd->pull=extra[std::size_t(near)].gravity, herd->weather=wears(near), herd->carved=march.on() ? march.id : 0, ruts(near,pose_.eye); herd->show(here || !folk.empty() ? near : -1,std::move(all));
         if (!(lean && cosmos.on())) for (int k:fauna->wishes()) pageAnimal(b,k);      // behind the film of the Universe a phone brings only the animals the film leads: another kind took the page 150 MB while it was unpacked and 40 for good
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
@@ -1269,15 +1271,15 @@ public:
         Beast beast(double now) const { const double walked=(now-at)*speed; Beast b; b.id=id; b.led=true; b.kind=kind; b.act=b.was=Deed::Walk; b.size=float(size); b.phase=phase+walked/(stride*size)+64; const Vec w=way(); b.dir=normalize(middle+w*(walked/radius));
             const Vec e=normalize(cross(Vec{0,1,0},b.dir)), n=cross(b.dir,e); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); return b; }
     } march; bool marchStands=false;      // the film stands in the middle of its step, and it with it
-    /// A herd whose every step the film gives (world.js: drove()): eight numbers for each, latitude, longitude, heading in degrees, size, metres gone, what it did, what it does, how far
-    /// it has passed from the one to the other. The feet follow from the metres. The herds of the place keep out of the picture meanwhile.
-    std::vector<Beast> drove; std::vector<double> gone_; static constexpr double kDroveRoom=700;
+    /// A herd whose every step the film gives (world.js: drove()): eleven numbers for each, latitude, longitude, heading in degrees, size, metres gone, what it did, what it does, how far
+    /// it has passed from the one to the other, degrees its head is turned to the right and raised, degrees its body is bowed to the right. The feet follow from the metres. The herds of the place keep out of the picture meanwhile.
+    std::vector<Beast> drove; std::vector<double> gone_; static constexpr double kDroveRoom=700; static constexpr int kDriven=11;
     bool drive(int kind, const double* p, int n) {
         if (n<=0 || !herd || !herd->dressed(kind)) { drove.clear(); gone_.clear(); dirty=true; return n<=0; }
         const bool fresh=drove.size()!=std::size_t(n) || drove[0].kind!=kind; if (fresh) { drove.assign(std::size_t(n),Beast{}); gone_.assign(std::size_t(n),0); }
-        for (int i=0;i<n;++i,p+=8) {
-            Beast& b=drove[std::size_t(i)]; b.id=0x7d000001u+std::uint32_t(i); b.led=true; b.kind=kind; b.dir=planet::direction(p[0],p[1]); b.heading=p[2]*kPi/180; b.size=float(p[3]); b.was=Deed(std::clamp(int(p[5]),0,kDeeds-1)); b.act=Deed(std::clamp(int(p[6]),0,kDeeds-1)); b.blend=float(p[7]);
-            const float shade=.9f+.05f*float(i*7%5); b.tint[0]=b.tint[1]=b.tint[2]=shade; const double step=(b.act==Deed::Run ? herd->runStride(kind) : herd->stride(kind))*b.size;
+        for (int i=0;i<n;++i,p+=kDriven) {
+            Beast& b=drove[std::size_t(i)]; b.id=0x7d000001u+std::uint32_t(i); b.led=true; b.kind=kind; b.dir=planet::direction(p[0],p[1]); b.heading=p[2]*kPi/180; b.size=float(p[3]); b.was=Deed(std::clamp(int(p[5]),0,kDeeds-1)); b.act=Deed(std::clamp(int(p[6]),0,kDeeds-1)); b.blend=float(p[7]); b.look=float(-p[8]*kPi/180); b.raise=float(p[9]*kPi/180); b.bend=float(-p[10]*kPi/180);
+            const float shade=.9f+.05f*float(i*7%5); b.tint[0]=b.tint[1]=b.tint[2]=shade; const auto of=[&](Deed d) { return d==Deed::Run ? herd->runStride(kind) : herd->stride(kind); }; const double step=(of(b.was)+(of(b.act)-of(b.was))*std::clamp(double(b.blend),0.,1.))*b.size;      // from a walk into a run the step grows with the pose
             b.phase=fresh ? 64+i*.37+p[4]/step : b.phase+(p[4]-gone_[std::size_t(i)])/step; gone_[std::size_t(i)]=p[4];
         }
         return dirty=true;
@@ -1310,12 +1312,17 @@ public:
         std::unordered_map<std::uint32_t,std::uint32_t> now; const auto& f=views[std::size_t(body)].frame; const auto v=camera.view();
         for (const auto& b:all) { now[b.id]=b.cry; const auto was=called_.find(b.id); if (was==called_.end() || was->second==b.cry || !herd->alive(b.kind)) continue;
             double h=0; ground.height(body,b.dir,f.radius,h); const Vec at=b.dir*(f.radius+h); const double metres=length(at-f.eye); if (metres>900 || cries_.size()>=16*kCry) continue; const float3 c=v.transformPoint(f.toScene(at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); const Room& r=herd->room(b.kind);
-            cries_.insert(cries_.end(),{float(r.mass()*b.size*b.size*b.size),float(2*r.calm.around*b.size),float(metres),l>0 ? c.x/l : 0,b.force,b.voice,herd->mouthed(b.kind) ? 1.f : 0.f}); }
+            cries_.insert(cries_.end(),{float(r.mass()*b.size*b.size*b.size),float(2*r.calm.around*b.size),float(metres),l>0 ? c.x/l : 0,b.force,b.voice,herd->mouthed(b.kind) ? 1.f : 0.f,float(b.kind),float(b.why)}); }
         called_=std::move(now);
     }
-    static constexpr int kCry=7;
-    /// Calls that have begun since the last question: kilograms, metres long, metres off, -1 left .. 1 right, force, seconds, 1: with a mouth.
+    static constexpr int kCry=9;
+    /// Calls that have begun since the last question: kilograms, metres long, metres off, -1 left .. 1 right, force, seconds, 1: with a mouth, its kind, what for (Why of Habits.h).
     std::vector<float> cries() { return std::exchange(cries_,{}); }
+    /// The same of those under water, a line each: file, metres long, metres off, side, what for, its voice (src/Call.h) where it is made by numbers.
+    std::string seaCries() {
+        std::string o; if (!undersea) return o; const auto all=undersea->life().cries(); if (!submerged || views.empty() || dive.body()<0) return o; const auto v=camera.view(); const auto& f=views[std::size_t(dive.body())].frame; char t[96];
+        for (const auto& q:all) { const float3 c=v.transformPoint(f.toScene(f.eye+q.at)); const float l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z); std::snprintf(t,sizeof t,"\t%.3g\t%.4g\t%.2f\t%d\t",q.length,planet::length(q.at),l>0 ? c.x/l : 0.f,q.why); o+=q.kind->file+t+q.kind->voice+"\n"; }
+        return o; }
     /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head, the number of one of them.
     std::vector<float> herds() const {
         std::vector<float> o; if (!fauna || !herd || herd->body()<0 || herd->body()!=fauna->body() || views.empty()) return o;
@@ -1360,6 +1367,30 @@ public:
             [this](int body, Vec at, double reach, std::vector<Vec>& out) { if (body==cities->body()) cities->lampsNear(at,reach,out); },[this](float* c) { c[0]=cities->lampGlow; c[1]=cities->lampGlow*.70f; c[2]=cities->lampGlow*.40f; },
             [this](int body, Vec d, double& h) { return ground.height(body,d,space.bodies[std::size_t(body)].radius,h); }};
     }
+    /// What a foot or a wheel finds at a place: nothing gives way on pavement and under the sea, and the beach is wet.
+    planet::Bed bedded(int body, Vec dir, const Paving& town) const {
+        auto o=ground.bed(body,dir); if (!o.known) return o; const auto& x=extra[std::size_t(body)]; o.damp=planet::Bed::moist(x.rain,rain && rain->host()==body ? rain->soaked.wet : 0);
+        if (x.sea) { double h=0, sea=-1e9; if (ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,&sea)) { if (sea>0) o.sand=o.soil=o.bog=0; else if (sea>-1.5) o.damp=std::max(o.damp,.8); } }
+        if (cities && town.what && town.what(body,dir)==Paving::Hard) o.sand=o.soil=o.bog=o.snow=0; return o;
+    }
+    /// Wind, rain and snow as they work on what has been trodden into the ground.
+    Prints::Weather wears(int body) const {
+        const auto& x=extra[std::size_t(body)]; Prints::Weather w; if (!x.airy) return w; const bool own=rain && rain->host()==body; const double airy=x.pressure/(287*std::max(x.middleC+273.15,40.)), wind=own ? rain->now.wind : x.wind, falls=own ? rain->now.mmh : 0, white=own ? rain->now.snow : 0;
+        w.sand=planet::blown(wind,airy,x.gravity)*(own ? 1-std::min(rain->soaked.wet*2,1.) : 1); w.drift=planet::blown(wind,airy,x.gravity,917); w.rain=falls*(1-white)/3600; w.falls=falls*white*.01/3600; return w;      // fresh snow is ten times as deep as its water
+    }
+    /// The ruts of the carts of a settlement, a piece for every half metre each of them has gone, near the eye alone.
+    void ruts(int body, Vec eye) {
+        if (!prints || !herd || settlers.body()!=body || herd->body()!=body) return; const double R=space.bodies[std::size_t(body)].radius; const auto& c=settlers.haul().cart(); static const Paving town=paving();
+        for (const auto& w:settlers.haul().all()) {
+            const bool wheels=w.kind==Haul::Carry::Wheels || w.kind==Haul::Carry::Hoops, runners=w.kind==Haul::Carry::Skids; if (w.level || w.lift>.3 || w.out<.9 || !(wheels || runners) || (c.known && wheels && !c.wheels)) continue;
+            const Vec at=settlers.over(w.x,w.z); if (length(at*R-eye*(R/length(eye)))>Prints::kFar*.6) { rolled_.erase(w.id); continue; } const auto [was,first]=rolled_.try_emplace(w.id,at); const Vec gone=at-was->second; const double far=length(gone)*R; if (first) continue; if (far>3) { was->second=at; continue; } if (far<.5) continue; const Vec way=normalize(gone), side=cross(at,way);
+            // GIVEN(cart-untold): a cart nobody has reckoned weighs 300 kg on wheels of 80 cm; by src/CartOf.h for every people.
+            const double kg=c.known ? c.tareKg+c.loadKg*w.load : 300*w.size, tall=c.known && c.wheelM>0 ? c.wheelM : .4*w.size, rim=.07+.03*tall, aside=w.kind==Haul::Carry::Hoops ? 0 : c.known ? c.wideM/2+.035+.05*tall : .55*w.size; const auto on=bedded(body,at,town); if (!on.known) continue;
+            const double push=kg*extra[std::size_t(body)].gravity/std::max(1,wheels ? c.known ? c.wheels : 2 : 2), deep=wheels ? on.rolls(push,rim,2*tall) : on.sinks(push,rim*(c.known ? c.longM : 1.6),rim/2);
+            for (const double s:{-1.,1.}) { prints->add(normalize(at-way*(far/2/R)+side*(s*aside/R)),way,R,far*.5+.16,rim*.5*Prints::kLoose,on.keeps(std::min(deep,tall*.5),rim*.5),on.runs(),false); if (aside==0) break; } was->second=at;
+        }
+    }
+    std::unordered_map<std::uint32_t,Vec> rolled_;
     /// Land below the level of the sea that no sea reaches, as Death Valley.
     bool sunken(int body, Vec dir) const { double h=0, sea=0; return extra[std::size_t(body)].sea && ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,&sea) && h<0 && sea<0; }
     /// As bedAt(), but sunken land counts as a shore: for whoever asks whether there is water.
@@ -3810,7 +3841,7 @@ EMSCRIPTEN_KEEPALIVE const float* world_walkers_seen(int* count) { static std::v
 EMSCRIPTEN_KEEPALIVE int world_march(int kind, double lat, double lon, double heading, int left, double after, double size) { return app->lead(kind,planet::direction(lat,lon),heading*kPi/180,left!=0,after,size) ? 1 : 0; }
 /// This model is kept whole for a shot that is to come. Returns whether all of it is here.
 EMSCRIPTEN_KEEPALIVE int world_hold(int kind) { return app->hold(kind) ? 1 : 0; }
-/// A herd led by the film: World::drive(), eight numbers for each animal. No animals: it goes.
+/// A herd led by the film: World::drive(), kDriven numbers for each animal. No animals: it goes.
 EMSCRIPTEN_KEEPALIVE int world_drove(int kind, const double* p, int n) { return app->drive(kind,p,n) ? 1 : 0; }
 /// The fall of the asteroid seen from the ground: Omen::Sight, angles in degrees; body -1: nothing. 1: its program stands.
 EMSCRIPTEN_KEEPALIVE int world_omen(int body, double toward, double ago, double azimuth, double high, double wide, double clock) {
@@ -3824,6 +3855,7 @@ EMSCRIPTEN_KEEPALIVE int world_packing() { return app->packing(); }
 /// Rows of five floats, see herds().
 EMSCRIPTEN_KEEPALIVE const float* world_noises(int* count) { static std::vector<float> o; o=app->noises(); *count=int(o.size()); return o.data(); }
 /// Rows of six floats, see herds().
+EMSCRIPTEN_KEEPALIVE const char* world_sea_cries() { static std::string s; s=app->seaCries(); return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE const float* world_cries(int* count) { static std::vector<float> o; o=app->cries(); *count=int(o.size()); return o.data(); }
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/6); return o.data(); }
 /// The animal under a point of the page (shares of it), 0: none; slack: how far beside it one may press, in shares of the height.

@@ -438,7 +438,9 @@ R"(#ifndef VOID
     open*=snowOpen;
 #endif
 #if defined(NEAR)&&!defined(VOID)
-    if(snowMuch>0.25){ vec3 way=v_pos*g_offset.w,upB=normalize(up*turn); snowPrints(g_place.xyz+way*g_offset.w*turn,upB,g_cliff.w+dot(way,normalize(aEye.xyz))+0.5*dot(way,way)/g_centre.w,turn,v,aTo.xyz,snowMuch,length(fwidth(v_pos))*g_offset.w*0.7,base,n,rough,open,shade); }
+    // Bare ground that gives way: no rock, no ice, no water, less under a sod.
+    float treads=(1.0-smoothstep(0.35,0.75,kind.b))*(1.0-smoothstep(0.02,0.1,max(kind.g,ever)))*(1.0-0.6*kind.a)*step(v_sea,0.0);
+    if(snowMuch>0.25||treads>0.02){ vec3 way=v_pos*g_offset.w,upB=normalize(up*turn); snowPrints(g_place.xyz+way*g_offset.w*turn,upB,g_cliff.w+dot(way,normalize(aEye.xyz))+0.5*dot(way,way)/g_centre.w,turn,v,aTo.xyz,snowMuch,treads,length(fwidth(v_pos))*g_offset.w*0.7,base,n,rough,open,shade); }
 #endif
     float nl=max(dot(n,aTo.xyz),0.0),nv=max(dot(n,v),0.0);
     // Dust without air throws light back the way it came, soil under a sky is nearer to Lambert.
@@ -632,6 +634,7 @@ void main() {
         std::vector<Knot> knots;
         bool snow=false;        // snow or ice at all
         std::array<std::uint8_t,(kWhite+1)*(kWhite+1)> white{};      // the snow that stays all year, at every few knots
+        std::array<std::uint8_t,(kWhite+1)*(kWhite+1)*4> lies{};      // sand, ice or water, rock, grass at the same places: whether a foot sinks in
         bool wood=true;         // trees at all, so leaves may lie there
         bool lake=false;        // drawn as water by the ground itself
         float water[7]{};       // Sheet::water
@@ -1109,6 +1112,7 @@ void main() {
         n.wood=false; for (int i=0;i<kTexels*kTexels && !n.wood;++i) n.wood=s.form[i*4+2]>3;       // under .02 macroGround() lays no wood
         n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.knots[0].sea>-9e5f && s.kind[i*4+1]>127 && s.kind[i*4+1]==s.kind[i*4+3] && s.form[i*4+3]>127; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
         for (int j=0;j<=kWhite;++j) for (int i=0;i<=kWhite;++i) n.white[std::size_t(j*(kWhite+1)+i)]=s.look[std::size_t((j*kGrid/kWhite*kTexels+i*kGrid/kWhite)*4+3)];
+        for (int j=0;j<=kWhite;++j) for (int i=0;i<=kWhite;++i) { const auto to=std::size_t(j*(kWhite+1)+i)*4, from=std::size_t(j*kGrid/kWhite*kTexels+i*kGrid/kWhite)*4; std::copy(s.kind+from,s.kind+from+4,n.lies.begin()+std::ptrdiff_t(to)); }
     }
     /// The tile in full takes the place of its draft. What it leaves is let go at the next chance: there is no device at hand here.
     void swap(Node& n) {
@@ -1450,6 +1454,13 @@ public:
         for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l), x=std::clamp(std::floor(a*k),0.0,k-1), y=std::clamp(std::floor(b*k),0.0,k-1); const auto i=nodes.find({body,face,l,int(x),int(y)}); if (i==nodes.end()) break; if (i->second.ready) { best=&i->second; u=std::clamp(a*k-x,0.,1.); v=std::clamp(b*k-y,0.,1.); } }
         if (!best || !best->snow) return 0; u*=kWhite; v*=kWhite; const int i=std::min(int(u),kWhite-1), j=std::min(int(v),kWhite-1); u-=i; v-=j; const auto w=[&](int p, int q) { return best->white[std::size_t(q*(kWhite+1)+p)]/255.; };
         return (w(i,j)*(1-u)+w(i+1,j)*u)*(1-v)+(w(i,j+1)*(1-u)+w(i+1,j+1)*u)*v;
+    }
+    /// What a sole finds there, by the finest tile that is loaded (planet/Soil.h), damp left out: known is false where there is none.
+    planet::Bed bed(int body, Vec dir) const {
+        planet::Bed o; if (folds(body)) return o; double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; const Node* best=nullptr; double u=0, v=0;
+        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l), x=std::clamp(std::floor(a*k),0.0,k-1), y=std::clamp(std::floor(b*k),0.0,k-1); const auto i=nodes.find({body,face,l,int(x),int(y)}); if (i==nodes.end()) break; if (i->second.ready) { best=&i->second; u=std::clamp(a*k-x,0.,1.); v=std::clamp(b*k-y,0.,1.); } }
+        if (!best) return o; u*=kWhite; v*=kWhite; const int i=std::min(int(u),kWhite-1), j=std::min(int(v),kWhite-1); u-=i; v-=j; const auto in=[&](const auto& all, int each, int c) { const auto w=[&](int p, int q) { return all[std::size_t((q*(kWhite+1)+p)*each+c)]/255.; }; return (w(i,j)*(1-u)+w(i+1,j)*u)*(1-v)+(w(i,j+1)*(1-u)+w(i+1,j+1)*u)*v; };
+        const double sand=in(best->lies,4,0), ice=in(best->lies,4,1), rock=in(best->lies,4,2); o.known=true; o.snow=in(best->white,1,0); o.grass=in(best->lies,4,3); o.bog=best->mire; o.sand=sand; o.soil=std::max(0.,1-sand-rock-ice); if (ice>.02 || sand+rock>1.02) o.sand=o.soil=o.bog=0; return o;      // ice, a lake, lava: nothing gives way there
     }
     /// Fresh water at a place, a river or a lake: the height of its level and of its bed over the radius. On a bank the bed is the ground, over the level. False far from
     /// any, and where nobody knows its bed.

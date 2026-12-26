@@ -38,7 +38,9 @@ struct Beast {
     bool led=false;                 // sent by hand: may appear before the eye
     double rolled=0; float curl=0;  // metres it has rolled, over its size; how far it has closed to a wheel (Rolling.h), or drawn up the legs it pushes with
     float gape=0;                   // how far its mouth is open: 0 shut, 1 as wide as it goes
+    float look=0, raise=0, bend=0;  // radians the neck and head are turned to the left of the body and raised, beside what the deed does; how far the trunk and tail are bowed to the left, as in a turn
     float butts=1;                  // in a fight: 1 the head down against the other's, 0 thrown up to roar
+    std::uint8_t why=0;             // what the last call was for: 0 its own, 1 alarm, 2 threat, 3 a child (src/Call.h)
     std::uint32_t cry=0;            // how many times it has called so far; another number than before: it begins to call now
     float force=1, voice=1;         // of that call: 1 a roar, less for a grunt; seconds it lasts
     float gaze=0, nod=0;            // radians the head is turned from the way of the body to what it looks at: to its left, down
