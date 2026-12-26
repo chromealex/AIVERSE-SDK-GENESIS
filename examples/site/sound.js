@@ -398,23 +398,24 @@ function giant(g){
   sample({make:'giant',with:{plan:g.plan,long:Math.round(g.length)}}).then(b=>{if(!on||!ctx)return;const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter();src.buffer=b;src.playbackRate.value=.94+.12*Math.random();low.type='lowpass';low.frequency.value=clamp(26000/far,130,1400);gain.gain.value=clamp(34/(far+20),.16,.8);src.connect(low).connect(gain).connect(out);src.start();}).catch(e=>console.warn(e));
 }
 // Animals near the camera that call: their mouths open in the picture, the sound comes when it has flown the way.
-const throats=new Map();let calling=0,fetched=null;
+const throats=new Map();const QUIET=.3;let calling=0,still=0,fetched=null;
 // The kinds of an own planet have a voice each (src/Call.h), sung by cries.js off the main thread; those that have none, the beasts of the Earth and of old, are told apart by weight and length only.
-// Which call: a child by its weight, a threat in a fight or a chase, else to its own or, one time in four, an alarm. The sound lasts about as long as the mouth stands open.
+// Which call: what the animal calls for (Habits.h). The sound lasts about as long as the mouth stands open.
 function sung(c,kind){
   if(!fetched){fetched=(window.GenesisCries?Promise.resolve():window.GENESIS_LOAD('cries.js','GenesisCries')).catch(e=>{fetched=null;throw e;});}
-  const why=c.mass<.35*kind.massKg?3:c.force>.6?2:Math.random()<.25?1:0,own=kind.voice[7][why],whole=(own[12]-1)*own[4]+own[3],k=+Math.pow(2,Math.round(Math.log2(clamp(c.seconds*1.15/whole,.5,1.6))*3)/3).toPrecision(3),id=kind.body+why+':'+k+JSON.stringify(own);
+  const why=c.why>=0&&c.why<4?c.why:c.mass<.35*kind.massKg?3:c.force>.6?2:0,own=kind.voice[7][why],whole=(own[12]-1)*own[4]+own[3],k=+Math.pow(2,Math.round(Math.log2(clamp(c.seconds*1.15/whole,.5,1.6))*3)/3).toPrecision(3),id=kind.body+why+':'+k+JSON.stringify(own);
   if(throats.has(id))return throats.get(id);
   const v=kind.voice.slice();v[7]=v[7].map((q,i)=>i===why?q.map((x,j)=>j===3||j===4?x*k:x):q);
   const p=fetched.then(()=>window.GenesisCries.make(v,why)).then(({x,rate})=>{const b=ctx.createBuffer(1,x.length,rate);b.copyToChannel(x,0);return b;});throats.set(id,p);p.catch(()=>throats.delete(id));if(throats.size>40)throats.delete(throats.keys().next().value);return p;
 }
 function cry(c,a,kind){
-  if(calling>7||!(a.P>THIN))return;
-  if(kind&&kind.voice){const far=carried(c,a),gain=dB(clamp(kind.voice[7][0][10]-86,-18,14)-3-(1-c.force)*8)/(1+c.distance/(3+1.5*c.length));if(gain<.01)return;const asked=ctx.currentTime;calling++;
+  // Never a choir: two at once at the most, then a while of nothing, shorter before an alarm. And never louder than the wind of the place: animals belong to the background.
+  const clock=ctx.currentTime;if(calling>1||clock<still||!(a.P>THIN))return;const speaks=()=>{calling++;still=clock+(c.why===1?4:9)+8*Math.random();};
+  if(kind&&kind.voice){const far=carried(c,a),gain=Math.min(QUIET,dB(clamp(kind.voice[7][0][10]-86,-26,8)-10-(1-c.force)*8)/(1+c.distance/(3+1.5*c.length)));if(gain<.004)return;const asked=ctx.currentTime;speaks();
     sung(c,kind).then(b=>{const wait=ctx.currentTime-asked;if(!on||wait>1.5)throw 0;emit(b,.97+.06*Math.random(),far.low,gain,c.side,Math.max(0,far.late-wait));}).catch(e=>{calling--;if(e)console.warn(e);});return;}
   const v=voice(c,a),far=carried(c,a);if(far.gain<.01)return;const step=x=>+Math.pow(2,Math.round(Math.log2(x)*3)/3).toPrecision(3),with_={hz:step(v.hz),rings:v.rings.map(step),seconds:+c.seconds.toFixed(1),rough:c.force>.6?1:.6,mouth:c.mouth},id=JSON.stringify(with_);
   let b=throats.get(id);if(!b){const x=makeCry(with_);b=ctx.createBuffer(1,x.length,RATE);b.copyToChannel(x,0);throats.set(id,b);if(throats.size>24)throats.delete(throats.keys().next().value);}
-  calling++;emit(b,clamp(v.hz/with_.hz,.8,1.25)*(.97+.06*Math.random()),far.low,far.gain,c.side,far.late);
+  speaks();emit(b,clamp(v.hz/with_.hz,.8,1.25)*(.97+.06*Math.random()),far.low,Math.min(QUIET,far.gain*.4),c.side,far.late);
 }
 function emit(b,rate,dull,loud,where,late){
   const src=ctx.createBufferSource(),gain=ctx.createGain(),low=ctx.createBiquadFilter(),side=ctx.createStereoPanner?ctx.createStereoPanner():null;src.buffer=b;src.playbackRate.value=rate;low.type='lowpass';low.frequency.value=dull;gain.gain.value=clamp(loud,0,1.6);

@@ -32,7 +32,7 @@ function render(v,why){
   // The pitch through its three points, even to the ear.
   const l0=Math.log(h0),l1=Math.log(h1),l2=Math.log(h2),pitch=u=>Math.exp(l0*(2*u-1)*(u-1)+l1*4*u*(1-u)+l2*u*(2*u-1));
   const lift=u=>{const s=Math.max(swell,.012);if(u<0||u>=1)return 0;const e=Math.min(1,u/s,(1-u)/Math.max(s*1.6,.05));return e*e*(3-2*e);};
-  const pipe=how<3||how===4?throat(tube,mouth,wide,c,rate):null,bells=how===3?[[1,24,1],[2.32,16,.22],[4.1,12,.08]]:how===5?[[1,7,1],[1.9,5,.18]]:[[1,2.2,1],[2.1,2,.5]],rings=bells.map(([m,q,g])=>[bell(ring*m,q,rate),g]);
+  const pipe=how<3||how===4?throat(tube,mouth,wide,c,rate):null,bells=how===3?[[1,11,1],[2.32,8,.16],[4.1,6,.04]]:how===5?[[1,7,1],[1.9,5,.18]]:[[1,2.2,1],[2.1,2,.5]],rings=bells.map(([m,q,g])=>[bell(ring*m,q,rate),g]);
   const quills=shaken?[[1,14],[1.31,11],[1.83,9]].map(([m,q])=>bell(rattle*m,q,rate)):[];
   let a=rnd(),b=rnd(),beat=0,weak=1,drift=0,aim=0,tick=0,tooth=0,air=0,shake=0,o=0,duck=0;
   const windy=1-Math.exp(-TAU*Math.min(8/wide,9000)/rate),loud=1/Math.sqrt(windy/(2-windy));      // the breath roars at .2 u/d, lower in a wide windpipe
@@ -51,8 +51,9 @@ function render(v,why){
       if(two){b+=f*two/rate;b-=Math.floor(b);push=.6*push+.4*(.5-.5*Math.cos(TAU*b));}
       push*=e*(1+(how===2?.6:.35)*deep*6*wave*.5);y=pipe.step(push);
     }else if(how===3){
+      // Teeth are not even, the limb slows down along its stroke and the plate sits on a body that swallows its ringing: a reed and not a whistle.
       // Every tooth gives the plate a knock. In a call they come as fast as the plate rings, in a threat anyhow. A note is made of strokes of the limb, as fast as so small a limb can go.
-      const stroke=clamp(ring/110,5,42),s=(t-j*gap)*stroke,on=live?Math.pow(Math.max(0,Math.sin(Math.PI*(s%1))),.6):0;let knock=0;tooth+=ring*(why===2?.11:1)*(1+rough*(rnd()-.5)*(why===2?6:.4))/rate;if(tooth>=1){tooth%=1;knock=(why===2?5:2.2)*(1-.35*rnd());}
+      const stroke=clamp(ring/110,5,42),s=(t-j*gap)*stroke,go=s%1,on=live?Math.pow(Math.sin(Math.PI*go),2):0;let knock=0;tooth+=ring*(why===2?.11:1.05-.13*go+.05*drift)*(1+rough*(rnd()-.5)*(why===2?6:.4))/rate;if(tooth>=1){tooth%=1;tooth-=why===2?0:.08*rnd();knock=(why===2?5:2.2)*(1-.35*rnd());}
       const hit=e*on*(knock*Math.sqrt(rate/22050)*3+.06*white);for(const [r,w] of rings)y+=w*r(hit);
     }else if(how===4){let hit=e*white*(1+.3*drift);for(const [r,w] of rings)y+=w*r(hit);shake+=hush*(pipe.step(y)-shake);o3+=hush*(shake-o3);y=o3;
     }else{                                          // the muscle of a bag: every twitch sets it ringing
@@ -61,7 +62,9 @@ function render(v,why){
     if(shaken){duck=e*(rnd()<38/rate*(1+2*e)?1.6*rnd()+.4:0)*26;let q=0;for(const r of quills)q+=r(duck);y+=q*.5*(how<3?.06:.2);}
     o+=slow*(y-o);y-=o;o2+=slow*(y-o2);x[i]=y-o2;             // nobody feels the slow push of the breath
   }
-  let most=0;for(const w of x)most=Math.max(most,Math.abs(w));const hot=1.2+1.3*rough,scale=most>0?1/most:0;for(let i=0;i<n;i++)x[i]=.82*Math.tanh(hot*x[i]*scale)/Math.tanh(hot)*Math.min(1,(n-i)/(rate*.03));
+  // Every sound has the same strength on the mean of the time it sounds, so that how loud it is comes from the body alone (dB of the call): by its highest peak a steady tone would be twice as strong as a roar.
+  let most=0;for(const w of x)most=Math.max(most,Math.abs(w));const hot=1.2+1.3*rough,scale=most>0?1/most:0;let sum=0,much=0;const cut=Math.pow(.05,2);for(let i=0;i<n;i++){x[i]=Math.tanh(hot*x[i]*scale)/Math.tanh(hot)*Math.min(1,(n-i)/(rate*.03));const q=x[i]*x[i];if(q>cut){sum+=q;much++;}}
+  const even=Math.min(.9,.2/Math.sqrt(sum/Math.max(1,much)));for(let i=0;i<n;i++)x[i]*=even;
   return {x,rate};
 }
 // Off the main thread, so that a picture is never late for a voice. Where there are no workers it is made between two pictures.
