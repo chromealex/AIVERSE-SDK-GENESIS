@@ -1,7 +1,7 @@
 // Looks for a house of a people, one try at a time (Homes.cpp). Who gives out the tries and keeps what is found: homes-pool.js.
 // {wasm, ease} first. {key, numbers, who} -> {key, name}. {job, numbers, who, year, attempt, plot, trials} -> {job, plot}, {job, early} once something stands, {job, found, house, heap: bytes of its memory} at the end.
 // {job, numbers, who, year, village: {land}} -> {job, plan: {head, plots, tail, kinds, houses, aloft, people}}, null where nobody lives up in the trees; {..., village: {kind, number, trials}} -> {job, house}: a house of that kind (Village.cpp).
-// {job, numbers, who, later: {moons}} -> {job, plan: {lights, ages: [{from, engines, town}]}}, null where nobody ever has kilns; {..., later: {town, number, trials}} -> {job, house, told: {kind, from, engines, net, heads, high, wide, land, count, quarter, grows, grown}}: a building of that age, null: none that stands or pays (LaterYard.cpp).
+// {job, numbers, who, later: {moons}} -> {job, plan: {lights, ages: [{from, engines, town}]}}, null where nobody ever has kilns; {..., later: {town, number, trials}} -> {job, house, root, told: {kind, from, engines, net, heads, high, wide, land, count, quarter, grows, grown, means, built, sky}}: a building of that age, null: none that stands or pays (LaterYard.cpp); {..., later: {town, root, number}}: the same house for others, root as it came with it.
 // {stop: true} drops the try at hand -> {job, stopped}; {pause: true} rests, {pause: false} goes on. ease: how long it rests for each stretch of work, 0: not at all.
 'use strict';
 importScripts('homes.js' + self.location.search);
@@ -32,8 +32,8 @@ onmessage = async e => {
         const lit = g._later_lights(), from_ = lit && g._later_lit(), lights = lit ? g.HEAPU8.slice(from_, from_ + lit) : null;
         return end({ plan: g._later_ages() ? { lights, ages: Array.from({ length: g._later_ages() }, (_, i) => { const at = g._later_age(i), town = g.HEAPU8.slice(at, at + g._later_size()), [from, engines, grown] = new Float64Array(town.buffer, 0, 3); return { from, engines, grown, town }; }) } : null });
       }
-      const at = bytes(m.later.town); g._later_seek(at, m.later.number, m.later.trials); g._free(at); if (!await work(n => g._later_try(n), 4)) return stopped(); const n = g._later_take(), b = n && g._later_bytes(), [from, engines, net, heads, high, wide, land, use, count, quarter, grows, grown] = Array.from({ length: 12 }, (_, k) => g._later_told(k));
-      return end({ house: n ? g.HEAPU8.slice(b, b + n) : null, told: { kind: ['house', 'hall', 'vats', 'water'][use], from, engines, net, heads, high, wide, land, count, quarter, grows, grown } });
+      const at = bytes(m.later.town), like = m.later.root && bytes(m.later.root); if (like) { g._later_kin(at, like, m.later.number); g._free(like); } else g._later_seek(at, m.later.number, m.later.trials); g._free(at); if (!await work(n => g._later_try(n), 4)) return stopped(); const n = g._later_take(), b = n && g._later_bytes(), [from, engines, net, heads, high, wide, land, use, count, quarter, grows, grown, means, built, sky] = Array.from({ length: 15 }, (_, k) => g._later_told(k));
+      return end({ house: n ? g.HEAPU8.slice(b, b + n) : null, told: { kind: ['house', 'hall', 'vats', 'water'][use], from, engines, net, heads, high, wide, land, count, quarter, grows, grown, means, built, sky }, root: !like && n && m.later.number < 4 ? (r => g.HEAPU8.slice(r, r + g._later_root_size()))(g._later_root()) : null });
     }
     const p = text(m.numbers), who = text(m.who); try {
       if (!m.job) return postMessage({ key: m.key, name: g.UTF8ToString(g._homes_name(p, who)) }); g._homes_people(p, who); g._homes_begin(who, m.year, m.attempt, m.trials || 0); if (m.plot) postMessage({ job: m.job, plot: take() });
