@@ -63,7 +63,7 @@ struct Stuff { enum Kind { Linen, Wool, Felt, Leather, Fur, Leaf, Film, kinds };
 /// One garment by its measures. Heights along the body: 0 the ankle, 1 the knee, 2 where the legs part, 3 the waist, 4 the neck; along an arm 0 the shoulder, 1 the wrist. Widths beyond the body as shares of it.
 struct Piece {
     enum Part { Trunk, Skirt, Legs, Cape, Shank, Cuff, Cowl }; int part=Trunk, layer=0; Stuff of; V trim{.5,.3,.1};
-    double top=4, hem=2, sleeve=0, ease=.12, flare=0, sleeveEase=.2, sleeveFlare=0, open=0, girt=-1, girtWide=.02, neck=.042, scoop=0, length=.12;      // open: half the gap in front, radians; girt: where a belt draws it in; neck: how wide the hole for the head is; scoop: how deep it goes in front
+    double top=4, hem=2, sleeve=0, ease=.12, flare=0, sleeveEase=.2, sleeveFlare=0, open=0, girt=-1, girtWide=.036, neck=.042, scoop=0, length=.12, taper=0;      // open: half the gap in front, radians; girt: where a belt draws it in; neck: how wide the hole for the head is; scoop: how deep it goes in front
     bool cuff=false; int close=0, closes=0, band=0, fringe=0, stitch=0;      // close: 1 ties, 2 toggles, 3 a pin, 4 a lace, 5 buckles; band: rows of woven ornament at the hem; fringe: at the hem
 };
 /// A strap: from one place of the body to another; and what hangs on it.
