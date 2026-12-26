@@ -11,7 +11,8 @@
 namespace aiverse::genesis::cloak {
 /// A place of descent as a cloak sees it.
 inline Place place(const Sky& s, const descent::World& w, const descent::Place& q) {
-    using soma::Realm; Place p; p.C=q.C; p.day=q.day; p.year=q.year; p.dry=q.dry; p.wind=s.wind*(q.tall>5 ? .3 : 1); p.g=w.g; p.air=w.air; p.oxygen=w.oxygen; p.starK=s.starK; p.pressurePa=s.pressurePa; p.uv=s.uv; p.moon=s.moon; p.copper=s.copper; p.iron=iron(s.soil); p.soil=s.soil; p.sand=s.sand; p.leaf=s.leaf;
+    using soma::Realm; Place p; p.C=q.C; p.day=q.day; p.year=q.year; p.dry=q.dry; p.wind=s.wind*(q.tall>5 ? .3 : 1); p.g=w.g; p.air=w.air; p.oxygen=w.oxygen; p.starK=s.starK; p.pressurePa=s.pressurePa; p.uv=s.uv; p.moon=s.moon; p.copper=s.copper; p.iron=s.iron; p.soil=s.soil; p.sand=s.sand; if (!descent::wet(q.realm)) ground(s,q.C,1500*(1-q.dry),p.soil,p.sand);      // of the rain: descent::world()
+    p.leaf=s.leaf;
     const bool under=descent::wet(q.realm); p.light=under && q.light<1e-6 ? 0 : w.light; p.depth=under ? q.depth : -1; p.open=q.realm==Realm::open ? 1 : q.realm==Realm::shore ? .3 : 0; p.shore=q.realm==Realm::shore ? .5 : 0; p.tall=std::max(q.tall,.2);
     p.trees=under ? 0 : q.tall>5 ? .8 : .08; p.grass=under ? q.tall : q.tall>5 ? .35 : part(q.tall*1.6)*(1-.6*q.dry); p.snow=under || q.realm==Realm::shore ? 0 : part(.5-q.C/(2*std::max(q.year,2.)))*(1-.4*q.dry); return p; }      // snow: share of the year below freezing
 
@@ -30,12 +31,13 @@ public:
     // GIVEN(pace): a step of a hide takes a million years of this reckoning, at least ten a kind; by how fast skins really change.
     const Hide& hide(int number) { if (const auto i=hides_.find(number);i!=hides_.end()) return i->second; const auto* k=by_.at(number); Hide h; if (k->parent>=0 && by_.count(k->parent)) h=hide(k->parent); const double lived=(k->gone<0 ? d.ageMy : k->gone)-k->born; return hides_[number]=grow(h,beast(*k),places[std::size_t(k->place)],10+int(std::min(60.,lived))); }
     /// Lays hide and colours on a full body. Signs already given to kinds of the same place are kept apart.
-    void dress(soma::Body& B, const descent::Kin& k) {
-        double fat=0, skin=0; for (const auto& r:B.rods) { const double a=soma::len(r.b-r.a)*(r.wideA+r.wideB+r.highA+r.highB); fat+=a*r.fat; skin+=a; } const Beast b=beast(k,fat/std::max(skin,1e-30)); const Place& p=places[std::size_t(k.place)]; const Hide h=grow(hide(k.number),b,p,20); worn[k.number]=h; auto& taken=signs_[k.place]; const Colours c=paint(b,p,h,taken); if (c.signShare>0) taken.push_back(c.sign); colours[k.number]=c;
+    /// band, hunted: of a people (BecomingLook.h): how many faces each has to know, and the share of deaths that are hunters' doing now; below 0: as a beast.
+    void dress(soma::Body& B, const descent::Kin& k, double band=-1, double hunted=-1) {
+        double fat=0, skin=0; for (const auto& r:B.rods) { const double a=soma::len(r.b-r.a)*(r.wideA+r.wideB+r.highA+r.highB); fat+=a*r.fat; skin+=a; } Beast b=beast(k,fat/std::max(skin,1e-30)); if (band>0) b.band=band; if (hunted>=0) b.hunted=std::min(b.hunted,hunted); const Place& p=places[std::size_t(k.place)]; const Hide h=grow(hide(k.number),b,p,20); worn[k.number]=h; auto& taken=signs_[k.place]; const Colours c=paint(b,p,h,taken); if (c.signShare>0) taken.push_back(c.sign); colours[k.number]=c;
         const Kind sort=kind(h,b); for (std::size_t i=0;i<B.rods.size();++i) { auto& o=B.coats[i]; const bool crust=B.rods[i].shell>.5 && B.rods[i].hardT>0; if (crust && B.stuff.chitin) continue;      // a skeleton outside is its own cover
             if (crust && sort!=Kind::fur && sort!=Kind::feathers) continue; o=soma::Coat{}; const double limb=B.rods[i].order ? .6 : 1; switch (sort) { case Kind::fur: case Kind::feathers: o.cover=sort==Kind::fur ? soma::Cover::fur : soma::Cover::feathers; o.length=h.hair*1.6*limb; o.density=h.dense/(kPi*.25*detail::fibre(h)*detail::fibre(h))*1e-6; o.share=1; break; case Kind::scales: o.cover=soma::Cover::scales; o.thick=h.horn+h.bone; o.share=1; break; case Kind::plates: o.cover=soma::Cover::plates; o.thick=h.horn+h.bone; o.share=limb<1 ? 0 : .45; o.facing=B.rods[i].up; if (limb<1) o.cover=soma::Cover::scales; break; default: break; } }       // a hair lies slanted: longer than the coat is deep
         for (auto& m:B.membranes) m.feathered=sort==Kind::feathers;
-        B.cloaked=true; for (std::size_t i=0;i<3;++i) { B.colour[i]=c.back[i]; B.colour2[i]=c.mark[i]; B.belly[i]=c.belly[i]; B.sign[i]=c.sign[i]; } B.pattern=c.marks==Marks::plain ? 0 : .95;      // how far they stand out is in their colour already
+        B.cloaked=true; for (std::size_t i=0;i<3;++i) { B.colour[i]=c.back[i]; B.colour2[i]=c.mark[i]; B.belly[i]=c.belly[i]; B.sign[i]=c.sign[i]; B.iris[i]=std::max(c.iris[i],.004); B.horn[i]=std::max(c.horn[i],.004); B.lip[i]=std::max(c.blood[i],.004); } B.pattern=c.marks==Marks::plain ? 0 : .95;      // how far they stand out is in their colour already
          B.marks=int(c.marks); B.grain=c.grain; B.signShare=c.signShare; B.gloss=c.gloss; }
     std::map<int,Hide> worn; std::map<int,Colours> colours;
 private:
