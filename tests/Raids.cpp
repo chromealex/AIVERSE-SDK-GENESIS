@@ -142,7 +142,36 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"France and Savoy, 1750",{800,11,5e5,47,3.6,4.2,4.2,5,true,.01},{1100,8,2.5e4,40,3.4,3.9,3.9,3.8,true},0,false,"none to live by",1750},
         {"Hadza and Isanzu, 1930",{500,23,4e3,.25,.6,2,1,1.2,false},{600,22,1e4,8,2.4,2.8,2.4,1.7,false},0,false,"none, honey and meat for grain",1930},
         {"Toda and Badaga, 1830",{1800,15,8e2,1,2.4,2,1.4,1.3,false},{1700,16,1.2e3,8,2.6,2.6,2,1.6,false},0,false,"none, butter for grain and pots",1830},
-        {"Prussia and Russia, 1820",{600,7,4e4,28,3.6,4.2,4.2,5,true},{600,6,1e5,20,3.3,4,4,3.8,true},0,false,"none to live by",1820}};
+        {"Prussia and Russia, 1820",{600,7,4e4,28,3.6,4.2,4.2,5,true},{600,6,1e5,20,3.3,4,4,3.8,true},0,false,"none to live by",1820},
+        // Twenty-eight more, eighteen of them peaceful, written down before it was reckoned what a neighbour is worth alive; the hundred and eleven above were looked at meanwhile, these were not.
+        {"Vedda and the villages of Ceylon, 1800",{1700,27,8e3,.3,.8,2,1.1,1.2,false},{1800,27,1.5e4,15,2.8,2.8,2.7,2,true,.05},0,false,"none, honey and meat for iron and cloth",1800},
+        {"Penan and Kenyah of Borneo, 1900",{3500,25,1.5e4,.3,1,2.2,1.1,1.2,false},{3500,25,2e4,1.5,2.2,2.5,1.5,1.5,false},0,false,"none, forest goods for iron and salt, each camp has its village",1900},
+        {"Baka and the villages of Cameroon, 1950",{1600,24,3e4,.4,1,2.2,1,1.2,false},{1600,24,3e4,3,2.4,2.8,2.4,1.8,false},0,false,"none, meat for plantains",1950},
+        {"Kadar and the plain of Cochin, 1850",{3000,23,1e3,.8,.9,2,1.1,1.2,false},{2800,27,3e3,120,3,3.3,3.3,2.4,true,.1},0,false,"none, honey and spices for rice",1850},
+        {"Havasupai and Hopi, 1850",{250,14,8e3,.05,1.8,2,1.3,1.3,false,.001},{250,11,5e3,.5,2.4,2.1,1.5,1.3,false,.003},0,false,"none, hides for cotton and pots",1850},
+        {"Evenks and Yakuts, 1800",{350,-8,1e6,.01,1.8,2.2,1.4,1.4,false},{250,-10,6e5,.15,2.5,2.4,1.6,1.6,false},0,false,"hardly any by then, furs for butter and iron",1800},
+        {"Sherpa and Rai of Nepal, 1850",{900,3,2e3,3,2.8,2.6,2.4,1.8,false},{1900,15,5e3,30,2.8,2.7,2.3,1.8,false},0,false,"none, salt and butter for grain",1850},
+        {"Brokpa and Monpa of the east Himalaya, 1850",{800,1,2e3,1,2.6,2.4,1.8,1.6,false},{1500,12,4e3,8,2.6,2.6,2,1.7,true},0,false,"none, butter and cheese for grain, each has his host",1850},
+        {"Motu and the Gulf of Papua, 1880",{1100,27,1.5e3,5,2.2,2.3,1.4,1.4,false},{3500,27,1e4,4,1.8,2.1,1.2,1.3,false},300,false,"none, pots for sago, a fleet each year",1880},
+        {"Siassi and the coast of Huon, 1900",{3500,27,1e2,25,2.1,2.3,1.5,1.4,false},{3800,26,5e3,6,2.2,2.2,1.3,1.4,false},60,false,"hardly any, they live by dealing",1900},
+        {"Ulithi and Yap, 1800",{2700,27,5,140,2.2,2.3,1.4,1.3,false},{3000,27,1e2,200,2.4,2.4,1.5,1.4,false},170,false,"none, cloth and gifts for food and timber",1800},
+        {"Crete and Egypt, 1500 BC",{700,18,8e3,30,2.7,2.7,2.6,1.9,true},{50,22,3e4,80,2.7,2.7,2.8,1.9,true,.8},550,false,"none, they deal",-1500},
+        {"Phoenicia and Cyprus, 750 BC",{800,18,5e3,35,2.8,2.9,2.9,2,true},{450,19,9e3,15,2.8,2.8,2.7,2,true},160,false,"none, they deal",-750},
+        {"Holland and Norway, 1700",{800,9.5,3e4,62,3.7,4.5,4.5,6,true},{1200,3,3e5,1.6,3.1,3.6,3.6,3.2,true},600,false,"none, timber for grain",1700},
+        {"Venice and the Papal States, 1720",{900,13,3e4,60,3.5,4,4,4.2,true},{850,14,4e4,45,3.4,3.8,3.8,3.8,true},120,false,"none, they deal",1720},
+        {"Vietnam and China, 1750",{1800,23,1.2e5,45,3.2,3.4,3.4,2.8,true,.1},{1500,21,2.4e5,40,3.4,3.7,3.7,3.2,true,.08},0,false,"none to live by",1750},
+        {"Baden and Wuerttemberg, 1800",{900,9,1.5e4,65,3.6,4.1,4.1,4.7,true},{900,8,1.9e4,65,3.6,4.1,4.1,4.7,true},0,false,"none to live by",1800},
+        {"Zaghawa and the Fur, 1850",{250,26,4e4,1.5,2.5,2.2,1.6,1.5,false},{500,24,1e5,7,2.5,2.5,2.1,1.6,true},0,false,"few, the sultan sees to it, salt and beasts for millet",1850},
+        {"Chukchi and Koryak, 1750",{300,-9,4e5,.02,2.2,2.2,1.3,1.4,false},{400,-5,2.5e5,.04,2.1,2.1,1.2,1.4,false},0,true,"raids for reindeer nearly every year till about 1780",1750},
+        {"Ngoni and Chewa, 1860",{900,21,3e4,5,2.4,2.4,1.5,1.4,false},{950,22,6e4,8,2.3,2.4,1.4,1.4,false},0,true,"raids for grain, beasts and people every dry season",1860},
+        {"Crimea and Ukraine, 1640",{400,11,1.5e5,2,2.7,2.7,2.5,2,true},{550,8,3e5,8,3,3.2,3.2,2.6,true},0,true,"riders carry off people nearly every year",1640},
+        {"High Atlas and the plain of Marrakesh, 1880",{600,10,2e4,15,2.8,2.7,2.3,1.9,false},{250,19,3e4,20,3,3,3,2.2,true,.1},0,true,"come down on the plain whenever the sultan is far",1880},
+        {"Turkana and Karamojong, 1900",{250,28,6e4,.8,2.2,2,1.3,1.4,false},{650,22,2.5e4,2,2.3,2,1.3,1.4,false},0,true,"raids for cattle every year",1900},
+        {"Somali and Borana, 1890",{250,27,2e5,1,2.4,2.2,1.7,1.6,false},{500,21,1e5,1.2,2.3,2.1,1.4,1.4,false},0,true,"raids for beasts and wells",1890},
+        {"Picts and the north of Britain, 365",{1100,7,6e4,3,2.5,2.5,1.6,1.7,false},{850,8.5,6e4,8,2.9,3,3,2.4,true},0,true,"rob the land behind the wall in most years",365},
+        {"Narentines and the coast of Italy, 880",{1100,14,4e3,8,2.7,2.8,2,2,false},{750,14,6e4,18,2.9,3,3,2.2,true},180,true,"rob ships and coasts, Venice pays",880},
+        {"Maori of the north and of the east coast, 1822",{1500,15,1e4,2,2.3,2.8,1.5,1.6,false},{1200,14,1.5e4,1.2,2.2,2.2,1.4,1.4,false},300,true,"fleets of canoes go for heads and people every summer",1822},
+        {"Balanini and Celebes, 1840",{2300,27,2e3,15,2.3,3,2.3,1.8,true},{2300,27,9e4,8,2.5,2.6,2,1.7,true},400,true,"fleets go for people every year till 1848",1840}};
     const char* eats[]={"mixed","meat","leaves","herds","fields"}; int right=0, n=0, unseen=0, told=0; for (const auto& c:all) { if (seen && n>=kSeen) break; const auto o=run(c); const bool robs=o.years>.3; const bool counts=!oneRules(c); ++n; told+=counts; right+=counts && robs==c.robbedThem; if (n>kSeen) unseen+=robs==c.robbedThem; std::printf("%-40s %s: %s rob %s, %.2f %% of what both live on, %.1f %% of that of the robbers, %.0f %% of the years%s; on the Earth %s\n",c.name,!counts ? "one rules both" : robs==c.robbedThem ? "as it was " : "NOT as it was",eats[int(o.a)],eats[int(o.b)],100*o.robbed,100*o.takers,100*o.years,o.gives ? ", dues are paid" : "",c.earth); }
     std::printf("%d of %d as they were; of the last %d, %d\n",right,told,std::max(n-kSeen,0),unseen); return 0;
 }
