@@ -320,7 +320,8 @@ function flight(v, t) {
   const q = mixed(low, herd_, even(C.TREADS + 5.2, C.TROD + 1.6, t)); if (b > .4) { q.distance *= Math.exp(8 * even(.4, 5.4, b)); q.tilt *= 1 - .5 * even(.6, 5, b); } return q;
 }
 /// The dust the blast brings: it runs down past the camera, closes round the camera as it rises, and thins out over the burning Earth.
-function dusty(v, t) { const w = $('.mist'), o = v && v.goes && !v.late && (v.seen || t > C.EYED - .5) ? even(C.BLAST + .5, C.BLAST + 2.5, t) * (1 - even(C.EYED + .8, C.EYED + 3.4, t)) : 0, was = +w.style.opacity || 0; if (o > 0 && !w.classList.contains('dust')) w.classList.add('dust'); if (was !== o) w.style.opacity = o; if (o > 0) { const run = t - C.BLAST, place = (n, high) => Array(n).fill(`0 ${(run * high * el.clientHeight).toFixed(0)}px`).join(','); w.style.backgroundPosition = [place(9, .9), place(9, .55), place(8, 1.5)].join(','); } }
+function dusty(v, t) { const w = $('.mist'), o = v && v.goes && !v.late && (v.seen || t > C.EYED - .5) ? even(C.BLAST + .5, C.BLAST + 2.5, t) * (1 - even(C.EYED + .8, C.EYED + 3.4, t)) : 0, was = +w.style.opacity || 0; if (o > 0 !== !!w.firstChild) { w.innerHTML = o > 0 ? '<i></i><i></i><i></i>' : ''; if (o > 0) w.classList.add('dust'); } if (was !== o) w.style.opacity = o;
+  if (o > 0) { const run = t - C.BLAST, H = el.clientHeight; [[2.8, 1.5], [2.1, .55], [1.6, .9]].forEach(([p, fast], i) => { w.children[i].style.transform = `translate3d(0,${((Math.max(run, 0) * fast % p - p) * H).toFixed(1)}px,0) scale(4)`; }); } }
 /// The stone: a minute and a half of its way go by in the first nine.
 function omen(t) {
   const T = -145 + (145 - 43) * t / FLARE, q = C.sighted(Math.min(T, -1)); return view.omen({ body: 'earth', toward: q.toward, ago: t - FLARE, azimuth: q.azimuth, high: q.high, wide: T < -38 ? 1.5 + 1.2 * clamp(t / FLARE, 0, 1) : 0, clock: t });
