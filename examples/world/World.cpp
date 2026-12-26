@@ -1255,7 +1255,7 @@ public:
             std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
         }
         listen(b,all); if (settlers.body()==near) std::erase_if(all,[&](const Beast& o) { return settlers.away(near,o.dir*R)<=0; });      // no herd grazes between houses
-        all.insert(all.end(),folk.begin(),folk.end()); herd->show(here || !folk.empty() ? near : -1,std::move(all));
+        all.insert(all.end(),folk.begin(),folk.end()); if (near>=0) herd->pull=extra[std::size_t(near)].gravity; herd->show(here || !folk.empty() ? near : -1,std::move(all));
         if (!(lean && cosmos.on())) for (int k:fauna->wishes()) pageAnimal(b,k);      // behind the film of the Universe a phone brings only the animals the film leads: another kind took the page 150 MB while it was unpacked and 40 for good
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
@@ -2489,6 +2489,7 @@ public:
         prior=std::exchange(submitted,dev->gpuSubmissionFence()); still=0; dirty=true; ++frames; pageFrame(1);
     }
     /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it in a quarter of the points, 3 in all of them (the fine rest of a place is asked for only then), 2 the common scene is seen and the film waits.
+    double filmy_=0;        // 0..1, how much of the film lies over the common scene while that is seen (aside 2)
     bool tight_=false;      // a phone in the film: the ground has less room
     void aside(int k) { if (cosmos.on() && k!=aside_) { aside_=k; behind_=0; turn_=0; every_=3; dirty=true; } }
     /// The film stands, or waits for the place: nobody sees a late picture, so the place gets every second one. While it plays the pictures behind it may take a quarter of the time:
@@ -2627,7 +2628,7 @@ public:
     /// The camera of a film: a place for each picture, one following the other, so the smoothing of the picture goes on.
     /// How much lower the picture lies than the camera looks, in shares of its height: for the film on an upright screen, whose words lie over the sky. Near the ground layout() has no say.
     double lowered=0;
-    void ride(int body, const Spot& at) { if (raft.on()) hold(); rail_.body=-1; later.on=false; follow.leave(); course.start(worlds,body,at); landing={body,normalize(at.direction),at.distance,seconds}; dirty=true; }
+    void ride(int body, const Spot& at) { if (raft.on()) hold(); rail_.body=-1; later.on=false; follow.leave(); course.start(worlds,body,at,true); landing={body,normalize(at.direction),at.distance,seconds}; dirty=true; }
     /// And on the way from one body to another: Course::between().
     void between(int from, const Spot& a, int to, const Spot& b, double k) { if (raft.on()) hold(); rail_.body=-1; later.on=false; follow.leave(); course.between(worlds,from,a,to,b,k); landing={to,normalize(b.direction),b.distance,seconds}; dirty=true; }
     /// And one whose eyes rest on no ground: down through the clouds of a giant, up again and through its rings. eye: metres from the middle; it, the look and the up in the axes of the body.
@@ -2885,6 +2886,8 @@ public:
             behind_+=dt; if (aside_ && behind(gap)) { tempo.excuse(); const auto sent=submitted; pageBehind(1); common(std::min(.1,std::exchange(behind_,0.))); pageBehind(0); submitted=sent; } frameCosmos(dt); return;
         }
         common(dt);
+        // The way from one picture into the other: both are drawn, from the same place, and the film lies over the scene, thinner and thinner.
+        if (cosmos.on() && filmy_>0) { const Patient patient; const int w=dev->framebufferWidth(), h=dev->framebufferHeight(); cosmos.frame(*dev,w,h,dt,(lean ? .7 : 1)*tempo.scale(),filmy_); submitted=dev->gpuSubmissionFence(); dirty=true; }
     }
     /// One picture of the common scene.
     void common(double dt) {
@@ -3167,7 +3170,7 @@ public:
         // paler, from orbit the planet stays dark. The button and when it goes on by itself: examples/atlas/lamp.js.
         low_=std::min(altitude,nearest)<Torch::kNear;
         Torch torch;
-        if (lampPower>0 && home!=sun) {
+        if (lampPower>0 && home!=sun && !cosmos.on()) {      // nobody holds a torch in the film; and with the first light of one a phone builds the ground anew
             const double th=std::tan(camera.fovY*.5), asp=double(w)/h;
             const double x=(lampX*2-1-camera.lensShift.x)*th*asp, y=(1-lampY*2-camera.lensShift.y)*th;
             const float3 to_=normalize(cx*float(x)+cy*float(y)-cz); const Vec d=scene.x*double(to_.x)+scene.y*double(to_.y)+scene.z*double(to_.z);
@@ -3459,7 +3462,7 @@ public:
         const Vec rows[3]{scene.x,scene.y,scene.z};
         // Lines are drawn straight: none of them over the shadow of a hole. The hole is that of the picture before.
         if (pit>=0 && holes.on() && space.bodies[std::size_t(pit)].look==Body::Hole) stars.hidden=[&,pit](Vec v) { return holes.hides(space.axes(pit,jd).in(v)); }; else stars.hidden=nullptr;
-        stars.look(space,worlds,look,jd,unit,rows,h); stars.hidden=nullptr;
+        stars.look(space,worlds,look,jd,unit,rows,h,cosmos.on() ? 0. : -1.); stars.hidden=nullptr;
         ours=-1; if (!space.airy(near)) for (std::size_t i=0;i<n;++i) if (space.bodies[i].id=="sun" && sunOf(near)==int(i)) ours=int(i);
         if (ours>=0) belt.look(*dev,to[std::size_t(ours)],near,to[std::size_t(near)],R,rows,unit,jd,camera,w,h);
         // The dust between the planets and the far comets: of our Sun, today; at another age nobody knows how much of them there was.
@@ -4264,6 +4267,7 @@ EMSCRIPTEN_KEEPALIVE void world_cosmos_aside(int k) { app->aside(k); }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_warm() { app->cosmos.warm(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_stands(int on) { app->paused_=on!=0; }
 /// The words before the film stand on a black screen: what holds the picture may draw for the first time.
+EMSCRIPTEN_KEEPALIVE void world_cosmos_veil(double k) { app->filmy_=clampd(k,0,1); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_titles(int on) { app->titled_=on!=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int size, int w, int h) {
     auto& c=app->cosmos; auto& d=*app->device(); if (!c.on()) return 0; app->dirty=true; if (what==0) return c.web(d,p,std::size_t(size));

@@ -2189,6 +2189,8 @@ async function mount(canvas, o) {
     /// The film stands or waits: a late picture is not seen, and the place behind it may have more of the card.
     stands(on) { M._world_cosmos_stands(on ? 1 : 0); return this; },
     /// The words before the film are read on a black screen: there the longest programs of the ground draw for the first time.
+    /// k: 0..1, how much of the film lies over the scene that is seen (aside(2)): the two are one picture on the way from one into the other.
+    veil(k) { M._world_cosmos_veil(k); return this; },
     titles(on) { M._world_cosmos_titles(on ? 1 : 0); return this; },
     /// The picture as it stands, laid over the scene: { fade() } lets it go once what is under it has been drawn. null: there is none.
     async melt() { const c = await still_(); if (c) c.lay(); return c; },
