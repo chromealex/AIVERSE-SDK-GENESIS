@@ -1452,6 +1452,10 @@ add_test(NAME discoveries COMMAND discoveries)
 # How many live together in one place, out of food, carrying and walking (src/Throng.h, docs/throng.md).
 add_executable(throng tests/Throng.cpp)
 add_test(NAME throng COMMAND throng)
+# One pace of learning against all milestones of the Earth at once (src/Choice.h, docs/choice.md).
+add_executable(pace tests/Pace.cpp)
+target_link_libraries(pace PRIVATE Threads::Threads)
+add_test(NAME pace COMMAND pace)
 # Metal from small bodies: whether it pays a people, and with what stuffs and phenomena (src/Skymetal.h, docs/skymetal.md).
 add_executable(skymetal tests/Skymetal.cpp)
 add_test(NAME skymetal COMMAND skymetal)

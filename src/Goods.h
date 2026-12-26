@@ -46,7 +46,7 @@ struct Stuff { Said name{"",""}; double dense=0, pa=0, hard=0, hotK=0, warm=1, p
 
 /// A year of theirs: what they know, have and can.
 struct Then {
-    double year=0, hand=1, spare=.1, patience=23, watt=0; bool net=false; ph::Net led; ph::State state; std::array<Stuff,kMakes> stuff{};      // hand: what one does against bare hands; watt: work a year for a useful watt of their net, 0: no net
+    double year=0, hand=1, spare=.1, patience=23, watt=0, living=14; bool net=false; ph::Net led; ph::State state; std::array<Stuff,kMakes> stuff{};      // hand: what one does against bare hands; watt: work a year for a useful watt of their net, 0: no net; living: their skill of the living
     const Stuff& of(Make m) const { return stuff[std::size_t(m)]; } bool knows(ph::Turn t) const { return state.known[std::size_t(t)]; } double craft() const { return state.craft; }
 };
 namespace detail {
@@ -67,7 +67,7 @@ struct Years {
     Years(choice::Home&&, const choice::Story&, std::uint64_t)=delete; Years(const choice::Home&, choice::Story&&, std::uint64_t)=delete;      // both are looked at for as long as this lives
     Then at(double year) const {
         Then t; t.year=year; t.state=ph::stateOf(home,seed); const choice::Year* y=nullptr; for (const auto& q:story.years) if (q.year<=year) y=&q; t.patience=home.folk.patience; if (!y) { detail::stock(t); return t; }
-        const double at_=std::max(y->people-y->away,1.); double c=0; for (float v:y->skill) c=std::max(c,double(v)); t.state.craft=c; t.state.people=at_; t.state.watts=y->homeW/at_; t.hand=std::max(1.,y->hand); t.spare=std::max(.1,t.hand-.9); for (int i=0;i<ph::kTurns;++i) t.state.known[std::size_t(i)]=tale.knew(ph::Turn(i),year);
+        const double at_=std::max(y->people-y->away,1.); double c=0; for (float v:y->skill) c=std::max(c,double(v)); t.state.craft=c; t.living=y->skill[std::size_t(weigh::Skill::Living)]; t.state.people=at_; t.state.watts=y->homeW/at_; t.hand=std::max(1.,y->hand); t.spare=std::max(.1,t.hand-.9); for (int i=0;i<ph::kTurns;++i) t.state.known[std::size_t(i)]=tale.knew(ph::Turn(i),year);
         if (const auto* q=tale.at(year)) { t.net=true; t.led=q->net; t.watt=q->net.cost*detail::pow(.8,std::max(0.,c-q->craft))*(1/q->net.lasts+1/t.patience); } detail::stock(t); return t;
     }
 };
