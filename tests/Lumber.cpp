@@ -1,8 +1,8 @@
 // The wood of a planet in the hands of its people (src/Lumber.h): what the plants there are made of is what poles, boards, beams and living walls are made of.
-#include "Lumber.h"
-#include "Frames.h"
-#include "Later.h"
-#include "Verdure.h"
+#include "../src/Lumber.h"
+#include "../src/Frames.h"
+#include "../src/Later.h"
+#include "../src/Verdure.h"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
