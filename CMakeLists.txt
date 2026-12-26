@@ -1307,6 +1307,11 @@ add_executable(ways tests/Ways.cpp)
 target_include_directories(ways PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(ways PRIVATE Threads::Threads)
 add_test(NAME ways COMMAND ways)
+# Buildings that work: vats, mirrors, hulls that are carried; ribs, points and legs out of their causes (src/Burden.h, docs/burden.md).
+add_executable(burden tests/Burden.cpp)
+target_include_directories(burden PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(burden PRIVATE Threads::Threads)
+add_test(NAME burden COMMAND burden)
 # A people takes one of the houses that stand (src/Chosen.h, docs/liking.md).
 add_executable(chosen tests/Chosen.cpp)
 target_include_directories(chosen PRIVATE "${CMAKE_SOURCE_DIR}/src")
