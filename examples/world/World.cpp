@@ -1272,15 +1272,15 @@ public:
         Beast beast(double now) const { const double walked=(now-at)*speed; Beast b; b.id=id; b.led=true; b.kind=kind; b.act=b.was=Deed::Walk; b.size=float(size); b.phase=phase+walked/(stride*size)+64; const Vec w=way(); b.dir=normalize(middle+w*(walked/radius));
             const Vec e=normalize(cross(Vec{0,1,0},b.dir)), n=cross(b.dir,e); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); return b; }
     } march; bool marchStands=false;      // the film stands in the middle of its step, and it with it
-    /// A herd whose every step the film gives (world.js: drove()): eight numbers for each, latitude, longitude, heading in degrees, size, metres gone, what it did, what it does, how far
-    /// it has passed from the one to the other. The feet follow from the metres. The herds of the place keep out of the picture meanwhile.
-    std::vector<Beast> drove; std::vector<double> gone_; static constexpr double kDroveRoom=700;
+    /// A herd whose every step the film gives (world.js: drove()): eleven numbers for each, latitude, longitude, heading in degrees, size, metres gone, what it did, what it does, how far
+    /// it has passed from the one to the other, degrees its head is turned to the right and raised, degrees its body is bowed to the right. The feet follow from the metres. The herds of the place keep out of the picture meanwhile.
+    std::vector<Beast> drove; std::vector<double> gone_; static constexpr double kDroveRoom=700; static constexpr int kDriven=11;
     bool drive(int kind, const double* p, int n) {
         if (n<=0 || !herd || !herd->dressed(kind)) { drove.clear(); gone_.clear(); dirty=true; return n<=0; }
         const bool fresh=drove.size()!=std::size_t(n) || drove[0].kind!=kind; if (fresh) { drove.assign(std::size_t(n),Beast{}); gone_.assign(std::size_t(n),0); }
-        for (int i=0;i<n;++i,p+=8) {
-            Beast& b=drove[std::size_t(i)]; b.id=0x7d000001u+std::uint32_t(i); b.led=true; b.kind=kind; b.dir=planet::direction(p[0],p[1]); b.heading=p[2]*kPi/180; b.size=float(p[3]); b.was=Deed(std::clamp(int(p[5]),0,kDeeds-1)); b.act=Deed(std::clamp(int(p[6]),0,kDeeds-1)); b.blend=float(p[7]);
-            const float shade=.9f+.05f*float(i*7%5); b.tint[0]=b.tint[1]=b.tint[2]=shade; const double step=(b.act==Deed::Run ? herd->runStride(kind) : herd->stride(kind))*b.size;
+        for (int i=0;i<n;++i,p+=kDriven) {
+            Beast& b=drove[std::size_t(i)]; b.id=0x7d000001u+std::uint32_t(i); b.led=true; b.kind=kind; b.dir=planet::direction(p[0],p[1]); b.heading=p[2]*kPi/180; b.size=float(p[3]); b.was=Deed(std::clamp(int(p[5]),0,kDeeds-1)); b.act=Deed(std::clamp(int(p[6]),0,kDeeds-1)); b.blend=float(p[7]); b.look=float(-p[8]*kPi/180); b.raise=float(p[9]*kPi/180); b.bend=float(-p[10]*kPi/180);
+            const float shade=.9f+.05f*float(i*7%5); b.tint[0]=b.tint[1]=b.tint[2]=shade; const auto of=[&](Deed d) { return d==Deed::Run ? herd->runStride(kind) : herd->stride(kind); }; const double step=(of(b.was)+(of(b.act)-of(b.was))*std::clamp(double(b.blend),0.,1.))*b.size;      // from a walk into a run the step grows with the pose
             b.phase=fresh ? 64+i*.37+p[4]/step : b.phase+(p[4]-gone_[std::size_t(i)])/step; gone_[std::size_t(i)]=p[4];
         }
         return dirty=true;
@@ -3051,7 +3051,7 @@ public:
         if (giant && lean) { giant->pace(tempo.ample(),rail_.body>=0); tempo.ample(giant->within() ? 8 : 4); }
         if (fumes) fumes->effort(submerged ? 0 : tempo.effort());
         ground.share=tempo.share(); if (forest) forest->share(tempo.share()); if (sea) sea->share(tempo.scale());
-        macro.thrift(lean ? (scale_ ? 3 : 2) : cheaper()>0 ? cheaper()+1 : 0);
+        macro.thrift(lean ? (scale_ ? 3 : 2) : Macro::spared(cheaper(),altitude));
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
         sunsAt({near,hostOf(course.body()),hostOf(course.wanted())});
@@ -3510,10 +3510,11 @@ public:
                 const auto ms=[](auto a, auto b) { return std::chrono::duration<double,std::milli>(b-a).count(); }; tellMs_+=(ms(told0,told1)-tellMs_)*.05; keepMs_+=(ms(told1,std::chrono::steady_clock::now())-keepMs_)*.05;
                 renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4& seen, float3) { shade.ask(g,depth,seen); macroLens_.depth(depth); this->stood.remember(g,depth); });
             }
-            shade.draw(d,v.frame,models,[&](Frame& f) { if (lit_ || shaders_[0].empty()) ground.cast(d,v,f.sunClip,lit_ ? shade.within()*1.2 : std::max(reach,shade.live() ? shade.widest() : 0)*3); else ground.cast(d,f,shaders_[0],f.sunClip,1e30); for (const auto& l:layers) { const auto own=pulse.scope("shadows.layers",l->name()); l->shadow(d,f); } });
+            if (!shade.paged()) { shade.moving.clear(); for (const auto& l:layers) if (shows(*l,near)) l->movers(v.frame,shade.moving); for (int i=0;i<Suns::many;++i) shadeMore_[i].moving=shade.moving; }
+            shade.draw(d,v.frame,models,[&](Frame& f) { if (f.column.moving) {} else if (lit_ || shaders_[0].empty()) ground.cast(d,v,f.sunClip,lit_ ? shade.within()*1.2 : std::max(reach,shade.live() ? shade.widest() : 0)*3); else ground.cast(d,f,shaders_[0],f.sunClip,1e30); for (const auto& l:layers) { const auto own=pulse.scope("shadows.layers",l->name()); l->shadow(d,f); } });
             for (int i=0;i<Suns::many;++i) if (shadeMore_[i].live()) {
                 Frame f=v.frame; f.sun=f.more[i].way; f.mapCount=0;
-                shadeMore_[i].draw(d,f,false,[&](Frame& f) { if (shaders_[i+1].empty()) ground.cast(d,v,f.sunClip,std::max(reach,shadeMore_[i].widest())*3); else ground.cast(d,f,shaders_[i+1],f.sunClip,1e30); for (const auto& l:layers) if (shows(*l,near)) l->shadow(d,f); });
+                shadeMore_[i].draw(d,f,false,[&](Frame& f) { if (f.column.moving) {} else if (shaders_[i+1].empty()) ground.cast(d,v,f.sunClip,std::max(reach,shadeMore_[i].widest())*3); else ground.cast(d,f,shaders_[i+1],f.sunClip,1e30); for (const auto& l:layers) if (shows(*l,near)) l->shadow(d,f); });
             }
         });
         const bool zero=dev->info().clipDepthZeroToOne;
@@ -3530,7 +3531,7 @@ public:
                 const auto own=pulse.scope("opaque.ground"); if (submerged && i->body!=near) continue;                 // no moon and no star shines through the water: what is seen of the sky its surface draws
                 if (i->body==aged && epoch->stands()) continue;
                 if (submerged && undersea && undersea->black() && !v.tiles.empty()) ground.dark(d,v);
-                else if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged ? 0 : (lean ? .06 : cheaper()>0 ? .15 : .4)/pixel,submerged || cheaper()>1 ? 0 : macro.far(v.frame.body,pixel,lean),forest,cities && !submerged ? cities->hidden(v.frame.body) : gfx::TextureHandle{});      // the layer of the deep lays its own bed over this one
+                else if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged ? 0 : (lean ? .06 : cheaper()>0 ? .15 : .4)/pixel,submerged ? 0 : lean ? macro.far(v.frame.body,pixel,true) : Macro::reach(macro.far(v.frame.body,pixel,false),cheaper(),altitude),forest,cities && !submerged ? cities->hidden(v.frame.body) : gfx::TextureHandle{});      // the layer of the deep lays its own bed over this one
                 else if ((star && space.bodies[k].look==Body::Star) || space.bodies[k].look==Body::Neutron || (station && int(k)==station->body() && station->drawn() && v.frame.pixels>3) || (ship(int(k)) && destroyer->drawn())) continue;
                 else if (living(i->body)) continue;       // the same
                 else if (giant && giant->draws(v.frame)) {}      // its layer has a ball of its own
@@ -3839,7 +3840,7 @@ EMSCRIPTEN_KEEPALIVE const float* world_walkers_seen(int* count) { static std::v
 EMSCRIPTEN_KEEPALIVE int world_march(int kind, double lat, double lon, double heading, int left, double after, double size) { return app->lead(kind,planet::direction(lat,lon),heading*kPi/180,left!=0,after,size) ? 1 : 0; }
 /// This model is kept whole for a shot that is to come. Returns whether all of it is here.
 EMSCRIPTEN_KEEPALIVE int world_hold(int kind) { return app->hold(kind) ? 1 : 0; }
-/// A herd led by the film: World::drive(), eight numbers for each animal. No animals: it goes.
+/// A herd led by the film: World::drive(), kDriven numbers for each animal. No animals: it goes.
 EMSCRIPTEN_KEEPALIVE int world_drove(int kind, const double* p, int n) { return app->drive(kind,p,n) ? 1 : 0; }
 /// The fall of the asteroid seen from the ground: Omen::Sight, angles in degrees; body -1: nothing. 1: its program stands.
 EMSCRIPTEN_KEEPALIVE int world_omen(int body, double toward, double ago, double azimuth, double high, double wide, double clock) {
