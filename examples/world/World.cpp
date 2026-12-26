@@ -74,6 +74,7 @@
 #include "Collectors.h"
 #include "Camp.h"
 #include "Clinkers.h"
+#include "CrawlerCrew.h"
 #include "Settlement.h"
 #include "Settlers.h"
 #include "Pillar.h"
@@ -217,7 +218,7 @@ class World {
     std::set<int> bygone_;                      // bodies whose animals belong to another age
     Trample trample;      // what the herd has laid down; grass and forest ask it
     std::unique_ptr<Prints> prints;      // and what it has left in the snow; the ground draws it
-    Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Moss* moss=nullptr; Fallen* fallen=nullptr;
+    Herd* herd=nullptr; bool shaggy=false; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Moss* moss=nullptr; Fallen* fallen=nullptr;
     std::vector<Name> labels;
     std::vector<Extra> extra;
     std::vector<Ground::View> views;
@@ -588,6 +589,8 @@ public:
     double tracing=-1; bool corners=true;       // for checks: ms a frame for the light between a craft and its ground, -1: as the machine has it; shade in corners
     /// For checks: a layer by its name, off or on again (then the last one).
     void layer(std::string_view name, bool on) {
+        if (name=="dirt") { if (herd) herd->weather.dirt=on; dirty=true; return; }      // what clings to a hide (src/Grime.h)
+        if (name=="fur") { shaggy=on; if (herd) herd->shag(on); dirty=true; return; }      // no layer of its own: the locks on grown bodies (Herd.h)
         if (clouds && (name=="cloudlight" || name==clouds->name())) clouds->through(on);       // what is not drawn throws no shade
         auto &from=on ? asleep : layers, &to=on ? layers : asleep;
         for (std::size_t i=0;i<from.size();++i) if (name==from[i]->name()) { to.push_back(std::move(from[i])); from.erase(from.begin()+std::ptrdiff_t(i)); break; }
@@ -639,7 +642,7 @@ public:
             // Over a bog it lies while the star is low, and thin rags stay for the day.
             if (bog>0 && misty<0 && !p.out && (!wished || rain->wish==planet::Wish::Fall)) { const double up=dot(space.axes(near,jd).in(starward(near,sunOf(near))),dir); mist->want=std::max(mist->want,bog*W::ramp(-6,4,groundC)*(.16+.44*W::ramp(.34,.10,up))); }
         }
-        billows=nears; const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); if (herd) herd->breeze=std::clamp(rain->now.wind/4,.25,3.); if (fauna) fauna->rules.wind=fauna->body()==near ? rain->now.wind : -1; return on;
+        billows=nears; const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); if (herd) { herd->breeze=std::clamp(rain->now.wind/4,.25,3.); herd->weather.wet=rain->soaked.wet; } if (fauna) fauna->rules.wind=fauna->body()==near ? rain->now.wind : -1; return on;
     }
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
@@ -769,7 +772,7 @@ public:
             }
             if (q.has("sites")) {      // a farm in the ground, a machine, a town (Settlement.h)
                 if (!settlement) { auto l=std::make_unique<Settlement>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean,true); if (settlement=l.get(); !add(std::move(l))) settlement=nullptr; }
-                const auto& c=q["sites"]; SettlementSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); if (settlement) settlement->set(int(space.bodies.size())-1,b.radius,w);
+                const auto& c=q["sites"]; SettlementSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); if (settlement) { const int at=int(space.bodies.size())-1; settlement->set(at,b.radius,w); const auto [up,nose]=settlement->facing(); clinkers.add({at,up,nose,cross(up,nose),b.radius},hamlet::crawlerCrew()); }
             }
             if (q.has("pillar")) {      // the hand of a sundial for several suns (Pillar.h)
                 if (!pillar) { auto l=std::make_unique<Pillar>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (pillar=l.get(); !add(std::move(l))) pillar=nullptr; }
@@ -1091,12 +1094,12 @@ public:
         co_yield 0;
         auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); },lean},
             [this] { bindSun(renderer); },pagedShadowGlsl(),[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
-        if (herd=a.get(); !add(std::move(a))) herd=nullptr;
+        if (herd=a.get(); !add(std::move(a))) herd=nullptr; else if (shaggy) herd->shag(true);
         co_yield 0;
         if (herd) herd->stones=[this](int i, Vec at, double reach, double least, std::vector<Boulder>& out) { standing(i,at,reach,least,out); };
         if (herd) { herd->trample=&trample; if (forest) forest->trample=&trample; }
         if (herd) herd->solid=[this](int i, Vec from, Vec way, double far) { double t=-1; for (const auto& l:layers) if (l.get()!=herd) if (const double q=l->solidHit(i,from,way,t>0 ? t : far);q>0) t=q; return t; };
-        if (herd) { if (prints=std::make_unique<Prints>(lean); prints->init(*dev)) { ground.prints=herd->prints=prints.get(); herd->snow=[this](Vec d) { const auto& v=views[std::size_t(herd->body())]; return std::max(double(v.air.block.season.x),ground.white(herd->body(),d)); }; } else prints.reset(); }
+        if (herd) { if (prints=std::make_unique<Prints>(lean); prints->init(*dev)) { ground.prints=herd->prints=prints.get(); herd->snow=[this](Vec d) { const auto& v=views[std::size_t(herd->body())]; return std::max(double(v.air.block.season.x),ground.white(herd->body(),d)); }; herd->bed=[this,town=paving()](Vec d) { return bedded(herd->body(),d,town); }; } else prints.reset(); }
         if (herd) herd->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto w=std::make_unique<FaunaLayer>();
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
@@ -1155,7 +1158,7 @@ public:
         dirty=true; return n;
     }
     void verdant(int body, Vec up) { const double R=space.bodies[std::size_t(body)].radius; ground.renewRound(body,up,R,1500,120); if (grass) grass->again(body,up,R,1500); dirty=true; }
-    void animal(int body, int kind, int beast) { if (fauna && herd) { if (herd->alive(beast)) { fauna->model(body,kind,beast,herd->stride(beast),herd->runs(beast),herd->runStride(beast),herd->lies(beast),&herd->room(beast),herd->guards(beast)); herd->need(beast); } else if (beast>=0) fauna->again(body,kind); } dirty=true; }
+    void animal(int body, int kind, int beast) { if (fauna && herd) { if (herd->alive(beast)) { fauna->model(body,kind,beast,herd->stride(beast),herd->runs(beast),herd->runStride(beast),herd->lies(beast),&herd->room(beast),herd->guards(beast),herd->gait(beast)==1); herd->need(beast); } else if (beast>=0) fauna->again(body,kind); } dirty=true; }
     bool sharpen(int beast, const std::string& glb) { dirty=true; return herd && herd->sharpen(*dev,beast,glb); }
     std::pair<int,int> beastsKept() const { return herd ? herd->kept() : std::pair{0,0}; }
     bool beastHere(int beast) const { return herd && herd->alive(beast); }
@@ -1208,7 +1211,7 @@ public:
     }
     const std::vector<Beast>& clinkered(int near, double dt) {
         static const std::vector<Beast> none; if (!herd || stroll.on() || altitude>Clinkers::kFar || !clinkers.any(near)) return none;
-        const auto& all=clinkers.step(near,views[std::size_t(near)].frame.eye,dt,clinkerBeasts_,[&](Vec d) { double h=0; return ground.height(near,d,space.bodies[std::size_t(near)].radius,h) ? h : NAN; });
+        const auto& all=clinkers.step(near,views[std::size_t(near)].frame.eye,dt,clinkerBeasts_,[&](Vec d) { double h=0; return ground.height(near,d,space.bodies[std::size_t(near)].radius,h) ? h : NAN; },settlement ? settlement->rooms(near) : 0);
         if (clinkers.near()) for (int i=0;i<Clinkers::kCoats;++i) if (!herd->alive(clinkerBeasts_[std::size_t(i)]) && seconds-clinkerAsked_[std::size_t(i)]>20) { clinkerAsked_[std::size_t(i)]=seconds; pageClinker(i); }
         return all;
     }
@@ -1237,6 +1240,7 @@ public:
         rules.light=[this,b](Vec d) { return lightAt(b,d); }; rules.shore=extra[std::size_t(b)].sea ? 1.5 : -1e30;
         // GIVEN(courts): they court while the days grow longer, so that the young come with the food; where there are no seasons it is always a little. By how long the young are carried.
         rules.courts=[this,b](Vec d) { Years::Orbit o; if (yearOf(b,o).kind==planet::YearOf::None) return .4; const double w=std::min(1.,std::fabs(d.y)*std::fabs(o.tilt)/12); return .4*(1-w)+w*std::max(0.,std::cos(seasonOf(b,o)*planet::kPi/180)*(d.y<0 ? -1 : 1)); };
+        rules.summer=[this,b](Vec d) { Years::Orbit o; return yearOf(b,o).kind==planet::YearOf::None ? 0. : std::min(1.,std::fabs(d.y)*std::fabs(o.tilt)/12)*std::sin(seasonOf(b,o)*planet::kPi/180)*(d.y<0 ? -1 : 1); };
         // Where the camera is going to stand, for the flock that meets it there.
         rules.fresh=soon || (here && seconds-cut_<20 && share<.97); if (soon) { const Vec up=landing.dir, e=normalize(cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)), n=cross(up,e); double h=0; ground.height(b,up,R,h);
             rules.from=up*(R+h+landing.distance*std::cos(landing.tilt))-(n*std::cos(landing.heading)+e*std::sin(landing.heading))*(landing.distance*std::sin(landing.tilt)); }
@@ -1254,7 +1258,7 @@ public:
             std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
         }
         listen(b,all); if (settlers.body()==near) std::erase_if(all,[&](const Beast& o) { return settlers.away(near,o.dir*R)<=0; });      // no herd grazes between houses
-        all.insert(all.end(),folk.begin(),folk.end()); herd->show(here || !folk.empty() ? near : -1,std::move(all));
+        all.insert(all.end(),folk.begin(),folk.end()); if (near>=0) herd->pull=extra[std::size_t(near)].gravity, herd->fades=wears(near), herd->carved=march.on() ? march.id : 0, ruts(near,pose_.eye); herd->show(here || !folk.empty() ? near : -1,std::move(all));
         if (!(lean && cosmos.on())) for (int k:fauna->wishes()) pageAnimal(b,k);      // behind the film of the Universe a phone brings only the animals the film leads: another kind took the page 150 MB while it was unpacked and 40 for good
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
@@ -1320,18 +1324,20 @@ public:
     hearing::Land heardLand(int body) { const double R=space.bodies[std::size_t(body)].radius; return {[this,body,R](Vec d, double& h, double& sea) { sea=-1; if (!ground.height(body,d,R,h,extra[std::size_t(body)].sea ? &sea : nullptr)) return false; return true; },
         [this,body](Vec from, Vec way, double far) { double t=-1; for (const auto& l:layers) if (l.get()!=herd) if (const double q=l->solidHit(body,from,way,t>0 ? t : far);q>0) t=q; return t; }}; }
     hearing::Round about_; double heardAt_=-1e9; int heardOn_=-1; Vec heardFrom_; double woods_=0, snowy_=0;
-    /// The body; the axes of the camera in those of the body: right, up, back; the eye, m; metres over the ground, metres under water (0: over it), wood round about 0..1, snow 0..1; then, two times a second at most: metres to a roof, how far the nearest water lies below the eye,
+    /// The body; the axes of the camera in those of the body: right, up, back; the eye, m; metres over the ground, metres under water (0: over it), wood round about 0..1, snow 0..1; then, two times a second at most: metres to a roof, how far the nearest water lies below the eye, where the wind blows to, m/s along the axes of the body,
     /// and for eight ways from north to east: metres to a wall, to a slope, how high it is, to the sea; -1: none. Empty over a sphere nobody is near.
     std::vector<double> ear() {
         std::vector<double> o; if (views.empty() || home_<0) return o; const int b=home_; const auto& f=views[std::size_t(b)].frame; const auto v=camera.view(); const double R=space.bodies[std::size_t(b)].radius; if (length(f.eye)-R>2e4) return o;
         if (heardOn_!=b || seconds-heardAt_>2 || (seconds-heardAt_>.5 && length(f.eye-heardFrom_)>4)) { heardAt_=seconds; heardOn_=b; heardFrom_=f.eye; about_=hearing::round(heardLand(b),f.eye,R); const Vec d=normalize(f.eye); std::vector<Boulder> trunks; for (const auto& l:layers) l->stands(b,f.eye,60,3,trunks); double crowns=0; for (const auto& t:trunks) crowns+=.04*t.tall*t.tall; woods_=std::min(crowns/3600,1.);      // GIVEN(crown): a fifth of its height to a side; by the kind of tree
             snowy_=std::max(double(views[std::size_t(b)].air.block.season.x),ground.white(b,d)); }
         o.push_back(b); for (int k=0;k<3;++k) { const Vec a=f.toBodyAxis({v.at(k,0),v.at(k,1),v.at(k,2)}); o.insert(o.end(),{a.x,a.y,a.z}); } o.insert(o.end(),{f.eye.x,f.eye.y,f.eye.z,about_.over,submerged ? std::max(.01,-altitude) : 0,woods_,snowy_,about_.roof,about_.brink});
+        { const Vec u=normalize(f.eye), east=normalize(cross(Vec{0,1,0},u)), north=cross(u,east); const double w=rain && rain->host()==b ? rain->now.wind : extra[std::size_t(b)].airy ? extra[std::size_t(b)].wind : 0; const Vec to=east*(.8*w)+north*(-.6*w); o.insert(o.end(),{to.x,to.y,to.z}); }      // the way the rain is blown (Rain.h, drops())
         for (const auto& w:about_.ways) o.insert(o.end(),{w.wall,w.hill,w.high,w.water}); return o; }
-    /// Great things that go on sounding, eight numbers each: 1 an aircraft, 2 a train, 3 the last lightning, 4 a tornado, 5 a rocket; its number (of a lightning: seconds since it); where from the eye, m, in the axes of the body; metres long; m/s; 0..1: does it burn.
+    /// Great things that go on sounding, eight numbers each: 1 an aircraft, 2 a train, 3 the last lightning, 4 a tornado, 5 a rocket, 6 a car, 7 the streets round about taken together (where: their middle by loudness; long: dB beside the ear); its number (of a lightning: seconds since it); where from the eye, m, in the axes of the body; metres long; m/s; 0..1: does it burn.
     std::vector<double> sources() {
         std::vector<double> o; if (views.empty() || home_<0) return o; const auto& f=views[std::size_t(home_)].frame; const auto put=[&](int what, double id, Vec d, double size, double speed, double burns) { o.insert(o.end(),{double(what),id,d.x,d.y,d.z,size,speed,burns}); };
         if (traffic && altitude<1.2e4 && space.bodies[std::size_t(home_)].id=="earth") traffic->heard(f.eye,8e3,[&](int what, double id, Vec d, double size, double speed) { if (o.size()<8*24) put(what,id,d,size,speed,1); });
+        if (cities && cities->body()==home_ && altitude<2000) cities->heard(f.eye,lean ? 2 : 3,put);
         if (rain && rain->host()==home_) { if (rain->strikeAge()>=0 && rain->strikeAge()<1) put(3,rain->strikeAge(),rain->strikeWay(),1000,0,1); if (rain->twisterAway()>=0) put(4,0,rain->twisterWay(),200,0,1); }
         if (auto* l=spaceport;l && l->body()==home_ && l->can()) { const double t=l->clock(); const auto r=l->rocket(t); const Vec d=r.at-f.eye; if (length(d)<6e4) put(5,0,d,l->length(),0,t>(l->helped() ? 0 : Spaceport::kIgnite) && t<l->lasts()); }
         return o; }
@@ -1354,18 +1360,18 @@ public:
         return o;
     }
 
-    /// Who is near under water, a line each: name, Latin name, metres, place in the picture (-1: behind), why a made kind is so, 1 when it is of a film.
+    /// Who is near under water, a line each: name, Latin name, metres, place in the picture (-1: behind), why a made kind is so, 1 when it is of a film, its number for world_follow, 0: it sits.
     std::string swimmers() const {
         std::string o; if (!undersea || !submerged || views.empty()) return o;
         const auto v=camera.view(); const auto& f=views[std::size_t(dive.body())].frame; const double th=std::tan(camera.fovY*.5), asp=double(f.width)/f.height;
         if (leviathans && leviathans->seen().on && leviathans->seen().metres<undersea->sight()*1.5) {      // the largest first
             const auto& q=leviathans->seen(); const float3 c=v.transformPoint(f.toScene(q.at)); const bool ahead=c.z<0; static constexpr const char* names[]{"Громада","Лента","Колокол"};
-            o+=std::string(names[q.plan])+"\t\t"+std::to_string(q.metres)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\tГигант больших глубин. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты\t0\n"; }
+            o+=std::string(names[q.plan])+"\t\t"+std::to_string(q.metres)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\tГигант больших глубин. Облик нарисован нами, размер выведен моделью из холода и тяжести этой планеты\t0\t"+std::to_string(kGiant)+"\n"; }
         if (drifters && drifters->seen().on && drifters->seen().metres<undersea->sight()*1.5) {
             const auto& q=drifters->seen(); const float3 c=v.transformPoint(f.toScene(q.at)); const bool ahead=c.z<0;
-            o+="Поплавок\t\t"+std::to_string(q.metres)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\tЖивой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер тоже выбран нами: в холодном море такие крупнее\t0\n"; }
+            o+="Поплавок\t\t"+std::to_string(q.metres)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\tЖивой остров: сверху камень, под ним колокол, как у медузы. Кормится светом и планктоном. Облик нарисован нами, размер тоже выбран нами: в холодном море такие крупнее\t0\t"+std::to_string(kFloater)+"\n"; }
         for (const auto& q:undersea->life().seen()) { const float3 c=v.transformPoint(f.toScene(f.eye+q.top)); const bool ahead=c.z<0; const auto& k=*q.kind;
-            o+=k.name+"\t"+k.latin+"\t"+std::to_string(q.distance)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\t"+k.line+"\t"+(k.film ? "1" : "0")+"\n"; }
+            o+=k.name+"\t"+k.latin+"\t"+std::to_string(q.distance)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\t"+k.line+"\t"+(k.film ? "1" : "0")+"\t"+std::to_string(q.id ? kSwimmer+q.id : 0)+"\n"; }
         return o;
     }
     /// In the air of a giant: a hand turns the eyes there, for there is nothing to pull.
@@ -1389,6 +1395,30 @@ public:
             [this](int body, Vec at, double reach, std::vector<Vec>& out) { if (body==cities->body()) cities->lampsNear(at,reach,out); },[this](float* c) { c[0]=cities->lampGlow; c[1]=cities->lampGlow*.70f; c[2]=cities->lampGlow*.40f; },
             [this](int body, Vec d, double& h) { return ground.height(body,d,space.bodies[std::size_t(body)].radius,h); }};
     }
+    /// What a foot or a wheel finds at a place: nothing gives way on pavement and under the sea, and the beach is wet.
+    planet::Bed bedded(int body, Vec dir, const Paving& town) const {
+        auto o=ground.bed(body,dir); if (!o.known) return o; const auto& x=extra[std::size_t(body)]; o.damp=planet::Bed::moist(x.rain,rain && rain->host()==body ? rain->soaked.wet : 0);
+        if (x.sea) { double h=0, sea=-1e9; if (ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,&sea)) { if (sea>0) o.sand=o.soil=o.bog=0; else if (sea>-1.5) o.damp=std::max(o.damp,.8); } }
+        if (cities && town.what && town.what(body,dir)==Paving::Hard) o.sand=o.soil=o.bog=o.snow=0; return o;
+    }
+    /// Wind, rain and snow as they work on what has been trodden into the ground.
+    Prints::Weather wears(int body) const {
+        const auto& x=extra[std::size_t(body)]; Prints::Weather w; if (!x.airy) return w; const bool own=rain && rain->host()==body; const double airy=x.pressure/(287*std::max(x.middleC+273.15,40.)), wind=own ? rain->now.wind : x.wind, falls=own ? rain->now.mmh : 0, white=own ? rain->now.snow : 0;
+        w.sand=planet::blown(wind,airy,x.gravity)*(own ? 1-std::min(rain->soaked.wet*2,1.) : 1); w.drift=planet::blown(wind,airy,x.gravity,917); w.rain=falls*(1-white)/3600; w.falls=falls*white*.01/3600; return w;      // fresh snow is ten times as deep as its water
+    }
+    /// The ruts of the carts of a settlement, a piece for every half metre each of them has gone, near the eye alone.
+    void ruts(int body, Vec eye) {
+        if (!prints || !herd || settlers.body()!=body || herd->body()!=body) return; const double R=space.bodies[std::size_t(body)].radius; const auto& c=settlers.haul().cart(); static const Paving town=paving();
+        for (const auto& w:settlers.haul().all()) {
+            const bool wheels=w.kind==Haul::Carry::Wheels || w.kind==Haul::Carry::Hoops, runners=w.kind==Haul::Carry::Skids; if (w.level || w.lift>.3 || w.out<.9 || !(wheels || runners) || (c.known && wheels && !c.wheels)) continue;
+            const Vec at=settlers.over(w.x,w.z); if (length(at*R-eye*(R/length(eye)))>Prints::kFar*.6) { rolled_.erase(w.id); continue; } const auto [was,first]=rolled_.try_emplace(w.id,at); const Vec gone=at-was->second; const double far=length(gone)*R; if (first) continue; if (far>3) { was->second=at; continue; } if (far<.5) continue; const Vec way=normalize(gone), side=cross(at,way);
+            // GIVEN(cart-untold): a cart nobody has reckoned weighs 300 kg on wheels of 80 cm; by src/CartOf.h for every people.
+            const double kg=c.known ? c.tareKg+c.loadKg*w.load : 300*w.size, tall=c.known && c.wheelM>0 ? c.wheelM : .4*w.size, rim=.07+.03*tall, aside=w.kind==Haul::Carry::Hoops ? 0 : c.known ? c.wideM/2+.035+.05*tall : .55*w.size; const auto on=bedded(body,at,town); if (!on.known) continue;
+            const double push=kg*extra[std::size_t(body)].gravity/std::max(1,wheels ? c.known ? c.wheels : 2 : 2), deep=wheels ? on.rolls(push,rim,2*tall) : on.sinks(push,rim*(c.known ? c.longM : 1.6),rim/2);
+            for (const double s:{-1.,1.}) { prints->add(normalize(at-way*(far/2/R)+side*(s*aside/R)),way,R,far*.5+.16,rim*.5*Prints::kLoose,on.keeps(std::min(deep,tall*.5),rim*.5),on.runs(),false); if (aside==0) break; } was->second=at;
+        }
+    }
+    std::unordered_map<std::uint32_t,Vec> rolled_;
     /// Land below the level of the sea that no sea reaches, as Death Valley.
     bool sunken(int body, Vec dir) const { double h=0, sea=0; return extra[std::size_t(body)].sea && ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,&sea) && h<0 && sea<0; }
     /// As bedAt(), but sunken land counts as a shore: for whoever asks whether there is water.
@@ -1515,32 +1545,106 @@ public:
         const double bottom=wet && !undersea ? std::max(bed,0.0) : bed; dive.start(i,up,wet ? Vortex::set(pitAt(i,up),whirl.pool.place().core,bottom,r-R) : r-R,std::atan2(dot(level,east),dot(level,north)),std::asin(clampd(dot(to,up),-1,1)),wet,bottom); return dirty=true;
     }
     // ---- along with one animal
-    Follow follow; bool lost_=false; double peeked_=0; bool hidden_=false;
+    Follow follow; std::uint32_t told_=0; double peeked_=0; bool hidden_=false; struct { double at=-1e9, x=NAN, y=NAN; } reached_;      // told_: who is gone, to be told once; reached_: when the wheel last went inwards, and where the pointer was as it took hold
     /// The animal under a point of the page, 0: none. slack: how far beside it one may press, in shares of the height of the page.
     std::uint32_t beastAt(double x, double y, double slack) const {
+        if (const auto s=seaAt(x,y,slack)) return s;
         if (!herd || !fauna || pose_.body<0 || herd->body()!=pose_.body || course.flying() || housed() || fall.on() || submerged || views.empty() || !dev->framebufferHeight()) return 0;
         const Vec by=aim(x,y); const Axes& a=pose_.look; const Vec d=normalize(a.x*by.x+a.y*by.y-a.z*by.z); const auto hit=herd->struck(pose_.body,pose_.eye,d,Fauna::kFar,slack*2*std::tan(camera.fovY*.5));
         if (!hit.id || fauna->rules.about(hit.id).kind<0) return 0;
         Vec at; double r=1; return herd->where(hit.id,at,r) && !behind(views[std::size_t(pose_.body)].frame,at+normalize(at)*(r*.4)) ? hit.id : 0;
     }
+    std::string beastSide(std::uint32_t id) const { Told o; if (herd) herd->side(id,o); return o.json(); }
+    double apart(int body) const { const int b=pose_.body; return b<0 || craftAt(b) || body<0 || std::size_t(body)>=space.bodies.size() ? 0 : length(space.place(body,jd)-space.place(b,jd)); }
+    /// What is under a point of the page, whatever it is but an animal: the numbers it was made from (Told.h), empty: only the sky, or nothing that can say so. The nearest thing counts;
+    /// one that hides what is behind it and cannot tell of itself is named by its layer.
+    std::string toldAt(double x, double y) const {
+        const int b=pose_.body; if (b<0 || course.flying() || housed() || views.empty() || !dev->framebufferHeight() || craftAt(b)) return {}; const auto i=std::size_t(b);
+        const Vec by=aim(x,y), eye=pose_.eye; const Axes& a=pose_.look; const Vec d=normalize(a.x*by.x+a.y*by.y-a.z*by.z); const double R=space.bodies[i].radius, high=length(eye)-R; Told out; double best=std::max(4000.,high*4), depth=0; bool wet=false;
+        const auto& look=space.bodies[i]; const bool hard=look.look==Body::Globe || look.look==Body::Rock;
+        if (hard) if (const double t=groundAlong(b,eye,d,wet,depth);t>0) { best=t; out=Told(wet ? "water" : "ground"); const Vec at=eye+d*t, up=normalize(at); double h=0, sea=0; if (ground.height(b,up,R,h,&sea)) out.number("height",wet ? h+std::max(sea,0.) : h);
+            out.number("deep",wet ? depth : NAN).number("mire",ground.mire(b,up)).number("white",std::max(double(views[i].air.block.season.x),ground.white(b,up))); Ground::Pool pool; const bool fresh=ground.pool(b,up,R,pool) && pool.deep()>0; out.yes("fresh",wet && fresh);
+            if (wet) { const auto w=ground.waters(b,up); if (w.sight>0) out.number("sight",w.sight).number("silt",w.silt).number("algae",w.algae).number("peat",w.peat); if (fresh) if (const double m=ground.murk(b,up);m>=0) out.number("murk",m); }
+            else { const double r=std::max(2.,t*.004); const Vec e=normalize(cross(std::fabs(up.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},up)), n=cross(up,e); const auto lies=[&](Vec q) { double v=h; ground.height(b,normalize(up+q*(r/R)),R,v); return v; }; out.number("slope",std::atan(std::hypot(lies(e)-lies(e*-1),lies(n)-lies(n*-1))/(2*r))*180/planet::kPi); }
+            settlers.ground(b,up,out); if (cities && b==earth) if (const int g=cities->ground(up)) out.text("town",g==1 ? "hard" : g==2 ? "lawn" : "park"); }
+        for (const auto& l:layers) { if (l.get()==herd) continue; Told own; if (const double t=l->told(b,eye,d,best,own);t>0 && t<best) { best=t; out=std::move(own); } if (l.get()==settlers.abodes) continue; if (const double t=l->solidHit(b,eye,d,best);t>0 && t<best-.05) { best=t; out=Told("made"); out.text("layer",l->name()); } }
+        if (herd && herd->body()==b) if (const auto hit=herd->struck(b,eye,d,best,.024*std::tan(camera.fovY*.5)); hit.id && hit.way<best) if (Told own=toldOf(hit.id); !own.empty()) { best=hit.way; out=std::move(own); herd->drawn(hit.id,out); }
+        if (Told own; true) if (const double t=settlers.told(b,eye,d,best,[&](Vec q) { double h=0; return ground.height(b,q,R,h) ? h : NAN; },own);t>0 && t<best) { best=t; out=std::move(own); }
+        if (out.empty()) {      // the sky, from under it
+            if (!hard || submerged || high>3e4 || dot(d,normalize(eye))<=0) return {}; const float3 sun=views[i].frame.sun; out=Told("sky"); const Vec to=views[i].frame.toBodyAxis(sun); out.number("body",b).number("star",std::asin(std::clamp(dot(to,normalize(eye)),-1.,1.))*180/planet::kPi).yes("air",extra[i].airy); return out.json(); }
+        const Vec at=normalize(eye+d*best); out.number("body",b).number("lat",planet::latitude(at)).number("lon",planet::longitude(at)).number("metres",best); return out.json();
+    }
+    /// One who lives in a settlement or works at a place, by the number of its Beast; empty: an animal of the wild, or nobody.
+    Told toldOf(std::uint32_t id) const { Told o; if (id>=Clinkers::kFirst && id<Dwellers::kFirst) return Told("clinker"); if (settlers.body()==pose_.body && settlers.person(id,o)) o.number("id",id); return o; }
+    std::string toldBeast(std::uint32_t id) const { return toldOf(id).json(); }
+    /// Metres along a ray to the ground or the water that is drawn there, below zero: past the body. deep: of the water.
+    double groundAlong(int body, Vec eye, Vec dir, bool& wet, double& deep) const {
+        const double R=space.bodies[std::size_t(body)].radius; wet=false; deep=0; if (ground.folds(body)) { Ground::Hit hit; return ground.cast(body,eye,dir,length(eye)+R*2,hit) ? hit.way : -1; }
+        const bool sea=extra[std::size_t(body)].sea; const auto over=[&](double t, bool& w, double& dp) { const Vec p=eye+dir*t, u=normalize(p); double h=0, s=0; w=false; dp=0; if (!ground.height(body,u,R,h,&s)) h=0; else { if (sea && s>0) { h+=s; dp=s; w=true; } else if (Ground::Pool q; ground.pool(body,u,R,q) && q.deep()>.02) { h=q.level; dp=q.deep(); w=true; } } return length(p)-R-h; };
+        const double along=-dot(eye,dir), top=R*1.004+3e4, o=dot(eye,eye)-along*along; if (o>top*top) return -1; const double half=std::sqrt(top*top-o); double t=std::max(0.,along-half), was=t; const double end=along+half; if (end<0) return -1; bool w=false; double dp=0;
+        for (int k=0;k<600 && t<end;++k) { const double h=over(t,w,dp); if (h<=0) { double lo=was, hi=t; for (int j=0;j<30;++j) { const double m=(lo+hi)/2; (over(m,w,dp)>0 ? lo : hi)=m; } over(hi,w,dp); wet=w; deep=dp; return hi; } was=t; t+=std::max({h*.35,.05,t*.002}); }
+        return -1;
+    }
+    int gaitOf(std::uint32_t id) const { return herd ? herd->gaitOf(id) : 0; }
     Fauna::About beastOf(std::uint32_t id) const { return fauna ? fauna->rules.about(id) : Fauna::About{}; }
     double awayFrom(std::uint32_t id) const { Vec at; double r=0; return herd && herd->where(id,at,r) ? length(pose_.eye-at) : 0; }
     /// False: nobody of that number is in the picture, or the camera is somewhere animals are not followed.
     bool followed(std::uint32_t id) {
-        const int i=pose_.body; Follow::Target t; if (follow.on() && follow.id()==id) return true;
+        if (ofSea(id)) return tracked(id); const int i=pose_.body; Follow::Target t; if (follow.on() && follow.id()==id) return true;
         if (!herd || !fauna || i<0 || herd->body()!=i || course.flying() || housed() || fall.on() || submerged || raft.on() || beside() || fauna->rules.about(id).kind<0 || !herd->where(id,t.middle,t.radius)) return false;
         hold(); if (course.body()!=i) return false;
-        course.take(worlds,i,pose_.eye,pose_.look); later.on=false; landing.body=-1; lost_=hidden_=false; const auto kind=fauna->rules.about(id).kind;
-        follow.start(i,id,t,pose_.eye,pose_.look,std::tan(camera.fovY*.5),fauna->rules.kind(kind).flies()); return dirty=true;
+        course.take(worlds,i,pose_.eye,pose_.look); later.on=false; landing.body=-1; told_=0; hidden_=false; const auto kind=fauna->rules.about(id).kind;
+        follow.start(i,id,t,pose_.eye,pose_.look,std::tan(camera.fovY*.5),fauna->rules.kind(kind).flies()); herd->watch(id); reached_={}; return dirty=true;
     }
+    /// Those of the water and on it are no beasts of the herds: a giant of the deep, a floater, or whoever swims there (SeaLife.h).
+    static constexpr double kGiantRoom=16;       // metres to the skin of a giant; nearer it makes room (LeviathanWay::yield)
+    static constexpr std::uint32_t kGiant=0xf0000001, kFloater=0xf0000002, kSwimmer=0xf1000000;
+    static bool ofSea(std::uint32_t id) { return id>=0xf0000000; }
+    bool seaWhere(std::uint32_t id, Follow::Target& t) const {
+        if (id==kGiant) { double thick=0; if (!leviathans || !leviathans->where(t.middle,t.radius,thick)) return false; t.near=thick+kGiantRoom+4; t.sight=undersea ? undersea->sight() : 0; return true; }
+        if (id==kFloater) return drifters && drifters->where(follow.on() ? follow.middle() : swim_.on() ? swim_.middle() : pose_.eye,t.middle,t.radius);
+        if (id<kSwimmer || !undersea) return false; const auto o=undersea->life().find(id-kSwimmer); if (!o) return false; t.middle=o->at; t.radius=std::max(o->radius,.02);
+        const Vec up=normalize(o->at), e=normalize(cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)); t.heading=std::atan2(dot(o->ahead,e),dot(o->ahead,cross(up,e))); return true;
+    }
+    /// The one of the water under a point of the page, 0: none.
+    std::uint32_t seaAt(double x, double y, double slack) const {
+        if (pose_.body<0 || course.flying() || views.empty() || !dev->framebufferHeight()) return 0; const Vec by=aim(x,y); const Axes& a=pose_.look; const Vec d=normalize(a.x*by.x+a.y*by.y-a.z*by.z); slack*=2*std::tan(camera.fovY*.5);
+        const auto hit=[&](std::uint32_t id, double part) { Follow::Target t; if (!seaWhere(id,t)) return false; const Vec to=t.middle-pose_.eye; const double way=dot(to,d); return way>0 && std::sqrt(std::max(dot(to,to)-way*way,0.))<t.radius*part+way*slack; };
+        if (!submerged) return drifters && drifters->host()==pose_.body && !housed() && hit(kFloater,.9) ? kFloater : 0;
+        if (undersea) if (const auto n=undersea->life().struck(pose_.eye,d,undersea->sight(),slack)) return kSwimmer+n;
+        return hit(kGiant,.35) ? kGiant : hit(kFloater,.9) ? kFloater : 0;
+    }
+    /// {name, latin, line, film, file, act, count}, as those of the herds are told by their row; empty: not here.
+    std::string seaOf_(std::uint32_t id) const {
+        Follow::Target t; if (!seaWhere(id,t)) return {}; Told o("sea"); o.number("size",2*t.radius).number("distance",length(pose_.eye-t.middle)); if (id==kGiant) return o.text("file","giant").number("plan",leviathans->seen().plan).json();
+        if (id==kFloater) return o.text("file","floater").number("state",int(drifters->seen().state)).number("count",drifters->seen().count).json();
+        const auto q=*undersea->life().find(id-kSwimmer); return o.text("file",q.kind->file).text("name",q.kind->name).text("latin",q.kind->latin).text("line",q.kind->line).yes("film",q.kind->film).number("count",q.many).number("state",q.doing).json();
+    }
+    /// Under water the camera is the diver's: Follow.h says where it is, the diver is put there. It stays under the surface and over the bed.
+    Follow swim_;
+    bool tracked(std::uint32_t id) {
+        const int i=pose_.body; Follow::Target t; if ((swim_.on() && swim_.id()==id) || (follow.on() && follow.id()==id)) return true; if (i<0 || course.flying() || housed() || !seaWhere(id,t)) return false;
+        if (!dive.on()) { if (submerged || raft.on() || beside()) return false; hold(); if (course.body()!=i) return false; course.take(worlds,i,pose_.eye,pose_.look); later.on=false; landing.body=-1; told_=0; hidden_=false; follow.start(i,id,t,pose_.eye,pose_.look,std::tan(camera.fovY*.5),false); reached_={}; return dirty=true; }
+        if (!submerged) return false; entry.on=false; crawl_.leave(); told_=0; swim_.start(i,id,t,pose_.eye,pose_.look,std::tan(camera.fovY*.5),true); return dirty=true;
+    }
+    void swims(double dt) {
+        const int i=swim_.body(); if (!dive.on() || dive.body()!=i || dive.air()) { unswim(); return; }
+        const double R=space.bodies[std::size_t(i)].radius; Follow::Target t; const bool seen=seaWhere(swim_.id(),t); if (undersea) undersea->life().trust(swim_.id()>=kSwimmer ? swim_.id()-kSwimmer : 0);
+        if (swim_.id()==kGiant && seen) { leviathans->watch(true); t.fur=kGiantRoom; t.skin.any=leviathans->beside(swim_.eye(),t.skin.at,t.skin.out); }
+        swim_.step(dt,seen ? &t : nullptr,[&](Vec d, double& h) { if (!floorAt(i,d,R,h)) return false; h+=R; return true; });
+        if (swim_.lost()) { told_=swim_.id(); unswim(); return; }
+        const Vec eye=swim_.eye(), up=normalize(eye); dive.place(up,std::min(length(eye)-R,-.6)); dive.face(swim_.axes().z*-1); const auto a=dive.axes(); pose_={i,dive.eye(R),{a.right,a.up,a.back}}; dirty=true;
+    }
+    void unswim() { swim_.leave(); if (leviathans) leviathans->watch(false); if (undersea) undersea->life().trust(0); }
     /// One frame of it. Whatever else takes the camera ends it; an animal that is gone leaves the camera where it is.
     void trail(double dt) {
-        const int i=follow.body(); if (course.flying() || course.body()!=i || housed() || fall.on() || dive.on() || foot.on() || raft.on() || !herd) { follow.leave(); return; }
-        const double R=space.bodies[std::size_t(i)].radius; Follow::Target t; const bool seen=herd->body()==i && herd->where(follow.id(),t.middle,t.radius);
+        const int i=follow.body(); if (course.flying() || course.body()!=i || housed() || fall.on() || dive.on() || foot.on() || raft.on() || (!herd && !ofSea(follow.id()))) { follow.leave(); return; }
+        const double R=space.bodies[std::size_t(i)].radius; Follow::Target t; const bool wet=ofSea(follow.id()), seen=wet ? seaWhere(follow.id(),t) : herd->body()==i && herd->where(follow.id(),t.middle,t.radius);
+        if (!wet) herd->watch(follow.id()); if (seen && !wet) { t.heading=herd->heading(follow.id()); t.held=herd->grabbed(t.grip); t.fur=herd->coat(follow.id()); if (follow.close()) t.skin.any=herd->beside(follow.eye(),t.skin.at,t.skin.out,t.skin.metres); }
         if (seconds-peeked_>.25 && seen && std::size_t(i)<views.size()) { peeked_=seconds; hidden_=behind(views[std::size_t(i)].frame,t.middle+normalize(t.middle)*(t.radius*.4)); }
         follow.step(dt,seen ? &t : nullptr,[&](Vec d, double& h) { if (!floorAt(i,d,R,h)) return false; h=R+(extra[std::size_t(i)].sea ? std::max(h,0.) : h); return true; },hidden_ && seen);
         pose_={i,follow.eye(),follow.axes()}; dirty=true;
-        if (follow.lost()) { lost_=true; hold(); course.step(worlds,0); }
+        if (follow.lost()) { told_=follow.id(); hold(); course.step(worlds,0); }
     }
     // ---- over and among the blocks of rings
     RingEye raft;
@@ -1635,6 +1739,7 @@ public:
     void hold() {
         if (raft.on()) { const int i=raft.body(); raft.leave(); moor(i); after_={}; worlds.date=jd; dirty=true; if (pose_.body==i) course.take(worlds,i,pose_.eye,pose_.look); else course.start(worlds,i); return; }
         if (follow.on()) { const int i=follow.body(); follow.leave(); worlds.date=jd; dirty=true; if (pose_.body==i && course.body()==i) course.take(worlds,i,pose_.eye,pose_.look); return; }
+        if (swim_.on()) unswim();
         if (!dive.on() && !foot.on()) return;
         if (foot.on()) renew(true);
         const int i=dive.on() ? dive.body() : foot.body(); dive.leave(); foot.leave(); after_={}; worlds.date=jd; dirty=true;
@@ -1662,6 +1767,7 @@ public:
         if (drip_.on()) { drip_.stroke(ahead,aside,up,fast); return dirty=true; }
         if (den_.on()) { den_.stroke(ahead,aside,up,fast); return dirty=true; }
         if (any) { entry.on=climb_.on=false; crawl_.leave(); }
+        if (swim_.on()) { if (!any) return true; unswim(); }
         if (follow.on()) { if (!any) return true; hold(); }      // whoever takes a step of their own leaves the animal
         if (fall.on()) { fall.push(ahead); return dirty=true; }
         if (raft.on() || (any && board(gazeAt(0,0)))) { raft.stroke(ahead,aside,up,fast); return dirty=true; }
@@ -1842,7 +1948,12 @@ public:
         if (escort_.on()) { escort_.wheel(f); dirty=true; return; }
         entry.on=false;
         if (fall.on()) { fall.push(-f*4); return; }
-        if (follow.on()) { follow.wheel(f); return; }
+        if (swim_.on()) { swim_.wheel(f); return; }
+        if (follow.on()) {
+            // Inwards to the spot of the animal under the pointer. That one stays held until the hand points at another: it goes to the middle of the picture, away from under the pointer.
+            const bool begins=seconds-reached_.at>.4, moved=!std::isfinite(x+reached_.x) || std::hypot(x-reached_.x,y-reached_.y)>.02; reached_.at=seconds;
+            if (herd && !ofSea(follow.id()) && f<0 && (!follow.holds() || (begins && moved))) { const Vec by=aim(x,y); const Axes& a=pose_.look; if (herd->grab(pose_.eye,normalize(a.x*by.x+a.y*by.y-a.z*by.z))) { follow.hold(); reached_.x=x; reached_.y=y; } }
+            follow.wheel(f); return; }
         // To the rings, when the pointer is on them: down to their blocks, and out again.
         {
             const double t=std::tan(camera.fovY*.5), a=dev->framebufferHeight() ? double(dev->framebufferWidth())/dev->framebufferHeight() : 1; const bool at=std::isfinite(x+y); const Vec d=gazeAt(at ? (x*2-1-camera.lensShift.x)*t*a : 0,at ? (1-y*2-camera.lensShift.y)*t : 0);
@@ -2459,6 +2570,7 @@ public:
         prior=std::exchange(submitted,dev->gpuSubmissionFence()); still=0; dirty=true; ++frames; pageFrame(1);
     }
     /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it in a quarter of the points, 3 in all of them (the fine rest of a place is asked for only then), 2 the common scene is seen and the film waits.
+    double filmy_=0;        // 0..1, how much of the film lies over the common scene while that is seen (aside 2)
     bool tight_=false;      // a phone in the film: the ground has less room
     void aside(int k) { if (cosmos.on() && k!=aside_) { aside_=k; behind_=0; turn_=0; every_=3; dirty=true; } }
     /// The film stands, or waits for the place: nobody sees a late picture, so the place gets every second one. While it plays the pictures behind it may take a quarter of the time:
@@ -2597,7 +2709,7 @@ public:
     /// The camera of a film: a place for each picture, one following the other, so the smoothing of the picture goes on.
     /// How much lower the picture lies than the camera looks, in shares of its height: for the film on an upright screen, whose words lie over the sky. Near the ground layout() has no say.
     double lowered=0;
-    void ride(int body, const Spot& at) { if (raft.on()) hold(); rail_.body=-1; later.on=false; follow.leave(); course.start(worlds,body,at); landing={body,normalize(at.direction),at.distance,seconds}; dirty=true; }
+    void ride(int body, const Spot& at) { if (raft.on()) hold(); rail_.body=-1; later.on=false; follow.leave(); course.start(worlds,body,at,true); landing={body,normalize(at.direction),at.distance,seconds}; dirty=true; }
     /// And on the way from one body to another: Course::between().
     void between(int from, const Spot& a, int to, const Spot& b, double k) { if (raft.on()) hold(); rail_.body=-1; later.on=false; follow.leave(); course.between(worlds,from,a,to,b,k); landing={to,normalize(b.direction),b.distance,seconds}; dirty=true; }
     /// And one whose eyes rest on no ground: down through the clouds of a giant, up again and through its rings. eye: metres from the middle; it, the look and the up in the axes of the body.
@@ -2847,6 +2959,7 @@ public:
         if (tempo.early(tick)) return;                                  // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
         dt=elapsed; elapsed=0; seconds+=dt; if (marchStands && march.on()) march.later(dt); if (surge) surge->run(dt,surgeHigh); if (whirlPass) spin(home_,pose_.eye,dt); if (ridger) ridger->run(dt); if (sandworm) sandworm->run(dt); pace(); pageBefore(); const double stood=tempo.stood(tick), gap=tick-ticked_; ticked_=tick; pulse.begin(altitude); if (pulse.left()) { dirty=true; pulse.note("page.idle",pageIdle()); pulse.note("page.stood",stood); pulse.note("side.percent",tempo.scale()*100); }
+        tempo.loading(pageBuilding()>0 || (share<1 && seconds-grew_<4));
         if (frames && tempo.draw(tick,own_)) dirty=true;       // the turns before the first picture say nothing about the card
         const struct Own { double& ms; double from; ~Own() { ms=emscripten_get_now()-from; } } own{own_,tick};
         if (cosmos.on() && aside_!=2) {
@@ -2854,6 +2967,8 @@ public:
             behind_+=dt; if (aside_ && behind(gap)) { tempo.excuse(); const auto sent=submitted; pageBehind(1); common(std::min(.1,std::exchange(behind_,0.))); pageBehind(0); submitted=sent; } frameCosmos(dt); return;
         }
         common(dt);
+        // The way from one picture into the other: both are drawn, from the same place, and the film lies over the scene, thinner and thinner.
+        if (cosmos.on() && filmy_>0) { const Patient patient; const int w=dev->framebufferWidth(), h=dev->framebufferHeight(); cosmos.frame(*dev,w,h,dt,(lean ? .7 : 1)*tempo.scale(),filmy_); submitted=dev->gpuSubmissionFence(); dirty=true; }
     }
     /// One picture of the common scene.
     void common(double dt) {
@@ -2879,11 +2994,11 @@ public:
         if (fall.on() && (fall.body()!=course.body() || !fall.step(fell))) { fall.leave(); course.start(worlds,course.body()); course.step(worlds,0); }
         if (foot.on()) stride(dt);
         berth(); if (crawl_.on() && !(dive.on() && (dive.led() || crawl_.speed()==0) && settlement)) crawl_.leave();
-        if (crawl_.on()) rides(dt); else if (dive.on()) soar(dt);
+        if (crawl_.on()) rides(dt); else if (dive.on()) { soar(dt); if (swim_.on()) swims(dt); } else if (swim_.on()) unswim();
         // A place among the blocks: its camera rides with them as soon as it has arrived.
         berth_=!raft.on() && pose_.body>=0 && std::size_t(pose_.body)<space.bodies.size() && space.bodies[std::size_t(pose_.body)].stands && course.body()==pose_.body && !course.flying() && !course.moving() ? berth_+dt : 0;      // pose_ is that of the last picture: whoever has been taken elsewhere since does not board there
         if (berth_>.3) board(gazeAt(0,0),true);
-        if (follow.on()) trail(dt);
+        if (follow.on()) trail(dt); else if (herd) herd->watch(0);
         if (raft.on()) float_(dt); else repay();
         escorts(dt); inwards(dt); decks(dt); crews(dt); climbs(dt); glaciers(dt); tidesTurn(dt); caverns(dt); halls(dt); cisterns(dt); dens(dt);
         if (InsideLayer::whole(way) && rise_<=0) { frameInside(dt,allW,allH); return; }
@@ -2981,7 +3096,7 @@ public:
         if (crewed) nearest=crew_.room()>=0 ? 1 : std::max(nearest,1.);
         if (indoors) nearest=std::max(std::fabs(deck_.eye().x),1.);      // what is outside stands behind the opening; the room is drawn over it
         if (ours>=0) nearest=std::min(nearest,std::max(belt.away(),.1));
-        if (follow.on()) nearest=std::min(nearest,std::max(follow.gap(),.05));      // a bird is near the lens, however far the ground
+        if (follow.on()) nearest=std::min(nearest,std::max(follow.gap(),.004));      // a bird is near the lens, however far the ground
         // Not on a flight, whose camera only passes by, and not at a hole, where metres are another matter.
         if (macroLens_.step(*dev,course.flying() || fall.on() || withinRooms() ? 1e9 : std::fabs(nearest),dt,lean)) dirty=true;
         const double unit=clampd(nearest*.2,.002,submerged ? .06 : 1e12)/kNear;
@@ -3136,7 +3251,7 @@ public:
         // paler, from orbit the planet stays dark. The button and when it goes on by itself: examples/atlas/lamp.js.
         low_=std::min(altitude,nearest)<Torch::kNear;
         Torch torch;
-        if (lampPower>0 && home!=sun) {
+        if (lampPower>0 && home!=sun && !cosmos.on()) {      // nobody holds a torch in the film; and with the first light of one a phone builds the ground anew
             const double th=std::tan(camera.fovY*.5), asp=double(w)/h;
             const double x=(lampX*2-1-camera.lensShift.x)*th*asp, y=(1-lampY*2-camera.lensShift.y)*th;
             const float3 to_=normalize(cx*float(x)+cy*float(y)-cz); const Vec d=scene.x*double(to_.x)+scene.y*double(to_.y)+scene.z*double(to_.z);
@@ -3267,7 +3382,7 @@ public:
             a.block.season=inYear && int(i)==near ? years.here(near,planet::normalize(f.eye),d-b.radius-altitude) : float4{0,0,0,0}; if (int(i)==home_) underEye=a.block.season;
             if (x.glows>0) {      // the glow of a wood is lost in some 300 lux; a day has a hundred thousand
                 double lux=0; for (int k=0;k<f.moreCount;++k) { const auto& m=f.more[k]; lux+=1.1e5*m.power*std::max(m.way.y,0.f)*(m.colour.x+m.colour.y+m.colour.z)/(3*power/all); }
-                const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) { herd->life=a.block.life; herd->bounce=x.soil && std::min({x.soil->x,x.soil->y,x.soil->z})>.5f ? *x.soil : float3{.30f,.24f,.15f}; }      // the glow of a wood is lost in some 300 lux
+                const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) { herd->weather.g=x.gravity; herd->weather.rainMm=x.rain; herd->life=a.block.life; herd->bounce=x.soil && std::min({x.soil->x,x.soil->y,x.soil->z})>.5f ? *x.soil : float3{.30f,.24f,.15f}; const float3 c=x.soil ? *x.soil : herd->bounce; auto& l=herd->weather.land; const float bare=float(std::clamp(1-x.rain/800,.1,.9)); l={true,{c.x,c.y,c.z},bare,.6f*(1-bare),0,0,std::uint32_t(i)+1}; }      // the glow of a wood is lost in some 300 lux
             a.block.cave=settlers.hive() && int(i)==settlers.body() && int(i)==near ? float4{float(settlers.abodes->cave(f.eye)),1/420.f,0,0} : float4{};
             if (wetter) a.block.season.x=std::max({a.block.season.x,float(rain->soaked.white),rain->soaked.wet>0 ? 1e-4f : 0.f});      // fresh snow lies as the old one does; shaders look at what is on a thing only when this is over zero
             if (b.look==Body::Hole || b.look==Body::Place) { x.seen=false; continue; }
@@ -3382,6 +3497,7 @@ public:
         if (still<.8) settledMaps_=false; else if (!settledMaps_) { settledMaps_=true; shade.fresh(); for (auto& s:shadeMore_) s.fresh(); }      // what came last throws its shadow before the picture rests
         ground.stark=shade.hills=!veiled(near);
         shade.share(tempo.scale()); for (int i=0;i<Suns::many;++i) shadeMore_[i].share(tempo.scale());
+        shade.stirred.clear(); for (const auto& q:front.stirred) shade.stirred.push_back({q.away,q.by}); for (auto& s:shadeMore_) s.stirred=shade.stirred;
         shade.look(front.frame,cz*-1.f,shadows && !searched,!Suns::many && near!=aged && !(station && near==station->body()) && !ship(near) && !(cities && cities->streets(near)<(shade.paged() ? 600 : 700)),tall_[0]);
         views[std::size_t(near)].frame.kept=shade.paged();
         if (shadows) {
@@ -3428,7 +3544,7 @@ public:
         const Vec rows[3]{scene.x,scene.y,scene.z};
         // Lines are drawn straight: none of them over the shadow of a hole. The hole is that of the picture before.
         if (pit>=0 && holes.on() && space.bodies[std::size_t(pit)].look==Body::Hole) stars.hidden=[&,pit](Vec v) { return holes.hides(space.axes(pit,jd).in(v)); }; else stars.hidden=nullptr;
-        stars.look(space,worlds,look,jd,unit,rows,h); stars.hidden=nullptr;
+        stars.look(space,worlds,look,jd,unit,rows,h,cosmos.on() ? 0. : -1.); stars.hidden=nullptr;
         ours=-1; if (!space.airy(near)) for (std::size_t i=0;i<n;++i) if (space.bodies[i].id=="sun" && sunOf(near)==int(i)) ours=int(i);
         if (ours>=0) belt.look(*dev,to[std::size_t(ours)],near,to[std::size_t(near)],R,rows,unit,jd,camera,w,h);
         // The dust between the planets and the far comets: of our Sun, today; at another age nobody knows how much of them there was.
@@ -3862,15 +3978,32 @@ EMSCRIPTEN_KEEPALIVE const float* world_cries(int* count) { static std::vector<f
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/6); return o.data(); }
 /// The animal under a point of the page (shares of it), 0: none; slack: how far beside it one may press, in shares of the height.
 EMSCRIPTEN_KEEPALIVE unsigned world_beast_at(double x, double y, double slack) { return app->beastAt(x,y,slack); }
-/// The camera goes along with an animal; 0 lets it go, the camera stays where it is. False: that animal is not there.
-EMSCRIPTEN_KEEPALIVE int world_follow(unsigned id) { app->tele_.free(); if (id) return app->followed(id); const bool was=app->follow.on(); if (was) app->hold(); return was; }
-/// Of an animal in sight, id 0: of the one that is followed: its number, kind, look (-1: none), what it does (Deed), 1: a calf, how many of its kind are with it, size against the
-/// grown one, metres to the eye, metres a second, body. Null: nobody; the number alone and kind -1: the followed one is gone and has let the camera go, told once.
-EMSCRIPTEN_KEEPALIVE const double* world_beast_of(unsigned id) {
-    static double s[10]; std::fill(s,s+10,0.); auto& f=app->follow; const bool own=!id; if (own) { if (std::exchange(app->lost_,false)) { s[0]=f.id(); s[1]=-1; return s; } if (!f.on()) return nullptr; id=f.id(); }
-    const auto a=app->beastOf(id); if (a.kind<0) { if (!own) return nullptr; s[0]=id; s[1]=-2; return s; }
-    const double v[]={double(id),double(a.kind),double(a.form),double(int(a.act)),a.calf ? 1. : 0.,double(a.count),a.size,own ? f.distance() : app->awayFrom(id),own ? f.speed() : 0,double(own ? f.body() : app->pose_.body)}; std::copy(std::begin(v),std::end(v),s); return s;
+/// Metres from the body at hand to another one of the scene, 0: the camera is at none.
+EMSCRIPTEN_KEEPALIVE double world_apart(int body) { return app->apart(body); }
+/// The outline of an animal from its side (Outline.h) and its metres along the ground and up, as JSON; empty: its body is not here.
+EMSCRIPTEN_KEEPALIVE const char* world_beast_side(unsigned id) { static std::string s; s=app->beastSide(id); return s.c_str(); }
+/// The thing under a point of the page, whatever it is but an animal: a flat object of JSON (Told.h), empty: nothing that can say what it is.
+EMSCRIPTEN_KEEPALIVE const char* world_told(double x, double y) { static std::string s; s=app->toldAt(x,y); return s.c_str(); }
+/// One of a settlement again, by the `id` world_told() gave: what they do now. Empty: gone indoors or out of sight.
+EMSCRIPTEN_KEEPALIVE const char* world_told_of(unsigned id) { static std::string s; s=app->toldBeast(id); return s.c_str(); }
+/// A plant of the herbarium of a planet (planet/Herbs.h) by its number in the list: the name and the reason the model gave it and what it lives by; empty: there is none. `numbers`: of the planet, as the workers get them.
+EMSCRIPTEN_KEEPALIVE const char* world_species(const char* numbers, int which) {
+    static std::string s; s.clear(); const auto all=planet::herbs(planet::Json(numbers)); if (which<0 || std::size_t(which)>=all.size()) return s.c_str(); const auto& q=all[std::size_t(which)];
+    Told o; o.text("name",q.name).text("line",q.line).number("tall",q.tallM).number("wide",q.wideM).number("warmFrom",q.warmFrom).number("warmTo",q.warmTo).number("rainFrom",q.rainFrom).number("rainTo",q.rainTo).number("open",q.open).number("storey",int(q.storey)); s=o.json(); return s.c_str();
 }
+/// The camera goes along with an animal; 0 lets it go, the camera stays where it is. False: that animal is not there.
+EMSCRIPTEN_KEEPALIVE int world_follow(unsigned id) { app->tele_.free(); if (id) return app->followed(id); if (app->swim_.on()) { app->unswim(); return 1; } const bool was=app->follow.on(); if (was) app->hold(); return was; }
+/// Of an animal in sight, id 0: of the one that is followed: its number, kind, look (-1: none), what it does (Deed), 1: a calf, how many of its kind are with it, size against the
+/// grown one, metres to the eye, metres a second, body, how it gets about (Herd::gait). Null: nobody; the number alone and kind -1: the followed one is gone and has let the camera go, told once;
+/// kind -3: one of the water, world_swimmer() tells of it.
+EMSCRIPTEN_KEEPALIVE const double* world_beast_of(unsigned id) {
+    static double s[11]; std::fill(s,s+11,0.); auto& f=app->swim_.on() ? app->swim_ : app->follow; const bool own=!id; if (own) { if (const auto gone=std::exchange(app->told_,0u)) { s[0]=gone; s[1]=-1; return s; } if (!f.on()) return nullptr; id=f.id(); }
+    if (World::ofSea(id)) { Follow::Target t; const bool here=app->seaWhere(id,t); if (!own && !here) return nullptr; s[0]=id; s[1]=here ? -3 : -2; s[7]=own ? f.distance() : length(app->pose_.eye-t.middle); s[8]=own ? f.speed() : 0; s[9]=own ? f.body() : app->pose_.body; return s; }
+    const auto a=app->beastOf(id); if (a.kind<0) { if (!own) return nullptr; s[0]=id; s[1]=-2; return s; }
+    const double v[]={double(id),double(a.kind),double(a.form),double(int(a.act)),a.calf ? 1. : 0.,double(a.count),a.size,own ? f.distance() : app->awayFrom(id),own ? f.speed() : 0,double(own ? f.body() : app->pose_.body),double(app->gaitOf(id))}; std::copy(std::begin(v),std::end(v),s); return s;
+}
+/// One of the water by its number: {kind: "sea", file, name, latin, line, film, count, size, distance; giant: plan; floater: state}. Empty: not here.
+EMSCRIPTEN_KEEPALIVE const char* world_swimmer(unsigned id) { static std::string s; s=World::ofSea(id) ? app->seaOf_(id) : std::string(); return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE void world_cards(int body, double gm, int star, int airless, const char* json) { app->addCards(body,gm,star,airless,json); app->dirty=true; }
 /// Rows of the daily feed, six numbers each: Craft::Track.
 EMSCRIPTEN_KEEPALIVE void world_track(int body, const char* id, double gm, double from, double step, int oblate, int count, const double* rows) {
@@ -4044,11 +4177,11 @@ EMSCRIPTEN_KEEPALIVE void world_lamp(double power, double x, double y) { app->se
 EMSCRIPTEN_KEEPALIVE void world_bounce(double ms, int corners) { app->tracing=ms; app->corners=corners!=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_wheel(double f, double x, double y) { app->tele_.free(); app->wheel(f,false,x,y); }
 EMSCRIPTEN_KEEPALIVE void world_zoom(double f, double x, double y) { app->tele_.free(); app->wheel(std::log(f),true,x,y); }
-EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { app->tele_.free(); if (app->way.on()) app->way.look(-x,y); else if (app->deck_.on()) app->deck_.look(-x,y); else if (app->crew_.on()) app->crew_.look(-x,y); else if (app->ice_.on()) app->ice_.look(-x,y); else if (app->tide_.on()) app->tide_.look(-x,y); else if (app->halls_.on()) app->halls_.look(-x,y); else if (app->drip_.on()) app->drip_.look(-x,y); else if (app->den_.on()) app->den_.look(-x,y); else if (app->inCave()) app->cave_->look(-x,y); else if (app->escort_.on()) app->escort_.turn(x,y); else if (app->fall.on()) app->fall.look(-x,-y); else if (app->follow.on()) app->follow.look(x,y); else if (app->raft.on()) app->raft.look(x,y); else if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else if (app->aloft()) app->course.turn(-x*.64,-y*.64); else app->course.pan(x,y,height); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { app->tele_.free(); if (app->way.on()) app->way.look(-x,y); else if (app->deck_.on()) app->deck_.look(-x,y); else if (app->crew_.on()) app->crew_.look(-x,y); else if (app->ice_.on()) app->ice_.look(-x,y); else if (app->tide_.on()) app->tide_.look(-x,y); else if (app->halls_.on()) app->halls_.look(-x,y); else if (app->drip_.on()) app->drip_.look(-x,y); else if (app->den_.on()) app->den_.turn(-x,y); else if (app->inCave()) app->cave_->look(-x,y); else if (app->escort_.on()) app->escort_.turn(x,y); else if (app->fall.on()) app->fall.look(-x,-y); else if (app->follow.on()) app->follow.look(x,y); else if (app->swim_.on()) app->swim_.look(x,y); else if (app->raft.on()) app->raft.look(x,y); else if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else if (app->aloft()) app->course.turn(-x*.64,-y*.64); else app->course.pan(x,y,height); app->dirty=true; }
 /// Sticks: shares of a full stroke and seconds. Under water the same two hands swim and look.
-EMSCRIPTEN_KEEPALIVE void world_drive(double x, double y, double dt) { app->tele_.free(); if (app->follow.on()) { if (x==0 && y==0) return; app->hold(); } if (app->way.on()) app->way.stroke(y,x,0,false); else if (app->deck_.on()) app->deck_.stroke(y,x,0,false); else if (app->crew_.on()) app->crew_.stroke(y,x,0,false); else if (app->ice_.on()) app->ice_.stroke(y,x,0,false); else if (app->tide_.on()) app->tide_.stroke(y,x,0,false); else if (app->halls_.on()) app->halls_.stroke(y,x,0,false); else if (app->drip_.on()) app->drip_.stroke(y,x,0,false); else if (app->den_.on()) app->den_.stroke(y,x,0,false); else if (app->inCave()) app->cave_->stroke(y,x,0,false); else if (app->escort_.on()) app->escort_.wheel(-y*dt*1.5); else if (app->fall.on()) app->fall.push(y); else if (app->raft.on() || (y>0 && app->board(app->gazeAt(0,0)))) app->raft.stroke(y,x,0,false); else if (app->foot.on()) app->step(y,x,y>.9); else if (app->stroke(y,x,false)) return; else if (app->aloft()) app->course.cruise(y*dt,x*dt); else app->course.drive(x,y,dt); app->dirty=true; }
-EMSCRIPTEN_KEEPALIVE void world_gaze(double x, double y, double dt) { app->tele_.free(); if (app->way.on()) app->way.look(x*420*dt,y*330*dt); else if (app->deck_.on()) app->deck_.look(x*420*dt,y*330*dt); else if (app->crew_.on()) app->crew_.look(x*420*dt,y*330*dt); else if (app->ice_.on()) app->ice_.look(x*420*dt,y*330*dt); else if (app->tide_.on()) app->tide_.look(x*420*dt,y*330*dt); else if (app->halls_.on()) app->halls_.look(x*420*dt,y*330*dt); else if (app->drip_.on()) app->drip_.look(x*420*dt,y*330*dt); else if (app->den_.on()) app->den_.look(x*420*dt,y*330*dt); else if (app->inCave()) app->cave_->look(x*420*dt,y*330*dt); else if (app->escort_.on()) app->escort_.turn(-x*420*dt,y*330*dt); else if (app->fall.on()) app->fall.look(x*420*dt,y*330*dt); else if (app->follow.on()) app->follow.look(-x*420*dt,y*330*dt); else if (app->raft.on()) app->raft.look(-x*420*dt,y*330*dt); else if (app->dive.on()) app->dive.look(-x*420*dt,y*330*dt); else if (app->foot.on()) app->foot.look(-x*420*dt,y*330*dt); else if (app->aloft()) app->course.turn(x*260*dt,-y*180*dt); else app->course.gaze(x,y,dt); app->dirty=true; }
-EMSCRIPTEN_KEEPALIVE void world_turn(double x, double y) { app->tele_.free(); if (app->way.on()) app->way.look(-x,y); else if (app->deck_.on()) app->deck_.look(-x,y); else if (app->crew_.on()) app->crew_.look(-x,y); else if (app->ice_.on()) app->ice_.look(-x,y); else if (app->tide_.on()) app->tide_.look(-x,y); else if (app->halls_.on()) app->halls_.look(-x,y); else if (app->drip_.on()) app->drip_.look(-x,y); else if (app->den_.on()) app->den_.look(-x,y); else if (app->inCave()) app->cave_->look(-x,y); else if (app->escort_.on()) app->escort_.turn(x,y); else if (app->fall.on()) app->fall.look(-x,-y); else if (app->follow.on()) app->follow.look(x,y); else if (app->raft.on()) app->raft.look(x,y); else if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else app->course.turn(app->worlds,x,y); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_drive(double x, double y, double dt) { app->tele_.free(); if (app->swim_.on()) { if (x==0 && y==0) return; app->unswim(); } if (app->follow.on()) { if (x==0 && y==0) return; app->hold(); } if (app->way.on()) app->way.stroke(y,x,0,false); else if (app->deck_.on()) app->deck_.stroke(y,x,0,false); else if (app->crew_.on()) app->crew_.stroke(y,x,0,false); else if (app->ice_.on()) app->ice_.stroke(y,x,0,false); else if (app->tide_.on()) app->tide_.stroke(y,x,0,false); else if (app->halls_.on()) app->halls_.stroke(y,x,0,false); else if (app->drip_.on()) app->drip_.stroke(y,x,0,false); else if (app->den_.on()) app->den_.stroke(y,x,0,false); else if (app->inCave()) app->cave_->stroke(y,x,0,false); else if (app->escort_.on()) app->escort_.wheel(-y*dt*1.5); else if (app->fall.on()) app->fall.push(y); else if (app->raft.on() || (y>0 && app->board(app->gazeAt(0,0)))) app->raft.stroke(y,x,0,false); else if (app->foot.on()) app->step(y,x,y>.9); else if (app->stroke(y,x,false)) return; else if (app->aloft()) app->course.cruise(y*dt,x*dt); else app->course.drive(x,y,dt); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_gaze(double x, double y, double dt) { app->tele_.free(); if (app->way.on()) app->way.look(x*420*dt,y*330*dt); else if (app->deck_.on()) app->deck_.look(x*420*dt,y*330*dt); else if (app->crew_.on()) app->crew_.look(x*420*dt,y*330*dt); else if (app->ice_.on()) app->ice_.look(x*420*dt,y*330*dt); else if (app->tide_.on()) app->tide_.look(x*420*dt,y*330*dt); else if (app->halls_.on()) app->halls_.look(x*420*dt,y*330*dt); else if (app->drip_.on()) app->drip_.look(x*420*dt,y*330*dt); else if (app->den_.on()) app->den_.look(x*420*dt,y*330*dt); else if (app->inCave()) app->cave_->look(x*420*dt,y*330*dt); else if (app->escort_.on()) app->escort_.turn(-x*420*dt,y*330*dt); else if (app->fall.on()) app->fall.look(x*420*dt,y*330*dt); else if (app->follow.on()) app->follow.look(-x*420*dt,y*330*dt); else if (app->swim_.on()) app->swim_.look(-x*420*dt,y*330*dt); else if (app->raft.on()) app->raft.look(-x*420*dt,y*330*dt); else if (app->dive.on()) app->dive.look(-x*420*dt,y*330*dt); else if (app->foot.on()) app->foot.look(-x*420*dt,y*330*dt); else if (app->aloft()) app->course.turn(x*260*dt,-y*180*dt); else app->course.gaze(x,y,dt); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_turn(double x, double y) { app->tele_.free(); if (app->way.on()) app->way.look(-x,y); else if (app->deck_.on()) app->deck_.look(-x,y); else if (app->crew_.on()) app->crew_.look(-x,y); else if (app->ice_.on()) app->ice_.look(-x,y); else if (app->tide_.on()) app->tide_.look(-x,y); else if (app->halls_.on()) app->halls_.look(-x,y); else if (app->drip_.on()) app->drip_.look(-x,y); else if (app->den_.on()) app->den_.look(-x,y); else if (app->inCave()) app->cave_->look(-x,y); else if (app->escort_.on()) app->escort_.turn(x,y); else if (app->fall.on()) app->fall.look(-x,-y); else if (app->follow.on()) app->follow.look(x,y); else if (app->swim_.on()) app->swim_.look(x,y); else if (app->raft.on()) app->raft.look(x,y); else if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else app->course.turn(app->worlds,x,y); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_rise() {
     app->quit();
     app->later.on=false; app->dirty=true; if (app->fall.on()) { app->fall.leave(); app->course.start(app->worlds,app->fall.body()); }
@@ -4058,7 +4191,7 @@ EMSCRIPTEN_KEEPALIVE void world_rise() {
 /// Held keys: ahead, aside, up, -1..1, and the seconds since the last call; zeros when they are let go. False: nothing here goes by keys.
 EMSCRIPTEN_KEEPALIVE int world_keys(double ahead, double aside, double up, int fast, double dt) { return app->keys(ahead,aside,up,fast!=0,dt); }
 /// The captured mouse: pixels to the right and down turn the head the same way.
-EMSCRIPTEN_KEEPALIVE void world_look(double x, double y) { app->tele_.free(); app->dirty=true; if (app->way.on()) app->way.look(x*.75,-y*.75); else if (app->deck_.on()) app->deck_.look(x*.75,-y*.75); else if (app->crew_.on()) app->crew_.look(x*.75,-y*.75); else if (app->ice_.on()) app->ice_.look(x*.75,-y*.75); else if (app->tide_.on()) app->tide_.look(x*.75,-y*.75); else if (app->halls_.on()) app->halls_.look(x*.75,-y*.75); else if (app->drip_.on()) app->drip_.look(x*.75,-y*.75); else if (app->den_.on()) app->den_.look(x*.75,-y*.75); else if (app->inCave()) app->cave_->look(x*.75,-y*.75); else if (app->escort_.on()) app->escort_.turn(-x*.75,-y*.75); else if (app->fall.on()) app->fall.look(x,-y); else if (app->follow.on()) app->follow.look(-x*.75,-y*.75); else if (app->raft.on()) app->raft.look(-x*.75,-y*.75); else if (app->dive.on()) app->dive.look(-x*.75,-y*.75); else if (app->foot.on()) app->foot.look(-x*.75,-y*.75); }
+EMSCRIPTEN_KEEPALIVE void world_look(double x, double y) { app->tele_.free(); app->dirty=true; if (app->way.on()) app->way.look(x*.75,-y*.75); else if (app->deck_.on()) app->deck_.look(x*.75,-y*.75); else if (app->crew_.on()) app->crew_.look(x*.75,-y*.75); else if (app->ice_.on()) app->ice_.look(x*.75,-y*.75); else if (app->tide_.on()) app->tide_.look(x*.75,-y*.75); else if (app->halls_.on()) app->halls_.look(x*.75,-y*.75); else if (app->drip_.on()) app->drip_.look(x*.75,-y*.75); else if (app->den_.on()) app->den_.look(x*.75,-y*.75); else if (app->inCave()) app->cave_->look(x*.75,-y*.75); else if (app->escort_.on()) app->escort_.turn(-x*.75,-y*.75); else if (app->fall.on()) app->fall.look(x,-y); else if (app->follow.on()) app->follow.look(-x*.75,-y*.75); else if (app->swim_.on()) app->swim_.look(-x*.75,-y*.75); else if (app->raft.on()) app->raft.look(-x*.75,-y*.75); else if (app->dive.on()) app->dive.look(-x*.75,-y*.75); else if (app->foot.on()) app->foot.look(-x*.75,-y*.75); }
 /// From under water to the surface, straight up; false over it. Down under the camera to a depth.
 EMSCRIPTEN_KEEPALIVE int world_surface_up() { app->after_={}; return app->surface(); }
 EMSCRIPTEN_KEEPALIVE int world_descend(double depth) { return app->descend(depth); }
@@ -4222,6 +4355,7 @@ EMSCRIPTEN_KEEPALIVE void world_cosmos_aside(int k) { app->aside(k); }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_warm() { app->cosmos.warm(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_stands(int on) { app->paused_=on!=0; }
 /// The words before the film stand on a black screen: what holds the picture may draw for the first time.
+EMSCRIPTEN_KEEPALIVE void world_cosmos_veil(double k) { app->filmy_=clampd(k,0,1); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_titles(int on) { app->titled_=on!=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int size, int w, int h) {
     auto& c=app->cosmos; auto& d=*app->device(); if (!c.on()) return 0; app->dirty=true; if (what==0) return c.web(d,p,std::size_t(size));

@@ -1,5 +1,6 @@
 // The small folk of Clinkers.h without a picture: they stay at their places, keep to their ways, never leap, walk as far as their steps carry them.
 #include "Clinkers.h"
+#include "CrawlerCrew.h"
 #include <cstdio>
 #include <map>
 
@@ -27,5 +28,11 @@ int main() {
     { const int all=1<<int(Deed::Work)|1<<int(Deed::Look); int lazy=0, idle=0; for (const auto& [id,d]:deeds) { if (id%256<2) lazy+=(d&all)!=all; if (id%256==2) idle+=(d&1<<int(Deed::Work))!=0; if (id%256>3) lazy+=!(d&1<<int(Deed::Walk)); } must(!lazy,"who neither works, looks round nor walks as he should",lazy); must(!idle,"the resting one works",idle); }
     { Clinkers two; two.add(s,{{},{{{{0,0},{6,0}}},{{{6,.1},{0,.1}}},{{{3,-3},{3,3}}}}}); double least=1e9; int far=0; for (int i=0;i<60*180;++i) { const auto& l=two.step(3,eye,dt,{1,2},level); for (std::size_t a=0;a<l.size();++a) for (std::size_t b=0;b<a;++b) least=std::min(least,length(l[a].dir-l[b].dir)*s.radius); for (const auto& b:l) far+=b.act==Deed::Walk; } must(least>.4,"metres between those whose ways cross",least); must(far>3000,"and they still walk",far); }
     folk.add(s,{{{0,0,0}},{}}); must(run({1,2},.02).size()==1,"a crew told again takes the place of the old",double(run({1,2},.02).size()));
+    // Those of the rusty machine: each in the room he is told to be in, on its floor, in some light, clear of the others; shown only with his room.
+    { namespace h=hamlet; namespace r=hamlet::rooms; const auto c=h::crawlerCrew(); int lost=0, dark=0, tight=0, inside=0; for (const auto& p:c.posts) { for (const auto& q:c.posts) tight+=&p!=&q && p.room==q.room && std::hypot(p.x-q.x,p.y-q.y)<.5 && (p.room<0 || std::fabs(p.floor-q.floor)<1);
+            if (p.room<0) { tight+=p.x<18 && std::fabs(p.y)<8; continue; } ++inside; const int at=r::roomAt({p.x,p.y,p.floor+.6}); double z=0; const bool stands=r::floor({p.x,p.y,p.floor+.3},z); if (at!=p.room || !stands || (std::fabs(z-p.floor)>.25 && p.floor!=r::kGallery && p.floor!=r::kDeck3+1.82))      // a gallery and the lift of the lookout are no floor for a camera
+                { ++lost; std::printf("     room %d at %d: %.2f %.2f %.2f, floor %d %.2f\n",p.room,at,p.x,p.y,p.floor,int(stands),z); } const auto& g=p.lamp.glow; const double d=std::hypot(p.lamp.x-p.x,p.lamp.y-p.y,p.lamp.z-p.floor-.6); if ((g[0]+g[1]+g[2])/std::max(d*d,.25)<.02) { ++dark; std::printf("     dark in room %d: %.2f %.2f\n",p.room,p.x,p.y); } }
+        must(!lost,"at the machine everybody stands on the floor of his room",lost); must(!dark,"and a lamp reaches him",dark); must(!tight,"and nobody stands in another or under the ramp",tight);
+        Clinkers crew; crew.add(s,c); const auto out=crew.step(3,eye,.02,{1,2},level,0).size(), one=crew.step(3,eye,.02,{1,2},level,1u<<r::kCabins).size(), all=crew.step(3,eye,.02,{1,2},level).size(); must(out==c.posts.size()-std::size_t(inside)+c.rounds.size() && one==out+2 && all==out+std::size_t(inside),"rooms out of the picture show nobody",double(out)); }
     return bad!=0;
 }

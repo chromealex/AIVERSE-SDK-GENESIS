@@ -60,7 +60,7 @@ function deep(){
 }
 async function sink(e,call,none){
   const mine=at,v=stage(),b=e.currentTarget,me=++asked;if(!v||b.disabled)return;b.disabled=true;mark(null);say(T('Ищу животных…'));
-  try{const spot=await(v.view||v)[call]();if(at!==mine||me!==asked)return;if(!spot){say(T(none));return;}say('');if(mine.view.light)mine.view.light(spot.lat,spot.lon);lit(mine);}catch(e){console.warn(e);if(at===mine&&me===asked)say(T(LOST));}finally{b.disabled=false;}
+  try{const spot=await(v.view||v)[call]();if(at!==mine||me!==asked)return;if(!spot){say(T(none));return;}say('');if(mine.view.light)mine.view.light(spot.lat,spot.lon);lit(mine);join({sea:true,great:call});}catch(e){console.warn(e);if(at===mine&&me===asked)say(T(LOST));}finally{b.disabled=false;}
 }
 function shore(){
   if(!at||at.world&&at.world.living)return;const f=herds(),is=!!(f&&!f.past&&f.sea&&f.sea.kinds.length),old=at.spots.querySelector('[data-shoal]'),land=own()?[...at.spots.querySelectorAll('[data-folk]')].pop():at.spots.querySelector('[data-herds]');if(!is){if(old)old.remove();return;}if(old){const t=T('К морским животным');if(old.textContent!==t)old.textContent=t;return;}if(!land)return;
@@ -71,15 +71,29 @@ let shone=null;
 function lit(mine){const v=mine.view,s=v.state();if(!v.sunOver||!s.sun||!s.sun.real||s.lat==null)return;v.sunOver(Math.max(-23,Math.min(23,s.lat)),s.lon-25);shone=v;}
 async function wade(e){
   const mine=at,f=herds(),b=e.currentTarget;if(!f||!f.sea||b.disabled)return;b.disabled=true;
-  try{const film=f.sea.kinds.some(k=>k.film);const found=await f.sea.go();if(at!==mine)return;if(!found){say(T(LOST));return;}lit(mine);const p=mine.spots.querySelector('p');if(p){p.textContent=told=T(film?'Тулкун, илу и акула с рифов взяты из фильма, остальные животные этого моря выведены моделью по числам планеты.':'Животные этого моря выведены моделью по числам планеты.');who='';p.classList.remove('past');}
+  try{const film=f.sea.kinds.some(k=>k.film);const found=await f.sea.go();if(at!==mine)return;if(!found){say(T(LOST));return;}lit(mine);join({sea:true});const p=mine.spots.querySelector('p');if(p){p.textContent=told=T(film?'Тулкун, илу и акула с рифов взяты из фильма, остальные животные этого моря выведены моделью по числам планеты.':'Животные этого моря выведены моделью по числам планеты.');who='';p.classList.remove('past');}
     for(const x of mine.spots.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed','false');
   }finally{b.disabled=false;}
 }
 const words=k=>k.film?`${T('{name}. Вид из фильма, тело, кожа и походка сделаны у нас.',{name:T(k.name)})} ${T(k.line)}`:k.past?`${T(k.name)}, ${k.latin}. ${T('Известно по находкам')}: ${T(k.known)}. ${T('Предположение')}: ${T(k.guess)}${k.as?'; '+T('показан на модели близкого родича: {name}',{name:T(k.as)}):''}.`:k.latin?T('{name}, {latin}. Вид живёт в этих краях на самом деле, а стадо на этом месте поставила программа.',{name:T(k.name),latin:k.latin}):T('{name}. Таких животных никто не видел: их тело рассчитала модель по условиям планеты.',{name:T(k.name)});
 /// Words under the planet; name: of the kind they are about, null: they stay until others come.
 function say(text,past,name=null){const p=at&&at.spots.querySelector('p');if(!p)return;p.textContent=told=text;who=name;p.classList.toggle('past',!!past);}
-function show(spot,night){if(own())mark(spot.file);const f=herds();say(words(spot)+(f&&f.follow&&!spot.grove?' '+T('Нажмите на животное, и камера пойдёт за ним.'):''),spot.past,spot.name);at.view.go({lat:spot.lat,lon:spot.lon,distance:spot.distance,tilt:spot.tilt,heading:spot.heading,...night?{}:{hour:10}});}
-window.GENESIS_HERDS={get at(){return at;},get herds(){return herds();},say:text=>say(text,true),show,main,census};      // for ancient/ancient.js and forge/forge.js
+function show(spot,night){if(own())mark(spot.file);say(words(spot),spot.past,spot.name);at.view.go({lat:spot.lat,lon:spot.lon,distance:spot.distance,tilt:spot.tilt,heading:spot.heading,...night?{}:{hour:10}});if(!spot.grove)join({file:spot.kind||spot.file,spot});}
+// Whoever pressed a button to come to an animal wants to stay with it (the owner's rule): once the camera is there it goes along with the nearest of them, as after a press on it (follow.js), and its card is open.
+// Who is in the picture comes first; after two seconds whoever is near, for the words over a herd may stand past its edge.
+// want: {file, spot: where it was found} on land; {sea: true} under water, great: the giant or the floater that button calls. A hand on the picture, a key or another button calls it off.
+let joins=0,quit=null;const LONG=60000;
+async function join(want){
+  if(quit)quit();const mine=at,me=++joins,view=()=>mine.view.stage||mine.view;let free=true,since=0;if(!mine)return false;
+  const off=e=>{if(e.type==='keydown'&&!/^(Tab|Enter|Shift|Control|Alt|Meta| )$/.test(e.key)||e.type!=='keydown'&&e.target&&(e.target.tagName==='CANVAS'||e.type==='pointerdown'&&e.target.closest&&e.target.closest('#spots button')))free=false;},on=['pointerdown','wheel','keydown'];
+  quit=()=>{free=false;for(const n of on)removeEventListener(n,off,true);quit=null;};for(const n of on)addEventListener(n,off,{capture:true,passive:true});
+  try{while(free&&at===mine&&me===joins&&(!since||performance.now()-since<(want.great?3:1)*LONG)){
+    await new Promise(r=>setTimeout(r,150));if(!free||at!==mine||me!==joins)return false;const f=herds(),s=view().state();if(!f||!f.follow||f.followed)continue;if(s.flying||want.sea&&want.great!=='raft'&&s.altitude>0){since=0;continue;}const p=want.spot;
+    if(p&&(s.altitude>Math.max(60,1.5*(p.distance||60))||Math.hypot(s.lat-p.lat,(s.lon-p.lon)*Math.cos(s.lat*Math.PI/180))*(mine.world.radiusKm||6371)*17.45>Math.max(250,3*(p.distance||60))))continue;
+    since=since||performance.now();const all=want.great?f.sea&&f.sea.great?f.sea.great(want.great):[]:want.sea?f.sea?f.sea.near():[]:f.near().filter(q=>(q.kind||q.file)===want.file||q.file===want.file),late=performance.now()-since>2000,seen=q=>q.id&&(late||q.x>.02&&q.x<.98&&q.y>-.05&&q.y<1.05)&&q.distance<(p?4*(p.distance||60)+60:1e4),one=all.find(seen);if(one&&await f.follow(one.id))return true;
+  }return false;}finally{if(me===joins&&quit)quit();}
+}
+window.GENESIS_HERDS={get at(){return at;},get herds(){return herds();},say:text=>say(text,true),show,join,main,census};      // for ancient/ancient.js and forge/forge.js
 async function visit(e){
   const f=herds(),b=e.currentTarget;if(!f||b.disabled)return;b.disabled=true;try{await f.read();}finally{b.disabled=false;}
   const film=f.kinds.filter(k=>k.film);return seek(b,film.length?film:f.kinds.filter(k=>!k.fly&&!k.grove));

@@ -1,6 +1,7 @@
 // A people out of the tree of its own planet (src/Becoming.h). Nothing here asks for a shape; it asks that the body is whole, that the same luck gives the same people and
 // another luck another, that they stay kin of the kind they came of, and that what the rest of the engine is told of them can be true.
 #include "BecomingLook.h"
+#include "BecomingSelves.h"
 #include "ThoughtTree.h"
 #include <iostream>
 #include <stdexcept>
@@ -22,6 +23,7 @@ int main() { try {
                 const auto& r=p.body.rods[0]; CHECK(p.body.mouth.rod==0 && p.body.mouth.jaws>0 && soma::len(p.body.mouth.at-r.a)<.2*soma::len(r.b-r.a)); for (const auto& q:p.body.rods) CHECK(q.order!=1 || q.link!=0 || q.parent!=0); ++faces; }
             double nerve=0; for (const auto& r:p.body.rods) nerve+=r.kg[soma::nerve]; CHECK(std::fabs(nerve-p.wit.brainKg)<1e-9 && becoming::headM(p)>0 && becoming::headM(p)<2*(p.body.height+p.body.length+p.body.width));
             const auto t=becoming::traits(p,planet,d.world,who); CHECK(t.present && t.heightM>0 && t.massKg>0 && t.lifeYears>t.grownYears && t.grownYears>0 && t.foodKgDay>0 && t.loadKg>=0 && t.loadKg<=t.massKg && t.walkMps>0 && t.coldC<t.hotC && t.band>=2 && t.settled==p.thinks);
+            { const auto of=becoming::selvesOf(p,t,60); selves::People back; CHECK(of.own && of.sway[0]>.049f && of.sway[0]<.051f && of.apart>=0 && of.apart<.5f && selves::read(selves::say(of),back) && selves::say(back)==selves::say(of) && back.own); int row=0; for (int m=0;m<selves::kMeasures;++m) { double v=0; for (int k=0;k<=m;++k,++row) v+=double(of.sway[std::size_t(row)])*of.sway[std::size_t(row)]; CHECK(std::isfinite(v) && std::sqrt(v)<=.0501); } }
             for (double v:{t.heightM,t.headM,t.massKg,t.girth,t.limbs,t.foodKgDay,t.loadKg,t.lifeYears}) CHECK(std::isfinite(v)); const auto b=becoming::town(p,planet,d.world,who); CHECK(b.kg==p.kind.mass && b.heightM==p.body.height && b.legs>=0); } }
     std::cout<<"peoples "<<peoples<<", with hands "<<handed<<", unlike the one before "<<apart<<", of another branch "<<kinds<<", with a skull "<<faces<<"\n"; CHECK(peoples>=4 && apart>=peoples-3); std::cout<<"becoming ok\n"; return 0;
 } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }

@@ -49,6 +49,8 @@ public:
     struct Seen { bool on=false; double metres=0, wide=0, down=0; Vec at; State state=Afloat; int count=0; };
     const Seen& seen() const { return seen_; }
 
+    /// The one nearest to a place: its middle and half its width. False: none is in the picture.
+    bool where(Vec from, Vec& at, double& radius) const { double best=1e300; for (const auto& n:near_) if (const double d=planet::length(n.at-from);d<best) { best=d; at=n.at; radius=kind_->radius*n.one.size; } return best<1e300; }
     /// Height over the still sea of the stone in a direction; -1e9: none.
     double top(Vec d) const {
         double best=-1e9; for (const auto& n:near_) { const Vec o=d*radius_-n.at; if (planet::dot(o,o)>square(kind_->radius*1.3*n.one.size)) continue;

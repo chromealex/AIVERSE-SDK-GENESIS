@@ -7,7 +7,10 @@
 (() => {
 'use strict';
 const T = window.T;
-const DOES = { stand: 'стоит', walk: 'идёт', graze: 'кормится', look: 'смотрит вокруг', fly: 'летит', glide: 'парит', run: 'бежит', forage: 'ищет корм', alert: 'прислушивается', shake: 'отряхивается', groom: 'чистится', spar: 'меряется силой', lie: 'лежит', work: 'работает' };
+const DOES = { stand: 'стоит', walk: 'идёт', graze: 'кормится', look: 'смотрит вокруг', fly: 'летит', glide: 'парит', run: 'бежит', forage: 'ищет корм', alert: 'прислушивается', shake: 'отряхивается', groom: 'чистится', spar: 'меряется силой', lie: 'лежит', work: 'работает', guard: 'защищается', greet: 'приветствует', threat: 'угрожает', fear: 'боится', play: 'играет', rest: 'отдыхает', swim: 'плывёт', float: 'дрейфует', bed: 'идёт по дну', hop: 'прыгает по дну', drift: 'качается на воде', dive: 'погружается', under: 'плывёт под водой', rise: 'всплывает' };
+// The same by how its body gets about (gait of world.js): who has no feet does not walk, and nobody who lies on the belly stands.
+const WAYS = { belly: { stand: 'лежит', walk: 'ползёт', run: 'быстро ползёт', forage: 'ползёт, ищет корм' }, wheel: { walk: 'катится', run: 'быстро катится', forage: 'катится, ищет корм' }, gas: { stand: 'висит в воздухе', walk: 'плывёт по воздуху', run: 'плывёт по воздуху', fly: 'плывёт по воздуху', glide: 'плывёт по воздуху', forage: 'висит в воздухе, ищет корм' } };
+const doing = b => T((WAYS[b.gait] || {})[b.act] || DOES[b.act] || 'стоит');
 const need = (name, src) => window[name] ? Promise.resolve() : window.GENESIS_LOAD(src, name);
 const dress = () => { if (!document.querySelector('link[href*="craft/craft.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'craft/craft.css' + (window.GENESIS_V || ''); document.head.append(l); } return need('GenesisSheet', 'craft/sheet.js'); };
 
@@ -15,14 +18,16 @@ window.GenesisFollow = (canvas, { view, kinds, say }) => {
   const box = canvas.closest('.explore') || canvas.parentElement, panel = document.createElement('aside'); panel.className = 'craft-panel beast-panel'; panel.hidden = true; panel.setAttribute('aria-live', 'off'); box.append(panel);
   let shown = null, gone = false, over = null, last = 0, now = null, asked = 0;
   const others = () => [window.GenesisCraft && window.GenesisCraft.fleet, window.GenesisPlaces && window.GenesisPlaces.atlas].filter(f => f && f.panel && !f.panel.hidden);
-  const tell = d => dispatchEvent(new CustomEvent('genesis:follow', { detail: d })), kind = b => kinds().find(k => (k.id || k.file) === b.file) || b;
-  const numbers = () => [[T('Сейчас'), gone ? T('скрылось из виду') : T(DOES[now.act] || 'стоит')], ...shown.facts, [T('Держатся вместе'), T.num(now.count || 1)]];
+  const tell = d => dispatchEvent(new CustomEvent('genesis:follow', { detail: d })), kind = b => b.sea ? b : kinds().find(k => (k.id || k.file) === b.file) || b;
+  const numbers = () => [[T('Сейчас'), gone ? T('скрылось из виду') : doing(now)], ...shown.facts, ...together()];
+  // Between the herds of a land small groups go by themselves (few() of examples/world/Fauna.h), down to a single animal: a bare 1 beside words about herds reads as a mistake.
+  const together = () => { if (now.sea) return now.count > 1 ? [[T('Держатся вместе'), T.num(now.count)]] : []; const n = now.count || 1, [a, b] = kind(shown).herd || [0, 0]; return [n > 1 ? [T('Держатся вместе'), T.num(n)] : [T('Рядом с ним'), T(b > 1 ? 'никого, отошёл от стада' : 'никого')], ...b > 1 && (n < a || n === 1) ? [[T('Обычное стадо'), a < b ? T('от {a} до {b}', { a: T.num(a), b: T.num(b) }) : T.num(b)]] : []]; };
   function card(keep) {
     const S = window.GenesisSheet; if (!S || !shown) return; shown = { ...shown, ...window.GenesisWhy.of(kind(shown), kinds()) }; const touch = matchMedia('(pointer:coarse)').matches;
-    const why = shown.why.map(w => `<li><h3>${S.esc(w.topic)}</h3><p>${S.esc(w.text)}</p><small data-from="${w.from}">${S.esc(window.GenesisWhy.label(w.from))}</small></li>`).join('');
+    const why = (shown.why || []).map(w => `<li><h3>${S.esc(w.topic)}</h3><p>${S.esc(w.text)}</p><small data-from="${w.from}">${S.esc(window.GenesisWhy.label(w.from))}</small></li>`).join('');
     const hint = gone ? 'Животное скрылось из виду, камера остановилась.' : touch ? 'Проведите пальцем, чтобы обойти его, сведите пальцы, чтобы отойти.' : 'Потяните мышью, чтобы обойти его, колесо приближает. Esc отпускает камеру.';
-    S.put(panel, S.head({ title: shown.name, sub: [shown.latin, now.calf && T('детёныш')].filter(Boolean).join(', ') }) + S.acts(gone ? [] : [{ do: 'close', icon: 'up', main: true, name: T('Отпустить камеру') }])
-      + `<h3 class="why-head">${S.esc(T('Почему такое'))}</h3><ul class="why">${why}</ul>` + S.tiles(numbers().map(([name, value]) => ({ name, value }))) + `<p class="sheet-aside">${S.esc(T(hint))}</p>`, keep);
+    S.put(panel, S.head({ title: shown.name, sub: [shown.latin, now.calf && T('детёныш')].filter(Boolean).join(', ') }) + (window.GenesisBeside ? window.GenesisBeside.draw(shown.side, shown.name) : '') + S.acts(gone ? [] : [{ do: 'close', icon: 'up', main: true, name: T('Отпустить камеру') }])
+      + (why ? `<h3 class="why-head">${S.esc(T('Почему такое'))}</h3><ul class="why">${why}</ul>` : '') + S.tiles(numbers().map(([name, value]) => ({ name, value }))) + `<p class="sheet-aside">${S.esc(T(hint))}</p>`, keep);
   }
   function refresh() {
     if (!shown) return; const f = view.following;
@@ -31,9 +36,9 @@ window.GenesisFollow = (canvas, { view, kinds, say }) => {
     now = f; const n = numbers(); panel.querySelectorAll('.sheet-tiles dd').forEach((e, i) => { if (n[i] && e.textContent !== n[i][1]) e.textContent = n[i][1]; });
   }
   async function open(b) {
-    const me = ++asked; hover(null); if (!b || !view.follow(b.id)) return false; for (const o of others()) o.close(); for (const p of document.querySelectorAll('.plane-panel:not([hidden]) [data-do=close]')) p.click();
-    gone = false; now = b; shown = { id: b.id, file: b.file, body: b.body || view.state().body, name: T(b.name), facts: [], why: [] }; const mine = shown; tell({ body: shown.body, file: shown.file, id: shown.id, name: b.name });
-    await Promise.all([dress(), need('GenesisWhy', 'why.js')]).then(() => { if (me !== asked || !shown || shown.id !== mine.id) return; card(); box.classList.add('crafts'); if (innerWidth <= 820) scrollTo(0, 0); }).catch(e => console.warn('follow.js: ' + e.message)); return true;
+    const me = ++asked; hover(null); if (!b || !view.follow(b.id)) return false; for (const o of others()) o.close(); for (const p of document.querySelectorAll('.plane-panel:not([hidden]) [data-do=close], .thing-panel:not([hidden]) [data-do=close]')) p.click();
+    gone = false; now = b; shown = { ...b.sea ? { sea: true, line: b.line, film: b.film, long: b.long } : {}, id: b.id, file: b.file, latin: b.latin, body: b.body || view.state().body, name: T(b.name), facts: [], why: [], side: view.sideOf ? view.sideOf(b.id) : null }; const mine = shown; tell({ body: shown.body, file: shown.file, id: shown.id, name: b.name });
+    await Promise.all([dress(), need('GenesisWhy', 'why.js'), need('GenesisBeside', 'beside.js')]).then(() => { if (me !== asked || !shown || shown.id !== mine.id) return; card(); box.classList.add('crafts'); if (innerWidth <= 820) scrollTo(0, 0); }).catch(e => console.warn('follow.js: ' + e.message)); return true;
   }
   /// left: the camera has gone its own way already.
   function close(left) { if (!shown) return; const was = gone; shown = null; asked++; if (left !== true) view.follow(0); panel.hidden = true; if (!others().length) box.classList.remove('crafts'); if (!was) tell(null); }

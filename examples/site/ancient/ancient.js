@@ -46,7 +46,7 @@ async function visit(id){
 async function again(k,id,spot,mine){
   let hand=false;const stop=()=>{hand=true;},kinds=['pointerdown','wheel','keydown'],free=()=>mine()&&!hand,view=()=>{const v=window.GENESIS_HERDS.at.view;return v.stage||v;},H=window.GENESIS_HERDS;for(const e of kinds)addEventListener(e,stop,{capture:true,passive:true});
   try{
-    if(!await until(()=>{const s=view().state();return s.altitude<Math.max(60,1.3*spot.distance)&&Math.hypot(s.lat-spot.lat,(s.lon-spot.lon)*Math.cos(s.lat*.01745))<.002;},free))return;await new Promise(r=>setTimeout(r,4000));if(!free()||!H.herds)return;
+    if(!await until(()=>{const s=view().state();return s.altitude<Math.max(60,1.3*spot.distance)&&Math.hypot(s.lat-spot.lat,(s.lon-spot.lon)*Math.cos(s.lat*.01745))<.002;},free))return;await new Promise(r=>setTimeout(r,4000));if(!free()||!H.herds||H.herds.followed)return;
     if(H.herds.near().some(q=>q.name===k.name&&q.distance<4*spot.distance+30&&q.x>.06&&q.x<.94&&q.y>.04&&q.y<.9))return;
     const s=await H.herds.find(id).catch(()=>null);if(s&&free())H.show(s);
   }finally{for(const e of kinds)removeEventListener(e,stop,{capture:true});}

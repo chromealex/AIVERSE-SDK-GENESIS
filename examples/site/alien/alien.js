@@ -257,7 +257,7 @@ window.GenesisAlien = async o => {
     const to = there || (last && last.file === file && last.mine === mine ? list[(list.indexOf(last.to) + 1) % list.length] : list.reduce((a, q) => !a || apart(s, q) < apart(s, a) ? q : a, null));
     if (to) { last = { file, mine, to }; lead(mine, d, to); } if (!view.fauna) return !!to;
     const sun = s.sun, here = await view.fauna.find(file, to || (sun && mine.world.locked ? { lat: sun.lat + 4, lon: sun.lon - 42 } : null)).catch(() => null);
-    if (at !== mine || me !== run) return false; if (!here) return !!to;
+    if (at !== mine || me !== run) return false; const H = window.GENESIS_HERDS; if (H && H.join && (here || to)) H.join({ file, spot: { distance: Math.max(60, d[2] * 4.5), ...(here || to) } }); if (!here) return !!to;
     if (!to || apart(to, here) * mine.world.radiusKm * 1000 > 60) lead(mine, d, here); return true;
   }
   addEventListener('genesis:land', e => { at = e.detail; buttons(); clearInterval(ticking); ticking = 0; if (LIFE[at.world.id] && LIFE[at.world.id].sight) { countdown(); ticking = setInterval(countdown, 1000); } const f = o.wanted && o.wanted() || late; late = null; if (at.world.living) later(at.world); if (f && at.world.living && at.world.living.includes(f)) visit(f); });

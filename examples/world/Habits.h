@@ -19,7 +19,7 @@ struct Habits {
     enum class Mood : std::uint8_t { Feed, March, Alarm, Flee, Rest, Stalk, Chase };
     enum class Role : std::uint8_t { None, Leads, Chases, Spars, Hunts };
     /// What a kind can do. run: metres a second, 0: it only walks.
-    struct Ways { double speed=1, run=0, stride=1, runStride=1, length=1; bool hunts=false, lies=false, folk=false; const Room* room=nullptr; bool guards=false; Rolling::Ways wheel{}; double tall=1; };
+    struct Ways { double speed=1, run=0, stride=1, runStride=1, length=1; bool hunts=false, lies=false, folk=false; const Room* room=nullptr; bool guards=false; Rolling::Ways wheel{}; double tall=1; bool crawls=false; };
     /// What is lower it steps over, metres; stones and trunks that are higher it goes round (Rocks.h).
     static double step(double tall) { return std::min(.13*tall,.4); }
     /// What a call is for, in the order of src/Call.h.
@@ -171,6 +171,7 @@ private:
     template<class Flock, class One, class Can> static void halts(Flock& h, One& m, double left, const Can& ways) { eases(h,m,Deed::Look,left,ways); if (m.own.task) waits(h,m); }
     /// Comes to rest at something; the neck is thrown about only where there is room for it.
     template<class Flock, class One, class Can> static void eases(Flock& h, One& m, Deed d, double left, const Can& ways) {
+        if (ways(m).crawls && (d==Deed::Groom || d==Deed::Shake)) d=Deed::Look;      // no paws and no coat: a body on its belly neither combs nor shakes itself
         if (swings(d) && !swings(m.act)) { const Stand wide=stands(ways,m,true); const double hand=kHand*.5*ways(m).length; const auto shut=[&](const Stand& p) { return apart(wide,p,hand)<hand; };
             bool any=std::any_of(h.others.begin(),h.others.end(),shut); for (const auto& p:h.all) any=any || (&p!=&m && shut(stands(ways,p))); const Ways k=ways(m); any=any || deep(h,wide,k)>0; if (any) d=Deed::Alert; }
         go(m,d,left);

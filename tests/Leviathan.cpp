@@ -30,6 +30,13 @@ int main() {
         check(seconds<1500,"it leaves again",seconds); check(least>5,"it keeps off the eye",least); check(floor>k.wide()*.5,"it keeps off the bed",floor); check(stretch<.12,"the body keeps its length",stretch); if (k.plan!=Leviathan::Bell) check(tight>k.length*.10,"no bend too tight",tight); came+=least<75;
     }
     check(came>=tried*6/10,"most calls bring one near",double(came)/tried);
+    // Whoever goes along with one keeps it: it neither leaves nor runs from the eye beside it, and goes its way once it is let go.
+    for (const auto& k:Leviathan::of({9.8,10,3})) for (int side=0;side<4;++side) {
+        LeviathanWay w; V3 eye{0,-430,0}; if (!w.call(k,eye,.7,190,.4,beds[0])) { check(false,"it comes",side); continue; } for (int i=0;i<200;++i) w.step(.1,eye,beds[0]);
+        w.watch(true); double most=0, least=1e9; const double a=side*1.57; std::array<V3,LeviathanWay::kSpine> line;
+        for (int i=0;i<9000 && w.state()!=LeviathanWay::Away;++i) { w.spine(line); const V3 m=line[LeviathanWay::kSpine/2]; const double d=k.wide()+45; eye={m[0]+std::sin(a)*d,m[1]+8,m[2]+std::cos(a)*d}; w.step(.1,eye,beds[0]); if (i>100) { most=std::max(most,std::hypot(m[0],m[2])); least=std::min(least,w.gap(eye)); } }
+        check(w.state()!=LeviathanWay::Away,"it stays while it is watched",k.length); check(most<600,"on its round",most); w.watch(false); double t=0; for (;t<1500 && w.state()!=LeviathanWay::Away;t+=.1) w.step(.1,eye,beds[0]); check(t<1500,"and leaves afterwards",t);
+    }
     // The way does not hang on the pace of the pictures.
     { const auto k=Leviathan::of({9.8,10,3})[1]; LeviathanWay a, b; const V3 eye{0,-400,0}; a.call(k,eye,.4,180,.3,beds[0]); b.call(k,eye,.4,180,.3,beds[0]); for (int i=0;i<600;++i) a.step(1/10.,eye,beds[0]); for (int i=0;i<3600;++i) b.step(1/60.,eye,beds[0]); check(LeviathanWay::dist(a.nose(),b.nose())<.5,"the same way at 10 and 60 pictures a second",LeviathanWay::dist(a.nose(),b.nose())); }
     for (const auto& k:Leviathan::of({9.8,10,3})) for (bool lean:{false,true}) {

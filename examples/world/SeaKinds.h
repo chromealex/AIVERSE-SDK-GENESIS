@@ -186,6 +186,7 @@ struct Computed {
         std::vector<std::string> part; { std::istringstream all(line); for (std::string p;std::getline(all,p,'|');) part.push_back(p); } if (part.size()<4) return;
         std::istringstream in(part[0]); std::string word; LifeModel m; int way=0, count=1, loose=0; double speed=0, length=1; Range deep, off;
         if (!(in>>word>>m.file>>m.move>>m.rate>>m.stroke>>way>>speed>>count>>deep.from>>deep.to>>off.from>>off.to>>length>>loose) || way<0 || way>6) return;
+        if (m.move==14) for (float* q:{&m.main[0],&m.main[1],&m.main[2],&m.second[0],&m.second[1],&m.second[2]}) in>>*q;      // its hop, as the shader of Undersea.h takes it
         m.name=part[1]; m.line=part[2]; m.film=part[3]=="1"; m.loose=loose; if (part.size()>6) m.voice=part[6];
         std::vector<std::array<double,4>> lands; if (part.size()>4) { std::istringstream all(part[4]); for (std::string p;std::getline(all,p,',');) { std::istringstream q(p); std::array<double,4> b{}; if (q>>b[0]>>b[1]>>b[2]>>b[3]) lands.push_back(b); } }
         const auto lives=[lands](const Haunt& e) { return lands.empty() || std::any_of(lands.begin(),lands.end(),[&](const auto& b) { if (e.lat<b[0] || e.lat>b[1]) return false; for (const double turn:{-360.,0.,360.}) if (e.lon+turn>=b[2] && e.lon+turn<=b[3]) return true; return false; }); };

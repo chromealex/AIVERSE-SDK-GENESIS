@@ -275,7 +275,7 @@ window.GenesisFilms = async o => {
     if (k === 'glow' || k === 'grove' || k === 'seeds' || k === 'giant' || k === 'isles' || LAND[k]) shone = v;
     if (k === 'glow' || k === 'grove') { v.sunOver(0, 25); if (k === 'glow') v.go({ ...GLOW, distance: 15.4, tilt: 84 }); else if (v.fauna) v.fauna.find('pandora.lantern', GLOW).then(h => { if (h && at && at.world.id === 'film-pandora') v.go({ lat: h.lat, lon: h.lon, distance: Math.max(h.distance, 11), tilt: h.tilt }); }); }
     // Its seeds that drift in the dark, near the same glade; the file is the tenth of src/Pandora.h.
-    if (k === 'seeds') { v.sunOver(0, 25); v.go({ ...GLOW, distance: 15.4, tilt: 84 }); if (v.fauna) v.fauna.find('gen:film-pandora:10', GLOW).then(h => { if (h && at && at.world.id === 'film-pandora' ) v.go({ lat: h.lat, lon: h.lon, distance: 6, tilt: 88 }); }); }
+    if (k === 'seeds') { v.sunOver(0, 25); v.go({ ...GLOW, distance: 15.4, tilt: 84 }); if (v.fauna) v.fauna.find('gen:film-pandora:10', GLOW).then(h => { if (h && at && at.world.id === 'film-pandora' ) v.go({ lat: h.lat, lon: h.lon, distance: 6, tilt: 88 }); if (h && window.GENESIS_HERDS) window.GENESIS_HERDS.join({ file: 'gen:film-pandora:10', spot: { ...h, distance: 60 } }); }); }
     if (k === 'giant') { v.sunOver(6, GIANT.lon - 87); v.go(GIANT); }
     // Along the gorge of the islands (`isles` in its numbers), 1250 m over its floor, over the back of the largest, the star behind. The day there is cloudy, and a grey sky takes their shape away.
     if (k === 'isles') { v.sunOver(10, -95); v.go({ lat: ISLES[0], lon: ISLES[1], distance: 12000, tilt: 84, heading: 95 }); hold(v, ++trip, at.world.id, ISLES, 'clear'); }

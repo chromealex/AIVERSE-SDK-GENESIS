@@ -220,6 +220,8 @@ function makeHearth(_,sec=14){const n=(sec+1)*RATE,x=new Float32Array(n),rnd=dic
   for(let k=0;k<sec*9;k++){const from=Math.floor(rnd()*(n-900)),a=.25+1.6*Math.pow(rnd(),6),f=900+3800*rnd(),d=.0012+.005*rnd();for(let i=0;i<900;i++){const t=i/RATE;x[from+i]+=a*(rnd()*2-1)*Math.exp(-t/d)*(.5+.5*Math.sin(TAU*f*t));}}return level(loop(x,RATE),.07);}
 function makeRoll(_,sec=12){const n=(sec+1)*RATE,x=new Float32Array(n),rnd=dice(67),dust=pink(rnd),slow=sway(rnd,.22),low=pole(260),high=pole(1500);let a=0,b=0;for(let i=0;i<n;i++){const v=dust(),turn=.6+.4*Math.pow(.5+.5*Math.sin(TAU*i/RATE*1.25),3);a+=low*(v-a);b+=high*(v-b);x[i]=(a*1.7+.25*(b-a))*turn*(.8+.2*slow());}
   for(let k=0;k<sec*3;k++){const from=Math.floor(rnd()*(n-4000)),f=300+260*rnd();for(let i=0;i<4000;i++){const t=i/RATE;x[from+i]+=.09*Math.sin(TAU*(f+90*Math.sin(TAU*7*t))*t)*Math.sin(Math.PI*i/4000);}}return level(loop(x,RATE),.08);}
+// A car: its tyres hiss on the road, most round 900 Hz, a heavy one round 500, and an engine hums under it.
+function makeTyres({heavy=false}={},sec=9){const n=(sec+1)*RATE,x=new Float32Array(n),rnd=dice(heavy?83:79),dust=pink(rnd),slow=sway(rnd,.5),low=pole(heavy?260:480),high=pole(heavy?900:1600);let a=0,b=0,p=0;for(let i=0;i<n;i++){const v=dust(),s=slow();a+=low*(v-a);b+=high*(v-b);p+=((heavy?48:74)+1.2*s)/RATE;x[i]=(b-a)*(1+.15*s)+.35*a+.05*Math.sin(TAU*p)+.03*Math.sin(TAU*2*p+1);}return level(loop(x,RATE),.08);}
 function makeDrive(_,sec=8){const n=(sec+1)*RATE,x=new Float32Array(n),rnd=dice(71),dust=pink(rnd),slow=sway(rnd,.8);let p=0;for(let i=0;i<n;i++){p+=(62+1.5*slow())/RATE;x[i]=.5*Math.sin(TAU*p)+.3*Math.sin(TAU*2*p+.6)+.14*Math.sin(TAU*5*p)+.25*dust();}return level(loop(x,RATE),.08);}
 // How a blow comes to the ear: {hz, rings, gain, low, late}. A thicker air rings lower throats no lower, but carries more.
 const HZ={hammer:420,tool:1150,spade:150,knock:92,word:210,hum:96};
@@ -227,7 +229,7 @@ function heard(b,a){const tall=clamp(b.tall||1.7,.3,4),throat=.1*tall,talks=b.so
   return {hz,rings:talks?[1,2.6,4.6].map((k,i)=>k*(1+(i?1:-1)*.22*(b.pitch-.5))*a.speed/4/throat):[],gain:b.force*{hammer:1.1,tool:.6,spade:.45,knock:.9,word:.4,hum:.5}[b.sort]*dB(10*Math.log10(Math.max(a.rho*a.speed,1e-6)/416.5))/(1+b.distance/3),low:clamp(1000*Math.pow(6/(.005*Math.max(b.distance,1)*101325/Math.max(a.P,1)),1/1.6),150,20000),late:b.distance/a.speed};}
 // Loops of what goes on, for play(): n is noises() of the scene.
 const homely=n=>[['hearth',n.fire,.9],['roll',n.wheels,.8],['drive',n.engines,.6]].map(([make,k,g],i)=>({make,with:{},gain:g*(1-Math.exp(-Math.max(k||0,0)*1.4)),...(n.where?{at:n.where[i],given:true,hz:300}:{})})).filter(l=>l.gain>.012);
-const MAKE={blow:makeBlow,hearth:makeHearth,roll:makeRoll,drive:makeDrive,cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,bog:makeBog,thunder:makeThunder,giant:makeGiant,hum:makeHum};
+const MAKE={blow:makeBlow,hearth:makeHearth,roll:makeRoll,drive:makeDrive,tyres:makeTyres,cry:makeCry,tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,bog:makeBog,thunder:makeThunder,giant:makeGiant,hum:makeHum};
 
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
 const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
@@ -399,7 +401,10 @@ function stand(want){
 }
 // Machines of the Earth of today: the three that are heard best. Each is a layer with a place of its own. GIVEN(machines): an aircraft is half as loud at 150 m as beside it, a train at 25; by what their engines burn.
 const machines=()=>great.filter(g=>g.what==='plane'&&g.speed>20||g.what==='train'&&g.speed>1).map(g=>{const d=Math.hypot(...g.at),jet=g.what==='plane';return {id:g.what+g.id,make:jet?'wind':'roll',with:jet?{cut:900,u:60}:{},gain:jet?.7*clamp(g.size/40,.3,1.5):.8*clamp(g.speed/20,.2,1.4),at:g.at,reach:jet?150:25,hz:jet?200:150,d};})
-  .map(l=>({...l,heard:l.gain/(1+l.d/l.reach)})).filter(l=>l.heard>.012).sort((a,b)=>b.heard-a.heard).slice(0,3);
+  .map(l=>({...l,heard:l.gain/(1+l.d/l.reach)})).filter(l=>l.heard>.012).sort((a,b)=>b.heard-a.heard).slice(0,3).concat(streets());
+// The cars the scene drives, and no others: the nearest one by one as they pass, the rest as one hum from where most of them are. A town where nobody drives is silent. GIVEN(quiet town): kept some ten decibels under what it is, below the wind.
+const streets=()=>great.filter(g=>g.what==='car'||g.what==='streets').map(g=>g.what==='car'?{id:'car'+g.id,make:'tyres',with:{heavy:g.size>7},gain:clamp(.05+.4*Math.pow(g.speed/13.9,1.6),.05,.8)*(g.size>7?1.6:1),at:g.at,reach:7.5,hz:g.size>7?500:800}
+  :{id:'streets',make:'tyres',with:{heavy:true},gain:dB(clamp(g.size-66,-34,-10)),at:g.at,given:true,hz:300});
 function play(layers){                       // the wanted layers rise, the others fall; the same one only changes its loudness
   // A layer with a place (at, or from: one of the great things of the scene) goes to the stage, one without is all round.
   const want=new Map(),spots=new Map(),now=ctx.currentTime;for(let l of layers){const one=l.from&&great.find(g=>g.what===l.from);if(one)l={...l,at:one.at};if(l.at&&ear)spots.set((l.id||'')+l.make+JSON.stringify(l.with),l);else want.set(l.file||l.make+JSON.stringify(l.with),{...l,wide:ROUND.has(l.make)});}

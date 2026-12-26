@@ -24,7 +24,7 @@ struct Hover { double downMps=0, wattKg=0; bool pays=false; };
 /// How far the forebears lived each life, 0..1; the strongest is 1. night goes along with any of them.
 /// hunt: how far they lived by large prey; it too goes along with any of them.
 struct Life { double run=0, climb=0, swim=0, dig=0, browse=0, fly=0, night=0, hunt=0; };
-struct Reason { std::string trait, reason; };
+struct Reason { std::string trait, reason; bool worn=false; };      // worn: of the clothes, not of the body
 /// Lengths are shares of the height for the body and of the head for the head, unless said otherwise. 0 where there is none of it.
 struct Shape {
     bool present=false; No no=No::none; std::uint64_t seed=0; Life life; Hover hover;

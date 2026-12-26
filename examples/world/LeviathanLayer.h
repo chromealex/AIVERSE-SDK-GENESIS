@@ -37,6 +37,15 @@ public:
     /// For the page: who is near, how far its skin is, where in the picture; calls counts the times it has raised its voice.
     struct Seen { bool on=false; int plan=0; double length=0, metres=0; Vec at; int calls=0; double wait=0; int state=0; };
     const Seen& seen() const { return seen_; }
+    /// The middle of the one that is here and half its length; thick: half its width.
+    bool where(Vec& at, double& radius, double& thick) const { if (!shown_) return false; at=middle_; radius=way_.kind().length*.5; thick=way_.kind().wide(); return true; }
+    /// Where its skin is nearest to a place, and the way out of it there; fins not counted.
+    bool beside(Vec from, Vec& at, Vec& out) const {
+        if (!shown_) return false; double best=1e300; Vec q; for (int i=0;i+1<Way::kSpine;++i) { const Vec a=spine_[std::size_t(i)], d=spine_[std::size_t(i+1)]-a; const Vec p=a+d*std::clamp(planet::dot(from-a,d)/std::max(planet::dot(d,d),1e-9),0.,1.); if (const double l=planet::length(from-p);l<best) { best=l; q=p; } }
+        out=best>1e-6 ? (from-q)*(1/best) : planet::normalize(from); at=q+out*way_.kind().wide(); return true;
+    }
+    /// The camera goes along with it.
+    void watch(bool on) { way_.watch(on); }
 
     bool init(gfx::Device&) override { return true; }
     void prepare(gfx::Device& dev, const Frame& f) override {
@@ -61,7 +70,7 @@ public:
         const Vec o=planet::normalize(f.eye); const double c=planet::dot(o,origin_); const V3 eye{planet::dot(o,east_)*R/c,high,planet::dot(o,north_)*R/c};
         for (double t=ahead_+f.dt;t>0;t-=.5) way_.step(std::min(t,.5),eye,bed); ahead_=0; if (way_.state()==Way::Away) return;
         way_.spine(line_); const V3 s=way_.right(); Block& b=u_; b={}; const auto& k=way_.kind(); const bool bell=k.plan==planet::Leviathan::Bell;
-        const Vec side=bell ? east_ : east_*s[0]+north_*s[2]; reach_=k.length*.75; middle_=place(line_[Way::kSpine/2],R);
+        const Vec side=bell ? east_ : east_*s[0]+north_*s[2]; reach_=k.length*.75; middle_=place(line_[Way::kSpine/2],R); for (std::size_t i=0;i<line_.size();++i) spine_[i]=place(line_[i],R);
         for (int i=0;i<Way::kSpine;++i) {
             const auto j=std::size_t(i); const Vec at=place(line_[j],R)-f.eye; b.line[i]={float(at.x),float(at.y),float(at.z),0};
             const V3 &a=line_[std::size_t(std::max(i-1,0))], &d=line_[std::size_t(std::min(i+1,Way::kSpine-1))]; const Vec t=planet::normalize(east_*(a[0]-d[0])+origin_*(a[1]-d[1])+north_*(a[2]-d[2]));
@@ -88,7 +97,7 @@ public:
 private:
     struct Block { float4 look, skin, belly, glow, accent, line[Way::kSpine], side[Way::kSpine]; };
     Undersea& water_; std::function<double(int, Vec)> bed_; bool lean_=false, shown_=false, broken_=false, waits_=false, instant_=false;
-    int body_=-1, turn_=0, tries_=0, asked_=-1, built_=-1, calls_=0; double level_=0, wait_=kFirst, idle_=0, ahead_=0, next_=0, flash_=0, reach_=1; std::vector<Kind> kinds_; Way way_; std::array<V3,Way::kSpine> line_{};
+    int body_=-1, turn_=0, tries_=0, asked_=-1, built_=-1, calls_=0; double level_=0, wait_=kFirst, idle_=0, ahead_=0, next_=0, flash_=0, reach_=1; std::vector<Kind> kinds_; Way way_; std::array<V3,Way::kSpine> line_{}; std::array<Vec,Way::kSpine> spine_{};
     Vec origin_{0,1,0}, east_{1,0,0}, north_{0,0,1}, middle_; Seen seen_; Block u_{}; std::string error_;
     gfx::BufferHandle points_, index_, clearIndex_; std::uint32_t count_=0, clearCount_=0; gfx::PipelineHandle solid_, clear_, sparks_; std::vector<gfx::ShaderHandle> shaders_;
 

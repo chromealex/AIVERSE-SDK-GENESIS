@@ -2,6 +2,7 @@
 // What the world viewer gives to everything that is drawn beside the bare ground: air, clouds, sea, forest, craft, stones.
 // A layer never keeps a camera or a clock of its own and never touches the engine: only its public RHI and Renderer3D.
 #include "Rocks.h"
+#include "Told.h"
 #include "engine/gfx/Gfx.h"
 #include "engine/render/Renderer3D.h"
 #include <algorithm>
@@ -238,6 +239,8 @@ public:
     virtual double brush(int /*body*/, Vec /*eye*/, double /*seconds*/) const { return 1e300; }
     /// Metres from the eye along `dir` to the first thing of this layer the camera may come to and must not go through, body axes; below zero: none within `far`.
     virtual double solidHit(int /*body*/, Vec /*eye*/, Vec /*dir*/, double /*far*/) const { return -1; }
+    /// For a press: metres to the first thing of this layer along `dir` that can say what it is, nearer than `far`, and what it says; below zero: none. Asked once for a press, so it may take a millisecond.
+    virtual double told(int /*body*/, Vec /*eye*/, Vec /*dir*/, double /*far*/, Told& /*out*/) const { return -1; }
     /// What of this layer an animal has to go round, within `reach` metres of a place `at` and at least `least` metres over the ground, added to the list.
     virtual void stands(int /*body*/, Vec /*at*/, double /*reach*/, double /*least*/, std::vector<Boulder>&) const {}
     /// True: submit() is called for this body also when the body itself is out of sight, its craft may not be.

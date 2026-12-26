@@ -71,6 +71,8 @@ const FIGURE = /(\u2212?\d+(?:,\d+)?)/g, MEASURE = /(\u2212?\d+(?:,\d+)?)(?: (д
 const taken = (s, what) => { const v = {}; let n = 0; const key = s.replace(what, (all, figure, unit) => { const name = String.fromCharCode(97 + n++), x = figure && +figure.replace('\u2212', '-').replace(',', '.'), u = UNIT[unit]; v[name] = !figure ? T(all) : !u ? T.num(x, 2) : T('{x} ' + u[x === 1 ? 0 : 1], { x: T.num(x, 2) }); return '{' + name + '}'; }); return [key, v]; };
 const spoken = s => { const [key, v] = taken(s, FIGURE); if (T.code === 'ru' || T(key) !== key) return T(key, v); return s.split('. ').map(q => T(...taken(q, MEASURE))).join(/^(ja|zh)/.test(T.code) ? '。' : '. '); };
 const thought = ([part, text]) => ({ topic: spoken(part), text: spoken(text).replace(/^./, c => c.toUpperCase()).replace(/([^.!?。])$/, '$1' + (/^(ja|zh)/.test(T.code) ? '。' : '.')), from: 'model' });
+/// What one of a people wears and why (src/Attire.h): the reasons the model gave its clothes.
+const clothes = k => (k && k.mind || []).filter(q => q[2]).map(thought);
 function reasons(k) {
   const own = life(k.file), one = (topic, text, from) => ({ topic: T(topic), text: T(text), from });
   if (k.known) return [one('Что нашли', k.known, 'found'), ...k.guess ? [one('Чего не знаем', k.guess, 'guess')] : []].map(q => ({ ...q, text: q.text.replace(/^./, c => c.toUpperCase()).replace(/([^.!?。])$/, '$1' + (/[\u3040-\u30ff\u4e00-\u9fff]$/.test(q.text) ? '。' : '.')) }));
@@ -84,12 +86,15 @@ function reasons(k) {
   }
   return [one('Главное', k.line || 'Таких животных никто не видел. Их тело рассчитала модель по тяжести, климату и корму этой планеты.', k.folk ? 'made' : 'model')];
 }
+// Of those of the water the scene gives one line with the kind (SeaMade.h, World::swimmers): why it is so, or whose it is. Of a fish of the Earth nothing is written here yet, so nothing is said.
+const swims = k => k.line ? [{ topic: T('Главное'), text: T(k.line).replace(/([^.!?。])$/, '$1' + (/^(ja|zh)/.test(T.code) ? '。' : '.')), from: k.film ? 'film' : k.file === 'floater' ? 'made' : 'model' }] : [];
 window.GenesisWhy = {
   of(file, kinds) {
-    const all = Array.isArray(kinds) ? kinds : kinds && kinds.kinds || (window.GENESIS_HERDS && window.GENESIS_HERDS.herds || { kinds: [] }).kinds, k = file && typeof file === 'object' ? file : all.find(q => (q.id || q.file) === file || q.file === file); if (!k) return null;
+    const all = Array.isArray(kinds) ? kinds : kinds && kinds.kinds || (window.GENESIS_HERDS && window.GENESIS_HERDS.herds || { kinds: [] }).kinds, k = file && typeof file === 'object' ? file : all.find(q => (q.id || q.file) === file || q.file === file); if (!k) return null; if (k.sea) return { file: k.file, name: T(k.name), latin: k.latin || null, facts: k.long ? [[T('Размер'), metres(k.long)]] : [], why: swims(k) };
     const long = k.length > k.tall * 1.15, facts = [[T(long ? 'Длина' : 'Рост'), metres(long ? k.length : k.tall)], ...k.massKg ? [[T('Вес'), mass(k.massKg)]] : []];
     return { file: k.id || k.file, name: T(k.name), latin: k.latin || null, facts, why: reasons(k) };
   },
+  body: k => (k.mind || []).filter(q => !q[2]).map(thought), clothes, thought,
   label: from => T(LABEL[from] || ''), LABEL, REAL,
 };
 })();

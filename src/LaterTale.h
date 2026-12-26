@@ -7,6 +7,7 @@
 //   const double y=later::when(t,3,false);                            // the first kilns; when(t,18,true): engines; 1e9: never
 //   const auto s=later::amid(later::site(later::folk(t,y),habit),seed);
 #include "Later.h"
+#include "RideOf.h"
 #include "Phenomena.h"
 #include <memory>
 
@@ -29,8 +30,15 @@ inline void tools(Tale& t) {
 inline void tell(Tale& t, std::uint64_t seed) { lives(t); works(t,seed); tools(t); }
 inline Folk folk(const Tale& t, double year) {
     Folk f; f.who=t.who; f.place=t.at.place; f.kg=t.kg; f.walkMps=std::max(.2,t.at.body.walkMps); f.watts=t.at.body.watts; f.light=t.light; f.wingM=t.wingM; f.flyMps=t.flyMps; const auto then=t.years->at(year); const auto n=devise::numbers(t.life.at(year),then,t.frame); const auto m=means::of(t.home,t.story,t.at.body,year);
-    { const auto l=hollows::lives(f.who,t.at,t.luck); f.shy=l.shy; f.kin=std::max(4.,3.*l.lodge); f.band=t.band; } f.year=year; f.hand=m.time.hand; f.patience=m.time.patience; f.hotK=n.hotK; f.heatHoursMJ=n.hotK>0 ? n.heatHoursMJ : 0; f.sheetM=n.sheetM; f.liftHoursJ=n.liftHoursJ; f.liftM=n.liftM; f.ropePa=n.ropePa; f.lumenW=n.lumenW; f.rockEase=n.rock; f.living=m.hands.living; f.bred=t.bred[std::size_t(std::clamp(int((year+9900)/50),0,int(t.bred.size())-1))]; f.denseKm2=m.dense;
+    { const auto l=hollows::lives(f.who,t.at,t.luck); f.shy=l.shy; f.kin=std::max(4.,3.*l.lodge); f.band=t.band; } f.indoor=m.time.indoor; f.loud=std::clamp((.06+.035*m.hands.heat)*(t.fire ? 1 : .6),0.,.6); f.smoky=t.fire ? .035*m.hands.heat/(.06+.035*m.hands.heat) : 0; { double beasts=0, food=0; for (const auto& c:t.story.choices) if (!c.learnt && c.year<=year && c.what.kind==choice::Kind::Food) { food+=c.more>0 ? c.more : c.what.most; if (c.what.form&fare::Beast) beasts+=c.more>0 ? c.more : c.what.most; } f.herd=food>0 ? beasts/food : 0; }      // loud: as in Dwell.h
+ f.year=year; f.hand=m.time.hand; f.patience=m.time.patience; f.hotK=n.hotK; f.heatHoursMJ=n.hotK>0 ? n.heatHoursMJ : 0; f.sheetM=n.sheetM; f.liftHoursJ=n.liftHoursJ; f.liftM=n.liftM; f.ropePa=n.ropePa; f.lumenW=n.lumenW; f.rockEase=n.rock; f.living=m.hands.living; f.bred=t.bred[std::size_t(std::clamp(int((year+9900)/50),0,int(t.bred.size())-1))]; f.denseKm2=m.dense;
     for (int i=0;i<goods::kMakes;++i) f.hoursKg[std::size_t(i)]=then.stuff[std::size_t(i)].price*3000; return f; }
+/// What comes through the air to one house of a town (Ride.h): of all ways of a day those that go through the air or the open water in a thing of theirs, the kind most take. Who flies with wings of its own needs none. s: the town already laid out (amid), for how far they go hangs on it.
+// GIVEN(later-comes): four ways a day, and at every second end of one lies a home; so much open air to come down in as one house has land; a thing that hangs from its blades holds against a wind that pushes it with three tenths of its weight.
+inline Comes comes(const Tale& t, const Site& s, double year, std::uint64_t seed) {
+    Comes o; if (s.f.hand<6 && s.f.lumenW<14) return o; ride::Place p; p.perM2=1/(3*s.eachM2); const auto k=live(s,seed,2500,4,true,false); /* a first house, to know how high they live and how far apart: every house wants its own piece of the air over the town */ p.highM=k.any ? std::max(.5*k.sum.high,s.storeyM) : 40; p.liftMps=std::max(s.liftMps,.2); p.gapM=k.any ? std::max(std::sqrt(k.sum.landM2),4.) : 50; p.farKm=2*std::sqrt(s.townHeads*3*s.eachM2/kPi)/1000; p.landHours=s.landHours; p.deckHours=.05*s.rent; p.floorHours=s.rent; p.roomM2=s.roomM2; p=ride::placeOf(t.years->at(year),t.frame,p); if (p.storeJ<=0 || p.engineW<=0) return o; const auto w=ride::town(p,seed,900);
+    double air=0, top=0; const ride::Ride* most=nullptr; for (const auto& b:w.bands) for (std::size_t i=0;i<b.best.size();++i) { const auto& r=b.best[i]; if (r.way!=ride::Way::Open || r.hold==ride::Hold::Body) continue; const double q=b.share*b.takes[i]; air+=q; if (q>top) { top=q; most=&r; } } if (!most || air<.01) return o;
+    const auto& r=*most; const bool hangs=r.hold==ride::Hold::Float; o.aDay=4*air; o.full=r.full; o.kg=r.kg; o.wideM=r.wideM; o.longM=hangs && !p.wet ? r.wideM*2 : r.longM; o.highM=r.highM; o.berthM=std::max(r.berthM,2*r.armM+r.bladeM); o.standS=r.standS; o.sets=hangs ? (p.wet ? .02 : std::min(1.,r.full*p.kg/r.kg)) : 1; o.breeze=p.wet ? .3 : .6*p.wind; o.holds=p.wet ? 2 : hangs ? 1.2*p.wind : std::min(20.,std::sqrt(.3*r.kg*p.gravity/(.5*p.airDense*r.longM*r.highM*.8))); return o; }
 /// The first year in which one of them does the work of so many bare hands, and, if they have fire, has a kiln that melts glass. 1e9: never. Who never drives engines, without fire for one, but has
 /// come as far as kilns would go, is asked in the year when they have learnt all they will.
 // GIVEN(later-years): three hands' work for a town with kilns, eighteen for one with engines. The years themselves come out of the story.

@@ -88,7 +88,9 @@ public:
         }
         state_=Comes; trail_.clear(); for (int i=0;i<=points();++i) trail_.push_back(back(at_,way_,i*kStep)); return true;
     }
-    void drop() { state_=Away; trail_.clear(); }
+    void drop() { state_=Away; trail_.clear(); watched_=held_=false; }
+    /// The eye goes along with it: it swims its round about the place where that began, and stays until it is left.
+    void watch(bool on) { watched_=on; if (!on) held_=false; }
 
     /// Seconds go by. eye: where the diver is now. The way is worked out in steps of its own, so it does not hang on the pace of the pictures.
     void step(double dt, V3 eye, const Bed& bed) { if (state_==Away) return; left_+=std::min(dt,.5); while (left_>=kTick) { left_-=kTick; tick(eye,bed); if (state_==Away) return; } }
@@ -128,18 +130,19 @@ private:
         d-=went_; if (d<=0 || trail_.empty()) return back(at_,way_,d+went_);
         const double x=std::min(d/kStep,double(trail_.size())-1.001); const auto i=std::size_t(x); const double f=x-double(i); const V3 &a=trail_[i], &b=trail_[i+1]; return {a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f};
     }
-    void tick(const V3& eye, const Bed& bed) {
+    void tick(const V3& diver, const Bed& bed) {
+        if (watched_ && !held_) { held_=true; round_=diver; if (state_==Leaves && kind_.plan!=Leviathan::Bell) { state_=Rounds; pass_=0; } } const V3& eye=held_ ? round_ : diver;
         const auto& k=kind_; clock_+=kTick; const bool bell=k.plan==Leviathan::Bell; double pace=k.speed;
         const V3 to{eye[0]-at_[0],eye[1]-at_[1],eye[2]-at_[2]}; const double flat=std::hypot(to[0],to[2]), far=dist(eye,at_), berth=k.berth();
         if (bell) {
             // It pushes itself up with every beat, sinks a little between them; past the eye it goes on into the water above.
             const double beat=stroke_-std::floor(stroke_); pace*=.55+1.1*std::exp(-std::pow((beat-.30)/.16,2)); const double drift=.10; way_={drift*std::sin(yaw_),1,drift*std::cos(yaw_)}; const double l=std::hypot(drift,1.); for (double& v:way_) v/=l;
-            if (state_==Comes && at_[1]>eye[1]+k.length*.25) state_=Leaves; if (at_[1]>-60) pace*=.0; if (state_==Leaves && (at_[1]-k.length>eye[1]+90 || (at_[1]>-62 && (pass_+=kTick)>60) || far>kGone+k.length)) { drop(); return; }
+            if (state_==Comes && at_[1]>eye[1]+k.length*.25 && !held_) state_=Leaves; if (at_[1]>-60 || (held_ && at_[1]>eye[1]+k.length*.25)) pace*=.0; if (state_==Leaves && (at_[1]-k.length>eye[1]+90 || (at_[1]>-62 && (pass_+=kTick)>60) || far>kGone+k.length)) { drop(); return; }
         } else {
             double want=std::atan2(to[0],to[2]);
             if (state_==Comes) { if (flat<berth*1.25) state_=Rounds; else want-=side_*std::asin(std::min(berth/flat,1.)); }       // for the edge of a circle about the eye, not for the eye
             if (state_==Rounds) {        // beside it: along the circle, drawn in or out to its berth
-                want-=side_*(kPi/2+std::clamp((berth-flat)/berth,-.9,.9)); pass_+=kTick*k.speed; const double most=k.length*(k.plan==Leviathan::Ribbon ? 1.7 : .75)+luck_*30; if (pass_>most) { state_=Leaves; away_=yaw_; }
+                want-=side_*(kPi/2+std::clamp((berth-flat)/berth,-.9,.9)); pass_+=kTick*k.speed; const double most=k.length*(k.plan==Leviathan::Ribbon ? 1.7 : .75)+luck_*30; if (pass_>most && !held_) { state_=Leaves; away_=yaw_; }
             }
             if (state_==Leaves) { want=away_; if (flat<berth*1.1) want=std::atan2(-to[0],-to[2]); if (far>kGone+k.length) { drop(); return; } }
             // So long a body turns slowly: not in less than a circle of half its length.
@@ -148,7 +151,7 @@ private:
             double level=state_==Leaves ? at_[1]-20 : eye[1]+(luck_-.55)*berth*.5; level=std::clamp(std::max(level,over),-1e5,-70.); const double steep=std::clamp((level-at_[1])/90,-.28,.34); climb_+=(steep-climb_)*.012; if (at_[1]<over-clear(k)*.5) climb_=std::max(climb_,.3);
             const double c=std::sqrt(1-climb_*climb_); way_={std::sin(yaw_)*c,climb_,std::cos(yaw_)*c}; if (over>-75) { drop(); return; }
         }
-        yield(eye);
+        yield(diver);
         stroke_+=kTick/k.beat; const double go=pace*kTick; for (std::size_t c=0;c<3;++c) at_[c]+=way_[c]*go; went_+=go;
         while (went_>=kStep) { went_-=kStep; trail_.insert(trail_.begin(),back(at_,way_,went_)); if (int(trail_.size())>points()+1) trail_.pop_back(); }
     }
@@ -160,7 +163,7 @@ private:
         const double e=double(near)/wide, w=std::exp(-e*e)*go; at_[0]+=x*w; at_[2]+=z*w;
         for (std::size_t i=1;i<trail_.size();++i) { const V3& b=trail_[i-1]; V3& c=trail_[i]; const double f=kStep/std::max(dist(b,c),1e-6); for (std::size_t j=0;j<3;++j) c[j]=b[j]+(c[j]-b[j])*f; }      // a body bends, it does not stretch
     }
-    double away_=0, turn_=0;
+    double away_=0, turn_=0; bool watched_=false, held_=false; V3 round_{};
 };
 
 }  // namespace genesis::planet
