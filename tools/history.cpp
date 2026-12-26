@@ -1,6 +1,6 @@
 // Reckons the long history of life on one planet and keeps it, so that a visitor's device only has to go on from its end:
 //   g++ -std=c++20 -O2 -ffp-contract=off -Isrc tools/history.cpp -o history && ./history SEED MY OUT.txt gravity_mg=864 pressure_Pa=90000 ...
-// SEED: as a page holds it (Atlas), MY: million years, 540 for all the time animals have had on Earth (some five minutes on one core, 100 kB packed).
+// SEED: as a page holds it (Atlas), MY: million years, 540 for all the time animals have had on Earth (some five minutes on one core, 140 kB packed).
 // The planet: the fields of bodyplan::Environment by name, in its own whole numbers; what is not said is the Earth's. `descent::Descent(descent::world(e),text,seed)` goes on from the file.
 #include "Descent.h"
 #include <cstdlib>

@@ -29,6 +29,9 @@ void insides() {
     // The pump follows from the flow, its pressure and what a beat of muscle gives; measured hearts of mammals, .00588 M^.983 kg, were not used for it.
     using embryo::power; for (double M:{.03,.3,3.,30.,300.}) { const double watt=116*power(M,.79)*20.1/60, heart=viscera::pump(watt,M,1), seen=.00588*power(M,.983); std::cout<<"heart of "<<M<<" kg: "<<heart*1000<<" g, measured "<<seen*1000<<" g\n"; CHECK(heart/seen>.7 && heart/seen<1.4); }
     CHECK(viscera::lifts(2,20,1)<viscera::lifts(2,10,1) && viscera::lifts(-1,10,1)==1);       // a high head costs blood, the more the heavier the planet
+    CHECK(viscera::digesting(.15)==0 || std::fabs(viscera::digesting(.15))<1e-9); CHECK(viscera::digesting(.29)>.2 && viscera::digesting(.29)<.3);       // a usual gut is already in what a body burns at rest, twice that costs a quarter more
+    // Nothing in a trunk lies idle: with less gut there is more muscle.
+    { embryo::Genome g; g.g[embryo::gClock]=60; auto o=std::make_unique<embryo::Small>(); const auto lean=[&](int gut) { g.g[embryo::gGut]=std::int8_t(gut); embryo::grow(g,embryo::Whole(g),*o); double kg=0; for (int i=0;i<o->n;++i) kg+=o->bits[std::size_t(i)].muscleKg; return kg/o->kg; }; CHECK(lean(-127)>lean(127)+.1); }
     // A trunk is thick where something lies in it: with the breath in front and the gut behind, the part between them is a waist.
     embryo::Genome g; g.g[embryo::gClock]=127; g.g[embryo::gBreath]=100; g.g[embryo::gLung]=127; auto o=std::make_unique<embryo::Small>(); embryo::grow(g,embryo::Whole(g),*o); const auto thick=[&](int i) { const auto& b=o->bits[std::size_t(i)]; return b.w*b.h; };
     CHECK(o->trunk>8); for (int i=2;i<o->trunk;++i) CHECK(std::fabs(thick(i)/thick(1)-1)<1e-9);
