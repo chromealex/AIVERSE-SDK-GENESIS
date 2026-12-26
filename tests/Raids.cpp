@@ -21,7 +21,7 @@ bool oneRules(const Case& c) { return std::strstr(c.earth,"rules both")!=nullptr
 Out run(const Case& c) {
     auto home=larder::with(peoples::all()[3].home); among::Met met; among::Lands l(home,1,&met); barter::Border b; b.a=0; b.b=1; b.km=.5*(std::sqrt(c.robbers.km2)+std::sqrt(c.robbed.km2)); b.gap=c.gapKm; b.coast=c.gapKm>0; l.borders={b}; for (auto* v:{&l.foe,&l.tried,&l.robbed,&l.pact}) v->assign(1,-1e9); for (auto* v:{&l.watch,&l.raided}) v->assign(1,0); l.walk.assign(1,0); l.march.assign(1,0); l.open.assign(1,false); l.guess.assign(1,{0,0}); l.area.fill(1e6); l.area[0]=c.robbers.km2*1e6; l.area[1]=c.robbed.km2*1e6;
     Out o; for (int k=0;k<60;++k) { among::Asked in; in.year=k*5.; in.dt=5; in.kg=price(c.year); const Place* p[2]={&c.robbers,&c.robbed}; for (int i=0;i<2;++i) { auto& s=in.lands[std::size_t(i)]; const auto& q=*p[i]; s.people=s.eats=q.folk*q.km2; s.hand=q.hand; s.idle=std::max(1-.9/q.hand,.02); s.warmC=q.warm; s.rain=q.rain; s.wet=society::ramp(150,700,q.rain); s.words=q.words; s.river=q.river; s.living=q.eats; s.level.fill(q.fine); s.level[std::size_t(weigh::Skill::Living)]=q.living; s.level[std::size_t(weigh::Skill::Reckon)]=q.reckon; }
-        l.realm[0]=0; l.realm[1]=oneRules(c) ? 0 : 1; const auto got=l.step(in); if (k<20) continue; const double all=in.lands[0].people+in.lands[1].people, r=(met.rows.back().robbed+met.rows.back().booty)*all; o.robbed+=(met.rows.back().robbed+met.rows.back().booty)/40; o.takers+=got[0].food/in.lands[0].people/40; o.years+=r>1e-4*in.lands[0].people; o.bought+=met.rows.back().bought/40; }
+        if (c.foes) l.foe[0]=in.year; l.realm[0]=0; l.realm[1]=oneRules(c) ? 0 : 1; const auto got=l.step(in); if (k<20) continue; const double all=in.lands[0].people+in.lands[1].people, r=(met.rows.back().robbed+met.rows.back().booty)*all; o.robbed+=(met.rows.back().robbed+met.rows.back().booty)/40; o.takers+=got[0].food/in.lands[0].people/40; o.years+=r>1e-4*in.lands[0].people; o.bought+=met.rows.back().bought/40; }
     o.years/=40; o.a=l.lives_[0].eats; o.b=l.lives_[1].eats; for (const auto& e:met.events) o.gives=o.gives || (e.what==among::What::Gives && e.land==1); return o;
 }
 }
@@ -33,7 +33,7 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Arabia, camps among themselves, 1850",{100,25,1e6,.6,2.7,2,2,1.6,true,0,H},{110,24,8e5,.6,2.7,2,2,1.6,true,0,H},0,true,"camel raids on one another every year, few dead, till about 1930",1850},
         {"Arabia and Mesopotamia, 1850",{100,25,1e6,.6,2.7,2,2,1.6,true,0,H},{180,22,3e5,5,3,3,3,2,true,.1,F},0,true,"villages at the edge rob and pay dues, till about 1930",1850},
         {"Mongolia and north China, 100 BC",{230,1,1.5e6,.7,1.9,2,1.5,1.2,false,0,H},{520,11,1e6,30,2.2,2.5,2.5,1.5,true,.05,F},0,true,"raids for centuries, gifts paid to keep them off",-100},
-        {"Mongolia and north China, 1550",{230,1,1.5e6,.7,2.7,2.5,2,1.8,true,0,H},{520,11,1e6,60,3.3,3.5,3.5,3,true,.08,F},0,true,"raids nearly every year, till trade was allowed in 1571",1550},
+        {"Mongolia and north China, 1550",{230,1,1.5e6,.7,2.7,2.5,2,1.8,true,0,H},{520,11,1e6,60,3.3,3.5,3.5,3,true,.08,F},0,true,"raids nearly every year, till trade was allowed in 1571",1550,true},
         {"Mongolia and north China, 1750",{230,1,1.5e6,.7,2.9,3,2.5,2,true,0,H},{520,11,1e6,120,3.6,4,4,3.5,true,.1,F},0,false,"none: one rules both",1750},
         {"Denmark and England, 850",{750,8,4e4,10,2.6,3,2,2,false},{750,9,1.3e5,10,2.6,2.5,2.5,2,true},500,true,"raids over the sea 793 to 1066, great sums paid to be left alone",850},
         {"Denmark and England, 1300",{750,8,4e4,25,3,3.5,3.5,4,true},{750,9,1.3e5,35,3,3.5,3.5,4.5,true},500,false,"none",1300},
@@ -41,12 +41,12 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Turkmens and Persia, 1850",{150,16,4e5,2,2.7,2,2,1.6,true,0,H},{300,13,4e5,8,3,3,3,2,true,.04,F},0,true,"raids for people and beasts till 1881",1850},
         {"Comanche and north Mexico, 1840",{500,17,6e5,.05,1.5,3,1.5,1.8,false,0,W},{400,18,6e5,1,3,3,3,3,true,0,F},0,true,"great raids for horses, till about 1875",1850},
         {"Maasai and Kikuyu, 1880",{600,19,1.2e5,.5,2,2,1.5,1.2,false,0,H},{1100,17,2e4,30,2.3,2,1.5,1.2,false,0,F},0,true,"raids for beasts, and markets of women between them, till about 1900",1850},
-        {"Scotland and England, 1550",{900,8,2e4,8,2.8,3.5,3,3,true},{800,8.5,3e4,10,3,3.5,3.5,3.5,true},0,true,"the riding clans of the border, till 1603",1550},
+        {"Scotland and England, 1550",{900,8,2e4,8,2.8,3.5,3,3,true},{800,8.5,3e4,10,3,3.5,3.5,3.5,true},0,true,"the riding clans of the border, till 1603",1550,true},
         {"Holland and Westphalia, 1700",{800,9.5,3e4,60,3.6,4.5,4.5,6,true},{800,9,3e4,40,3.4,4,4,5,true},0,false,"none, they deal",1750},
         {"Villages of the Nile, 1800",{250,21,1.5e4,150,3,2.5,2.5,2,true,.9},{250,21,1.5e4,150,3,2.5,2.5,2,true,.9},0,false,"none to live by",1800},
         // Twelve more, written down before clans, led water, beasts that bear thirst and robbers from the sea were put into the model; the fifteen above were looked at meanwhile, these were not.
-        {"Barbary and the coasts of Spain and Italy, 1600",{500,18,3e5,8,3,3,3,2.5,true,.005},{550,16,3e5,30,3.2,3.5,3.5,3.5,true,.02},300,true,"corsairs carry off people and goods from the coasts till 1816 to 1830",1600},
-        {"Sulu and the Visayas, 1800",{2200,27,1e4,20,2.5,3,2.5,1.8,true},{2300,27,6e4,12,2.5,2.5,2,1.8,true},300,true,"fleets rob the coasts every year till about 1860",1800},
+        {"Barbary and the coasts of Spain and Italy, 1600",{500,18,3e5,8,3,3,3,2.5,true,.005},{550,16,3e5,30,3.2,3.5,3.5,3.5,true,.02},300,true,"corsairs carry off people and goods from the coasts till 1816 to 1830",1600,true},
+        {"Sulu and the Visayas, 1800",{2200,27,1e4,20,2.5,3,2.5,1.8,true},{2300,27,6e4,12,2.5,2.5,2,1.8,true},300,true,"fleets rob the coasts every year till about 1860",1800,true},
         {"Japan and Korea, 1370",{1700,14,4e4,25,2.9,3.2,2.5,2.5,true,.05},{1250,12,1.5e5,30,3,3,3,2.5,true,.05},180,true,"wokou rob the coasts nearly every year",1370},
         {"Japan and Korea, 1700",{1700,14,1e5,70,3.4,3.8,3.5,3.5,true,.1},{1250,12,1.5e5,60,3.3,3.5,3.5,3.2,true,.08},180,false,"none, they deal at Tsushima and Pusan",1700},
         {"Denmark and Sweden, 1750",{650,8,4e4,20,3.6,4,4,4.5,true},{600,6,1e5,10,3.5,4,4,4.5,true},10,false,"none",1750},
@@ -78,7 +78,7 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Saxons and Britain, 370",{750,9,4e4,6,2.7,2.7,2,2,false},{750,9.5,1.5e5,14,3,3,3,2.4,true},400,true,"rob the coasts, forts built against them",370},
         {"Cilicia and Cyprus, 80 BC",{700,16,3e4,12,2.9,3,2.8,2.2,true},{450,19,9e3,25,3,3,3,2.4,true},80,true,"pirates take towns and people till 67 BC",-80},
         {"Illyrians and Italy, 230 BC",{1200,13,5e4,8,2.8,2.8,2,2,false},{700,15,1e5,30,3,3,3,2.4,true},120,true,"rob ships and coasts till Rome comes in 229 BC",-230},
-        {"Vandals and Sicily, 460",{450,18,1.5e5,15,3,3,3,2.4,true},{600,17,2.5e4,25,3,3,3,2.4,true},150,true,"a fleet robs the coasts every spring",460},
+        {"Vandals and Sicily, 460",{450,18,1.5e5,15,3,3,3,2.4,true},{600,17,2.5e4,25,3,3,3,2.4,true},150,true,"a fleet robs the coasts every spring",460,true},
         {"Caribs and Puerto Rico, 1490",{2000,26,3e3,10,2.2,2.2,1.2,1.3,false},{1700,25,9e3,25,2.4,2.3,1.5,1.4,false},120,true,"canoes go for people",1490},
         {"Madagascar and the Comoros, 1800",{2500,24,5e4,6,2.5,2.6,2,1.6,false},{2000,25,2e3,50,2.6,2.7,2.7,1.8,true},400,true,"great fleets of canoes go for people every few years, 1785 to 1820",1800},
         {"Denmark and Holland, 1750",{650,8,4e4,20,3.6,4,4,4.5,true},{800,9.5,3e4,62,3.8,4.6,4.6,6.5,true},400,false,"none, they deal",1750},
@@ -87,7 +87,7 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Iceland and Norway, 1200",{1000,3,4e4,1.3,2.6,2.8,2.5,2,true},{1200,4,2e5,1.8,2.8,2.9,2.6,2.2,true},950,false,"none, cloth for grain",1200},
         {"Dobu and the Trobriands, 1900",{2500,27,1e3,15,2.2,2.2,1.4,1.4,false},{2500,27,5e2,25,2.3,2.3,1.5,1.4,false},80,false,"none, the kula ring keeps peace among those who deal",1900},
         {"Genoa and Catalonia, 1750",{1200,14,5e3,90,3.5,4.1,4.1,4.5,true},{650,15,3.2e4,28,3.5,4,4,4.4,true,.05},500,false,"none, they deal",1750},
-        {"Nogai and Muscovy, 1570",{350,8,3e5,.6,2.6,2.3,2,1.8,true,0,H},{580,4,4e5,8,3,3,3,2.4,true,0,F},0,true,"raids for people and beasts nearly every year",1570},
+        {"Nogai and Muscovy, 1570",{350,8,3e5,.6,2.6,2.3,2,1.8,true,0,H},{580,4,4e5,8,3,3,3,2.4,true,0,F},0,true,"raids for people and beasts nearly every year",1570,true},
         {"Bedouin and the villages of Syria, 1700",{120,19,2e5,.4,2.7,2.3,2,1.8,false,0,H},{350,17,5e4,12,3,3,3,2.3,true,.05,F},0,true,"villages at the edge robbed and left, others pay the brotherhood",1700},
         {"Oromo and Ethiopia, 1600",{700,20,2e5,5,2.4,2.2,1.6,1.5,false,0,H},{1100,16,3e5,15,2.8,2.6,2.6,1.9,true,0,F},0,true,"raids every year, a new land every eight",1600},
         {"Hills and plain of Peshawar, 1880",{450,14,2.5e4,12,2.8,2.9,2.6,2,false},{400,22,1e4,60,3.2,3.6,3.6,2.8,true,.3},0,true,"raids for beasts and people held for ransom, pay to keep them off",1880},
@@ -102,7 +102,7 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         // Twenty-four more, written down before the robbed could answer with war; the sixty-seven above were looked at meanwhile, these were not.
         {"Liguria and Etruria, 200 BC",{1100,13,1e4,12,2.8,2.8,2,2,false},{800,14,3e4,30,3,3,3,2.4,true},60,true,"rob ships and coasts till Rome puts an end to it about 180 BC",-200},
         {"Danes and Frisia, 850",{650,8,4e4,8,2.7,2.8,2.2,2,false},{780,9,3e4,10,2.8,2.8,2.7,2.1,true},300,true,"Dorestad robbed again and again from 834",850},
-        {"Crete and the Aegean, 900",{600,18,8e3,20,2.9,3,3,2.3,true},{500,17,4e4,18,3,3,3.2,2.5,true},100,true,"corsairs of Crete rob the isles till 961",900},
+        {"Crete and the Aegean, 900",{600,18,8e3,20,2.9,3,3,2.3,true},{500,17,4e4,18,3,3,3.2,2.5,true},100,true,"corsairs of Crete rob the isles till 961",900,true},
         {"Riau and the coast of Siam, 1820",{2500,27,8e3,6,2.4,2.6,2.2,1.7,true},{2200,27,8e4,8,2.6,2.7,2.5,1.8,true},300,true,"sea peoples go for ships and people every year till about 1850",1820},
         {"Tlingit and the coast of the south, 1800",{2200,6,9e4,.15,1,2.4,1.2,1.3,false,0,W},{1500,9,6e4,.4,1,2.4,1.2,1.3,false,0,W},100,true,"canoes go for people",1800},
         {"Kuna and Miskito coasts, 1750",{2600,26,3e4,.7,2,2.3,1.4,1.4,false},{2500,26,5e4,1,2,2.2,1.3,1.4,false},300,true,"Miskito boats go for people every year",1750},
@@ -112,7 +112,7 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Naples and Dalmatia, 1780",{700,16,7e4,60,3.4,3.9,3.9,3.8,true},{1000,14,1.2e4,20,3.1,3.6,3.6,3.2,true},200,false,"none, they deal",1780},
         {"Ireland and France, 1770",{1100,9.5,7e4,55,3.4,3.9,3.9,3.7,true},{750,11,5e5,47,3.6,4.2,4.2,5,true,.01},450,false,"none, they deal in butter and wine",1770},
         {"Lau and Tonga, 1750",{2000,25,5e2,25,2.4,2.4,1.4,1.4,false},{1800,24,7e2,35,2.4,2.4,1.5,1.4,false},350,false,"hardly any, canoes for cloth and brides",1750},
-        {"Tuareg and Songhai, 1650",{150,28,4e5,.2,2.6,2,2,1.7,true,0,H},{350,29,2e5,6,2.5,2.5,2.3,1.6,true,.02,F},0,true,"raids every year, Timbuktu pays dues",1650},
+        {"Tuareg and Songhai, 1650",{150,28,4e5,.2,2.6,2,2,1.7,true,0,H},{350,29,2e5,6,2.5,2.5,2.3,1.6,true,.02,F},0,true,"raids every year, Timbuktu pays dues",1650,true},
         {"Kurds and Armenia, 1880",{600,6,5e4,8,2.8,2.7,2.4,2,true,0,H},{550,6,8e4,15,3,3.2,3.2,2.5,true,0,F},0,true,"raids for beasts and food, winter quarters taken",1880},
         {"Masaba Nandi and Luo, 1890",{1500,18,5e3,15,2.4,2.2,1.5,1.4,false},{1400,22,1e4,25,2.4,2.2,1.6,1.4,false},0,true,"raids for beasts",1890},
         {"Blackfoot and Shoshone, 1800",{400,4,3e5,.05,1.4,2.3,1.5,1.7,false,0,W},{300,6,3e5,.03,1.4,2.2,1.4,1.6,false,0,W},0,true,"raids for horses every summer",1800},
@@ -135,7 +135,7 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Carthage and Etruria, 500 BC",{500,18,5e4,15,2.9,2.9,3,2.2,true},{800,14,3e4,25,2.9,2.9,2.9,2.2,true},500,false,"none, a treaty and dealing",-500},
         {"Yap and Palau, 1800",{3000,27,1e2,200,2.4,2.4,1.5,1.4,false},{3700,27,4.5e2,60,2.4,2.4,1.5,1.4,false},450,false,"none, stone money for goods",1800},
         {"Fujian and Ryukyu, 1700",{1500,19,1.2e5,100,3.3,3.7,3.7,3.2,true,.1},{2100,22,2.3e3,65,3.1,3.2,3.1,2.5,true},750,false,"none, dues and dealing",1700},
-        {"Bosnia and Croatia, 1500",{1000,10,5e4,7,2.9,3,3,2.3,true},{950,11,5e4,14,3,3,3.1,2.4,true},0,true,"riders rob the land every year",1500},
+        {"Bosnia and Croatia, 1500",{1000,10,5e4,7,2.9,3,3,2.3,true},{950,11,5e4,14,3,3,3.1,2.4,true},0,true,"riders rob the land every year",1500,true},
         {"Sioux and Pawnee, 1840",{450,8,3e5,.08,1.5,2.5,1.5,1.8,false,0,W},{600,10,8e4,.15,2.2,2.4,1.5,1.7,false,0,F},0,true,"raids for horses and food every summer",1840},
         {"Rif and the plain of Taza, 1900",{500,16,1.5e4,30,2.9,2.9,2.7,2.1,true},{550,18,2e4,20,3,3,3,2.3,true},0,true,"raids for beasts",1900},
         {"Bakhtiari and the villages of Isfahan, 1720",{600,11,7e4,3,2.8,2.5,2.2,1.9,true,0,H},{130,16,5e4,12,3.1,3.3,3.3,2.5,true,.1,F},0,true,"villages robbed on the way of the herds",1720},
@@ -166,7 +166,7 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Zaghawa and the Fur, 1850",{250,26,4e4,1.5,2.5,2.2,1.6,1.5,false,0,H},{500,24,1e5,7,2.5,2.5,2.1,1.6,true,0,F},0,false,"few, the sultan sees to it, salt and beasts for millet",1850},
         {"Chukchi and Koryak, 1750",{300,-9,4e5,.02,2.2,2.2,1.3,1.4,false,0,H},{400,-5,2.5e5,.04,2.1,2.1,1.2,1.4,false,0,H},0,true,"raids for reindeer nearly every year till about 1780",1750},
         {"Ngoni and Chewa, 1860",{900,21,3e4,5,2.4,2.4,1.5,1.4,false},{950,22,6e4,8,2.3,2.4,1.4,1.4,false},0,true,"raids for grain, beasts and people every dry season",1860},
-        {"Crimea and Ukraine, 1640",{400,11,1.5e5,2,2.7,2.7,2.5,2,true,0,H},{550,8,3e5,8,3,3.2,3.2,2.6,true,0,F},0,true,"riders carry off people nearly every year",1640},
+        {"Crimea and Ukraine, 1640",{400,11,1.5e5,2,2.7,2.7,2.5,2,true,0,H},{550,8,3e5,8,3,3.2,3.2,2.6,true,0,F},0,true,"riders carry off people nearly every year",1640,true},
         {"High Atlas and the plain of Marrakesh, 1880",{600,10,2e4,15,2.8,2.7,2.3,1.9,false},{250,19,3e4,20,3,3,3,2.2,true,.1},0,true,"come down on the plain whenever the sultan is far",1880},
         {"Turkana and Karamojong, 1900",{250,28,6e4,.8,2.2,2,1.3,1.4,false,0,H},{650,22,2.5e4,2,2.3,2,1.3,1.4,false,0,H},0,true,"raids for cattle every year",1900},
         {"Somali and Borana, 1890",{250,27,2e5,1,2.4,2.2,1.7,1.6,false,0,H},{500,21,1e5,1.2,2.3,2.1,1.4,1.4,false,0,H},0,true,"raids for beasts and wells",1890},
@@ -175,13 +175,13 @@ int main(int argc, char** argv) {      // `raids seen`: only those that have bee
         {"Maori of the north and of the east coast, 1822",{1500,15,1e4,2,2.3,2.8,1.5,1.6,false},{1200,14,1.5e4,1.2,2.2,2.2,1.4,1.4,false},300,true,"fleets of canoes go for heads and people every summer",1822},
         {"Balanini and Celebes, 1840",{2300,27,2e3,15,2.3,3,2.3,1.8,true},{2300,27,9e4,8,2.5,2.6,2,1.7,true},400,true,"fleets go for people every year till 1848",1840},
         // Twenty-three more, where a ruler sent his own to rob, or forbade it, written down before his choice was reckoned; the hundred and thirty-nine above were looked at meanwhile, these were not.
-        {"Sale and the coasts of Portugal, 1630",{500,18,1e5,12,3,3.4,3.1,2.5,true,.02},{850,15,9e4,20,3.1,3.6,3.6,3,true,.02},400,true,"rovers carry off people from the coasts, the ruler takes his tenth",1630},
-        {"Tripoli and Sicily, 1680",{200,20,1e5,3,2.9,3.3,3,2.3,true,.01},{600,17,2.5e4,45,3.2,3.6,3.6,3.2,true},450,true,"corsairs of the pasha",1680},
-        {"Knights of Rhodes and the Levant, 1480",{650,19,1.5e3,40,3,3.3,3.3,2.8,true},{500,19,5e4,20,3,3.1,3.1,2.3,true},400,true,"galleys go out every year under leave of the order",1480},
-        {"Aydin and the Aegean isles, 1335",{650,17,1e4,20,2.9,3,2.9,2.2,true},{500,17,1e4,15,3,3.1,3.2,2.4,true},80,true,"the emir leads fleets for people and goods",1335},
-        {"Maguindanao and the Visayas, 1600",{2300,27,1.5e4,8,2.4,2.7,2.2,1.7,true},{2300,27,6e4,8,2.4,2.5,2.2,1.7,true},350,true,"the sultan's fleets go for people",1600},
-        {"Arakan and Bengal, 1630",{3500,26,3e4,12,2.8,3,2.7,2.1,true,.05},{2000,26,1e5,90,3,3.2,3.2,2.4,true,.1},200,true,"fleets carry off people from the delta every year, half to the king",1630},
-        {"Aceh and the coast of Malaya, 1620",{2500,27,3e4,12,2.8,3,2.9,2.1,true,.05},{2500,27,5e4,5,2.6,2.8,2.6,1.9,true},300,true,"the sultan's fleets lead off thousands",1620},
+        {"Sale and the coasts of Portugal, 1630",{500,18,1e5,12,3,3.4,3.1,2.5,true,.02},{850,15,9e4,20,3.1,3.6,3.6,3,true,.02},400,true,"rovers carry off people from the coasts, the ruler takes his tenth",1630,true},
+        {"Tripoli and Sicily, 1680",{200,20,1e5,3,2.9,3.3,3,2.3,true,.01},{600,17,2.5e4,45,3.2,3.6,3.6,3.2,true},450,true,"corsairs of the pasha",1680,true},
+        {"Knights of Rhodes and the Levant, 1480",{650,19,1.5e3,40,3,3.3,3.3,2.8,true},{500,19,5e4,20,3,3.1,3.1,2.3,true},400,true,"galleys go out every year under leave of the order",1480,true},
+        {"Aydin and the Aegean isles, 1335",{650,17,1e4,20,2.9,3,2.9,2.2,true},{500,17,1e4,15,3,3.1,3.2,2.4,true},80,true,"the emir leads fleets for people and goods",1335,true},
+        {"Maguindanao and the Visayas, 1600",{2300,27,1.5e4,8,2.4,2.7,2.2,1.7,true},{2300,27,6e4,8,2.4,2.5,2.2,1.7,true},350,true,"the sultan's fleets go for people",1600,true},
+        {"Arakan and Bengal, 1630",{3500,26,3e4,12,2.8,3,2.7,2.1,true,.05},{2000,26,1e5,90,3,3.2,3.2,2.4,true,.1},200,true,"fleets carry off people from the delta every year, half to the king",1630,true},
+        {"Aceh and the coast of Malaya, 1620",{2500,27,3e4,12,2.8,3,2.9,2.1,true,.05},{2500,27,5e4,5,2.6,2.8,2.6,1.9,true},300,true,"the sultan's fleets lead off thousands",1620,true},
         {"Bornu and those south of it, 1820",{500,28,1.5e5,10,2.5,2.5,2.3,1.6,true},{900,27,1.5e5,7,2.3,2.2,1.3,1.4,false},0,true,"the ruler's riders go for people every dry season",1820},
         {"Dahomey and the Mahi, 1780",{1100,27,1.5e4,20,2.6,2.7,1.8,1.6,false},{1100,27,2e4,12,2.5,2.4,1.5,1.4,false},0,true,"the king's host goes for people every year",1780},
         {"Sennar and the Nuba hills, 1750",{400,28,1.5e5,6,2.6,2.5,2.2,1.7,true,.02},{650,27,5e4,8,2.4,2.3,1.3,1.4,false},0,true,"riders sent for people every year",1750},
