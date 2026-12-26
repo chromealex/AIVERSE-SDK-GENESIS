@@ -51,8 +51,8 @@ inline V over(V up, double radius, double x, double z) { const V e=east(up); ret
 inline constexpr double kNever=1e9;         // a year that does not come
 
 inline constexpr std::array<const char*,kEras> kEraNames{"wander","rooted","shaped","driven","woven","leap","aloft","landed","ships","whole"};
-enum class Stall : std::uint8_t { None, Time, Barren, Heavy, NoMoon, Gone, Hot, Narrow, Starved, Bare };     // Time: they are still on the way; Heavy: no ship leaves this planet; Gone: they died out; Hot: one city over all the land would be too warm to live in; Narrow: too little dry land for it; Starved: what grows does not pay for more; Bare: neither metal nor fire to build a ship with
-inline constexpr std::array<const char*,10> kStallNames{"none","time","barren","heavy","noMoon","gone","hot","narrow","starved","bare"};
+enum class Stall : std::uint8_t { None, Time, Barren, Heavy, NoMoon, Gone, Hot, Narrow, Starved, Bare, Few };     // Time: they are still on the way; Heavy: no ship leaves this planet; Gone: they died out; Hot: one city over all the land would be too warm to live in; Narrow: too little dry land for it; Starved: what grows does not pay for more; Bare: neither metal nor fire to build a ship with; Few: the place feeds too few for the many trades a ship takes
+inline constexpr std::array<const char*,11> kStallNames{"none","time","barren","heavy","noMoon","gone","hot","narrow","starved","bare","few"};
 
 inline constexpr std::array<const char*,7> kCraftNames{"cast","grown","spun","frozen","carved","reef","built"}, kShapeNames{"star","spiral","web","cells","pit","terraces","streets"};
 inline constexpr std::array<const char*,6> kForceNames{"sun","heat","sap","wind","tide","fuel"}, kTalkNames{"flash","roots","thrum","knock","call","wires"};
@@ -190,8 +190,8 @@ inline constexpr Said kSpringsSteps[kEras]{{"Кочевье в темноте","
 inline constexpr Said kSpringsLife[kEras]{{"Ходят по тёмному дну от одного горячего ключа к другому. Света здесь не бывает никогда.","They walk the dark floor from one hot spring to the next. There is never any light here."},
     {"Осели у горячих ключей. В садах растёт то, что живёт без света.","They have settled by hot springs. What lives without light grows in their gardens."},
     {"",""},
-    {"Горячая вода ключей крутит колёса и греет дома. Грузы тянут на плаву от города к городу.","Hot water from the springs turns wheels and warms the houses. Loads are towed afloat from town to town."},
-    {"Голоса слышны через весь океан. Город растёт вверх от горячих ключей.","Voices are heard across the whole ocean. The town grows upwards from the hot springs."},
+    {"Горячая вода ключей крутит колёса и греет дома. Грузы тянут на плаву от посёлка к посёлку.","Hot water from the springs turns wheels and warms the houses. Loads are towed afloat from village to village."},
+    {"Голоса слышны через весь океан. Посёлки стоят у ключей и говорят друг с другом.","Voices are heard across the whole ocean. Villages stand by the springs and talk to each other."},
     {"Проход проплавлен сквозь лёд, и они впервые увидели звёзды. Корабль уходит прямо с поверхности льда.","A way has been melted through the ice and they have seen the stars for the first time. The ship leaves from the surface of the ice."},
     {"",""},
     {"",""},
@@ -207,7 +207,7 @@ inline constexpr Said kRoofSteps[kEras]{{"Кочевье под сводом л�
     {"",""},
     {"",""},
     {"",""}};
-inline constexpr Said kRoofLife[kEras]{{"Держатся у нижней стороны льда и идут от трещины к трещине: оттуда приходят кислород и пища.","They keep to the lower side of the ice and go from crack to crack: oxygen and food come from there."},
+inline constexpr Said kRoofLife[kEras]{{"Держатся у нижней стороны льда и собирают то, что на нём растёт. Пищи здесь очень мало.","They keep to the lower side of the ice and gather what grows on it. There is very little food here."},
     {"Осели у трещин и сажают сады прямо на льду, корнями вверх.","They have settled by the cracks and plant gardens on the ice itself, roots upwards."},
     {"Дома вмораживают в лёд, и они растут вниз, в воду. До дна не спуститься: там вода раздавит любого.","Houses are frozen into the ice and grow down into the water. Nobody can go down to the floor: the water there would crush them."},
     {"Течения крутят колёса, грузы тянут на плаву от города к городу.","Currents turn wheels, and loads are towed afloat from town to town."},
@@ -292,6 +292,7 @@ struct Land {
     std::function<bool(Craft)> rises;       // does the way of that craft lead off this planet (src/Ascent.h)? If not, only rockets do; none: it does
     Era last=Era::Whole; Stall ends=Stall::None;      // the last step that place can pay for, and why no further
     double mostTown=0, mostWatts=0;         // how many can keep together, and all the power one of them can have there; 0: no bound but those of the steps
+    int mostPlaces=0;                       // how many places can feed a town at all; 0: as many as are found
     int rocket=0;                           // rocketry::Reach: 0 easy, 1 hard, 2 barely, 3 never
     std::function<double(V, double step)> high, water; std::function<Cover(V, double step)> cover;
 };
@@ -370,7 +371,7 @@ inline double room(const Site& s, Era e, double massKg, double feeds=1) {
 /// The places they live at say how warm, icy, rocky and near the shore it is there; the rest is the planet's.
 inline Craftwork choose(const Land& land, const kindred::Traits& folk, const std::vector<Site>& sites, double landShare) {
     Ground g=land.ground; g.seed=land.seed; g.sea=1-landShare; double warm=0, ice=0, rock=0, shore=0, trees=0, all=0; for (std::size_t i=0;i<sites.size() && i<40;++i) { const auto& q=sites[i]; const double w=q.score+1e-6; warm+=w*q.warm; ice+=w*q.stock.ice; rock+=w*q.stock.stone; trees+=w*std::max(0.,q.stock.wood-.15); shore+=w*q.harbour; all+=w; }
-    g.homeC=warm/all; g.ice=ice/all; g.rock=rock/all; g.shore=shore/all; g.trees=std::max(g.trees,trees/all); g.mats=land.mats; g.gravityG=land.gravityG; g.radius=land.radius; g.ageGyr=land.ageGyr; g.airPa=land.airPa; g.oxygenPermille=land.oxygenPermille; g.rainMm=land.rainMm; g.dayHours=land.dayHours; g.moons=land.moons; g.warmC=folk.warmC; g.ember=folk.fire; g.bodyKg=folk.massKg; g.abode=land.abode; if (g.abode!=Abode::Land) { g.trees=0; g.shore=g.abode!=Abode::Clouds; } g.under=wet(g.abode); if (g.abode>Abode::Floor) g.warmC=g.homeC; return craftwork(g);
+    g.homeC=warm/all; g.ice=ice/all; g.rock=rock/all; g.shore=shore/all; g.trees=std::max(g.trees,trees/all); g.mats=land.mats; g.gravityG=land.gravityG; g.radius=land.radius; g.ageGyr=land.ageGyr; g.airPa=land.airPa; g.oxygenPermille=land.oxygenPermille; g.rainMm=land.rainMm; g.dayHours=land.dayHours; g.moons=land.moons; g.warmC=folk.warmC; g.ember=folk.fire; g.bodyKg=folk.massKg; g.abode=land.abode; g.last=land.last; if (g.abode!=Abode::Land) { g.trees=0; g.shore=g.abode!=Abode::Clouds; } g.under=wet(g.abode); if (g.abode>Abode::Floor) g.warmC=g.homeC; return craftwork(g);
 }
 inline constexpr Material kStuff[7]{Material::Melt,Material::Living,Material::Thread,Material::Ice,Material::Stone,Material::Shell,Material::Brick};
 /// Storeys over and under the ground for one that would have n: thin where weight is small, down where the way leads into the rock.
@@ -440,8 +441,8 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
             const double room_=room(site,Era(e),folk.massKg+folk.mateKg,back.feeds*(land.abode==Abode::Land && site.overSea<back.drownedM ? .7 : 1)), full=land.mostTown>0 ? std::min(room_,land.mostTown*(.4+.6*site.food)) : room_; double p=l.people.back(), r=grow[e]*quick*kStep; p+=p*r*(1-p/full);
             const double luck=chance(k,t,1), bad=e<3 ? .011 : .002; if (luck<bad) p*=1-kindred::lost(folk.bodies,folk.keeps,1-(.35+.45*chance(k,t,2)));        // a dry year, a fever, a raid
             // The young of a full town look for a place of their own.
-            if (p>full*.72 && p>24 && h.lives.size()<1000 && chance(k,t,3)<(e<2 ? .10 : .05)) { const double far=folk.rooted && e<2 ? kSown : reach[e]; int to=-1; double top=0; for (std::size_t j=0;j<h.sites.size();++j) { if (held[j]>=0 || rest[j]>y-150) continue; const double d=length(h.sites[j].dir-site.dir)*R; if (d>far) continue; const double w=h.sites[j].score/(.15+d/far); if (w>top && (e>=2 || folk.rooted || onFoot(std::size_t(h.lives[i].site),j))) { top=w; to=int(j); } }
-                if (to>=0) { const double go=std::clamp(p*.22,12.,400.); p-=go; found(to,y+kStep,go); } }
+            if (p>full*.72 && p>24 && (land.mostPlaces<=0 || towns<land.mostPlaces) && h.lives.size()<1000 && chance(k,t,3)<(e<2 ? .10 : .05)) { const double far=folk.rooted && e<2 ? kSown : reach[e]; int to=-1; double top=0; for (std::size_t j=0;j<h.sites.size();++j) { if (held[j]>=0 || rest[j]>y-150) continue; const double d=length(h.sites[j].dir-site.dir)*R; if (d>far) continue; const double w=h.sites[j].score/(.15+d/far); if (w>top && (e>=2 || folk.rooted || onFoot(std::size_t(h.lives[i].site),j))) { top=w; to=int(j); } }
+                if (to>=0) { const double go=std::clamp(p*.22,12.,400.); p-=go; found(to,y+kStep,go); ++towns; } }
             auto& own_=h.lives[i]; if (y<now && towns==1) p=std::max(p,14.);      // that they are here today is known
             if (p<7) { own_.ended=y+kStep*chance(k,t,4); held[std::size_t(own_.site)]=-1; rest[std::size_t(own_.site)]=y; } else own_.people.push_back(float(p)); }
     }

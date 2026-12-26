@@ -52,16 +52,21 @@ inline double cracked(std::uint64_t seed, nation::V d) {
     return nation::detail::ramp(.12,.02,std::fabs(sum)/3);
 }
 inline constexpr double kEverywhere=-std::numeric_limits<double>::infinity();      // the sea of a land that no shore ends
+/// How far those come whom the dark feeds: what they can pay for says the last step, a field of springs how large a village is, the fields how many there are.
+inline void fedBy(nation::Land& l, const aiverse::genesis::minds::VentLiving& live) {
+    using nation::Era; using nation::Stall; l.last=live.ships ? Era::Ships : live.drives ? Era::Woven : live.houses ? Era::Shaped : live.gardens ? Era::Rooted : Era::Wander; l.ends=Stall::Few;
+    l.mostWatts=std::max(live.wattsEach,1.); l.mostTown=live.gardens ? std::max(live.town,30) : 0; l.mostPlaces=std::max(1,int(live.gardens ? live.fields : live.people/40));
+}
 /// The dark floor of a sea under ice. They live by the hot springs along its cracks: nothing else feeds anybody there. closed: the ocean goes round the whole ball.
-// GIVEN(springs): by springs as hot as the Earth's a town finds a thirtieth of the food it would have in the light, and more or less with the heat; ten degrees by the springs, two elsewhere.
-inline nation::Land springsOf(nation::Land l, const aiverse::genesis::minds::UnderIce& ice, bool closed) {
-    const auto floor=l.high; const double skin=double(l.skinC); l=floorOf(std::move(l)); l.abode=nation::Abode::Springs; l.skinC=skin; if (closed) { l.high=floor; l.sea=kEverywhere; l.water=[](nation::V, double) { return kEverywhere; }; } l.iceKm=ice.iceKm; l.plenty=std::clamp(.03*ice.heatWm2/.087,.004,1.);
+// GIVEN(springs): the water is at ten degrees by the springs, at two elsewhere. How many they feed: src/Vents.h.
+inline nation::Land springsOf(nation::Land l, const aiverse::genesis::minds::UnderIce& ice, const aiverse::genesis::minds::VentLiving& live, bool closed) {
+    const auto floor=l.high; const double skin=double(l.skinC); l=floorOf(std::move(l)); l.abode=nation::Abode::Springs; l.skinC=skin; if (closed) { l.high=floor; l.sea=kEverywhere; l.water=[](nation::V, double) { return kEverywhere; }; } l.iceKm=ice.iceKm; fedBy(l,live);
     l.cover=[seed=l.seed](nation::V d, double) { const double c=cracked(seed,d); nation::Cover o; o.warm=2+8*c; o.grass=.02+.7*c; o.soil=.3; o.rock=.5; return o; }; return l;
 }
-/// The lower side of the ice, where the floor would crush them: nearly flat, for ice flows. What was made in the light over it comes down through its cracks.
-// GIVEN(seep): a hundredth of the food of a land in the light comes that way.
-inline nation::Land roofOf(nation::Land l, const aiverse::genesis::minds::UnderIce& ice) {
-    l.abode=nation::Abode::Roof; l.rainMm=900; l.mats=0; l.ground.grass=.4; l.ground.trees=0; l.sea=kEverywhere; l.water=[](nation::V, double) { return kEverywhere; }; l.high=[](nation::V, double) { return 0.; }; l.iceKm=ice.iceKm; l.plenty=.01;
+/// The lower side of the ice, where the floor would crush them: nearly flat, for ice flows.
+// Nothing is tilled there, so they go after what grows on it: src/Vents.h.
+inline nation::Land roofOf(nation::Land l, const aiverse::genesis::minds::UnderIce& ice, const aiverse::genesis::minds::VentLiving& live) {
+    l.abode=nation::Abode::Roof; l.rainMm=900; l.mats=0; l.ground.grass=.4; l.ground.trees=0; l.sea=kEverywhere; l.water=[](nation::V, double) { return kEverywhere; }; l.high=[](nation::V, double) { return 0.; }; l.iceKm=ice.iceKm; fedBy(l,live);
     l.cover=[seed=l.seed](nation::V d, double) { const double c=cracked(seed,d); nation::Cover o; o.warm=-1+3*c; o.grass=.02+.6*c; o.ice=.55; return o; }; return l;
 }
 /// The clouds of a giant where water is liquid. There is no ground: a town hangs on its bags and drifts with the belt it is in; gas that rises brings up food, gas that sinks takes it away, belt by belt.
@@ -86,7 +91,7 @@ inline Peopled peopled(std::string_view text, int moons=0, bool limbs=false) {  
     if (kin.home==Home::clouds) { const auto sky=aiverse::genesis::minds::clouds(in.world,double(env.light_permille)); auto there=in; auto& q=there.planet.env; q.pressure_Pa=std::llround(sky.bar*1e5); q.molar_mg=std::llround(in.world.mu*1000); q.temperature_C=15; q.oxygen_permille=0; o.land=cloudsOf(landNumbers(there,in.radiusKm*1000,age,0,moons),sky,aiverse::genesis::minds::living(in.world,sky,double(env.gravity_mg)/1000)); o.land.skinC=double(env.temperature_C); o.history=nation::history(o.land,folk); return o; }
     { const auto m=planet::imagine(text,kWide); if (m.globe.empty()) return o; const int w=m.width; o.ground=planet::open({m.globe,w,w/2,m.relief.data(),{w/2,w/4,nullptr,m.life},{w/2,w/4,nullptr,m.ground},{},{}}); if (!o.ground) return o; }
     o.land=nationLand(*o.ground,in,age,numbers.word("plants.ground.habit")=="mat" ? numbers.number("plants.ground.cover") : 0,moons);
-    { auto& g=o.land.ground; g.cloud=numbers.number("make.cloud",g.cloud); if (g.cloud<0) g.cloud=.5; g.haze=numbers.number("air.hazeMicroPerM",120)*1e-6; if (numbers.has("plants.canopy.cover")) g.trees=numbers.number("plants.canopy.cover"); if (numbers.word("plants.ground.habit")!="mat") g.grass=numbers.number("plants.ground.cover",0); } if (kin.iceKm>0) { const double T=double(env.temperature_C); const auto ice=aiverse::genesis::minds::underIce(in.world,std::max(.05,o.land.gravityG),T,double(env.ocean_permille)/1000); o.land.skinC=T; o.land=kin.home==Home::ice ? roofOf(std::move(o.land),ice) : springsOf(std::move(o.land),ice,in.world.kind==in.world.shell); } else if (o.under) o.land=floorOf(std::move(o.land)); o.history=nation::history(o.land,folk); return o;
+    { auto& g=o.land.ground; g.cloud=numbers.number("make.cloud",g.cloud); if (g.cloud<0) g.cloud=.5; g.haze=numbers.number("air.hazeMicroPerM",120)*1e-6; if (numbers.has("plants.canopy.cover")) g.trees=numbers.number("plants.canopy.cover"); if (numbers.word("plants.ground.habit")!="mat") g.grass=numbers.number("plants.ground.cover",0); } if (kin.iceKm>0) { const double T=double(env.temperature_C); const auto ice=aiverse::genesis::minds::underIce(in.world,std::max(.05,o.land.gravityG),T,double(env.ocean_permille)/1000); const auto live=aiverse::genesis::minds::ventLiving(in.world,ice,in.radiusKm/6371,folk.massKg+folk.mateKg,in.world.kind!=in.world.shell); if (!live.lives) { o.no=aiverse::genesis::kindred::No::never; return o; } o.land.skinC=T; o.land=kin.home==Home::ice ? roofOf(std::move(o.land),ice,live) : springsOf(std::move(o.land),ice,live,in.world.kind==in.world.shell); } else if (o.under) o.land=floorOf(std::move(o.land)); o.history=nation::history(o.land,folk); return o;
 }
 /// The same with the towns on the ground `drawn`, which plans then ask and which has to outlive this. A town that would stand in the water there moves a little.
 inline Peopled peopled(const planet::Surface& drawn, std::string_view text, int moons=0, bool limbs=false) {
