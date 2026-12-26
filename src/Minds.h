@@ -35,6 +35,7 @@ struct Shape {
     int axis=0; double clear=.2, wide=.2, deep=.2, waist=.8, dome=.14, high=1, sweep=0, length=.8, pitch=1.1, snout=0, tail=0;
     int legs=0, legKind=0, toes=3; double reach=.3, leg=.05, knee=.3; int arms=2, armKind=1, tips=3, spare=0; double arm=.5, armThick=.03, armAt=.62, fan=.9;
     int eyes=2; double eyeOut=.45, eyeUp=.15, eye=.10, stalk=0; bool ring=false; double shell=0, crest=0, sac=0, beard=0, vane=0, lift=0; int crests=0, beards=0, vanes=0, leaves=0, swarm=1; bool suckers=false, still=false; double rock=0; int drums=0, crown=0; bool alike=false;
+    senses::Senses sense;      // of its kind on that ground; what its own organs change of it: feels()
     double mouth=.12, low=-.24, smile=1.2, lid=.5, gloss=0, plates=0, core=0; int pupil=0;
     int cloak=0, belts=1, pouches=1; bool harness=false, beads=false, bands=false;
     // Other places and other senses (Abodes.h). mantle: a flat skin round the body, half its width; bag: radius of what holds them up, bags: how many; ruff: a collar of skin that stands up round the head; fin: a ribbon along the back.
@@ -64,7 +65,7 @@ namespace aiverse::genesis::minds {
 
 inline Shape look(const biome::Planet& given, std::uint64_t seed, double starK, double ageGyr, double airKgGiven, const std::vector<Forebear>& beasts, const World& world={}, bool plain=false) {
     const bool giant=world.kind==World::giant; const Clouds sky=giant ? clouds(world,double(given.env.light_permille)) : Clouds{}; const biome::Planet planet=felt(given,world); const double airKg=giant ? sky.airKg : world.kind==World::shell ? 1.2 : airKgGiven;
-    const auto body=upright::look(planet,seed,starK,ageGyr,airKg); Shape o; o.seed=seed^0x3a9d1full; if (!body.present) { o.no=body.no; return o; } if (giant && !sky.lives) { o.no=upright::No::air; return o; } o.present=true;
+    const auto body=upright::look(planet,seed,starK,ageGyr,airKg); Shape o; o.seed=seed^0x3a9d1full; if (!body.present) { o.no=body.no; return o; } if (giant && !sky.lives) { o.no=upright::No::air; return o; } o.present=true; o.sense=body.sense;
     const auto& e=planet.env; const double G=std::max(.05,double(e.gravity_mg)/1000), T=double(e.temperature_C), sea=double(e.ocean_permille)/1000, air=airKg/1.2, heavy=body.heavy, light=body.light, wet=body.wet, dry=body.dry, cold=body.cold, dim=body.dim, o2=double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000;
     std::uint64_t x=o.seed; const auto roll=[&](double a, double b) { x+=0x9e3779b97f4a7c15ull; std::uint64_t z=x; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; }; const auto luck=[&](double p) { return roll(0,1)<p; }; const auto pick=[&](int a, int b) { return std::min(b,a+int(roll(0,1)*(b-a+1))); };
     std::uint64_t y=o.seed^0x71b05ull; const auto draw=[&](double a, double b) { y+=0x9e3779b97f4a7c15ull; std::uint64_t z=y; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; }; const auto fate=[&](double p) { return draw(0,1)<p; }; const auto take=[&](int a, int b) { return std::min(b,a+int(draw(0,1)*(b-a+1))); };      // a second row of throws, so that what is new leaves the old ones as they were
@@ -205,5 +206,10 @@ inline Shape look(const biome::Planet& given, std::uint64_t seed, double starK, 
     if (o.wits==Wits::one && first==Wing && o.lift>0) { Causes c{}; c.airKg=airKg; c.G=G; const double lifts=wits::flies(c); o.lift=0; if (!o.legs) { o.legs=4; o.reach=.12; o.beards=0; o.beard=0; } o.clear=std::max(o.clear,.22); o.speed/=1.5; std::erase_if(o.why,[](const auto& r) { return r.trait.starts_with("Висят в воздухе"); });
         if (o.massKg<=lifts) say("Летают, но не висят на месте","крылья поднимут здесь тело до "+num(lifts,0)+" кг, это весит "+num(o.massKg,0)+" кг; висеть в воздухе может только совсем малый зверь"); else say("Крылья уже не поднимают","здесь взлетело бы тело до "+num(lifts,0)+" кг, а это весит "+num(o.massKg,0)+" кг: мозг отяжелил его"); }
     return o; }
+
+/// What such a people notices its world with, 0..1 (senses::Share): the reckoning of Senses.h for its ground, changed by the organs this body has. Who has no eyes sees nothing and asks for no light.
+inline senses::Share feels(const Shape& o) {
+    auto s=senses::shares(o.sense); if (!o.present) return s; const double r=o.eye*2*o.dome*o.heightM; s.see=o.eyes>0 ? std::max(s.see,.3) : 0; s.need=o.eyes>0 ? std::clamp(.012*.012/std::max(r*r,1e-8),.02,20.) : 0;
+    if (o.drums) s.hear=std::max(s.hear,.95); if (o.crown) s.smell=std::max(s.smell,.8); if (o.armKind==2 || o.beards) s.touch=std::max(s.touch,.7); s.field=o.electric ? .8 : o.magnetic ? .4 : 0; return s; }
 
 } // namespace aiverse::genesis::minds
