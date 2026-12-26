@@ -14,13 +14,18 @@ namespace genesis::world::abode {
 /// Where one goes in, on the plane of the settlement: metres east and north, and which way out is.
 struct Sill { double x=0, y=0, outX=1, outY=0, wide=6, deep=6; };
 
-/// The lowest way in that a body may use: of the skin where the model made one, else of the matter, else the front.
-inline Sill sill(const Town& t, const Work& w) {
-    const auto& m=t.masses[std::size_t(w.mass)]; double x=.5*m.nx*m.cell, y=0, ox=1, oy=0, low=1e9;
-    if (std::size_t(w.mass)<t.raised.size()) for (const auto& q:t.raised[std::size_t(w.mass)].skin.ways) if (const double l=std::hypot(q.out[0],q.out[1]);!(q.what&1) && l>.2 && q.at[2]<low) { low=q.at[2]; x=q.at[0]; y=q.at[1]; ox=q.out[0]/l; oy=q.out[1]/l; }
-    if (low>1e8) if (const auto d=urban::door(m);d.known) { x=d.x; y=d.y; ox=d.outX; oy=d.outY; }
-    const double c=std::cos(w.turn), s=std::sin(w.turn), k=w.scale; y*=w.wide; const double box=std::max(m.nx,m.ny)*m.cell*k, wall=2*std::hypot(x,y)*k+.5, wide=wall>.35*box ? std::min(box,wall) : box; return {w.x+(x*c-y*s)*k,w.y+(x*s+y*c)*k,ox*c-oy*s,ox*s+oy*c,wide,wide};      // the matter lies in a box with room round it, the door in the wall
+/// The lowest way in that a body may use, in the box of the matter: of the skin where the model made one, else of the matter, else the front. The same for every house of that form.
+struct Inlet { double x=0, y=0, outX=1, outY=0, box=6; };
+inline Inlet inlet(const Town& t, int mass) {
+    const auto& m=t.masses[std::size_t(mass)]; Inlet o{.5*m.nx*m.cell,0,1,0,std::max(m.nx,m.ny)*m.cell}; double low=1e9;
+    if (std::size_t(mass)<t.raised.size()) for (const auto& q:t.raised[std::size_t(mass)].skin.ways) if (const double l=std::hypot(q.out[0],q.out[1]);!(q.what&1) && l>.2 && q.at[2]<low) { low=q.at[2]; o.x=q.at[0]; o.y=q.at[1]; o.outX=q.out[0]/l; o.outY=q.out[1]/l; }
+    if (low>1e8) if (const auto d=urban::door(m);d.known) { o.x=d.x; o.y=d.y; o.outX=d.outX; o.outY=d.outY; }
+    return o;
 }
+inline Sill sill(const Inlet& o, const Work& w) {
+    const double c=std::cos(w.turn), s=std::sin(w.turn), k=w.scale, x=o.x, y=o.y*w.wide, box=o.box*k, wall=2*std::hypot(x,y)*k+.5, wide=wall>.35*box ? std::min(box,wall) : box; return {w.x+(x*c-y*s)*k,w.y+(x*s+y*c)*k,o.outX*c-o.outY*s,o.outX*s+o.outY*c,wide,wide};      // the matter lies in a box with room round it, the door in the wall
+}
+inline Sill sill(const Town& t, const Work& w) { return sill(inlet(t,w.mass),w); }
 
 /// Who had a roof only on the plan moves in with those whose house stands; what else was to have a roof there is not built.
 inline bool settle(nation::Town& plan, const Town& t, double year) {

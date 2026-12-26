@@ -1347,6 +1347,7 @@ target_include_directories(world_trails PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_S
 add_test(NAME world_trails_rain COMMAND world_trails)
 if(Python3_Interpreter_FOUND)
   add_test(NAME world_trails COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/ready_trails.py" "$<TARGET_FILE:world_trails>" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -4500)
+  add_test(NAME world_trails_great COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/ready_trails.py" "$<TARGET_FILE:world_trails>" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -4500 great)
 endif()
 # Paths, squares and people of a whole city (examples/world/CityStreets.h).
 add_executable(world_city_streets examples/world/city_streets_check.cpp $<TARGET_OBJECTS:planet_open>)
