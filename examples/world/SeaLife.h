@@ -129,6 +129,7 @@ public:
         clock_-=v.dt;
         if (clock_<=0 || v.still) { clock_=1; census(v,e); }
         if (guests) guests([&](const LifeModel& k, Vec at, Vec ahead, Vec up, double size, double phase, double much) { if (const LifeShape* m=shapes_(k.file)) put(v,k,*m,false,30,size,at-up*(m->low*size*k.form[1]),ahead,up,phase,much); });
+        beside_.clear(); for (const auto& [s,h]:herds_) if (s->way==Swims::Walk) if (const LifeShape* m=shapes_(s->m.file)) for (const auto& a:h.all) beside_.push_back({&a,a.p[0],a.p[2],m->length*scale(s->m)*a.size*(s->m.move==14 ? .35 : .55)});
         for (auto& [s,h]:herds_) for (auto& a:h.all) {
             const LifeShape* m=shapes_(s->m.file);
             if (!m) continue;
@@ -159,8 +160,11 @@ public:
                 f=planet::normalize(ahead-up_*planet::dot(ahead,up_));
                 u=planet::normalize(up_+f*(.22*std::sin(a.phase*.13+a.luck*9)));
                 f=planet::normalize(f-u*planet::dot(f,u));
+            } else if (s->way==Swims::Walk) {      // it stands as the bed slopes under its feet
+                const double r=half*.6, fx=a.v[0]*r, fz=a.v[2]*r; const auto b=[&](double x, double z) { return bedNear(a.p[0]+x,a.p[2]+z,v); };
+                const Vec along=ahead*(2*r)+up_*(b(fx,fz)-b(-fx,-fz)), side=planet::normalize(planet::cross(ahead,up_)), over=side*(2*r)+up_*(b(-fz,fx)-b(fz,-fx)); u=planet::normalize(planet::cross(over,along)); f=planet::normalize(along);
             } else u=planet::normalize(up_-f*planet::dot(up_,f));
-            put(v,s->m,*m,false,s->count,a.size*scale(s->m),at,f,u,a.phase,1);
+            put(v,s->m,*m,false,s->count,a.size*scale(s->m),at,f,u,a.phase,s->m.move==14 ? 1-a.calm : 1);
         }
         std::stable_sort(lots_.begin(),lots_.end(),[](const LifeLot& a, const LifeLot& b) { return clear(a.kind->file)<clear(b.kind->file); });
         std::sort(seen_.begin(),seen_.end(),[](const LifeSeen& a, const LifeSeen& b) { return a.score*(a.still ? .45 : 1)>b.score*(b.still ? .45 : 1); });
@@ -199,7 +203,7 @@ private:
     struct Seat { const Sitter* kind; Vec dir, ahead, up; double height, size, phase; };
     struct Patch { planet::Tile tile; std::vector<Bed> bed; std::vector<Seat> seats; bool settled=false; double age=0; };
     using V3=std::array<double,3>;                      // metres east, up from the sea, north of where the dive began
-    struct Body { V3 p{}, v{}, goal{}, home{}; bool aims=false, housed=false, rises=false; double phase=0, size=1, luck=0; int many=0; Shoal school; };
+    struct Body { V3 p{}, v{}, goal{}, home{}; bool aims=false, housed=false, rises=false; double phase=0, size=1, luck=0; int many=0; Shoal school; double halt=0, pace=1, calm=0; };      // of those with feet: seconds it still stands, share of its speed, how far it has settled
     struct Herd { std::vector<Body> all; bool gone=false; double hush=-1; std::vector<const Seat*> homes; };
     struct Key { std::uint64_t a, b; bool operator<(const Key& o) const { return a!=o.a ? a<o.a : b<o.b; } };
     static Key key(const planet::Tile& t) { return {std::uint64_t(t.face)<<32|std::uint32_t(t.x),std::uint64_t(t.level)<<32|std::uint32_t(t.y)}; }
@@ -212,6 +216,7 @@ private:
     std::map<Key,std::unique_ptr<Patch>> patches_;
     std::vector<planet::Tile> near_;
     std::map<const Swimmer*,Herd> herds_;
+    struct Beside { const Body* who; double x, z, wide; }; std::vector<Beside> beside_;      // those with feet, metres
     std::vector<LifeLot> lots_;
     std::map<std::tuple<std::string,const LifeModel*,int>,std::size_t> index_;
     std::vector<LifeSeen> seen_; std::vector<Cry> cries_;
@@ -425,7 +430,7 @@ private:
         if (s.way==Swims::Stand) return;
         const double half=m.half*scale(s.m), length=m.length*scale(s.m), far=std::max(hyp(a.p,here_),1e-6), R=reach(s,half,v);
         const V3 d{here_[0]-a.p[0],here_[1]-a.p[1],here_[2]-a.p[2]};
-        double speed=s.speed;
+        double speed=s.speed; const bool feet=s.way==Swims::Walk, hops=feet && s.m.move==14;
         if (a.housed) {
             if (!a.aims || hyp(a.goal,a.p)<.05 || rnd_()<dt*.5) { a.goal={a.home[0]+(rnd_()-.5)*.42,a.home[1]+rnd_()*.22,a.home[2]+(rnd_()-.5)*.42}; a.aims=true; }
             speed=.16;
@@ -436,7 +441,9 @@ private:
                 if (V3 p;hidden(s,half,v,rnd_,p)) { const V3 was=a.p; a.p=p; a.aims=false; a.school.move({a.p[0]-was[0],a.p[1]-was[1],a.p[2]-was[2]}); }
             }
             speed*=1+1.3*life::smooth(R*1.1,R*2,far);       // who is on the way here does not dawdle
-            if (!a.aims || hyp(a.goal,a.p)<std::max(length*.8,.25) || rnd_()<dt*.03) {
+            // GIVEN(bed meal): where it came to, and about every quarter of a minute on the way, it eats for 6 to 25 seconds; by how much lies on that bed and how much such a body needs.
+            if (feet && a.halt<=0 && a.aims && (hyp(a.goal,a.p)<std::max(length*.8,.25) || (a.pace>=1 && rnd_()<dt*.06))) a.halt=6+19*rnd_();
+            if (!a.aims || hyp(a.goal,a.p)<std::max(length*.8,.25) || (a.halt<=0 && rnd_()<dt*.03)) {
                 if (!spot(s,half,rnd_()<.55,v,rnd_,a.goal) && !a.aims) a.goal={a.p[0]+a.v[0],a.p[1],a.p[2]+a.v[2]};
                 a.aims=true;
             }
@@ -450,7 +457,14 @@ private:
         }
         const double shy=a.many ? life::smooth(3,1,far)*.6 : half<1 && !a.housed ? life::smooth(1.3,.4,far) : half>=1 ? life::smooth(half*1.5+1.2,half,far) : 0;
         if (shy>0) { w={w[0]-d[0]/far*2*shy,w[1]-d[1]/far*shy,w[2]-d[2]/far*2*shy}; speed*=1+1.6*shy; }
-        const double turn=1-std::exp(-dt*std::clamp(speed/std::max(length,.08)*1.6,.25,5.));
+        double agile=1, most=1e9;
+        if (feet) {      // it stops and starts within a step; who hops comes down first, and turns in the air: feet that stand do not slide round
+            w[1]=0; double own=0; for (const auto& q:beside_) if (q.who==&a) own=q.wide;
+            for (const auto& q:beside_) if (q.who!=&a) { const double x=a.p[0]-q.x, z=a.p[2]-q.z, off=std::hypot(x,z), room=own+q.wide; if (off<room && off>1e-6) { const double k=2.5*(1-off/room); w[0]+=x/off*k; w[2]+=z/off*k; if (off<.7*room) a.halt=0; } }      // nobody walks through another
+            if (shy>.3) a.halt=0; a.halt-=dt; const bool stands=a.halt>0; const double u=a.phase/kTurn-std::floor(a.phase/kTurn), duty=s.m.main[0], stride=s.speed*kTurn/std::max(s.m.rate,1e-6)*a.size;
+            if (!stands) a.pace=std::min(1.,a.pace+dt/.7); else if (hops) { double left=.5*duty-u; left-=std::floor(left); if (a.pace<=0 || left>.999) a.pace=0; else { a.pace=std::clamp(left/(.4*duty),.08,1.); most=left*stride; if (speed*a.pace*dt>=most) a.pace=0; } } else a.pace=std::max(0.,a.pace-dt/.7);
+            a.calm+=((a.pace<=0 ? 1. : 0.)-a.calm)*(1-std::exp(-dt*2.5)); agile=a.pace; if (hops) agile=u>duty ? agile/(1-duty) : 0; if (a.pace<=0 && most<1e8) speed=most/std::max(dt,1e-9); else speed*=a.pace; }
+        const double turn=1-std::exp(-dt*agile*std::clamp((feet ? s.speed : speed)/std::max(length,.08)*1.6,.25,5.));
         V3 n{life::mix(a.v[0],w[0],turn),life::mix(a.v[1],w[1],turn),life::mix(a.v[2],w[2],turn)};
         const double k=std::max(std::hypot(n[0],n[1],n[2]),1e-6), step=speed*(s.way==Swims::Drift ? .6+.4*std::sin(a.phase) : 1)*dt;
         for (std::size_t i=0;i<3;++i) { a.v[i]=n[i]/k; a.p[i]+=a.v[i]*step; }
@@ -458,6 +472,7 @@ private:
         if (s.way==Swims::Walk) a.p[1]=life::mix(a.p[1],b+s.off.from,.3);
         else { const double lo=b+std::max(s.off.from,half*.35); a.p[1]=std::clamp(a.p[1],lo,std::max(lo,-half*.5-.1)); }
         if (s.way==Swims::Glide) a.phase+=((a.rises ? planet::kPi : 0)-a.phase)*(1-std::exp(-dt*.8));         // 0: heavy, half a turn: light
+        else if (s.m.move==8) a.phase+=step*kTurn*.6/(.1*std::max(length*a.size,1e-6));       // a foot stands for .1 of the length in .6 of the step, as in Undersea.h
         else if (s.m.move>=10) a.phase+=step*s.m.rate/std::max(s.speed*a.size,1e-6);       // a beat carries it as far as Swimming.h says, however fast it goes
         else if (s.m.move==1 || s.m.move==2 || s.m.move==3 || s.m.move==5) a.phase+=dt*beating(s.m,speed,length*a.size)*(.9+.2*a.luck);
         else a.phase+=dt*s.m.rate*(.7+.6*a.luck)*(1+shy);

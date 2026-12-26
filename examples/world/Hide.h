@@ -42,7 +42,7 @@ struct Hide {
         for (const auto& k:known) if (file==k.name) return k.hide;
         const bool made=file.rfind("sea:",0)==0 || file.rfind("plan_",0)==0; if (move==1) return {fish,std::clamp(length*.016f,.0012f,.0160f),made ? .8f : .7f}; if (!made) return {};
         if (move==2 || move==3) return {skin,std::clamp(length*.004f,.0020f,.0160f),.5f}; if (move==5 || move==10 || move==15) return {scales,std::clamp(length*.012f,.0030f,.0160f),.6f};
-        if (move==7 || move==9 || move==11 || move==12) return {skin,std::clamp(length*.006f,.0015f,.0070f),.5f}; if (move==8 || move==13) return {shell,std::clamp(length*.010f,.0014f,.0050f),.8f}; return {};
+        if (move==7 || move==9 || move==11 || move==12) return {skin,std::clamp(length*.006f,.0015f,.0070f),.5f}; if (move==8 || move==14) return {shell,std::clamp(length*.010f,.0014f,.0050f),.8f}; return {};
     }
     /// What a made body says of itself (src/CreatureFile.h): a material called "hide COVER SIZE".
     static Hide in(const std::string& material) {
