@@ -66,7 +66,7 @@ public:
     int shape_=-1;      // pieces of one outline for a still, mtShape of Matter.h; -1: that of the people
     void set(int body, double radius, const abode::Land& land, const abode::Folk& folk, std::vector<abode::Town> towns, double year=0) {
         const bool same=body==body_ && land_.soil==land.soil && folk_.seed==folk.seed && folk_.tall==folk.tall; std::vector<Site> old; old.swap(sites_); body_=body; radius_=radius; land_=land; folk_=folk; year_=year; way_=abode::manner(land,folk);
-        for (auto& t:towns) { Site* was=nullptr; if (same) for (auto& o:old) if (o.town.id==t.id && o.town.version==t.version && o.town.era==t.era && o.year==year) was=&o; if (was) { sites_.push_back(std::move(*was)); was->town.id=~0ull; was->forms.clear(); was->map={}; was->light={}; was->look[0]=was->look[1]={}; continue; }
+        for (auto& t:towns) { if (t.whole>0) abode::city()=abode::cityFor(t.dense); Site* was=nullptr; if (same) for (auto& o:old) if (o.town.id==t.id && o.town.version==t.version && o.town.era==t.era && o.year==year) was=&o; if (was) { sites_.push_back(std::move(*was)); was->town.id=~0ull; was->forms.clear(); was->map={}; was->light={}; was->look[0]=was->look[1]={}; continue; }
             Site s; s.town=std::move(t); s.year=year; s.up=planet::normalize(s.town.up); s.x=planet::normalize(planet::cross(std::fabs(s.up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},s.up)); s.y=planet::cross(s.up,s.x); s.half=std::max(s.town.radius*1.15,s.town.whole); sites_.push_back(std::move(s)); }
         for (auto& o:old) if (!o.forms.empty() || o.map.valid()) trash_.push_back(std::move(o));
     }
