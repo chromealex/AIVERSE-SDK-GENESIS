@@ -7123,5 +7123,8 @@ GENESIS_LANG({
 "Каюты":"Cabins",
 "Трюм":"Hold",
 "Мастерская":"The workshop",
-"Плавильня":"The smelter"
+"Плавильня":"The smelter",
+"Спутник связи":"A relay satellite",
+"Ширину тарелки выбрал расчёт: чем она шире, тем меньше тока уходит на связь, но тем она тяжелее.":"The width of the dish was worked out: the wider it is, the less power a message takes, but the heavier it gets.",
+"Жителей здесь {n}, каждый остаётся на {d} дней.":"{n} live here, each stays for {d} days."
 });

@@ -395,7 +395,7 @@ private:
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[4]; Closeup::Leaves leaves; int rind=0; bool sheds=false, needles=false, own=false, leafy=false; float tile=1, depth=0, glow[2]{}; float4 coat[2]{{1,0,0,0},{}}; };      // sheds: bare in winter; needles: a conifer; coat: the block U3 of Closeup::kOwnBark
     /// Trees that shed their leaves in the cold. Those of hot countries never meet it (planet/Season.h).
     static bool sheds(std::string_view n) { for (const std::string_view k:{"oak","elder","birch","shrub","linden","maple","plane","chestnut","poplar","silver-birch"}) if (n==k) return true; return false; }
-    struct Stood { const Variant* variant=nullptr; std::array<float,7> key{}; long used=0; std::vector<float3> skin; std::vector<Ball> twigs, faces, lumps; };      // near(): a tree in metres round its own foot
+    struct Stood { const Variant* variant=nullptr; std::array<float,7> key{}; long used=0; std::vector<float3> skin, way; std::vector<Ball> twigs, faces, lumps; };      // near(): a tree in metres round its own foot
     struct Form { const Species* species; int variant; float4 size; bool posed=false; float low() const { return species ? float(species->variants[std::size_t(variant)].low) : 0.f; } };      // posed: its cards are there; asked of plants that come one by one
     /// What of a tree's distances does not change: nearer() over its own share, and shorter() as max(far, floor * reach / floor_).
     struct Way { float near, far, floor; };
@@ -1133,7 +1133,7 @@ private:
             if (s==stood_.end()) { if (stood_.size()>=std::max<std::size_t>(8,trees.size())) stood_.erase(std::min_element(stood_.begin(),stood_.end(),[](const auto& a, const auto& b) { return a->used<b->used; })); stood_.push_back(std::make_unique<Stood>()); s=stood_.end()-1; (*s)->variant=&v; (*s)->key=key; }
             Stood& o=**s; o.used=round_; known[k]=&o;
             if (o.twigs.empty()) for (const auto& w:v.twigs) { const Vec p=local(t,w.at[0]), q=local(t,w.at[3]); o.twigs.push_back({wide((p+q)*.5),float(planet::length(p-q)*.5)}); }
-            for (std::size_t i=o.skin.size();i<v.skin.size();++i) o.skin.push_back(wide(local(t,v.skin[i].at)));      // shoots come later than the rest
+            for (std::size_t i=o.skin.size();i<v.skin.size();++i) { const auto& n=v.skin[i].normal; Vec way{n[0],n[1],n[2]}; o.skin.push_back(wide(level(t,v.skin[i].at,&way))); o.way.push_back(wide(way)); }      // shoots come later than the rest
             const auto at=[&](std::size_t i) { const float3& p=o.skin[v.faces[i]]; return Vec{p.x,p.y,p.z}; };
             for (std::size_t i=o.faces.size()*3;i+2<v.faces.size();i+=3) { const Vec a=at(i), b=at(i+1), c=at(i+2), m=(a+b+c)*(1/3.0); o.faces.push_back({wide(m),float(std::max({planet::length(a-m),planet::length(b-m),planet::length(c-m)}))}); }
             for (std::size_t i=o.lumps.size();i<v.lumps.size();++i) { const auto& l=v.lumps[i]; Vec m; for (std::size_t f=l.first/3;f<(l.first+l.count)/3;++f) m=m+Vec{o.faces[f].at.x,o.faces[f].at.y,o.faces[f].at.z}*(3.0/double(l.count)); double q=0; for (std::size_t f=l.first/3;f<(l.first+l.count)/3;++f) q=std::max(q,planet::length(Vec{o.faces[f].at.x,o.faces[f].at.y,o.faces[f].at.z}-m)+o.faces[f].r); o.lumps.push_back({wide(m),float(q)}); }
@@ -1175,7 +1175,7 @@ private:
         for (const bool fine:{true,false}) { int n=0; for (const auto& i:faces) {
             if ((i.d<1.1f)!=fine) continue; const Own& t=trees[std::size_t(i.tree)]; const Variant& v=t.form->species->variants[std::size_t(t.form->variant)]; Closeup::Face q;
             const double thick=t.W/v.crown;      // a slim tree has a slim stem
-            for (int k=0;k<3;++k) { const Skin& s=v.skin[v.faces[std::size_t(i.piece+k)]]; const float3& place=known[std::size_t(i.tree)]->skin[v.faces[std::size_t(i.piece+k)]]; const Vec p{place.x,place.y,place.z}; Vec way{s.normal[0],s.normal[1],s.normal[2]}; level(t,s.at,&way); Vec out=planet::normalize(t.x*way.x+t.up*way.y+t.z*way.z); if (leant(t)) Trample::bend(t.x*p.x+t.up*p.y+t.z*p.z,t.up,t.press,t.H,t.W,Trample::kLow,&out); q.corner[k]={at(world(t,p),float(p.y)/t.H),at(out,float(s.radius*thick)),{s.turn[0],s.turn[1],t.form->species->own ? s.along*4.032f : float(s.along*t.H/v.height*1.2),s.open}}; }
+            for (int k=0;k<3;++k) { const Skin& s=v.skin[v.faces[std::size_t(i.piece+k)]]; const float3& place=known[std::size_t(i.tree)]->skin[v.faces[std::size_t(i.piece+k)]]; const Vec p{place.x,place.y,place.z}; const float3& way=known[std::size_t(i.tree)]->way[v.faces[std::size_t(i.piece+k)]]; Vec out=planet::normalize(t.x*way.x+t.up*way.y+t.z*way.z); if (leant(t)) Trample::bend(t.x*p.x+t.up*p.y+t.z*p.z,t.up,t.press,t.H,t.W,Trample::kLow,&out); q.corner[k]={at(world(t,p),float(p.y)/t.H),at(out,float(s.radius*thick)),{s.turn[0],s.turn[1],t.form->species->own ? s.along*4.032f : float(s.along*t.H/v.height*1.2),s.open}}; }
             q.foot=at(t.foot,t.a); q.more={t.H,t.tint,t.light,0}; close_.face(q,fine);
             if (l.rinds.empty() || l.rinds.back().form!=t.form || l.rinds.back().fine!=fine || l.rinds.back().green!=green(i) || l.rinds.back().thin!=shoots(i)) l.rinds.push_back({t.form,n,0,fine,green(i),shoots(i)}); if (!i.aside) ++l.rinds.back().count; ++n; } }
         close_.upload(dev);
