@@ -2429,6 +2429,7 @@ public:
         prior=std::exchange(submitted,dev->gpuSubmissionFence()); still=0; dirty=true; ++frames; pageFrame(1);
     }
     /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it in a quarter of the points, 3 in all of them (the fine rest of a place is asked for only then), 2 the common scene is seen and the film waits.
+    double filmy_=0;        // 0..1, how much of the film lies over the common scene while that is seen (aside 2)
     bool tight_=false;      // a phone in the film: the ground has less room
     void aside(int k) { if (cosmos.on() && k!=aside_) { aside_=k; behind_=0; turn_=0; every_=3; dirty=true; } }
     /// The film stands, or waits for the place: nobody sees a late picture, so the place gets every second one. While it plays the pictures behind it may take a quarter of the time:
@@ -2824,6 +2825,8 @@ public:
             behind_+=dt; if (aside_ && behind(gap)) { tempo.excuse(); const auto sent=submitted; pageBehind(1); common(std::min(.1,std::exchange(behind_,0.))); pageBehind(0); submitted=sent; } frameCosmos(dt); return;
         }
         common(dt);
+        // The way from one picture into the other: both are drawn, from the same place, and the film lies over the scene, thinner and thinner.
+        if (cosmos.on() && filmy_>0) { const Patient patient; const int w=dev->framebufferWidth(), h=dev->framebufferHeight(); cosmos.frame(*dev,w,h,dt,(lean ? .7 : 1)*tempo.scale(),filmy_); submitted=dev->gpuSubmissionFence(); dirty=true; }
     }
     /// One picture of the common scene.
     void common(double dt) {
@@ -4183,6 +4186,7 @@ EMSCRIPTEN_KEEPALIVE void world_cosmos_aside(int k) { app->aside(k); }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_warm() { app->cosmos.warm(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_stands(int on) { app->paused_=on!=0; }
 /// The words before the film stand on a black screen: what holds the picture may draw for the first time.
+EMSCRIPTEN_KEEPALIVE void world_cosmos_veil(double k) { app->filmy_=clampd(k,0,1); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_titles(int on) { app->titled_=on!=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int size, int w, int h) {
     auto& c=app->cosmos; auto& d=*app->device(); if (!c.on()) return 0; app->dirty=true; if (what==0) return c.web(d,p,std::size_t(size));

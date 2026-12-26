@@ -78,7 +78,7 @@ public:
             {Stars,b+kStarsV,b+kDotF,0,gfx::BlendMode::Premultiplied,true,"cosmos stars"},
             {Lift,kFull,kLiftF,1,gfx::BlendMode::Opaque,false,"cosmos lift"},
             {Blur,std::string(b)+kFull,b+kBlurF,1,gfx::BlendMode::Opaque,false,"cosmos blur"},
-            {Film,std::string(b)+kFull,b+kFilmF,2,gfx::BlendMode::Opaque,false,"cosmos film"}};
+            {Film,std::string(b)+kFull,b+kFilmF,2,gfx::BlendMode::Premultiplied,false,"cosmos film"}};
         for(const auto& m:all) {
             gfx::ShaderDesc s; s.glslVertex=m.v.c_str(); s.glslFragment=m.f.c_str(); s.textureSlots=m.textures; s.uniformSlots=1; s.label=m.name; s.linearTarget=m.part!=Film; shaders_[m.part]=dev.createShader(s);      // made for the targets of 16 bits at once, else the engine builds a second program at the first draw
             if(!shaders_[m.part].valid()) { error_=std::string(m.name)+": "+std::string(dev.lastError()); return false; }
@@ -145,20 +145,22 @@ public:
     const Mark& sun() const { return sun_; }
     double across() const { return dist_*2*kLens; }       // what fits into the height, kiloparsecs
 
+    /// over: how much of what the screen shows already it covers; on the way through a planet of today it lies over the scene of the world for a while.
     /// share: of the sides of the picture, for a card that is behind (Tempo.h); the last pass stretches it over the screen.
-    void frame(gfx::Device& dev, int outW, int outH, double dt, double share=1) {
+    void frame(gfx::Device& dev, int outW, int outH, double dt, double share=1, double over=1) {
         seconds_+=dt; held_+=dt; if(homing_) home(dt); if(held_>4) yaw_+=spin*dt*std::min(1.,(held_-4)/3); const double vast=away() ? smooth(3,5,std::log2(std::max(far,1e-6))) : 0; round_=vast>0 ? round_+(held_>4 ? spin*dt : 0) : 0; const int w=std::max(16,int(outW*q_.scale*share)), h=std::max(16,int(outH*q_.scale*share)); targets(dev,w,h);
         const double tall=std::max(1.,.8*h/w); dist_=away() ? farGalaxy*closest_*tall : farGalaxy*closer_*(1+(tall-1)*(1-now.slide));      // the disc fits an upright screen too
         // The hand's own way round and the way of the film: the one goes over into the other on the way into the Galaxy.
         const double lead=std::clamp(now.lead,0.,1.), wide=system[4]+side_+round_*vast-yaw_, yaw=yaw_+(wide-std::round(wide/(2*planet::kPi))*2*planet::kPi)*lead, pitch=std::clamp(pitch_+(system[5]+tip_-pitch_)*lead,-1.55,1.55);
         const double cp=std::cos(pitch), sp=std::sin(pitch); Vec back{cp*std::cos(yaw),cp*std::sin(yaw),sp}, right{-std::sin(yaw),std::cos(yaw),0}; const double* aim=system+105+8*kBalls;
-        if(aim[6]!=0) {       // beside the asteroid and on the way through the giants (there below zero) the film gives the camera itself, and the hand turns it from there
+        if(aim[6]!=0) {       // beside the asteroid and by the planets of today (there below zero: so much of the way is that of the scene, whose camera stands where it stands on an upright screen, too) the film gives the camera itself, and the hand turns it from there
             const Vec b=normalize(Vec{aim[0],aim[1],aim[2]}), r=normalize(cross(Vec{aim[3],aim[4],aim[5]},b)), t=cross(b,r); const double cs=std::cos(side_), ss=std::sin(side_), ct=std::cos(tip_), st=std::sin(tip_); right=r*cs-b*ss; back=(b*cs+r*ss)*ct+t*st; }
         const Vec up=cross(back,right);
-        const double turned=-2.35-(now.gyr-kBirth)*1.1; home_=Vec{8.15*std::cos(turned),8.15*std::sin(turned),0}*now.slide; const double off=system[3]*closest_*tall;
+        const double turned=-2.35-(now.gyr-kBirth)*1.1; home_=Vec{8.15*std::cos(turned),8.15*std::sin(turned),0}*now.slide; const double off=system[3]*closest_*std::pow(tall,1+std::clamp(system[111+8*kBalls],-1.,0.));
         // A hand can bring the eye down to a body, not into it.
         Vec eye=Vec{system[0],system[1],system[2]}+back*off; if(side_!=0 || tip_!=0 || closest_!=1) for(int k=0;k<kBalls;++k) { const double* B=system+9+4*k; const Vec c{B[0],B[1],B[2]}, v=eye-c; const double far=length(v), least=B[3]*1.012; if(B[3]>0 && far<least && far>0) eye=c+v*(least/far); }
-        Block u{}; const double asp=double(w)/h, lens=kLens*(1+(tall-1)*aim[18]); wide_[0]=lens*asp; wide_[1]=lens;
+        Block u{}; const double asp=double(w)/h, lens=kLens*(1+(tall-1)*aim[18])*(1+(kScene/kLens-1)*std::clamp(-aim[6],0.,1.));      // where the scene of the world leads, its lens is meant, too
+        wide_[0]=lens*asp; wide_[1]=lens;
         // The wheel led beside the middle: the eye keeps its place, only the look turns.
         const Vec ahead=normalize(back+right*beside_[0]+up*beside_[1]), across=normalize(right-ahead*dot(right,ahead)); put(u.right,across,lens*asp); put(u.up,cross(ahead,across),lens); put(u.back,ahead,double(q_.soft)); put(u.view,home_+back*dist_,2*lens/h); put(u.from,back*dist_,0);      // from: the eye counted from home, for next to it a float of the Galaxy's size is too coarse
         put(u.eye,eye,off); u.sky[0]=float(now.near*std::pow(closest_,lead)*(1+(tall-1)*(1-.4*smooth(.6,2.,now.near)))); u.sky[1]=float(now.stars); u.sky[2]=float(now.sky); u.sky[3]=float(now.solar);
@@ -211,7 +213,7 @@ public:
             if(p==Web) run(p,steps_[0],steps_[1]); else if(p==Lights) run(p,dots_); else if(p==Fog || p==Edge) run(p,noise_,pictures_[Relic]); else if(p==Host) run(p,noise_,pictures_[Disc]); else if(p==Balls) run(p,noise_,pictures_[Worlds]); else if(p==Birth || p==Earth) run(p,noise_,pictures_[Photo],past_,pictures_[Worlds]); else run(p,noise_);
             if(p==Sparks || p==Web || p==Lights || p==Stars || p==Field || p==Grains) dots(1); else dev.draw(3); dev.endPass(); break; }
         u.pass[1]=1; into(glow_[0]); run(Blur,main_); dev.draw(3); dev.endPass(); u.pass[1]=2; into(glow_[1]); run(Blur,glow_[0]); dev.draw(3); dev.endPass(); u.pass[1]=3; into(glow_[0]); run(Blur,glow_[1]); dev.draw(3); dev.endPass();
-        gfx::PassDesc p; p.colorTarget=screen; p.clearColorEnabled=false; dev.beginPass(p); run(Film,main_,glow_[0]); dev.draw(3); dev.endPass();
+        gfx::PassDesc p; p.colorTarget=screen; p.clearColorEnabled=false; dev.beginPass(p); u.pass[0]=float(over); run(Film,main_,glow_[0]); dev.draw(3); dev.endPass();
     }
     void warm() { warms_=true; }      // every program is built: they may draw their first point
     gfx::TextureHandle screen;      // where the last pass goes instead of the screen, for checks
@@ -225,7 +227,8 @@ public:
         *this=Cosmos{};
     }
 
-    static constexpr double kLens=.3249;        // tangent of half the height, as Course::kLens
+    static constexpr double kLens=.3249;        // tangent of half the height
+    static constexpr double kScene=.3202;       // that of the scene of the world, Course::kLens
     static constexpr double kBeside=1.2;        // the look goes no farther from the middle
     static constexpr double kAfar=10;           // from the camera to the point the film begins with; the size of the blast is counted in the same lengths
     static constexpr double kSeen=13866;        // megaparsecs of today the relic light has come to us from: SEEN of cosmos.js
@@ -843,7 +846,7 @@ void main(){ vec2 e=1./vec2(textureSize(tex0,0)); vec3 c=vec3(0.); if(uPass.y<1.
 )";
     static constexpr const char* kFilmF=R"(
 uniform sampler2D tex0; uniform sampler2D tex1; in vec2 vUv; layout(location=0) out vec4 o;
-void main(){ vec3 c=texture(tex0,vUv).rgb+texture(tex1,vUv).rgb*.32; vec2 q=vUv-.5; c*=1.-.5*dot(q,q); c*=1.15; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(1./2.2)); o=vec4(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.,1.); }
+void main(){ vec3 c=texture(tex0,vUv).rgb+texture(tex1,vUv).rgb*.32; vec2 q=vUv-.5; c*=1.-.5*dot(q,q); c*=1.15; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(1./2.2)); o=vec4(clamp(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.,0.,1.),1.)*uPass.x; }
 )";
 };
 
