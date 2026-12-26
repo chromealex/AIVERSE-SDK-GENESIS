@@ -111,7 +111,7 @@ struct Bole { double x=0, y=0, girth=.5, high=20, gone=1e18; double across(doubl
 /// How a house hangs that has nothing on the ground but posts: metres up of its floor and of the lowest thing that holds it, both 0 for one that stands.
 struct Hung { double floor=0, grip=0; };
 inline Hung hung(const mass::Mass& m, const mass::Raised* r) {
-    if (!r || r->leaves.empty() || std::any_of(m.cells.begin(),m.cells.end(),[](const auto& c) { return c.stuff!=mass::kNothing; })) return {}; double low=1e9, grip=1e9; for (const auto& l:r->leaves) for (const auto& p:l.rim) low=std::min(low,double(p[2])); for (const auto& p:r->poles) grip=std::min({grip,double(p.a[2]),double(p.b[2])}); if (low<1.5) return {}; return {low,std::clamp(grip,0.,low)};
+    if (!r || r->leaves.empty() || std::any_of(m.cells.begin(),m.cells.end(),[](const auto& c) { return c.stuff!=mass::kNothing; })) return {}; double low=1e9, grip=1e9; for (const auto& l:r->leaves) for (const auto& p:l.rim) low=std::min(low,double(p[2])); for (const auto& p:r->poles) grip=std::min({grip,double(p.a[2]),double(p.b[2])}); if (low<1.5) return {}; for (const auto& p:r->skin.p) if (p[2]<1.5) return {}; /* it stands on its own walls, and the sheets are ledges on them */ return {low,std::clamp(grip,0.,low)};
 }
 /// What a town lays on its walls (AbodeTaste.h, src/Taste.h): numbers of the motif and of that of the strip, metres of one repeat, how much of the wall it takes, metres it stands out, paints. cover 0: bare walls.
 struct Ornament { int motif=0, border=0, layers=1, colours=0, whole=0; float unit=.6f, cover=0, relief=0, gloss=0; std::array<std::array<float,3>,3> dye{}; };
