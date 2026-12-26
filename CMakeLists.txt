@@ -192,7 +192,7 @@ list(APPEND files Coat.h)
 # What peoples like: ornament, whole houses (docs/taste.md, docs/liking.md).
 list(APPEND files Taste.h Liking.h Mass.h Fabric.h Wear.h)
 # Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
-list(APPEND files Bestiary.h Cloak.h CloakSky.h CloakKin.h CloakSoma.h Abodes.h Adrift.h Felt.h Vents.h Toil.h Course.h Discoveries.h Throng.h Own.h Hominid.h Upright.h UprightBody.h Tresses.h WildKin.h WildBody.h Tailor.h Attire.h Minds.h Wits.h MindBody.h Manner.h Signals.h SignalsOf.h MoodPoses.h MindStone.h MindShell.h Skeleton.h SkeletonSoma.h SkeletonLimbs.h SkeletonTrunk.h SkeletonJaw.h Face.h Salts.h MindBand.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
+list(APPEND files Bestiary.h Cloak.h CloakSky.h CloakKin.h CloakSoma.h Abodes.h Adrift.h Felt.h Vents.h Toil.h Course.h Discoveries.h Throng.h Own.h Hominid.h Upright.h UprightBody.h Tresses.h WildKin.h WildBody.h Tailor.h Attire.h Wares.h Fitting.h Minds.h Wits.h MindBody.h Manner.h Signals.h SignalsOf.h MoodPoses.h MindStone.h MindShell.h Skeleton.h SkeletonSoma.h SkeletonLimbs.h SkeletonTrunk.h SkeletonJaw.h Face.h Salts.h MindBand.h Builds.h Rollers.h Shelled.h Spiny.h Strange.h Bargain.h Woolly.h Trades.h Creature.h CreatureTools.h CreatureArmour.h CreatureRoll.h CreatureStrange.h CreatureWool.h CreatureEye.h CreatureLimb.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Swimming.h SeaArmour.h Png.h GameGlb.h Wildlife.h
   Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
@@ -436,6 +436,9 @@ foreach(mode IN ITEMS 0 1)
     add_executable(wardrobe tests/Wardrobe.cpp)
     target_include_directories(wardrobe PRIVATE "${CMAKE_SOURCE_DIR}/src")
     add_test(NAME wardrobe COMMAND wardrobe)
+    add_executable(fitting tests/Fitting.cpp)
+    target_include_directories(fitting PRIVATE "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+    add_test(NAME fitting COMMAND fitting)
     # How many live together and how: alone, in packs, in houses with one mother, on the move, by robbing (src/Society.h, docs/society.md).
     add_executable(society tests/Society.cpp)
     add_test(NAME society COMMAND society)
@@ -1367,6 +1370,16 @@ add_test(NAME metro COMMAND metro)
 add_executable(fortune tests/Fortune.cpp)
 target_include_directories(fortune PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME fortune COMMAND fortune)
+# What it costs to get up to a place: on foot, by steps, by engines, on wings (src/Uphill.h, docs/uphill.md).
+add_executable(uphill tests/Uphill.cpp)
+target_include_directories(uphill PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME uphill COMMAND uphill)
+# A town as a whole: streets out of ways, places out of needs (src/Lay.h, docs/lay.md).
+add_executable(lay tests/Lay.cpp)
+target_include_directories(lay PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME lay COMMAND lay)
+add_executable(lay_told examples/world/lay_told.cpp)
+target_include_directories(lay_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_executable(metro_told examples/world/metro_told.cpp)
 target_include_directories(metro_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(metro_told PRIVATE Threads::Threads)
@@ -1438,6 +1451,10 @@ add_test(NAME hollows_cast COMMAND hollows_cast)
 add_executable(things tests/Things.cpp)
 target_include_directories(things PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME things COMMAND things)
+# What stands on the ground beside it, if it pays (src/Yard.h, src/YardCast.h, docs/yard.md).
+add_executable(yard tests/Yard.cpp)
+target_include_directories(yard PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME yard COMMAND yard)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
 target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1459,6 +1476,16 @@ add_executable(later_fit tests/LaterFit.cpp)
 target_include_directories(later_fit PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(later_fit PRIVATE Threads::Threads)
 add_test(NAME later_fit COMMAND later_fit)
+# The light on their ways at night, or none (src/Lamps.h, docs/lamps.md).
+add_executable(lamps tests/Lamps.cpp)
+target_include_directories(lamps PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_compile_options(lamps PRIVATE ${genesis_no_contract})
+add_test(NAME lamps COMMAND lamps)
+# What they bring home by hand, and in what (src/Borne.h, docs/borne.md).
+add_executable(borne tests/Borne.cpp)
+target_include_directories(borne PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+target_compile_options(borne PRIVATE ${genesis_no_contract})
+add_test(NAME borne COMMAND borne)
 
 # How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
 add_executable(spin tests/Spin.cpp)

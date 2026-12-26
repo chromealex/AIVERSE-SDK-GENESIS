@@ -25,6 +25,7 @@ inline aiverse::genesis::nation::Told coursed(const aiverse::genesis::nation::Hi
     first(Era::Rooted,course::Side::Food,[](int key) { return key>=0 && ((key>>5)&15)!=0; }); first(Era::Shaped,course::Side::Lore,[](int k) { return k==1; }); first(Era::Driven,course::Side::Work,[](int k) { return k>=16; });
     // GIVEN(woven): a force ten times that of their bodies reaches every house, and word goes with it.
     for (const auto& y:story.years) if (y.homeW>10*home.folk.foodW*std::max(y.people-y.away,1.)) { o.due[std::size_t(Era::Woven)]=y.year-from; break; }
+    for (const auto& y:story.years) { nation::Learned q; q.year=y.year-from; bool on=o.learned.empty(); for (std::size_t i=0;i<q.level.size();++i) { q.level[i]=std::round(2*double(y.skill[i]))/2; on|=!o.learned.empty() && q.level[i]!=o.learned.back().level[i]; } if (on) o.learned.push_back(q); }
     if (const double up=choice::upYear(story); up<to) o.due[std::size_t(Era::Leap)]=up-from;
     o.ends=story.ends==choice::Held::Few ? nation::Stall::Few : story.ends==choice::Held::Dark ? nation::Stall::Starved : nation::Stall::Time;
     for (const auto& s:c.stages) {

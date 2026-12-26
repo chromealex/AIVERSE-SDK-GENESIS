@@ -202,10 +202,10 @@ const made::List* listed(const char* json, int length) {
     static std::string of; static made::List l; const std::string_view text(json,std::size_t(length)); if (of==text) return &l;
     of.clear(); l={}; if (!made::read(planet::Json(text),l.in)) return nullptr; l.kinds=made::kinds(l.in); of=text; return &l;
 }
-/// The same for a planet whose numbers ask for bodies that grew and were chosen ("grown":true, Descended.h); nothing for the others.
+/// The same for a planet whose numbers ask for bodies that grew and were chosen ("grown":true, Descended.h); nothing for the others. What its people know by the year that is shown (craft) cuts their clothes only: nobody grows anew for it.
 const made::Lineage* descended(const char* json, int length) {
-    static std::string of; static made::Lineage l; const std::string_view text(json,std::size_t(length)); if (of==text) return &l;
-    const planet::Json j(text); made::B::Input in; if (!j.yes("grown") || !made::read(j,in) || !in.cast.empty()) return nullptr; l=made::lineage(in,j.yes("treefolk")); of=text; return &l;
+    static std::string of; static made::Lineage l; std::string text(json,std::size_t(length)); std::array<double,6> craft{-1,-1,-1,-1,-1,-1}; if (const auto at=text.find(",\"craft\":["); at!=std::string::npos) { const auto end=text.find(']',at); if (end!=std::string::npos) { const char* c=text.c_str()+at+10; for (double& v:craft) { char* next=nullptr; v=std::clamp(std::strtod(c,&next),0.,14.); c=next+1; } text.erase(at,end+1-at); } }
+    if (of!=text) { const planet::Json j(text); made::B::Input in; if (!j.yes("grown") || !made::read(j,in) || !in.cast.empty()) return nullptr; l=made::lineage(in,j.yes("treefolk")); of=text; } l.in.craft=craft; return &l;
 }
 /// Who lives on a planet by its numbers (Made.h): the kinds as a piece of fauna.json, a text for UTF8ToString() good until the next call; empty: nobody.
 EMSCRIPTEN_KEEPALIVE const char* world_kinds(const char* json, int length, const char* id) {
