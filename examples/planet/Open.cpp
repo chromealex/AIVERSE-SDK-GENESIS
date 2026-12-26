@@ -156,7 +156,8 @@ std::unique_ptr<Surface> open(Maps m) {
     std::vector<Seabed::Still> holes;
     if (!l.earth) for (int i=0;i<32 && g.has("grottos."+std::to_string(i)+".lat");++i) {
         const auto at="grottos."+std::to_string(i)+"."; if (g.word(at+"kind")!="deep") continue; const double lat=g.number(at+"lat"), lon=g.number(at+"lon");
-        ground=Sinkhole::over(std::move(ground),lat,lon,std::uint32_t(g.number(at+"seed",1))); holes.push_back({direction(lat,lon),Sinkhole::kFlat,Sinkhole::kFlat*3});
+        const auto seed_=std::uint32_t(g.number(at+"seed",1)); const Surface* was=ground.get();
+        ground=Sinkhole::over(std::move(ground),lat,lon,seed_); if (ground.get()!=was) holes.push_back({direction(lat,lon),Sinkhole::kFlat,Sinkhole::kFlat*2,Sinkhole::dress(lat,lon,ground->radius(),seed_)});
     }
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;

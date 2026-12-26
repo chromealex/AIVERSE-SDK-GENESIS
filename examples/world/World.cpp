@@ -2519,7 +2519,7 @@ public:
         Outside o; const double R=space.bodies[std::size_t(body)].radius; o.up=planet::direction(d.at.lat,d.at.lon); if (length(eye-o.up*length(eye))>far) return o;
         o.east=normalize(cross(Vec{0,1,0},o.up)); o.north=cross(o.up,o.east); const bool deep=d.spec.kind==grotto::Deep, wet=grotto::wet(d.spec.kind);
         double sum=0; int n=0; const auto told=[&](Vec dir) { double h=0; if (ground.height(body,normalize(dir),R,h)) { sum+=h; ++n; } };
-        if (deep) for (int i=0;i<8;++i) told(o.up*R+(o.east*std::cos(i*kPi/4)+o.north*std::sin(i*kPi/4))*30); else told(wet ? o.up : eye); if (!n) return o;
+        if (deep) for (int i=0;i<8;++i) told(o.up*R+(o.east*std::cos(i*kPi/4)+o.north*std::sin(i*kPi/4))*36); else told(wet ? o.up : eye); if (!n) return o;
         o.level=sum/n; o.near=true; const Vec c{dot(eye,o.east),dot(eye,o.north),length(eye)-R-o.level}; if (wet) { o.at=c; return o; }
         const double s=std::sin(d.at.heading), q=std::cos(d.at.heading); o.at={c.x*q-c.y*s,c.x*s+c.y*q,c.z}; return o;
     }
@@ -2537,7 +2537,7 @@ public:
         const grotto::Threshold t(*d.field); const Vec p=t.outward(den_.eye()); const double heading=den_.heading()-t.turned(d.at.heading), look=den_.pitch(), s=std::sin(d.at.heading), q=std::cos(d.at.heading);
         const Vec flat=wet ? Vec{p.x,p.y,0} : Vec{p.x*q+p.y*s,-p.x*s+p.y*q,0}, dir=normalize(up*R+o.east*flat.x+o.north*flat.y); double bed=o.level; ground.height(body,dir,R,bed);
         den_.leave(); lastBody=-1; pall_=1; dirty=true; after_={}; later.on=false; dive.start(body,dir,wet ? std::min(o.level+p.z,-1.5) : std::max(bed,extra[std::size_t(body)].sea ? 0. : -1e9)+p.z,heading,look,extra[std::size_t(body)].sea,bed);
-        if (sent && deep) { const double away=heading+kPi, back=30; dive.glide(R,up*R+(o.north*std::cos(away)+o.east*std::sin(away))*back,std::min(o.level+9,-1.5),heading,-.42,[&](Vec v) { return bedAt(body,v); }); }
+        if (sent && deep) { const double away=heading+kPi, back=36; dive.glide(R,up*R+(o.north*std::cos(away)+o.east*std::sin(away))*back,std::min(o.level+9,-1.5),heading,-.42,[&](Vec v) { return bedAt(body,v); }); }
         else if (sent) dive.lead(dive.height());
     }
     void dens(double dt) {

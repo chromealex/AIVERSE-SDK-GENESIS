@@ -21,12 +21,12 @@ enum Stop { Away, Hall, Water, Nook };
 /// GrottoPorch.h, y into the rock. Between the way in and the way out lie some metres, so nobody stands on the line and flickers.
 class Threshold {
 public:
-    static constexpr double kIn=-12.5, kOut=-10.5, kHole=8.5, kThroat=2.2, kWide=2.5;       // the hole (planet/Sinkhole.h): under its throat; how much wider than the hall's own hole it is
+    static constexpr double kIn=-7.5, kOut=-5.5, kHole=10.5, kThroat=2.2, kWide=3;       // the hole (planet/Sinkhole.h): over its throat, down in its funnel; how much wider than the hall's own hole it is
     static constexpr double kDoor=4.5, kSill=-.4;                                              // the passage of a porch
     explicit Threshold(const Field& f) : f_(f), kind_(f.spec().kind) { const P3 a=f.way()[0], b=f.way()[1]; a_={a.x,a.y,a.z}; b_={b.x,b.y,b.z}; }
     /// How dark it is there on the way in, 0..1: all of it where the picture changes.
     double dark(Vec at) const {
-        const double r=std::hypot(at.x,at.y); if (kind_==Deep) return soft((-4-at.z)/(-4-kIn))*soft((kHole+6-r)/6);
+        const double r=std::hypot(at.x,at.y); if (kind_==Deep) return soft((-1.5-at.z)/(-1.5-kIn))*soft((kHole+6-r)/6);
         if (wet(kind_)) return at.z<-3 ? 0 : soft((f_.leash()-2-r)/6)*soft((a_.z-2-at.z)/8); return inPassage(at) ? soft((at.y-1)/(kDoor-1)) : 0;
     }
     bool crossed(Vec at) const { const double r=std::hypot(at.x,at.y); return kind_==Deep ? r<kHole && at.z<kIn : wet(kind_) ? r<f_.leash()-8 && at.z<a_.z-10 && at.z>-3 : inPassage(at) && at.y>kDoor; }

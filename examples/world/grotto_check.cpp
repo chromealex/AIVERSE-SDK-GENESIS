@@ -22,12 +22,12 @@ int main() {
     for (int kind=0;kind<gr::kKinds;++kind) for (std::uint32_t seed=1;seed<=12;++seed) {
         const gr::Spec s{kind,seed*7919u,1,true}; const gr::Field f(s); const gr::Threshold t(f); const bool deep=kind==gr::Deep, wet=gr::wet(kind); gr::Way w;
         for (int k=0;k<8;++k) {
-            const double a=k*.785; const auto along=[&](double q) { return deep ? Vec{4*std::cos(a),4*std::sin(a),4-q*24} : wet ? Vec{(70-q*70)*std::cos(a),(70-q*70)*std::sin(a),9} : Vec{std::cos(a),-6+q*13,1.7}; };
+            const double a=k*.785; const auto along=[&](double q) { return deep ? Vec{4*std::cos(a),4*std::sin(a),4-q*22} : wet ? Vec{(70-q*70)*std::cos(a),(70-q*70)*std::sin(a),9} : Vec{std::cos(a),-6+q*13,1.7}; };
             double q=0, last=t.dark(along(0)), leap=0; want(last<.01 && !t.crossed(along(0)),"daylight before the way in",s,last); while (q<1 && !t.crossed(along(q))) { q+=.0025; const double now=t.dark(along(q)); leap=std::max(leap,std::fabs(now-last)); last=now; } want(q<1,"one gets in by oneself",s,q); want(last>.97 && leap<.1,"it grows dark softly before the picture changes",s,last);
             const Vec at=along(q); w.put(s,t.inward(at),1,wet ? -.5 : 0); want(w.room(w.eye())>=gr::Way::kBody*.9 && !w.out(),"room behind the line",s,w.room(w.eye())); for (int i=0;i<30;++i) w.step(1/30.); want(!w.out(),"one stays inside",s);
             // Back again by the keys alone.
             const Vec to=deep ? Vec{0,0,1} : wet ? Vec{std::cos(a),std::sin(a),0} : f.way()[0].x<f.way()[1].x ? Vec{-1,0,0} : Vec{1,0,0}; w.put(s,t.inward(at),std::atan2(to.x,to.y),0); double sec=0; while (sec<90 && !w.out()) { if (deep) w.stroke(0,0,1,false); else if (wet) w.stroke(1,0,w.speed()<.4 ? .8 : 0,false); else w.stroke(1,0,0,false); w.step(1/30.); sec+=1/30.; }
-            want(sec<90,"one gets out by oneself",s,sec); want(!w.sent(),"no button has done it",s); const Vec o=t.outward(w.eye()); want(!t.crossed(o),"outside is outside",s,o.z); if (deep) want(std::hypot(o.x,o.y)<genesis::planet::Sinkhole::kThroat && o.z<-genesis::planet::Sinkhole::kFunnel && o.z>-genesis::planet::Sinkhole::kFunnel-3,"out in the throat of the hole",s,o.z);
+            want(sec<90,"one gets out by oneself",s,sec); want(!w.sent(),"no button has done it",s); const Vec o=t.outward(w.eye()); want(!t.crossed(o),"outside is outside",s,o.z); if (deep) want(std::hypot(o.x,o.y)<genesis::planet::Sinkhole::kThroat && o.z<-4 && o.z>-genesis::planet::Sinkhole::kFunnel,"out in the funnel of the hole",s,o.z);
         }
     }
     want(shapes.size()==std::size_t(gr::kKinds)*36,"no two places alike",{},double(shapes.size()));
