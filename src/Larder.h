@@ -60,8 +60,8 @@ inline void feeds(society::Ground& g, const Tamer& t, double seedsW, double leav
     { using S=nation::Ground; const double usual=S::spread(200,700,900); soil.grow*=S::ramp(200,700,g.rainMm)/usual/std::max(std::min(1.,S::spread(200,700,g.rainMm)/usual),1e-9); }
     const auto sown=fare::field(soil,1e6,1e6,fare::Sown,false,living,100); g.fieldMJ=sown.no==weigh::No::None && toils(rarely(g.rainMm),soil.flux,soil.cloud,living,hand)<=kToilDays ? 2*sown.most*100*.0864 : 0; g.herdMJ=b.grazerKg>=.2*t.riderKg ? grassW*kDay*kTame*kKept*(b.warm ? 2*kWarm : kCold)*watered(thirsts(b.grazerKg*kBredMass/2000,g.meanC,g.rainMm),g.rainMm) : 0;      // twice: Society.h takes it that half can be had, and Fare.h has done so already
 }
-/// The same where only the growth of a year is known, g.nppGm2: the shares of grass, leaves and seeds are those of Descent.h, open land where some rain falls, barrens where little does.
-inline void grown(society::Ground& g, const Tamer& t, double living, double hand=1) { const double W=g.nppGm2*1.8e4/3.156e7, open=society::ramp(150,450,g.rainMm); feeds(g,t,W*(.02+.01*open),W*(.01+.01*open),W*(.05+.17*open),living,hand); }
+/// The same where only the growth of a year is known, g.nppGm2: the shares of grass, leaves and seeds are those of Descent.h, open land where some rain falls, barrens where little does; the more rain, the more of it lies under trees, where little grass grows.
+inline void grown(society::Ground& g, const Tamer& t, double living, double hand=1) { const double W=g.nppGm2*1.8e4/3.156e7, open=society::ramp(150,450,g.rainMm), woods=std::clamp((g.rainMm-500)/1200,0.,.75)*std::clamp((g.meanC+2)/8,0.,1.); feeds(g,t,W*(.02+.01*open),W*(.01+.01*open+.06*woods),W*(.05+.17*open-.19*woods),living,hand); }
 /// Any land of the planet by its rain and warmth, for choice::Home::lands.
 inline choice::Lands lands(const bodyplan::Environment& e, double yearDays, double riderKg=65, double legM=.9) {
     return [t=tamer(e,riderKg,legM),yearDays](double rain, double warmC, double living, double hand, double river) {
