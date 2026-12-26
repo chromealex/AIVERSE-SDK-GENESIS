@@ -1354,6 +1354,10 @@ add_executable(reshape tests/Reshape.cpp)
 target_include_directories(reshape PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(reshape PRIVATE Threads::Threads)
 add_test(NAME reshape COMMAND reshape)
+# A village of different houses (src/Medley.h, docs/ways.md).
+add_executable(medley tests/Medley.cpp)
+target_include_directories(medley PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME medley COMMAND medley)
 # A people takes one of the houses that stand (src/Chosen.h, docs/liking.md).
 add_executable(chosen tests/Chosen.cpp)
 target_include_directories(chosen PRIVATE "${CMAKE_SOURCE_DIR}/src")

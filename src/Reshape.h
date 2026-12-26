@@ -57,4 +57,18 @@ inline std::vector<Built> reshape(const Site& site, const std::vector<Built>& fr
         if (!best.turns.empty()) o[N]={from[N].way+"+",std::move(best.mass),from[N].more}; });
     std::erase_if(o,[](const Built& b) { return !b.mass.good(); }); return o;
 }
+/// What costs and gives nothing is left out: of what stands over the ground a block is taken away, a half of it, a quarter, down to `least` metres, and stays away where the house is worth no less without it. What they only like stays, for that is worth something too.
+/// Only of what no room is under or beside: the sums do not know all that a hole in a wall or a cover lets in, and would make a ruin of a house in a warm land.
+inline Built pared(const Site& site, const Built& from, const Taste& taste={}, double keen=0, double least=0) {
+    const auto worth=[&](const Mass& m, double atleast) { const double like=taste ? keen*std::clamp(taste(m),-1.,1.) : 0; auto w=trial(site,{from.way,m,from.more},atleast<=0 ? atleast : atleast/(1+like)); return !w.stands ? -1e30 : w.worth+std::fabs(w.worth)*like; };
+    Built o=from; auto& m=o.mass; if (least<=0) least=.4*site.body.heightM; double now=worth(m,-1e300); if (now<=0) return o; struct Part { int a[3], b[3]; }; const int up=std::clamp(int(std::ceil(-m.z0/m.cell-.05)),0,m.nz);
+    std::vector<std::uint8_t> kept(m.cells.size(),0); const int by=std::max(1,int(least/m.cell)), free=std::max(1,int(.5*site.body.heightM/m.cell)); for (int j=0;j<m.ny;++j) for (int i=0;i<m.nx;++i) { int first=-1, run=0; for (int k=up;k<m.nz;++k) { if (!m.get(i,j,k).stuff) { ++run; continue; } if (run>=free) { first=k-run; break; } run=0; } if (first<0) continue; for (int y=std::max(0,j-by);y<=std::min(m.ny-1,j+by);++y) for (int x=std::max(0,i-by);x<=std::min(m.nx-1,i+by);++x) for (int k=up;k<m.nz;++k) kept[m.at(x,y,k)]=1; }
+    std::vector<Part> row{{{0,0,up},{m.nx,m.ny,m.nz}}}; for (std::size_t q=0;q<row.size();++q) {
+        // Only as large as what is in it.
+        Part in{{m.nx,m.ny,m.nz},{0,0,0}}; const auto each=[&](const Part& r, const auto& f) { for (int k=r.a[2];k<r.b[2];++k) for (int j=r.a[1];j<r.b[1];++j) for (int i=r.a[0];i<r.b[0];++i) f(i,j,k); }; each(row[q],[&](int i, int j, int k) { if (!m.get(i,j,k).stuff || kept[m.at(i,j,k)]) return; const int at[3]{i,j,k}; for (int d=0;d<3;++d) { in.a[d]=std::min(in.a[d],at[d]); in.b[d]=std::max(in.b[d],at[d]+1); } }); if (in.a[0]>=in.b[0]) continue;
+        auto less=m; each(in,[&](int i, int j, int k) { if (!kept[less.at(i,j,k)]) less.cells[less.at(i,j,k)]={}; }); if (const double w=worth(less,now);w>=now) { m=std::move(less); now=w; continue; }
+        int d=0; for (int k=1;k<3;++k) if (in.b[k]-in.a[k]>in.b[d]-in.a[d]) d=k; if ((in.b[d]-in.a[d])*m.cell<least*2) continue; auto low=in, high=in; low.b[d]=high.a[d]=(in.a[d]+in.b[d])/2; row.push_back(high); row.push_back(low);
+    }
+    return o;
+}
 } // namespace aiverse::genesis::ways
