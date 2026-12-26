@@ -2,7 +2,7 @@
 // Bodies that grew and were chosen by their planet (src/Descent.h), as the scene takes them: the same table and the same .glb with three pictures as those of Made.h, so that
 // Fauna.h cannot tell them from kinds with files of their own. Nothing here knows a plan of a body: skin, eyes, mouth, cover and movements come from the rods and muscles
 // (src/Integument.h). The numbers of a planet ask for them with "grown":true; without it they give the kinds of Bestiary.h, as before.
-// Those of open water and of the bottom are left out: the water has a table and models of another shape (SeaMade.h).
+// Those of open water and of the bottom come out of the same choosing; the water has a table and models of another shape (DescendedSea.h).
 #include "Made.h"
 #include "../../src/Flesh.h"
 #include "../../src/IntegumentSkin.h"
@@ -18,11 +18,11 @@ inline Whole grown(const aiverse::genesis::soma::Body& body, const aiverse::gene
 
 /// Who came of the first forebear of a planet and lives on its land now, the most common by their weight first.
 struct Lineage {
-    struct Kind { aiverse::genesis::soma::Body body; D::Place place; double speed=1; std::string name, line; bool hunts=false, flies=false; int legs=0, least=1, most=1, rank=0; };
-    B::Input in; aiverse::genesis::locomotion::World world; std::vector<Kind> kinds;
+    struct Kind { aiverse::genesis::soma::Body body; D::Place place; double speed=1, beat=1; std::string name, line; bool hunts=false, flies=false, swims=false; int legs=0, least=1, most=1, rank=0; };
+    B::Input in; aiverse::genesis::locomotion::World world; std::vector<Kind> kinds, wet;      // on land and its shores; in the water
 };
-// GIVEN(lineage): how many children are tried (60000 leave most lands to crawlers, 200000 take 4 to 12 s on one core and give legs to nearly every planet), how many kinds a page takes, and the smallest animal that is shown, m.
-inline constexpr long kTried=200000; inline constexpr std::size_t kShown=40; inline constexpr double kSeen=.04;
+// GIVEN(lineage): how many children are tried (60000 leave most lands to crawlers, 200000 take 4 to 12 s on one core and give legs to nearly every planet), how many kinds a page takes, and the smallest animal that is shown, m: in the water one comes nearer.
+inline constexpr long kTried=200000; inline constexpr std::size_t kShown=40, kShownWet=24; inline constexpr double kSeen=.04, kSeenWet=.02;
 
 /// The words are those the kinds of Made.h have, for what is seen on the body and for how it lives.
 inline std::vector<const char*> names(const Lineage::Kind& k) {
@@ -33,8 +33,8 @@ inline std::vector<const char*> names(const Lineage::Kind& k) {
 
 inline Lineage lineage(const B::Input& in) {
     Lineage o; o.in=in; const auto w=D::world(in.planet.env); o.world.g=w.g; o.world.air=w.air; if (w.places.empty()) return o;
-    D::Descent d(w,in.seed); d.run(kTried); std::vector<const D::Kin*> all; for (const auto& k:d.living) { const auto r=w.places[std::size_t(k.place)].realm; if (!D::wet(r) && k.trait.length>=kSeen) all.push_back(&k); }
-    std::sort(all.begin(),all.end(),[&](const auto* a, const auto* b) { const double x=a->many*a->trait.kg*w.places[std::size_t(a->place)].share, y=b->many*b->trait.kg*w.places[std::size_t(b->place)].share; return x!=y ? x>y : a->number<b->number; });
+    D::Descent d(w,in.seed); d.run(kTried); std::vector<const D::Kin*> all, wet; for (const auto& k:d.living) { const bool sea=D::wet(w.places[std::size_t(k.place)].realm); if (k.trait.length>=(sea ? kSeenWet : kSeen)) (sea ? wet : all).push_back(&k); }
+    for (auto* list:{&all,&wet}) std::sort(list->begin(),list->end(),[&](const auto* a, const auto* b) { const double x=a->many*a->trait.kg*w.places[std::size_t(a->place)].share, y=b->many*b->trait.kg*w.places[std::size_t(b->place)].share; return x!=y ? x>y : a->number<b->number; });
     std::set<std::string> taken; for (const auto* a:all) { if (o.kinds.size()>=kShown) break; Lineage::Kind k; k.body=D::body(d,*a); if (!aiverse::genesis::soma::wrong(k.body).empty()) continue; k.place=w.places[std::size_t(a->place)];
         const auto f=G::form(k.body,o.world); k.speed=f.speed; k.flies=k.body.life.fly>0; k.hunts=k.body.life.diet[D::flesh]>.5; for (const auto& b:f.bones) k.legs+=b.stands;
         // GIVEN(herds): grazers of open land keep together the more the larger they are, hunters and those of the woods hardly (Jarman 1974).
@@ -42,6 +42,8 @@ inline Lineage lineage(const B::Input& in) {
         k.rank=k.flies ? 6 : k.hunts ? 4 : kg>1000 ? 3 : !k.legs ? 5 : k.legs>4 ? 7 : k.legs==2 ? 1 : kg<2 ? 10 : 2;
         k.line=k.flies ? "Размах крыльев такой, какого требуют здешние атмосфера и тяжесть." : !k.legs ? "Ног у него нет: он ползёт всем телом. Его предкам этого хватало, чтобы находить корм." : "Его тело никто не рисовал: оно выросло из генов, а такие гены остались потому, что с ними выживало больше детей.";
         const bool dry=k.place.dry>.5; k.name=named(names(k),k.place.tall>5 ? 6 : k.flies ? 7 : (k.place.belt==0 ? 2 : k.place.belt==1 ? 1 : 0)*2+dry,in.seed+std::uint64_t(a->number)*7919,taken); o.kinds.push_back(std::move(k)); }
+    for (const auto* a:wet) { if (o.wet.size()>=kShownWet) break; Lineage::Kind k; k.body=D::body(d,*a); if (!aiverse::genesis::soma::wrong(k.body).empty()) continue; k.place=w.places[std::size_t(a->place)]; k.hunts=k.body.life.diet[D::flesh]>.5;
+        const auto f=G::form(k.body,o.world); k.speed=f.speed; k.beat=2/std::sqrt(k.body.length); for (const auto& t:f.told) if (t.name=="Swim") { k.swims=true; k.beat=t.seconds; } if (!k.swims) k.speed=std::min(k.speed,.05); o.wet.push_back(std::move(k)); }      // who only drifts goes with the water
     return o;
 }
 

@@ -26,6 +26,7 @@
 #include "Keel.h"
 #include "Grown.h"
 #include "Descended.h"
+#include "DescendedSea.h"
 #include "Made.h"
 #include "SeaMade.h"
 #include "Meadow.h"
@@ -227,11 +228,12 @@ EMSCRIPTEN_KEEPALIVE int world_plant_side(const world::Grown* o, int which) { re
 EMSCRIPTEN_KEEPALIVE void world_plant_drop(world::Grown* o) { delete o; }
 /// Who lives in its water (SeaMade.h): lines of life::Computed, good until the next call; empty: nobody.
 EMSCRIPTEN_KEEPALIVE const char* world_waters(const char* json, int length, const char* id) {
-    static std::string text; text.clear(); made::B::Input in; if (made::read(planet::Json({json,std::size_t(length)}),in)) text=made::waters(id,in); return text.c_str();
+    static std::string text; text.clear(); if (const auto* g=descended(json,length)) { text=made::waters(id,*g); return text.c_str(); } made::B::Input in; if (made::read(planet::Json({json,std::size_t(length)}),in)) text=made::waters(id,in); return text.c_str();
 }
 /// One of them whole. `which` of the parts: 0 the shape, 1 the colours, 2 the small relief, both width x height x 4 bytes. 0: there is none.
 EMSCRIPTEN_KEEPALIVE made::S::Model* world_dweller(const char* json, int length, int kind, int lean) {
-    made::B::Input in; auto o=std::make_unique<made::S::Model>(); return made::read(planet::Json({json,std::size_t(length)}),in) && made::dweller(in,kind,lean,*o) ? o.release() : nullptr;
+    auto o=std::make_unique<made::S::Model>(); if (const auto* g=descended(json,length)) return made::dweller(*g,kind,lean,*o) ? o.release() : nullptr;
+    made::B::Input in; return made::read(planet::Json({json,std::size_t(length)}),in) && made::dweller(in,kind,lean,*o) ? o.release() : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_dweller_part(const made::S::Model* o, int which) { return (which==0 ? o->bin : which==1 ? o->colour : o->relief).data(); }
 EMSCRIPTEN_KEEPALIVE int world_dweller_size(const made::S::Model* o, int which) { return which==3 ? o->width : which==4 ? o->height : int((which==0 ? o->bin : which==1 ? o->colour : o->relief).size()); }
