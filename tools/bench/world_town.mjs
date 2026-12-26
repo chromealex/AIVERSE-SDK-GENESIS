@@ -1,12 +1,14 @@
 // What the settlement of the button «Посёлок» costs whoever flies there (examples/site/towns.js, view.folktown() of world.js): pictures and jerks while its houses are looked for in the background, seconds
 // until each step of them, then a picture beside it with the houses and without, and memory. Needs playwright. The clock, the turns and the rounds are those of world_release.mjs.
-//   node tools/bench/world_town.mjs BUILD OUT.json [--rest SITE] [--planets life-vihor,life-aera] [--card] [--phone] [--rounds 6] [--size 1600x1000] [--shots DIR] [--limit 300] [--who '']
+//   node tools/bench/world_town.mjs BUILD OUT.json [--rest SITE] [--planets life-vihor,life-aera] [--card] [--phone] [--rounds 6] [--size 1600x1000] [--shots DIR] [--limit 300] [--who ''] [--parts]
 // BUILD: a whole site, or what examples/world/build.sh made; then --rest is a whole site for its maps and planets.
 // --who: with the search for houses of their own in the background (homes-pool.js), '' for the first people of the planet; the button does without.
+// --parts: only what a picture beside the houses is made of, without the rides before it: without the houses, without who lives there, and each with a quarter of the pixels. What goes down with the pixels is colouring, the rest is
+// geometry, shadows and the processor.
 // Ends with 0: may go out, 1: beside the houses less than 30 pictures a second on a card, or over a tenth of a second between two pictures more often than before the search, 2: something did not measure.
 import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { arrive, layers, measure, open } from './world_release.mjs';
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 6), rest = opt('--rest'), planets = opt('--planets', 'life-vihor,life-aera').split(','), shots = opt('--shots'), who = opt('--who', null), limit = +opt('--limit', 300) * 1000, [W, H] = opt('--size', card ? '1600x1000' : '320x200').split('x').map(Number);
+const parts = flag('--parts'), card = flag('--card'), phone = flag('--phone'), rounds = +opt('--rounds', 6), rest = opt('--rest'), planets = opt('--planets', 'life-vihor,life-aera').split(','), shots = opt('--shots'), who = opt('--who', null), limit = +opt('--limit', 300) * 1000, [W, H] = opt('--size', card ? '1600x1000' : '320x200').split('x').map(Number);
 const [build, out] = args; if (!out) { console.error('BUILD OUT.json'); process.exit(2); } if (shots) fs.mkdirSync(shots, { recursive: true });
 const { chromium } = createRequire(process.cwd() + '/')('playwright'), result = { build: path.basename(path.resolve(build)), card, phone, size: `${W}x${H}`, places: [] }, mid = a => [...a].sort((x, y) => x - y)[a.length >> 1]; let bad = false, slow = false;
 
@@ -23,7 +25,7 @@ for (const id of planets) {
     // Where a visitor is while the houses are looked for: over the planet, everything loaded.
     await arrive(side, { clear: true, go: { body: id, lat: 10, lon: 20, distance: 20000, tilt: 60 } }, limit);
     // Somebody else's work passes: the same stretch is watched before the search and after it.
-    const before = await ride(side, card ? 15000 : 30000); row.before = said(before); row.engine0 = await side.do(() => Math.round(view.memory().engine / 1e6));
+    const before = await ride(side, parts ? 300 : card ? 15000 : 30000); row.before = said(before); row.engine0 = await side.do(() => Math.round(view.memory().engine / 1e6));
     await side.do(([id, who]) => {
       const B = __bench, from = performance.now(), T = window.town = { steps: [] }, step = name => T.steps.push([name, +((performance.now() - from) / 1000).toFixed(1)]), end = () => setTimeout(() => { B.over = true; }, 3000); let sought = who === null, stood = false;
       const more = { year: 0 }; if (who !== null) Object.assign(more, { who, homes: m => { step(m.stage); if (m.stage === 'done' || m.stage === 'none') { sought = true; if (stood) end(); } } });
@@ -35,6 +37,12 @@ for (const id of planets) {
     const t = T.town, big = t.people > 3000, go = { body: id, lat: t.lat, lon: t.lon, distance: t.tall ? 160 : big ? 170 : 72, tilt: t.tall ? 64 : big ? 52 : 66, heading: Number.isFinite(t.outlook) ? t.outlook : 335 }; row.people = t.people;
     const came = await arrive(side, { clear: true, go }, limit); row.load = +(came.load / 1000).toFixed(1);
     await side.do(async limit => { const B = __bench, from = Date.now(); B.free = false; while (view.townState().ready < 1 && Date.now() - from < limit) { await B.frames(1, () => view.turn(.01, 0)); await new Promise(r => setTimeout(r, 20)); } if (view.townState().ready < 1) throw new Error('not all forms are there'); }, limit);
+    if (parts) {
+      const set = (abodes, herd, sharp) => side.do(([a, h, s]) => { view.layer('abodes', a); view.layer('herd', h); __bench.sharp = s; }, [abodes, herd, sharp]), ways = { whole: [true, true, 1], 'no houses': [false, true, 1], 'no beings': [true, false, 1], 'whole, quarter': [true, true, .5], 'no houses, quarter': [false, true, .5] }, got = {}, count = card ? 48 : 12; row.parts = {};
+      for (let i = 0; i < rounds; i++) for (const k of i % 2 ? Object.keys(ways).reverse() : Object.keys(ways)) { await set(...ways[k]); await measure(side, 12); const m = await measure(side, count); (got[k] ||= []).push(...m.f.map(x => x[0])); row.parts[k] = { size: m.size, draws: m.draws, kTris: m.kTris }; }
+      for (const k in ways) { row.parts[k].ms = +mid(got[k]).toFixed(1); console.log(`  ${k}: ${row.parts[k].ms} ms, ${row.parts[k].size}, ${row.parts[k].draws} draws, ${row.parts[k].kTris} thousand triangles`); }
+      if (shots) { await set(true, true, 1); await measure(side, 12); await side.shot(path.join(shots, `${id}-whole.jpg`)); } console.log(`${id}: ${row.people} people`); await side.close(); side = null; fs.writeFileSync(out, JSON.stringify(result, null, 1)); continue;
+    }
     const layer = async on => { await side.do(on => view.layer('abodes', on), on); await measure(side, 12); }, f = { on: [], off: [] }, small = {};
     for (const k of ['off', 'on']) { await layer(k === 'on'); small[k] = await side.shot(shots && path.join(shots, `${id}-${k}.jpg`)); } row.differs = +(small.on.reduce((s, x, i) => s + Math.abs(x - small.off[i]), 0) / small.on.length).toFixed(1);
     const n = 12 * Math.min(10, Math.max(1, Math.round(4000 / 12 / mid((await measure(side, 12)).f.map(x => x[0])))));
