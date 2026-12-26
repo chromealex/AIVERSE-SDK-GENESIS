@@ -555,7 +555,8 @@ struct Maker {
     void shield() {     // plates over the back, one band over the next
         Thin t; const int n=48, m=16; const double wide=g.shield*kPi*.56; for (int i=0;i<=n;++i) { const double f=mix(.0,1.0,double(i)/n), band=std::fmod(f*7,1.), lift=g.deep*(.035+.05*(1-band))*smooth(0,.05,f)*smooth(1,.95,f); std::vector<V> outer, inner; const V c{0,mix(g.hip+g.deep*.22,g.hip+g.deep*.22+g.slope*g.hip,f),-g.trunk/2+g.trunk*mix(.02,.98,f)};
             for (int j=0;j<=m;++j) { const double a=mix(-wide,wide,double(j)/m)*(1-.25*std::pow(std::fabs(f-.5)*2,3)); const V d{std::sin(a),std::cos(a),0}; double r=0; for (int q=0;q<30;++q) { const double e=flesh.at(c+d*r); if (e>-1e-4) break; r+=std::max(-e*.9,2e-4); } r=std::min(r,g.deep*.8+g.hump*g.deep); const double edge=std::sin(kPi*double(j)/m); outer.push_back(c+d*(r+lift*(.35+.65*std::pow(edge,.4)))); inner.push_back(c+d*(r-g.deep*.03)); }
-            std::vector<V> o=outer; for (int j=m-1;j>=0;--j) o.push_back(inner[std::size_t(j)]); std::reverse(o.begin(),o.end()); std::rotate(o.begin(),o.begin()+0,o.end()); t.rows.push_back(o); t.weights.push_back({{boneOf(f),1.}}); }
+            std::vector<V> o=outer; for (int j=m-1;j>=0;--j) o.push_back(inner[std::size_t(j)]); o.push_back(outer[0]);      // closed on both sides: an edge left open shows the back of the plates
+            std::reverse(o.begin(),o.end()); t.rows.push_back(o); t.weights.push_back({{boneOf(f),1.}}); }
         t.what=3; blend(t); thin.push_back(std::move(t));
     }
 
