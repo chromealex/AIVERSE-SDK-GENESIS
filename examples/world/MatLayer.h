@@ -35,7 +35,7 @@ public:
         if (body!=body_) return 0; const double u=planet::dot(d,up_); if (u<.5) return 0; const auto* p=mat::Bed::at(sod_.map,sod_.half,planet::dot(d,x_)*radius_/u,planet::dot(d,y_)*radius_/u); return p ? p[0]/255. : 0;
     }
     bool init(gfx::Device& dev) override {
-        const std::string l=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(5)+kShadowGlsl+kBlock+kLensGlsl+(lean_ ? "#define STEPS 4\n" : "#define STEPS 6\n")+kLay;
+        const std::string l=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(5)+kShadowGlsl+kBlock+kLensGlsl+(lean_ ? "#define STEPS 3\n#define HALVES 1\n#define THICK 3.\n#define FINE foot<.01\n" : "#define STEPS 6\n#define HALVES 2\n#define THICK 1.2\n#define FINE true\n")+kLay;
         return lay_.init(dev,"living cover",{l,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,true,false,false,true});
     }
     bool suns(gfx::Device& dev) override { dev.waitIdle(); lay_.shutdown(dev); return init(dev); }
@@ -76,26 +76,27 @@ float gDry=1.;      // 0 in the splash of the water, 1 above it
 // Metres of the cover over the ground at a place; v: how much of that is a vein, 0..1; m: what the map says there.
 // fed: how near it lies to a vein that carries much, 0..1: there it is fatter and darker.
 float thick(vec2 w,float foot,float lod,out float v,out float fed,out vec4 m){
-  vec2 bend=vec2(soft(w*.9)-.5,soft(w*.9+31.)-.5)*.5; if(gFine&&foot<.5) bend+=vec2(soft(w*3.1+9.)-.5,soft(w*3.1+77.)-.5)*.14; m=mapAt(w+bend,lod); float body=m.r*smoothstep(.0,.5,gDry-.35*soft(w*.7+3.)), r=m.b*uTown.w, in_=(m.g*255.-128.)/32.*uTint.w, off=max(r-in_,0.); fed=clamp(m.b*1.6,0.,1.)*exp(-off/(1.5+r*7.));
+  vec2 bend=vec2(0.); if(foot<1.) bend=vec2(soft(w*.9)-.5,soft(w*.9+31.)-.5)*.5; if(gFine&&foot<.5) bend+=vec2(soft(w*3.1+9.)-.5,soft(w*3.1+77.)-.5)*.14; m=mapAt(w+bend,lod); float body=m.r*smoothstep(.0,.5,gDry-.35*soft(w*.7+3.)), r=m.b*uTown.w, in_=(m.g*255.-128.)/32.*uTint.w, off=max(r-in_,0.); fed=clamp(m.b*1.6,0.,1.)*exp(-off/(1.5+r*7.));
   // Feet and wheels keep the ways bare; the cover leans over their edge a little.
-  if(uRoads.x>0.&&max(abs(w.x),abs(w.y))<uRoads.x*.98){ vec4 q=textureLod(tex4,w/uRoads.x*.5+.5,log2(max(foot/uRoads.y,1.))); float in_=(q.r*255.-128.)/8.*uRoads.y, worn=(soft(w*1.3+5.)-.4)*.55+(soft(w*4.1)-.5)*.2; body*=smoothstep(.10+foot,-.45-foot,in_+worn)*(1.-.75*smoothstep(.55,.95,q.g)); }
+  if(uRoads.x>0.&&max(abs(w.x),abs(w.y))<uRoads.x*.98){ vec4 q=textureLod(tex4,w/uRoads.x*.5+.5,log2(max(foot/uRoads.y,1.))); float in_=(q.r*255.-128.)/8.*uRoads.y, worn=foot<1.?(soft(w*1.3+5.)-.4)*.55+(soft(w*4.1)-.5)*.2:0.; body*=smoothstep(.10+foot,-.45-foot,in_+worn)*(1.-.75*smoothstep(.55,.95,q.g)); }
   float rag=body; if(body<.55&&foot<.27) rag-=.22*(rough3(w*1.7)-.35)*smoothstep(.55,.05,body)*fade(.6,foot); float film=uTown.z*smoothstep(0.,.34,rag)*(.30+.70*body);      // it ends in lobes, thick down to the edge, as a drop does
   film*=1.+.7*fed; if(foot<.8) film*=1.+.65*(fold(w*.55+bend)-.35)*fade(1.8,foot); float cords=0., lace=0.; if(foot<.31){ float grown=smoothstep(.36,.58,soft(w*.21+40.)); if(grown>.02) cords=net(w*.55+bend*1.3,.03+.11*grown)*min(grown*2.,1.)*fade(.7,foot); }
   if(gFine){ if(foot<.18) film*=1.+.30*(fold(w*2.6+bend*3.)-.35)*fade(.4,foot); if(foot<.022) lace=net(w*2.4+bend*4.,.12)*fade(.05,foot); } film+=min(film,.12)*(.55*cords*fade(.3,foot)+.10*lace); fed=max(fed,.12*lace);
   float h=film, alive=smoothstep(.02,.10,body); v=.75*cords*alive; if(r>.004&&foot<r*6.){ float q=off/r, hump=q<1.?sqrt(max(1.-q*q,0.)):0.; hump=max(hump*1.25,.55*exp(-max(q-.75,0.)*2.2)); float knots=1.+.22*(soft(w*1.9/max(r*6.,.2))-.5); v=max(v,smoothstep(1.35,.55,q)*alive); h+=r*1.15*hump*knots*alive*fade(r*8.,foot); } return h; }
 void main(){
-  vec3 d=lensRay(vUv), n; float near, t=meets(d,n,near); if(t>1e29) discard; vec3 P=d*t; vec2 w=vec2(dot(P,uRight.xyz)+uRight.w,dot(P,uAhead.xyz)+uAhead.w), e=w/uTown.x; if(max(abs(e.x),abs(e.y))>.985||dot(P,uTop.xyz)+uTop.w<0.) discard;
+  vec3 d=lensRay(vUv), n, P; { float t0=metres(ivec2(vUv*vec2(textureSize(tex1,0))),P); if(t0>1e29) discard; vec2 w0=vec2(dot(P,uRight.xyz)+uRight.w,dot(P,uAhead.xyz)+uAhead.w); float side=uTown.x*.985+t0*uTown.y*8.; if(max(abs(w0.x),abs(w0.y))>side||mapAt(w0,max(4.,log2(max(t0*uTown.y*8./uTint.w,1.)))).r<.002) discard; }      // most of a picture has none: one look at a coarse map says so
+  float near, t=meets(d,n,near); if(t>1e29) discard; P=d*t; vec2 w=vec2(dot(P,uRight.xyz)+uRight.w,dot(P,uAhead.xyz)+uAhead.w), e=w/uTown.x; if(max(abs(e.x),abs(e.y))>.985||dot(P,uTop.xyz)+uTop.w<0.) discard;
   vec4 sheet=texture(tex2,vUv); if(sheet.a<-.05) discard; float cosv=max(-dot(n,d),.03), foot=t*uTown.y/pow(cosv,.75), lod=log2(max(foot/uTint.w,1.)); vec4 m=mapAt(w,lod); float most=uTown.z*1.6+uTown.w*1.7; if(m.r<.004&&mapAt(w,lod+2.).r<.004) discard;
   gDry=clamp((uMore.z+dot(P,normalize(aEye.xyz))+dot(P,P)*uMore.w-.35)*.8,0.,2.); if(gDry<=0.) discard;
   vec3 land=clamp(sheet.rgb,0.,.8), up=normalize(P+aEye.xyz); vec3 X=uRight.xyz, Y=uAhead.xyz; float v=0., h=0., fed=0.;
   // Down through the cover from its highest top: the ground under it is flat as far as a step goes.
-  most=uTown.z*1.9*min(m.r+.1,1.)+uTown.w*1.5*mapAt(w,max(lod,1.5)).b; float slab=most/max(cosv,.06), way=min(slab,t*.5); if(most>foot*1.2&&t<120.){ gFine=false; vec2 dir=vec2(dot(d,X),dot(d,Y)); float hi=0., lo=0., was=0.; bool hit=false; for(int i=0;i<STEPS;i++){ float k=float(i)/float(STEPS), s=way*(1.-k); float over=s*cosv; h=thick(w-dir*s,foot,lod,v,fed,m); if(h>=over){ lo=s; hi=i==0?s:way*(1.-(float(i)-1.)/float(STEPS)); hit=true; break; } }
-    if(!hit){ lo=0.; hi=way/float(STEPS); } for(int i=0;i<2;i++){ float s=.5*(lo+hi); h=thick(w-dir*s,foot,lod,v,fed,m); if(h>=s*cosv) lo=s; else hi=s; } float s=lo; w-=dir*s; t-=s; near-=s; P=d*t; gFine=true; }
-  h=thick(w,foot,lod,v,fed,m); if(h<.0012) discard; float A=smoothstep(.0012,.0012+max(.004,foot*.02),h)*smoothstep(.985,.95,max(abs(e.x),abs(e.y)));
-  float q=max(foot*.9,.006), v1,v2,f1; vec4 m1,m2; float hx=thick(w+vec2(q,0.),foot,lod,v1,f1,m1), hy=thick(w+vec2(0.,q),foot,lod,v2,f1,m2); vec2 g=clamp(vec2(hx-h,hy-h)/q,-1.6,1.6); vec3 N=normalize(n-X*g.x-Y*g.y);
+  most=uTown.z*1.9*min(m.r+.1,1.)+uTown.w*1.5*mapAt(w,max(lod,1.5)).b; float slab=most/max(cosv,.06), way=min(slab,t*.5); if(most>foot*THICK&&t<120.){ gFine=false; vec2 dir=vec2(dot(d,X),dot(d,Y)); float hi=0., lo=0., was=0.; bool hit=false; for(int i=0;i<STEPS;i++){ float k=float(i)/float(STEPS), s=way*(1.-k); float over=s*cosv; h=thick(w-dir*s,foot,lod,v,fed,m); if(h>=over){ lo=s; hi=i==0?s:way*(1.-(float(i)-1.)/float(STEPS)); hit=true; break; } }
+    if(!hit){ lo=0.; hi=way/float(STEPS); } for(int i=0;i<HALVES;i++){ float s=.5*(lo+hi); h=thick(w-dir*s,foot,lod,v,fed,m); if(h>=s*cosv) lo=s; else hi=s; } float s=lo; w-=dir*s; t-=s; near-=s; P=d*t; }
+  gFine=FINE; h=thick(w,foot,lod,v,fed,m); if(h<.0012) discard; float A=smoothstep(.0012,.0012+max(.004,foot*.02),h)*smoothstep(.985,.95,max(abs(e.x),abs(e.y)));
+  float q=max(foot*.9,.006), v1,v2,f1; vec4 m1,m2; float hx=h, hy=h; if(foot<1.){ hx=thick(w+vec2(q,0.),foot,lod,v1,f1,m1); hy=thick(w+vec2(0.,q),foot,lod,v2,f1,m2); } vec2 g=clamp(vec2(hx-h,hy-h)/q,-1.6,1.6); vec3 N=normalize(n-X*g.x-Y*g.y);
   // Fine pores and threads under the lens.
-  float wet=clamp(m.a,0.,1.), dead=1.-smoothstep(.06,.24,m.a), a=rough3(w*.35+11.), b=rough3(w*2.9), c1=soft(w*37.); if(foot<.02){ float k=fade(.028,foot), p0=soft(w*36.), px=soft((w+vec2(.004,0.))*36.), py=soft((w+vec2(0.,.004))*36.); N=normalize(N-(X*(px-p0)+Y*(py-p0))*.9*k*(.4+.6*dead)); }
-  vec3 tint=uTint.rgb, pale=mix(vec3(dot(tint,vec3(.33))),vec3(.42,.33,.22),.62), c=tint*(.55+.55*a+.35*b); c=mix(c,tint*vec3(.62,.50,.52),smoothstep(.45,.75,rough3(w*.12+5.))*.6); c*=mix(1.,.72+.5*fold(w*.55+vec2(soft(w*.9),soft(w*.9+31.))*.5),fade(1.8,foot)); c*=mix(1.,.82+.36*c1,fade(.03,foot));
+  float wet=clamp(m.a,0.,1.), dead=1.-smoothstep(.06,.24,m.a), a=rough3(w*.35+11.), b=foot<.5?rough3(w*2.9):.5, c1=foot<.03?soft(w*37.):.5; if(foot<.02){ float k=fade(.028,foot), p0=soft(w*36.), px=soft((w+vec2(.004,0.))*36.), py=soft((w+vec2(0.,.004))*36.); N=normalize(N-(X*(px-p0)+Y*(py-p0))*.9*k*(.4+.6*dead)); }
+  vec3 tint=uTint.rgb, pale=mix(vec3(dot(tint,vec3(.33))),vec3(.42,.33,.22),.62), c=tint*(.55+.55*a+.35*b); c=mix(c,tint*vec3(.62,.50,.52),smoothstep(.45,.75,rough3(w*.12+5.))*.6); if(foot<.8) c*=mix(1.,.72+.5*fold(w*.55+vec2(soft(w*.9),soft(w*.9+31.))*.5),fade(1.8,foot)); c*=mix(1.,.82+.36*c1,fade(.03,foot));
   // The young rim is pale, what has dried is a grey crust; veins shine through, darker in the middle.
   c*=1.-.55*fed; float rim=smoothstep(.20,.05,m.r)*(1.-dead); c=mix(c,pale*(.75+.4*b),rim*.55); c=mix(c,mix(land,vec3(.34,.30,.25),.55)*(.7+.5*b),dead*.85); c=mix(c,mix(tint*1.35+vec3(.05,.012,.01),vec3(.13,.040,.050),.5)*(.7+.5*b),v*.72);
   float beat=.5+.5*sin(uMore.x*1.1*uMore.y-m.b*9.+a*17.); c*=1.+.10*v*beat*fade(.5,foot);
@@ -103,7 +104,7 @@ void main(){
   float raw=dot(N,aTo.xyz), nl=max(raw,0.), low=clamp(h/max(uTown.z,.01),0.,1.4), shade=raw>-.3?sunShade(P/uClip.w,n):0.; float open_=mix(1.,.55+.45*low,fade(.8,foot));
   // Light goes in and comes out again beside where it fell; its wet skin throws back the sun and the sky.
   vec3 V=-d, H=normalize(V+aTo.xyz); float sink=max((raw+.35)/1.35,0.)*(1.-dead); vec3 lit=c*(sun*shade*smoothstep(-.02,.04,mu)*(nl*.78+sink*sink*.34*vec3(1.25,.85,.75))+sky*(.5+.5*dot(N,up))*open_);
-  float slick=wet*(1.-dead)*smoothstep(.004,.02,h)*(.45+.55*smoothstep(.35,.60,rough3(w*.9+21.)+.25*v)), sharp=mix(28.,190.,slick*fade(.25,foot)), F=.025+.975*pow(1.-max(dot(N,V),0.),5.), far_=smoothstep(1.2,.05,foot);
+  float slick=wet*(1.-dead)*smoothstep(.004,.02,h)*(.45+.55*smoothstep(.35,.60,(foot<1.5?rough3(w*.9+21.):.5)+.25*v)), sharp=mix(28.,190.,slick*fade(.25,foot)), F=.025+.975*pow(1.-max(dot(N,V),0.),5.), far_=smoothstep(1.2,.05,foot);
   lit+=sun*3.14159*shade*slick*(sharp+2.)/25.*pow(max(dot(N,H),0.),sharp)*(.025+.975*pow(1.-max(dot(H,V),0.),5.))*nl*mix(.35,1.,far_)*2.; vec3 R=reflect(d,N); lit+=sky*3.14159*slick*F*(.35+.65*max(dot(R,up),0.))*mix(.35,.8,far_);
   if(aTorch.x>0.) lit+=c*torchLight(P,N)*.31830989; airThrough(d,t,L,T); o=vec4(rtsEncodeScene((lit*A)*T+L*A),A); gl_FragDepth=lensDepth(near*(1.-5e-3)-.012,lensAlong(d)); }
 )";

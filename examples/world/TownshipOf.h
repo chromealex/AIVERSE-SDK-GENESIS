@@ -22,8 +22,6 @@ public:
     Townships(const planet::Surface& s, const std::string& numbers, int moons=0, bool limbs_=false) : text(numbers), limbs(limbs_), numbers_(text), land_(planet::Delve::untouched(s)), people(peopled(land_,text,moons,limbs_)) {}      // limbs: a city of theirs is shown, whatever body they have
     const std::string text; const bool limbs=false;
     bool any() const { return people.history.any; }
-    // GIVEN(hall): a hall of a hive is half a kilometre wide and wants a few thousand of them to grow and heat it; to come out of what their work can raise.
-    static constexpr double kHalled=5000;
     /// index: which of the towns that live in that year, the most peopled first.
     bool of(int index, double year, Township& o, int way=-1, const abode::Found* found=nullptr) const {      // way: abode::Manner of another people, to see what theirs would be built of here; found: houses they came to by themselves, in the years these stand; a whole city of them also where a hive lives (AbodeHive.h)
         if (!any()) return false; const auto& h=people.history; const auto now=nation::at(h,year); std::vector<const nation::Town*> by; for (const auto& t:now.towns) if (t.body==0 && t.population>0) by.push_back(&t);
@@ -31,13 +29,13 @@ public:
         std::size_t life=h.lives.size(); for (std::size_t i=0;i<h.lives.size();++i) if (h.lives[i].id==by[std::size_t(index)]->id) life=i;
         if (life>=h.lives.size() || !nation::plan(h,people.land,life,year,o.plan) || !abode::town(h,people.land,life,year,o.homes)) return false;
         const auto& j=numbers_; o.era=h.era(year); o.ways=h.ways; o.folk=h.folk; o.folk.forebear.clear(); o.year=year; o.locked=j.yes("locked"); o.build=abode::folk(h,o.plan.stock); if (found && o.folk.hive && found->at(year) && found->place.people>0) { o.folk.hive=false; o.build.way=int(abode::Manner::Grown); }
-        if (o.folk.hive && o.homes.population<kHalled) { o.folk.hive=false; o.build.way=int(abode::Manner::Grown); }      // a village of theirs is houses like any other, only grown
+        aiverse::genesis::hive::Crowd crowd; if (o.folk.hive) { crowd=gathers(o,h,people.land,numbers_); if (aiverse::genesis::hive::cells(crowd,abode::kCellM3,o.folk.heightM)<1) { o.folk.hive=false; o.build.way=int(abode::Manner::Grown); } }      // too few to fill one body of comb live in houses like any other, only grown
         // One city over all the land: AbodeWhole.h, AbodeCarpet.h build it as far as the eye goes. The plan of the old town is of no use in it, nobody walks by those streets any more.
         if (year>=h.since[std::size_t(nation::Era::Whole)]) { o.homes.whole=abode::kWhole; o.plan.plots.clear(); o.plan.roads.clear(); o.plan.walls.clear(); o.plan.districts.clear(); o.plan.nodes.resize(std::min<std::size_t>(o.plan.nodes.size(),1)); }
         made::B::Input in; made::read(j,in); o.dayHours=double(in.planet.dayHours);
         auto& l=o.land; const double mean=j.number("surfaceC",15); l.gravity=people.land.gravityG; l.warm=mean+8; l.cold=mean-10; l.rain=people.land.rainMm; l.wood=o.plan.stock.wood; l.clay=o.plan.stock.clay; l.stone=o.plan.stock.stone;
         for (int i=0;i<3;++i) { const auto n="."+std::to_string(i); const auto at=std::size_t(i); l.soil[at]=j.number("ground.soil"+n,l.soil[at]); l.rock[at]=j.number("ground.rock"+n,l.rock[at]); l.leaf[at]=j.number("plants.ground.leafColor"+n,l.leaf[at]); }
-        if (way>=0) o.build.way=way; l.place=abode::place(j,h,life,year); abode::hands(l,h); l.known=true; if (o.folk.hive) hived(o); else o.homes.dress=tastes_.of(j,h,people.land.radius,life,year,l,o.build); const bool model=found && !o.folk.hive && found->at(year); if (model) found->into(o.homes,year,std::clamp(h.folk.band,1,30));
+        if (way>=0) o.build.way=way; l.place=abode::place(j,h,life,year); abode::hands(l,h); l.known=true; if (o.folk.hive) { hived(o); o.homes.hall=aiverse::genesis::hive::hall(crowd).halfM; } else o.homes.dress=tastes_.of(j,h,people.land.radius,life,year,l,o.build); const bool model=found && !o.folk.hive && found->at(year); if (model) found->into(o.homes,year,std::clamp(h.folk.band,1,30));
         const bool city=model && found->place.people>0; if (city) settled(*found,o);
         if (o.folk.hive) { o.works.clear(); o.digs.clear(); } else if (!o.homes.works.empty()) { o.works=openings(land_,o.homes,year); if (city) std::erase_if(o.works,[](const planet::Work& w) { return w.deep<=0; }); } else if (!o.homes.whole) {      // the ground asks every work at every point: of a city only what is dug      // pits and courts of the plan belong to its houses
           auto s=sunken(land_,h,people.land,year,o.plan,o.homes,numbers_,o.dayHours); auto d=diggings(land_,h,people.land,life,year,o.plan,numbers_,s.share); trail(d,o.plan,o.homes,year,h.folk.heightM); o.works=std::move(d.works); o.works.insert(o.works.end(),s.works.begin(),s.works.end()); o.house=s.cost; o.digs=std::move(d.all);
