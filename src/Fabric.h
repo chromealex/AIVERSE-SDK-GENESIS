@@ -142,7 +142,8 @@ inline bool burns(const Place& p, const People& who) { return who.can.told ? who
 
 // ----- what it becomes ---------------------------------------------------------------------------------------------------------------------------------------------
 inline Rgb straw(const Place& p) { return detail::mix({.40,.31,.16},detail::times(p.leaf,2.2),.22); }              // the leaf gives up its green first and keeps a little of its own hue
-inline Rgb heartwood(const Place& p) { return detail::mix(detail::times(p.bark,1.15),{.42,.28,.16},.35); }
+// GIVEN(heartwood): a third of its colour is the dye of the leaves, as strong as wood is light: on the Earth padauk is red, amaranth purple, green ebony olive; by the plants of the planet.
+inline Rgb heartwood(const Place& p) { const float light=(p.leaf[0]+p.leaf[1]+p.leaf[2])/3; const auto dye=light>.005f ? detail::times(p.leaf,.24/double(light)) : p.bark; return detail::mix(detail::mix(detail::times(p.bark,1.15),{.42,.28,.16},.35),dye,.33); }
 inline Rgb burnt(const Place& p) { return detail::blend({{subsoil(p),1},{detail::of(mineral::M::hematite),.35*iron(p)+.02}}); }
 inline Rgb of(const Place& p, Kind k, Rock r) {
     using namespace detail; using M=mineral::M; const Rgb earth=subsoil(p); switch (k) {
