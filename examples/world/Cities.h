@@ -923,7 +923,7 @@ void main(){
   float share=min(built*1.3,.93)*dry; vec3 town=vec3(.182,.174,.150)*(1.+(web.z-.5)*1.1*close*(1.-smoothstep(4.,16.,foot)))*mix(1.,.55,web.y*close); share*=(1.-known)*(1.-cover); float A=min(share+cover,1.);
   vec3 base=(town*share+a.rgb*cover)/max(A,1e-4);
   vec3 body=base; float kind=m.a*255.;
-#ifndef KERB
+)" R"(#ifndef KERB
   // In open country the sea comes up a river and into a lagoon by itself, and the ground has their beds and beaches. The outline of the sheet is another one: laid over that beach it was a
   // second water on the sand, with its own colour and edge, up the slope and in steps. In a town the outline is a quay, and stays.
   if((kind>244.5||rim>.5)&&cover>.004&&foot<8.&&fract(sLook.y)<.1){ float stays=max(max(smoothstep(1.6,2.6,sea),smoothstep(.02,.10,textureLod(tex10,gw,2.).r)),smoothstep(4.,8.,foot));
