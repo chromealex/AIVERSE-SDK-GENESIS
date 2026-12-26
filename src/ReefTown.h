@@ -8,8 +8,8 @@
 #include "SeaWeather.h"
 
 namespace aiverse::genesis::city {
-/// The water. stuffs: what one can build of (SeaStuff.h), none: lime alone, as below; meanM: the wind of common days. clearM: metres in which light falls e times; fetchKm: open water before the storm; foodG: grams of carbon a cubic metre that a sieve can take; lime: how much of it there is to settle, our seas 1; vigour: what a body burns against one of our weight that keeps itself warm.
-struct Sea { double current=.15, windM=25, fetchKm=300, airDense=1.22, airPa=101325, oxygen=.21, warmC=20, light=1, clearM=22, foodG=.1, lime=1, vigour=.52, tideM=1, meanM=6.6; Spot shore{0,0}; std::vector<SeaStuff> stuffs; };      // shore: which way it rises; none: asked of the ground
+/// The water. stuffs: what one can build of (SeaStuff.h), none: lime alone, as below; meanM: the wind of common days; most: how many heads there is food for, 0: as the gardens give. clearM: metres in which light falls e times; fetchKm: open water before the storm; foodG: grams of carbon a cubic metre that a sieve can take; lime: how much of it there is to settle, our seas 1; vigour: what a body burns against one of our weight that keeps itself warm.
+struct Sea { double current=.15, windM=25, fetchKm=300, airDense=1.22, airPa=101325, oxygen=.21, warmC=20, light=1, clearM=22, foodG=.1, lime=1, vigour=.52, tideM=1, meanM=6.6, most=0; Spot shore{0,0}; std::vector<SeaStuff> stuffs; };      // shore: which way it rises; none: asked of the ground
 
 /// The sea of a body's planet by its air and warmth; current, storm and tide are those of a shoal of ours until the planet is told, below.
 inline Sea sea(const Body& b) { Sea s; s.airPa=b.airPa; s.oxygen=b.oxygen; s.warmC=b.warmC; s.light=b.light; s.airDense=1.22*b.airPa/101325*288/(273+b.warmC); return s; }
@@ -91,7 +91,7 @@ struct Bank {
     struct Offer { double cost=1e18, heads=0, hours=0, waits=0, year=0; std::uint8_t made=0; };      // year: hours a year of all its heads
     /// One more storey on a column, all it brings and takes, for a head and year.
     Offer offer(int x, int y) const { const auto k=I(x,y); if (up[k]) return offer(x,y,of[k]); Offer best; for (std::size_t i=0;i<can_.size();++i) { const auto o=offer(x,y,i); if (o.cost<best.cost) best=o; } return best; }
-    Offer offer(int x, int y, std::size_t made) const { Offer o; o.made=std::uint8_t(made); const auto& m=can_[made]; const auto k=I(x,y); if (!can[k] || ripe[k]>year) return o; const int L=up[k]+1; const double top=L*storey, D=d[k], z=top-.5*storey; if (L>60 || top>D-s.tideM-.4*p.heightM) return o; const int by=run(x,y,L,0,1,12); const double ax=shared(x,y,L), u=speed(k,z), ok=airs(p,s,u,c,each,m.ways);
+    Offer offer(int x, int y, std::size_t made) const { Offer o; o.made=std::uint8_t(made); const auto& m=can_[made]; const auto k=I(x,y); if (!can[k] || ripe[k]>year) return o; const int L=up[k]+1; const double top=L*storey, D=d[k], z=top-.5*storey; if (L>60 || top>D-s.tideM-.4*p.heightM || (!plain && 1.6*m.sinks*p.gravity*top>m.bears)) return o; const int by=run(x,y,L,0,1,12); const double ax=shared(x,y,L), u=speed(k,z), ok=airs(p,s,u,c,each,m.ways);
         const double aired=std::min(1.,ok/(ax*c)), was=ax>1.01 ? std::min(1.,ok/((ax-1)*c)) : 1; o.heads=floorCell/p.floorM2()*std::max(0.,ax*aired-(ax-1)*was); if (o.heads<.02*floorCell/p.floorM2()) return o;      /* a store, not a home */
         // Waves run towards the shore: what stands on along them holds it, and what is under it has to bear it too.
         double wall=0, extra=0; const double thick=std::max(1,run(x,y,std::max(1,L-1),0,1,8))*c, H=wave[k]; wall=solid(H,close[k],D,top-storey,top,by*c,u,m); if (wall>.75) return o; for (int q=0;q<L-1;++q) { const double a=solid(H,close[k],D,q*storey,top,thick,u,m), b=solid(H,close[k],D,q*storey,top-storey,thick,u,m); if (a>.75) return o; extra+=std::max(0.,a-b); }
@@ -113,5 +113,5 @@ struct Bank {
 } // namespace detail
 
 /// Lives through it. people: how many there are in a year; none given: as many as are born and as the gardens in reach feed.
-inline Shoals reefs(const Ground& g, const Folk& p, const Sea& s, double years, double step, std::vector<double> keep, const std::function<double(double)>& people={}) { Shoals o; detail::Bank t(g,p,s); o.most=std::min(double(p.most),t.most); o.reachKm=t.reach; o.storm=t.wild; double heads=p.founders; for (double y=0;y<=years+1e-9;y+=step) { t.year=y; const double now=people ? people(y) : heads; t.grow(now,step); for (double k:keep) if (k>y-step/2 && k<=y+step/2) o.plans.push_back(t.told(now)); heads+=more(p,heads,o.most)*step; } return o; }
+inline Shoals reefs(const Ground& g, const Folk& p, const Sea& s, double years, double step, std::vector<double> keep, const std::function<double(double)>& people={}) { Shoals o; detail::Bank t(g,p,s); if (s.most>0) t.most=s.most; o.most=std::min(double(p.most),t.most); o.reachKm=t.reach; o.storm=t.wild; double heads=std::min(double(p.founders),o.most); for (double y=0;y<=years+1e-9;y+=step) { t.year=y; const double now=people ? people(y) : heads; t.grow(now,step); for (double k:keep) if (k>y-step/2 && k<=y+step/2) o.plans.push_back(t.told(now)); heads+=more(p,heads,o.most)*step; } return o; }
 } // namespace aiverse::genesis::city
