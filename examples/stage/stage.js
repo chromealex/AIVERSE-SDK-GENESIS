@@ -14,6 +14,12 @@ function engine(){
     new Promise((ok,no)=>{const s=document.createElement('script');s.src=at('stage-engine.js');s.onload=()=>ok(window.GenesisStageEngine);s.onerror=()=>no(new Error('stage-engine.js'));document.head.append(s);})
   ]).catch(e=>{code=null;throw e;});
 }
+// Which programs the driver still builds. The engine leaves out what they draw, so a picture is whole only when this says no. Without the extension the engine waits for each by itself.
+function builds(gl){
+  const k=gl.getExtension('KHR_parallel_shader_compile'),open=new Set(),link=gl.linkProgram,drop=gl.deleteProgram,ask=()=>{for(const p of open)if(gl.isContextLost()||gl.getProgramParameter(p,k.COMPLETION_STATUS_KHR))open.delete(p);return open.size>0;};ask.sent=0;if(!k)return ask;
+  gl.linkProgram=p=>{link.call(gl,p);open.add(p);ask.sent++;};gl.deleteProgram=p=>{open.delete(p);drop.call(gl,p);};
+  return ask;
+}
 async function start(canvas,{alpha=true,shadows=0}={}){
   const [wasm,make]=await engine(),lite=phone();
   const M=await make({stage:canvas,instantiateWasm(imports,done){WebAssembly.instantiate(wasm,imports).then(i=>done(i,wasm));return {};}});
@@ -21,8 +27,8 @@ async function start(canvas,{alpha=true,shadows=0}={}){
   if(!call('open',['number','number','number'],+lite,+alpha,shadows))throw why();
   const bytes=b=>{const p=M._malloc(b.length);M.HEAPU8.set(b,p);return p;};
   const picture=(n,{data,width,height})=>{const p=bytes(data);call('picture',['number','number','number','number'],n,p,width,height);M._free(p);};
-  let closed=false;
-  return {M,lite,call,why,picture,get closed(){return closed;},
+  const building=builds(canvas.getContext('webgl2'));let closed=false;
+  return {M,lite,call,why,picture,building,get closed(){return closed;},
     async load(key,url,{clips='',ground=0,keep=false}={}){
       const r=await fetch(url);if(!r.ok)throw new Error(r.status+' '+url);const file=new Uint8Array(await r.arrayBuffer()),pictures=await webp(file);if(closed)return null;
       pictures.forEach(([n,p])=>picture(n,p));const p=bytes(file),ok=call('load',['string','number','number','string','number','number'],key,p,file.length,clips,ground,+keep);M._free(p);if(!ok)throw why();
@@ -68,7 +74,8 @@ async function boxed(box,options,fill){
   const canvas=document.createElement('canvas');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%';box.prepend(canvas);
   try{const S=await start(canvas,options);try{return await fill(S,canvas);}catch(e){S.close();throw e;}}catch(e){canvas.remove();throw e;}
 }
-const draw=(S,size,view,fov,near,far,sx,sy,turn,time)=>S.call('draw',numbers(15),...size,...view,fov*Math.PI/180,near,far,sx,sy,turn,time);
+/// True: something was left out, its program is not built yet.
+const draw=(S,size,view,fov,near,far,sx,sy,turn,time)=>{const b=S.building,was=b(),n=b.sent;S.call('draw',numbers(15),...size,...view,fov*Math.PI/180,near,far,sx,sy,turn,time);return was||b.sent!==n;};
 
 const body=(box,{url,clips='Walk|Swim|Flap|Slither|Glide'})=>boxed(box,{},async(S,canvas)=>{
   const b=await S.load('body',url,{clips,keep:true});S.call('show',['string','number'],'body',1);
@@ -90,7 +97,7 @@ async function field(canvas,{calm=still(),ground='ground/'}={}){
   const herd=new Map();let ready=false,turn=-.62,tilt=0,time=0,grab=null,want=null;
   const get=b=>{if(!herd.has(b.glb))herd.set(b.glb,S.load(b.glb,b.glb,{clips:'Idle|Walk',ground:b.ground||0}));return herd.get(b.glb);};
   const tick=clock(canvas,dt=>{if(!ready)return false;if(!calm)time+=dt;const size=fit(canvas,S.lite?1.5:1.75),tall=size[0]/size[1]<1;S.call('pole',numbers(2),tall?-1.3:-1.5,-.35);
-    draw(S,size,[0,1.25+tilt,tall?9.2:7.6,tall?0:-.1,tall?1.15:1.18,0],tall?40:30,.1,400,tall?.08:.18,tall?.15:.2,turn,time);return !calm;},{still:true});
+    const part=draw(S,size,[0,1.25+tilt,tall?9.2:7.6,tall?0:-.1,tall?1.15:1.18,0],tall?40:30,.1,400,tall?.08:.18,tall?.15:.2,turn,time);return !calm||part;},{still:true});
   const on={pointerdown(e){grab=[e.clientX,e.clientY,turn,tilt];canvas.setPointerCapture(e.pointerId);},pointerup(){grab=null;},pointercancel(){grab=null;},
     pointermove(e){if(!grab)return;turn=grab[2]+(e.clientX-grab[0])*.009;if(e.pointerType==='mouse')tilt=Math.max(-.8,Math.min(1.6,grab[3]+(e.clientY-grab[1])*.006));tick.ask();}};
   for(const n in on)canvas.addEventListener(n,on[n]);
@@ -103,7 +110,10 @@ async function portraits(canvas){
     const b=await S.load('body',url,{clips:'Idle|Swim|Walk|Flap|Slither|Glide'}),c=[0,1,2].map(i=>(b[i]+b[i+3])/2),r=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2]);
     if(!S.call('portrait',numbers(6),sky,c[0],b[1],c[2],c[1],r))throw S.why();S.call('show',['string','number'],'body',1);
     const long=S.M.ccall('stage_clip','number',['string'],['body']),d=Math.hypot(1,.55,1.25),far=r/(2*Math.tan(Math.PI/12))*1.25/d;
-    draw(S,[canvas.width,canvas.height],[c[0]+far,c[1]+.55*far,c[2]+1.25*far,...c],30,r/20,r*20,0,0,0,long>0?long*.3:0);return canvas.toDataURL('image/png');}};
+    for(const t=performance.now();draw(S,[canvas.width,canvas.height],[c[0]+far,c[1]+.55*far,c[2]+1.25*far,...c],30,r/20,r*20,0,0,0,long>0?long*.3:0);)
+      do{if(S.closed||performance.now()-t>240000)throw new Error('the programs of a portrait are not built');await new Promise(ok=>setTimeout(ok,50));}while(S.building());
+    return canvas.toDataURL('image/png');},
+    close:S.close};
 }
 window.GenesisStage={body,microbes,field,portraits};
 })();
