@@ -16,6 +16,7 @@
 | Панель | `examples/site/universe.js`, `universe.css`, грузятся по нажатию; чёрный экран и два вступительных текста (6,2 и 5 секунд, до нулевой секунды фильма) в `explore.js` |
 | Звук | `examples/site/universe-sound.js` |
 | Рассказчик | `examples/site/universe-voice.js`, записи `examples/site/universe-voice/`, слова `tools/site/voice/`, инструмент `tools/site/voice.py` |
+| Запись фильма | `tools/site/record.mjs`: видео страницы вместе со звуком и словами, в настоящем времени, поэтому только на машине с хорошей видеокартой. Кнопок в кадре нет, в колонках тихо. Рядом с видео она пишет, сколько кадров было в каждой секунде и где был рывок |
 | Кадры без окна | `examples/world/cosmos_check.cpp`, `cosmos_check.mjs` |
 
 ## Что измерено, что рассчитано, что нарисовано
