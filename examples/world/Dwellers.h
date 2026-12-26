@@ -340,6 +340,7 @@ private:
     /// Down the ramp and some spells with the spade at the foot of the wall. Some stay and loosen, the others go out with a full basket: good soil to the town, the rest round the rim to the heap and down again.
     bool quarry(One& q) {
         if (pit_.node<0 || pit_.node>=int(town_.nodes.size()) || pit_.spots<=0) return false; const auto roll=[&](std::uint32_t i) { return dice(q.id,800+q.turnNo*29+i); }; along(q,pit_.node); const Point foot=town_.nodes[std::size_t(pit_.node)];
+        if (std::hypot(q.x-pit_.x,q.z-pit_.z)<pit_.rim) to(q,foot.x,foot.z);      // from one place at the wall to the next by the foot of the ramp: only from there the floor is even all the way
         const Point at=pit_.spot[std::size_t(std::max(claim(q,-2,pit_.spots),0))]; const double a=std::atan2(at.x-foot.x,at.z-foot.z);
         const bool cuts=dice(q.id,26)<.45; for (std::uint32_t i=0;i<(cuts ? 9u : 3u);++i) { const double k=.5*body_*(roll(3+i%4)-.5), x=at.x+k*std::cos(a), z=at.z-k*std::sin(a); stay(q,x,z,Deed::Dig,14+16*roll(7+i%4),a+.5*(dice(q.id,q.turnNo*37+i)-.5)); if (roll(11+i%4)<.5) stay(q,x,z,roll(15+i%4)<.5 ? Deed::Look : Deed::Stand,2+3*roll(19+i%4)); } if (cuts) return true; to(q,foot.x,foot.z,true);      // some loosen, the others bear it out
        
