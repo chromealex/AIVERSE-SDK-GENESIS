@@ -17,7 +17,7 @@
 //   winds      bring warmer and colder air from elsewhere, from the poles and from a sea near by: all there is of day and night where
 //              the sun does not rise
 //   water      what is wet spends the same turbulence on evaporation: s/gamma times as much as on warmth, held back by leaves
-//   All of it goes round in steps of a day's seventy-second part until one day is like the next.
+//   All of it goes round in small steps until one day is like the next.
 //   rain       comes in storms. n storms a year, each of a random size, give a year that varies by sqrt(2/n) (Eagleson 1978). A storm drops
 //              what stands in the air above it a few times over, and that doubles every 12 degrees.
 //
@@ -65,14 +65,15 @@ inline double passes(const Place& p) {
 /// J/(m2 K sqrt(s)) of the ground.
 inline double inertia(const Place& p) { const double dry=60+560*p.airPa/(p.airPa+1200); const double bare=dry+(2050-dry)*wetness(p)*(p.airPa>600 ? 1 : 0); return bare+(250-bare)*snow(p); }      // 250: fresh snow
 
-inline Swing swing(const Place& p) {
+/// N: steps of a day; the answer must not hang on it, which tests/Turning.cpp asks.
+inline Swing swing(const Place& p, int N=144) {
     Swing o; o.coldC=o.warmC=o.frostC=o.bareC=p.meanC;
     if (p.locked || p.dayHours<=0) return o;
-    constexpr int L=9, N=72, days=14, told=4; static constexpr double z[L]{2,6,15,35,80,180,400,900,1800};      // middle of the layers, m; steps of a day; days until it goes round alike, the last ones count
+    constexpr int L=9, days=14, told=4; static constexpr double z[L]{2,6,15,35,80,180,400,900,1800};      // middle of the layers, m; days until it goes round alike, the last ones count
     const bool airy=p.airPa>50; const double T=std::max(30.,p.meanC+273.15), w=2*kPi/(p.dayHours*3600), g=9.80665*std::max(.02,p.gravityG), cp=3.5*8.314/p.molar, rho=p.airPa*p.molar/(8.314*T), bar=p.airPa/g/10330;
     const double rad=kPi/180, a=dmath::sin(p.latDeg*rad)*dmath::sin(p.leanDeg*rad), b=dmath::cos(p.latDeg*rad)*dmath::cos(p.leanDeg*rad), wet=wetness(p), white=snow(p);
-    // GIVEN(daily-snow): of the light on snowy land half goes back, as where woods stand out of the snow (bare snow gives back seven tenths); by the plants of the place.
-    const double full=kSun*p.flux*(1-.6*p.cloud)*dmath::exp(-.2*std::sqrt(bar))*(p.sea ? .94 : (.72+.1*wet)*(1-white)+.5*white);
+    // GIVEN(daily-snow): snow gives back seven tenths of the light; woods that stand out of it would make that less; by the plants of the place.
+    const double full=kSun*p.flux*(1-.6*p.cloud)*dmath::exp(-.2*std::sqrt(bar))*(p.sea ? .94 : (.72+.1*wet)*(1-white)+.3*white);
     // What the sky sends down of what the ground sends up: clear air by its vapour (Brutsaert 1975), clouds close seven tenths of the rest.
     const double steam=611*dmath::exp(17.27*p.meanC/(p.meanC+237.3)), rises=steam*4098/((p.meanC+237.3)*(p.meanC+237.3)), vapour=steam*(.3+.6*wet);
     const double clear=std::min(1.,std::sqrt(bar))*std::min(.95,1.24*dmath::exp(dmath::log(std::max(vapour/100,.02)/T)/7)), sky=(clear+(1-clear)*.7*p.cloud)*kSigma*T*T*T*T;
@@ -81,13 +82,13 @@ inline Swing swing(const Place& p) {
     // GIVEN(daily-skin): W/(m2 K) from the outermost skin into the ground, 15 bare, 10 under plants, 7 through snow, and leaves hold water back by 70 s/m, as in the forecasts of ECMWF and in FAO's rule for grass; by the plants of the place.
     const double skin=p.sea || !airy ? 1e6 : (15-5*wet)*(1-white)+7*white, leaves=p.sea ? 0 : 70;
     const double turns=2*w*std::fabs(dmath::sin(p.latDeg*rad)), aloft=2*p.windMps, lapse=.5*g/cp, fresh=dt*3*p.windMps/reach(p);      // the wind over the rubbing of the ground is twice that near it; fresh: share of the air that a step brings from elsewhere
-    const double mixes=std::clamp(.00027*aloft/std::max(turns,3e-5),20.,300.), spin=dmath::sin(turns*dt), keeps=dmath::cos(turns*dt), rough=.4/dmath::log(z[0]/.1);
-    std::array<double,L> warm{}, u{}, v{}, hold{}, len{}, thick{}, c{}, d{}; std::array<double,N> sun{};
+    const double mixes=std::clamp(.00027*aloft/std::max(turns,3e-5),20.,300.), spin=dmath::sin(turns*dt), keeps=dmath::cos(turns*dt), rough=.4/(dmath::log(z[0])+(4.34*(1-wet)+2.3*wet)*(1-white)+6.65*white);      // logarithms of how rough it is: 13 mm bare, a tenth of a metre under plants, 1.3 mm snow (as in the forecasts of ECMWF)
+    std::array<double,L> warm{}, u{}, v{}, hold{}, rubs{}, len{}, thick{}, c{}, d{};
     for (int i=0;i<L;++i) { const auto n=std::size_t(i); const double under=i ? z[i-1] : 0, over=i<L-1 ? z[i+1] : 2*z[i], mid=std::sqrt(under*z[i]); warm[n]=lapse*z[i]; u[n]=aloft*std::min(1.,.3+.1*i); thick[n]=(over-(i ? under : -z[0]))/2; len[n]=.4*mid/(1+.4*mid/mixes); }
-    for (int i=0;i<N;++i) sun[std::size_t(i)]=full*std::max(0.,a+b*dmath::cos(2*kPi*(i+.5)/N-kPi));
     const auto stir=[&](std::array<double,L>& x, double ground, double brings, double base) {      // what is stirred between the layers and the ground, solved for the end of the step
         for (int i=0;i<L;++i) { const auto n=std::size_t(i); const double m=dt/thick[n], down=m*hold[n], up=i<L-1 ? m*hold[n+1] : 0; double all=1+down+up+brings, has=x[n]+brings*(base+lapse*z[i]); if (!i) has+=down*ground; else { all+=down*c[n-1]; has+=down*d[n-1]; } c[n]=-up/all; d[n]=has/all; }
         for (int i=L-1;i>=0;--i) { const auto n=std::size_t(i); x[n]=d[n]-(i<L-1 ? c[n]*x[n+1] : 0); } };
+    const double melts=std::max(-p.meanC,0.);      // snow gets no warmer than its melting: the rest of the noon goes into water
     double skinK=0, groundK=0, deepK=0, comes=0;      // all against the mean
     for (int day=0;day<days;++day) {
         double mean=0, below=0, skins=0, cold=1e9, hot=-1e9, frost=1e9, bare=-1e9; int coldAt=0, hotAt=0;
@@ -95,15 +96,17 @@ inline Swing swing(const Place& p) {
             // How strongly wind stirs, and how a cold ground stills it (Louis 1979; Blackadar 1962): it stops where the pull of the layers outweighs the shear.
             if (airy) for (int k=0;k<L;++k) {
                 const auto n=std::size_t(k); const double du=k ? u[n]-u[n-1] : u[0], dv=k ? v[n]-v[n-1] : v[0], shear=std::max(du*du+dv*dv,.01), gap=z[k]-(k ? z[k-1] : 0), rich=g/T*(warm[n]-(k ? warm[n-1] : skinK))*gap/shear;
-                hold[n]=std::max(std::sqrt(shear)*(k ? len[n]*len[n]/(gap*gap) : rough*rough)*(rich<=0 ? std::sqrt(1-16*rich) : rich<.2 ? (1-5*rich)*(1-5*rich) : 0),1e-5);
+                const double plain=std::sqrt(shear)*(k ? len[n]*len[n]/(gap*gap) : rough*rough), root=std::sqrt(1+5*std::max(rich,0.));
+                hold[n]=(hold[n]+plain*(rich<=0 ? std::sqrt(1-16*rich) : 1/(1+15*rich*root)))/2; rubs[n]=(rubs[n]+plain*(rich<=0 ? std::sqrt(1-16*rich) : 1/(1+10*rich/root)))/2;
             }
+            const double sun=full*std::max(0.,a+b*dmath::cos(2*kPi*(i+.5)/N-kPi));
             const double wets=skinK>warm[0] ? 1+dries/(1+leaves*hold[0]) : 1, gives=airy ? rho*cp*hold[0]*wets : 0, at=std::max(T+skinK,20.), glow=4*kSigma*at*at*at, lost=kSigma*at*at*at*at-glow*skinK;
             const double body=soil/dt+soil*w, had=soil/dt*groundK+soil*w*deepK, through=skin*body/(skin+body);
-            skinK=(sun[std::size_t(i)]+sky-lost+gives*warm[0]+through*had/body)/(glow+gives+through); groundK=(skin*skinK+had)/(skin+body);
+            skinK=(sun+sky-lost+gives*warm[0]+through*had/body)/(glow+gives+through); if (white>0 && skinK>melts) skinK+=(melts-skinK)*white; groundK=(skin*skinK+had)/(skin+body);
             if (airy) {
                 stir(warm,skinK,fresh,comes);
                 for (int k=0;k<L;++k) { const auto n=std::size_t(k); const double x=u[n]-aloft, y=v[n]; u[n]=aloft+x*keeps+y*spin; v[n]=y*keeps-x*spin; }
-                const auto still=[&](std::array<double,L>& x) { for (int k=0;k<L;++k) { const auto n=std::size_t(k); const double m=dt/thick[n], down=m*hold[n], up=k<L-1 ? m*hold[n+1] : 0; const double all=1+down+up+(k ? down*c[n-1] : 0); c[n]=-up/all; d[n]=(x[n]+(k ? down*d[n-1] : 0))/all; } for (int k=L-1;k>=0;--k) { const auto n=std::size_t(k); x[n]=d[n]-(k<L-1 ? c[n]*x[n+1] : 0); } };
+                const auto still=[&](std::array<double,L>& x) { for (int k=0;k<L;++k) { const auto n=std::size_t(k); const double m=dt/thick[n], down=m*rubs[n], up=k<L-1 ? m*rubs[n+1] : 0; const double all=1+down+up+(k ? down*c[n-1] : 0); c[n]=-up/all; d[n]=(x[n]+(k ? down*d[n-1] : 0))/all; } for (int k=L-1;k>=0;--k) { const auto n=std::size_t(k); x[n]=d[n]-(k<L-1 ? c[n]*x[n+1] : 0); } };
                 still(u); still(v); u[L-1]=aloft; v[L-1]=0;
             }
             const double here=airy ? warm[0] : skinK; mean+=here/N; below+=groundK/N; skins+=skinK/N; if (here<cold) { cold=here; coldAt=i; } if (here>hot) { hot=here; hotAt=i; } frost=std::min(frost,skinK); bare=std::max(bare,skinK);
