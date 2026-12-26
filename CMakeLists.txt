@@ -461,6 +461,9 @@ foreach(mode IN ITEMS 0 1)
     # Eyes, ears, echo and voice against beasts of the Earth (src/Senses.h).
     add_executable(senses tests/Senses.cpp)
     add_test(NAME senses COMMAND senses)
+    # With what a body sounds and how low, against 27 beasts of the Earth (src/Call.h).
+    add_executable(call tests/Call.cpp)
+    add_test(NAME call COMMAND call)
     # Day or night: when 122 beasts of the Earth are awake.
     add_executable(waking tests/Waking.cpp)
     add_test(NAME waking COMMAND waking)
@@ -1505,6 +1508,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME site_own_animals COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_animals.js")
     add_test(NAME site_own_places COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_places.js")
     add_test(NAME site_own COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own.js")      # a people for every visitor (docs/peoples.md)
+    add_test(NAME site_cries COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cries.js")      # the calls of animals as the page sings them (docs/voice.md)
     add_test(NAME site_why COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/why.js")      # why an animal is so, the camera beside it
     add_test(NAME site_journal COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/journal.js")
     add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words

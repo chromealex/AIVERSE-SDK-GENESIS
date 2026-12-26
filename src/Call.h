@@ -1,0 +1,80 @@
+#pragma once
+// GENESIS, calls: with what a body makes its sound, how high, how long and to whom. Numbers only; examples/site/cries.js lets the air run through them.
+//
+//   const auto v=call::voice(site,life,body,seed);      // v.how, v.tube, v.calls[Why::kin].hz ...
+//
+// No sound is chosen by a name. What a body has makes it:
+//   folds    two folds of skin in the windpipe, a string of flesh: f = 1/2L sqrt(pull/density). They are 3.28 M^.4 mm long at rest and stiffen as they are drawn out
+//            (Titze, Riede & Mau 2016, sixteen beasts from a bat to an elephant). Drawn out by a twentieth they grumble, by a half they scream
+//   syrinx   a windpipe forked at the chest with folds in both branches: two notes at once if it likes, and a beak that opens with the pitch and leaves one clean tone
+//   file     hard skin: a row of teeth drawn over an edge, and a plate that rings after every tooth. Large plates ring low
+//   breath   no folds, or none that swing: air through a slit whistles and hisses at .2 u/d (Strouhal)
+//   drum     a bag of gas beaten by a muscle; in water it rings as a bubble does, 3.26/r Hz under one bar (Minnaert 1933)
+// Pitch of a call to its own kind: the one that carries to the next of them with the least effort, over the wind and through this air (Senses.h). A threat makes the body sound large: the folds
+// slack, the throat long, the voice rough (Morton 1977). An alarm is tight, short and sudden; the small ones, whom a hunter could find by it, let it begin and end softly on one high note, for
+// which no ear can tell the place (Marler 1955). A child has small folds and a short throat.
+// How long: as the breath of a body of that weight and warmth lasts; how often: with its pace of life (Ophir, Schrader & Gillooly 2010, 432 kinds).
+#include "Senses.h"
+#include <cstdint>
+#include <cstdio>
+#include <string>
+
+namespace aiverse::genesis::call {
+using senses::kPi; using senses::power; using senses::lg;
+
+enum class How { none, folds, syrinx, file, breath, drum };
+enum Why : int { kin, alarm, threat, child, whys };
+/// What of a body matters to its voice. metres and kilograms. skull, neck: their length; nose: how much longer the way through the nose is than the head, a trunk or a hollow crest; sac: volume of a bag of gas or of a
+/// pouch at the throat, m3; quills: length of hollow or hard spines it can shake; bodyC: warmth of its flesh.
+struct Body { double kg=1, skull=.1, neck=.1, nose=0, sac=0, quills=0, bodyC=37; bool lungs=true, hard=false, feathers=false, dumb=false; };
+
+/// One call. hz: at its beginning, in the middle and at its end; seconds of one note, how many notes, seconds from the start of one to that of the next; soft: share of a note in which it swells and dies;
+/// rough: 0..1, every second beat of the folds weaker and breath in it; trill: beats a second by which the note trembles, and how deep; two: the second voice of a syrinx over the first; db: at a metre; open: of the mouth, 0..1.
+struct Call { double hz[3]{}, seconds=0, gap=0, soft=.1, rough=0, trill=0, deep=0, two=0, db=0, open=1; int notes=1; };
+/// tube: from the source to the lips, metres; mouth: radius of the opening; wide: that of the windpipe; ring: Hz a plate, a bag or a spine rings at; teeth: a second, under the edge of a file; sound: m/s in what fills it.
+struct Voice { How how=How::none; double tube=0, mouth=0, wide=0, ring=0, teeth=0, rattle=0, sound=340; Call calls[whys]; };
+
+namespace detail {
+inline double chance(std::uint64_t& z) { z+=0x9e3779b97f4a7c15ull; std::uint64_t x=z; x=(x^x>>30)*0xbf58476d1ce4e5b9ull; x=(x^x>>27)*0x94d049bb133111ebull; return double((x^x>>31)>>11)*0x1p-53; }
+/// 1/kT with k in eV: how much slower the cold are.
+inline double chill(double C) { return .65/(8.62e-5*(std::clamp(C,-2.,45.)+273.15)); }
+}
+/// Hz of folds of a body of so many kilograms, drawn out by the share `out`. Pull at rest: 2.5 kPa, the middle of ten larynges; a dense gas has to be shaken along.
+inline double folds(double kg, double out, double air=1.2) { const double L0=3.28e-3*power(kg,.4), B=6.285+46.8*L0, pull=2500*dmath::exp(B*out); return std::sqrt(pull/1040)/(2*L0*(1+out))*power(std::max(air,1e-4)/1.2,-.125); }
+/// Those of a syrinx sit in a branch half as wide as the windpipe and are thin: GIVEN(syrinx): .55 of the length they would have in a larynx; by the windpipe of the body itself.
+inline double syrinx(double kg, double out, double air=1.2) { return folds(kg,out,air)/.55; }
+/// A plate of cuticle on a body of that weight: as thick against its width at every size, so its tone falls as its width grows. GIVEN(plate): 4.6 kHz at a gram, the wing of a cricket; by the wing itself.
+inline double plate(double kg) { return 4600*power(kg/1e-3,-1./3); }
+/// A bubble of gas in water under so many bar.
+inline double bubble(double m3, double bar) { return 3.26*std::sqrt(bar)/std::cbrt(std::max(m3,1e-12)*3/(4*kPi)); }
+
+inline Voice voice(const senses::Site& s, const senses::Life& w, const Body& b, std::uint64_t seed) {
+    using namespace senses::detail; Voice v; if (b.dumb || b.kg<=0 || (!s.water && s.air<=.002)) return v;
+    v.how=s.water ? (b.hard ? How::file : How::drum) : b.hard ? How::file : !b.lungs ? (b.sac>0 ? How::drum : How::none) : b.feathers ? How::syrinx : How::folds; if (v.how==How::none) return v;
+    // Folds of the cold swing too (frogs, geckos, crocodiles), those of who creeps on its belly are gone: `lungs` without a neck to speak of and cold is a hiss.
+    if (v.how==How::folds && b.bodyC<30 && b.sac<=0 && w.walked) v.how=How::breath;
+    std::uint64_t z=seed^0x9d5cull; const auto lot=[&] { return detail::chance(z); }; const double a=std::max(b.skull,.002);
+    v.sound=s.sound; v.tube=std::max(.003,a*.7+b.neck*(b.feathers ? 1.1 : .55)+b.nose); v.mouth=a*.16; v.wide=std::min(v.mouth*.8,.0045*power(b.kg,.39));      // a windpipe is .9 cm wide at a kilogram (Tenney & Bartlett 1967)
+    if (b.quills>0) v.rattle=std::clamp(180/b.quills,300.,9000.);      // GIVEN(quill): a hollow spine of 10 cm rattles near 1.8 kHz; by its wall
+    if (v.how==How::file) { v.ring=std::clamp(plate(b.kg)*(s.water ? .5 : 1),40.,16000.); v.teeth=v.ring; }
+    if (v.how==How::drum) v.ring=s.water ? bubble(b.sac>0 ? b.sac : .05*b.kg/1025,1+s.depth*s.g/10) : std::clamp(.28*s.sound/std::cbrt(std::max(b.sac,1e-9)),12.,4000.);      // in air the skin of the bag is the drum: a wave some three and a half times as long as it is wide
+    const double slit=.12*v.wide, rush=std::sqrt(2*1500/std::max(s.air,.02)); if (v.how==How::breath) v.ring=std::clamp(.2*std::min(rush,s.sound)/slit,200.,9000.);
+    // ---- what carries to the next of its kind
+    const double loud=(s.water ? 110 : 72)+7*lg(b.kg)+loudness(s), small=power(b.kg/.05,-.1); const auto at=[&](double out) { return v.how==How::syrinx ? syrinx(b.kg,out,s.air) : folds(b.kg,out,s.air); };
+    const bool sung=v.how==How::folds || v.how==How::syrinx; double out=.2, far=0; if (sung) for (int i=0;i<=10;++i) { const double e=.08+.045*i, f=at(e), ka=2*kPi*f*v.mouth/s.sound, dB=loud+10*lg(ka*ka/(ka*ka+.05))-9*e, r=reaches(dB,noise(s,f)+3,swallows(s,f)), good=r>=w.apart*1.5 ? 1e6-i : r; if (good>far) { far=good; out=e; } }      // a mouth small beside the wave lets little of it out; drawn out folds cost breath
+    const double cold=detail::chill(w.warm ? std::max(b.bodyC,34.) : b.bodyC), grams=b.kg*1000, breath=std::clamp(power(grams,.23)*dmath::exp(cold-26.8),.03,7.), pace=std::clamp(power(grams,-.23)*dmath::exp(25.6-cold),.02,12.);
+    // ---- to its own. Who lives beside others has a shape of its own: by lot, within what breath allows.
+    { auto& c=v.calls[kin]; const double way=lot()*2-1, arch=lot()*2-1; c.notes=1+int(lot()*lot()*(b.kg<5 ? 7 : 4)); c.seconds=breath*(c.notes>1 ? std::max(.28,1.3/c.notes) : 1); c.gap=c.seconds*(1.25+.8*lot()); if (v.how==How::syrinx) { c.two=lot()<.4 ? 1.12+.4*lot() : 0; c.trill=lot()<.5 ? 9+22*lot()*small : 0; c.deep=.05+.1*lot(); } else if (v.how==How::folds && lot()<.45) { c.trill=std::clamp(6*small,2.,14.)*(.7+.6*lot()); c.deep=.04+.05*lot(); }
+      const double f=sung ? at(out) : v.ring, wide=sung ? (v.how==How::syrinx ? .55 : .32) : .06; c.hz[0]=f*(1-wide*.5*way-wide*.3*std::max(arch,0.)); c.hz[1]=f*(1+wide*.45*arch); c.hz[2]=f*(1+wide*.5*way-wide*.3*std::max(arch,0.)); c.soft=.12+.2*lot(); c.rough=v.how==How::folds ? std::clamp(.06*lg(b.kg)+.1*lot(),.02,.35) : .02; c.db=loud; c.open=.45+.4*lot(); }
+    { auto& c=v.calls[alarm]; const double e=std::min(out+.25,.6), f=sung ? at(e) : v.ring*1.12; const bool hides=b.kg<1 && w.foeKg>b.kg*3; c.notes=hides ? 1+int(lot()*2) : 2+int(lot()*3); c.seconds=hides ? std::max(.18,breath*.8) : std::max(.05,breath*.28); c.gap=c.seconds*(hides ? 1.8 : 1.5+lot()); c.soft=hides ? .45 : .04; for (double& h:c.hz) h=f; if (!hides) { c.hz[0]*=.85; c.hz[1]*=1.12; c.hz[2]*=.8; } c.rough=v.how==How::folds && !hides ? .25 : .02; c.db=loud+(hides ? -8 : 6); c.open=hides ? .3 : 1; }
+    { auto& c=v.calls[threat]; const double f=sung ? at(.05)*.9 : v.ring*.85; c.notes=1+(v.how==How::file || v.how==How::drum ? 3+int(lot()*4) : 0); c.seconds=breath*(c.notes>1 ? .3 : 1.6); c.gap=c.seconds*1.3; c.soft=.2; c.hz[0]=f*1.02; c.hz[1]=f*1.2; c.hz[2]=f*.85; c.rough=sung ? std::clamp(.55+.12*lg(b.kg),.35,1.) : .5; c.db=loud+3; c.open=.8; if (v.how==How::syrinx) c.trill=26*small, c.deep=.12; }
+    // GIVEN(child): a tenth of the grown one by weight; by how the young of the kind grow.
+    { auto& c=v.calls[child]=v.calls[kin]; const double up=sung ? (v.how==How::syrinx ? syrinx(b.kg*.1,out,s.air) : folds(b.kg*.1,out,s.air))/at(out) : power(10,1./3); for (double& h:c.hz) h*=up; c.seconds*=power(.1,.23); c.gap=1/std::max(pace*power(.1,-.23),1/(c.seconds*3)); c.gap=std::clamp(c.gap,c.seconds*1.3,c.seconds*2); c.notes=2+int(lot()*2); c.hz[0]*=.9; c.hz[1]*=1.15; c.hz[2]*=.95; c.rough=.05; c.db=loud-7; c.open=.7; c.two=0; }
+    for (auto& c:v.calls) { while (c.notes>1 && (c.notes-1)*c.gap+c.seconds>6) --c.notes; c.seconds=std::min(c.seconds,6.); }      // nobody listens longer
+    return v; }
+
+/// The numbers for examples/site/cries.js, as JSON.
+inline std::string text(const Voice& v) { if (v.how==How::none) return {}; char t[48]; std::string o="["; const auto put=[&](double x) { if (o.back()!='[') o+=','; std::snprintf(t,sizeof t,"%.3g",x); o+=t; }; for (double x:{double(int(v.how)),v.tube,v.mouth,v.wide,v.ring,v.rattle,v.sound}) put(x); o+=",["; for (const auto& c:v.calls) { if (o.back()!='[') o+=','; o+='['; for (double x:{c.hz[0],c.hz[1],c.hz[2],c.seconds,c.gap,c.soft,c.rough,c.trill,c.deep,c.two,c.db,c.open,double(c.notes)}) put(x); o+=']'; } return o+"]]"; }
+
+inline const char* name(How h) { constexpr const char* n[]{"none","folds","syrinx","file","breath","drum"}; return n[int(h)]; }
+}
