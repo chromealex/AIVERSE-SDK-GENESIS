@@ -97,11 +97,15 @@ public:
             return ax.root+ax.side*(p.x*size)+ax.fore*(p.z*size); };
         const auto ask=[&](Step& s) { double h=0; Vec k=body.up; if (!ground(planet::normalize(s.hold),h,&k)) return false; s.high=h; s.normal=k; s.asked=now; s.hold=planet::normalize(s.hold)*(body.radius+h); return true; };
         const auto flat=[&](Vec v) { return v-body.up*planet::dot(v,body.up); };
+        // A foot stands in its own print, on the rim of it or on a clod: its slope is that of the ground round the print.
+        const auto bed=[&](Step& s, const Leg& l) { double r=0; for (const auto& e:l.edge) r=std::max(r,double(std::hypot(e.x-l.tip.x,e.y-l.tip.y,e.z-l.tip.z))); r*=1.7*size; if (r<=0) return;
+            const auto off=[&](const Vec& way, double& h) { return ground(planet::normalize(s.hold+way*r),h,static_cast<Vec*>(nullptr)); }; double e=0, w=0, n=0, z=0;
+            if (off(ax.side,e) && off(ax.side*-1,w) && off(ax.fore,n) && off(ax.fore*-1,z)) s.normal=planet::normalize(body.up-flat(ax.side)*((e-w)/(2*r))-flat(ax.fore)*((n-z)/(2*r))); };
 
         // ---- where each foot is
         bool anew=fresh; int flying=0; for (const auto& s:st.legs) flying+=!s.down;
         std::vector<double>& far=scratch(n); double worst=0; std::size_t late=n;
-        for (std::size_t i=0;i<n;++i) { Step& s=st.legs[i]; const Vec t=want(i); if (fresh) { s.hold=t; s.lies=s.normal=body.up; if (!ask(s)) s.hold=planet::normalize(t)*(body.radius+body.height); s.lies=s.normal; if (going>.15 && !rig.legs[i].down(phase)) { s.down=false; s.s=1; } }
+        for (std::size_t i=0;i<n;++i) { Step& s=st.legs[i]; const Vec t=want(i); if (fresh) { s.hold=t; s.lies=s.normal=body.up; if (ask(s)) bed(s,rig.legs[i]); else s.hold=planet::normalize(t)*(body.radius+body.height); s.lies=s.normal; if (going>.15 && !rig.legs[i].down(phase)) { s.down=false; s.s=1; } }
             const double reach=rig.legs[i].reach*size; far[i]=s.down ? planet::length(flat(s.hold-t))/reach : 0; if (s.down && s.over && !rig.legs[i].stiff() && going>.5 && now-s.gave>kGiven && (reach<.3 || now-s.stood>.09*std::sqrt(reach) || rig.legs[i].hurries())) far[i]=std::max(far[i],kLate*1.6);
             // Who stands sets the feet back under the body, one leg after another; who walks waits for the clip as long as the leg can reach.
             const bool beside=!st.legs[(i+1)%n].down || !st.legs[(i+n-1)%n].down; const double bound=going>.5 ? kLate : kStray;
@@ -114,14 +118,16 @@ public:
                 // A foot in the air over the edge of a stone does not leap up on it: what is steeper than any slope it makes up for within a few pictures.
                 if (ask(s) && known) { const double rose=s.high-under, slope=kSteep*planet::length(flat(s.hold-from)); s.sink-=rose-std::clamp(rose,-slope,slope); }
                 if (s.own ? s.s>=1 : !lifted) { bool meets=true; if (l.stiff()) { if (!s.seeks) s.stood=now; s.seeks=true; for (int k=0;k<4;++k) { s.hold=want(i); if (!ask(s)) break; } meets=planet::length(inside(ax,s.hold,size)-point(world[std::size_t(l.a)])+Vec{0,base+l.heel+rolls(world,l,within(ax,s.lies)),0})<l.reach*(1+.6*kGirdle) || now-s.stood>std::min(kSeeks,.35*l.air); } if (meets) { s.down=true; s.own=s.seeks=false; s.stood=now; } } else s.seeks=false;
-            } else if (now-s.asked>kAgain) { const double was=s.high; if (ask(s)) { if (std::fabs(s.high-was)>.03*top) anew=true; else { s.sink+=was-s.high; if (was-s.high>.008*top) s.gave=now; } } }
+                if (s.own || s.s>.5) bed(s,l);      // it lies along the ground under all of its sole: the wall of a print or a clod under one point of it would turn it on its edge
+            // It keeps the slope it came down on: the ground now has its own print in it, and the rim of that would turn the foot over.
+            } else if (now-s.asked>kAgain) { const double was=s.high; const Vec lay=s.normal; if (ask(s)) { if (std::fabs(s.high-was)>.03*top) anew=true; else { s.normal=lay; s.sink+=was-s.high; if (was-s.high>.008*top) s.gave=now; } } }
             const double quick=std::max(1.,.18/(l.air*std::sqrt(size)));      // small ones step many times a second: the foot has to lie on the slope before it leaves it
             s.sink*=std::exp(-dt*(s.down ? 16 : 13)*quick); if (std::fabs(s.sink)<1e-5*top) s.sink=0;
             const Vec k=s.down ? s.normal : planet::normalize(body.up+(s.normal-body.up)*(s.own ? 0 : std::clamp(2*s.s-1,0.,1.))); s.lies=planet::normalize(s.lies+(k-s.lies)*(1-std::exp(-dt*14*quick)));
         }
 
         // Finer ground was drawn under feet that stand: all of them and the trunk go there at once.
-        if (anew && !fresh) for (auto& s:st.legs) if (s.down) ask(s);
+        if (anew && !fresh) for (std::size_t i=0;i<n;++i) if (Step& s=st.legs[i]; s.down && ask(s)) bed(s,rig.legs[i]);
 
         // ---- the trunk: a plane through the ground under all feet, with a little pull to the level
         if (n>=3) {
@@ -146,7 +152,7 @@ public:
         double sag=0; { const Axes plane=ax; vault(rig,st,dt,fresh,world,ax,plane,size,aim,goals); }
         for (std::size_t i=0;i<n;++i) { aim(i); const Leg& l=rig.legs[i]; const Vec c=goals[i].to, hip=point(world[std::size_t(l.a)]); const double r=l.reach*rig.straight, x=c.x-hip.x, z=c.z-hip.z;
             if (st.legs[i].down && !l.stiff()) sag=std::max(sag,hip.y-c.y-std::sqrt(std::max(0.0,r*r-x*x-z*z))); }
-        sag=std::min(sag,kSag*rig.top)*size; st.sag+=fresh ? sag-st.sag : std::max((sag-st.sag)*(1-std::exp(-dt*(sag>st.sag ? 11 : 4))),-.4*dt*rig.top*size);      // up again no faster than a heavy body is lifted
+        sag=std::min(sag,kSag*rig.top)*size; st.sag+=fresh ? sag-st.sag : std::clamp((sag-st.sag)*(1-std::exp(-dt*(sag>st.sag ? 11 : 4))),-.4*dt*rig.top*size,kDips*dt*limb);      // up again no faster than a heavy body is lifted
         ax.root=ax.root-ax.up*st.sag;
 
         // ---- the legs
@@ -226,6 +232,8 @@ private:
     static std::vector<Goal>& aims(std::size_t n) { static thread_local std::vector<Goal> v; v.resize(n); return v; }
     static constexpr double kLeap=.2, kFar=4;      // of a leg: between two pictures more than a tenth of a second apart, between any two
     static constexpr double kGiven=.9;      // seconds a leg may be too short after the ground gave way under it: the foot goes down, it does not step anew
+    // GIVEN(dips): lengths of a leg a second by which a trunk goes down at most for a foot that is out of reach; a fifth of a free fall for a leg of 8 cm; by the push of the legs that stand.
+    static constexpr double kDips=3.3;
     static constexpr double kSteep=.7;            // no slope that anybody walks on
     static constexpr double kStray=.10, kLate=.42, kAgain=.12, kSag=.22, kUpright=.5;   // shares of a leg; seconds; of the height; of the slope to the side that the trunk of a light four-legged body takes
     // GIVEN(girdle): share of its length by which a leg of one bone moves in its girdle. In walking cats and dogs the sliding blade gives a good part of the step; here it is a guess, to be taken from the body when it has girdles of its own.

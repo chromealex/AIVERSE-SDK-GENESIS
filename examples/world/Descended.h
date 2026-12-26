@@ -4,6 +4,7 @@
 // (src/Integument.h). The numbers of a planet ask for them with "grown":true; without it they give the kinds of Bestiary.h, as before.
 // Those of open water and of the bottom come out of the same choosing; the water has a table and models of another shape (DescendedSea.h).
 #include "Made.h"
+#include <optional>
 #include "../../src/CloakSoma.h"
 #include "../../src/Flesh.h"
 #include "../../src/IntegumentSkin.h"
@@ -38,9 +39,18 @@ inline std::uint64_t paged(std::uint64_t seed) {
     char t[40]; const double d=double(seed); int n=1; for (;n<=17;++n) { std::snprintf(t,sizeof t,"%.*e",n-1,d); if (std::strtod(t,nullptr)==d) break; }
     std::string digits; const char* c=t; for (;*c && *c!='e';++c) if (*c!='.') digits+=*c; const int power=*c ? std::atoi(c+1) : 0; digits.resize(std::size_t(std::max(power,0))+1,'0'); return std::strtoull(digits.c_str(),nullptr,10);
 }
-inline Lineage lineage(const B::Input& numbers) {
-    auto in=numbers; in.seed=paged(in.seed); Lineage o; o.in=in; const auto w=D::world(in.planet.env); o.world.g=w.g; o.world.air=w.air; if (w.places.empty()) return o;
-    D::Descent d(w,in.seed); d.run(kTried); std::vector<const D::Kin*> all, wet; for (const auto& k:d.living) { const bool sea=D::wet(w.places[std::size_t(k.place)].realm); if (k.trait.length>=(sea ? kSeenWet : kSeen)) (sea ? wet : all).push_back(&k); }
+inline Lineage survivors(const B::Input& in, const D::World& w, const D::Descent& d);
+/// The choosing in pieces, for a worker that has other things to do in between: while (!c.run(2000)) ...; the same animals come out as in one go.
+struct Choosing {
+    B::Input in; D::World world; std::optional<D::Descent> d; long left=kTried;
+    explicit Choosing(const B::Input& numbers) : in(numbers) { in.seed=paged(in.seed); world=D::world(in.planet.env); if (world.places.empty()) left=0; else d.emplace(world,in.seed); }
+    /// True when all are tried. `children`: rounded up to fours, for the numbers of a planet settle after every fourth.
+    bool run(long children) { const long n=std::min(left,(children+3)/4*4); if (n>0) { d->run(n); left-=n; } return left<=0; }
+    Lineage end() const { if (d) return survivors(in,world,*d); Lineage o; o.in=in; o.world.g=world.g; o.world.air=world.air; return o; }
+};
+inline Lineage lineage(const B::Input& numbers) { Choosing c(numbers); c.run(kTried); return c.end(); }
+inline Lineage survivors(const B::Input& in, const D::World& w, const D::Descent& d) {
+    Lineage o; o.in=in; o.world.g=w.g; o.world.air=w.air; std::vector<const D::Kin*> all, wet; for (const auto& k:d.living) { const bool sea=D::wet(w.places[std::size_t(k.place)].realm); if (k.trait.length>=(sea ? kSeenWet : kSeen)) (sea ? wet : all).push_back(&k); }
     for (auto* list:{&all,&wet}) std::sort(list->begin(),list->end(),[&](const auto* a, const auto* b) { const double x=a->many*a->trait.kg*w.places[std::size_t(a->place)].share, y=b->many*b->trait.kg*w.places[std::size_t(b->place)].share; return x!=y ? x>y : a->number<b->number; });
     auto sky=aiverse::genesis::cloak::sky(in.planet.env); sky.soil={in.soil.x,in.soil.y,in.soil.z}; sky.sand={in.sand.x,in.sand.y,in.sand.z}; aiverse::genesis::cloak::Wardrobe cloaks(d,sky);      // fur, slime, scales and colours: src/Cloak.h
     std::set<std::string> taken; for (const auto* a:all) { if (o.kinds.size()>=kShown) break; Lineage::Kind k; k.body=D::body(d,*a); cloaks.dress(k.body,*a); if (!aiverse::genesis::soma::wrong(k.body).empty()) continue; k.place=w.places[std::size_t(a->place)]; k.genome=a->genome; k.where=a->place;

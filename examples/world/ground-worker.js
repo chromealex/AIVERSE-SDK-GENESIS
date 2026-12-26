@@ -14,7 +14,6 @@ async function pixels(blob, most = Infinity) {
 const measured = {}, loading = new Map(), users = new Map(), gone = new Set();      // users: the tasks that wait for a download
 const OFF = 'nobody waits for it';
 let quiet = 0, bad = 0;
-const keeping = { url: '', file: null };      // the file of the planet whose animals were asked for last
 const inflate = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 const put = a => { const p = ground._malloc(a.byteLength); ground.HEAPU8.set(a, p); return p; }, text = s => put(new TextEncoder().encode(s + '\0'));
 const held = (list, call) => { const p = list.map(a => typeof a === 'string' ? text(a) : put(a)); try { return call(...p); } finally { p.forEach(q => ground._free(q)); } };
@@ -252,6 +251,18 @@ const spare = [], sheet = (p, n) => { const s = new Uint8Array(spare.length ? sp
 // picture is taken out, and a download only it waited for is broken off. A few wait for the net at a time, the sums are done one by one.
 const line = [], doing = new Set(), breath = new MessageChannel(), air = []; breath.port1.onmessage = () => { const f = air.shift(); if (f) f(); };
 const breathe = () => new Promise(ok => { air.push(ok); breath.port2.postMessage(0); });
+// Who came of the choosing of a planet (DescendedKept.h). For a planet of the site there is a file; for one of a visitor's own the choosing runs here, in pieces, so that trees and plants
+// get their turn, and the browser keeps what came of it: at the next visit, or after the worker's rest, it is there at once.
+const SHELF = 'genesis-lives', SHELVES = 24, lives = { turn: Promise.resolve() };
+async function chosen(numbers, file) {
+  const g = ground, json = JSON.stringify(numbers); if (lives.json === json) return; const text = new TextEncoder().encode(json), key = held([text], p => g.UTF8ToString(g._world_descended_key(p, text.length))); if (!key) return;
+  const take = b => held([text, b], (p, q) => g._world_descended(p, text.length, q, b.length)), done = () => { lives.json = json; };
+  const shelf = key[0] === '-' ? null : await caches.open(SHELF).catch(() => null), at = 'https://kept.invalid/' + key, old = shelf && await shelf.match(at).catch(() => null);
+  if (old && take(new Uint8Array(await old.arrayBuffer()))) return done();
+  if (file) try { if (take((await load(file))[0])) return done(); } catch (x) { /* none for this planet */ }
+  while (!held([text], p => g._world_descended_try(p, text.length, 2000))) await breathe(); done();
+  if (shelf) try { const p = g._world_descended_file(), b = g.HEAPU8.slice(p, p + g._world_descended_size()); await shelf.put(at, new Response(b)); const all = await shelf.keys(); for (const q of all.slice(0, Math.max(0, all.length - SHELVES))) await shelf.delete(q); } catch (x) { /* a full or closed store: reckoned again next time */ }
+}
 function next() {
   while (!halt) {
     // Trees and stones wait for finer heights than the ground they stand on: they have places of their own, or they would hold all of them while the ground stands in the line.
@@ -289,8 +300,8 @@ onmessage = async e => {
     const part = k => { const at = g._world_imagined(o, k); return g.HEAPU8.slice(at, at + g._world_imagined_size(o, k)); }, picture = k => ({ width: width / 2, height: width / 4, blob: new Blob([part(k)]), hue: null });
     const clouds = part(4); postMessage({ info: JSON.parse(new TextDecoder().decode(part(0))), relief: new Blob([part(1)]), pictures: [picture(2), picture(3), null], clouds: clouds.length ? { width, height: width / 2, data: clouds } : null }); return;
   }
-  // Who came of the choosing of a planet lies ready in a file (DescendedKept.h): with it the list is there at once. If it does not come, the choosing runs here.
-  if (m.kept) { if (keeping.url !== m.kept) { keeping.url = m.kept; keeping.file = load(m.kept).then(([b]) => { held([b], p => g._world_descended(p, b.length)); }).catch(() => {}); } await keeping.file; }
+  // Animals that grew (Descended.h): who came of the choosing is brought first, one planet after another.
+  if ((m.breed || m.waters || {}).grown) await (lives.turn = lives.turn.then(() => chosen(m.breed || m.waters, m.kept)).catch(x => console.warn('lives: ' + x)));
   // Animals by the numbers of a planet (Made.h): the list of kinds, or one of them whole.
   if (m.breed) {
     const text = new TextEncoder().encode(JSON.stringify(m.breed)); if (m.kind === undefined) { postMessage({ job: m.job, text: held([text, m.id], (p, id) => g.UTF8ToString(g._world_kinds(p, text.length, id))) }); return; }

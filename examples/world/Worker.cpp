@@ -201,14 +201,30 @@ const made::List* listed(const char* json, int length) {
     static std::string of; static made::List l; const std::string_view text(json,std::size_t(length)); if (of==text) return &l;
     of.clear(); l={}; if (!made::read(planet::Json(text),l.in)) return nullptr; l.kinds=made::kinds(l.in); of=text; return &l;
 }
-/// What was reckoned beforehand for the planet that is asked about next (DescendedKept.h); without it, or with a file of other numbers, everything is reckoned here.
-std::string beforehand;
-EMSCRIPTEN_KEEPALIVE void world_descended(const char* bytes, int length) { beforehand.assign(bytes,std::size_t(length)); }
+/// Of what sources grown animals are made (build.sh), as GENESIS_FORMS below; empty: a browser keeps none.
+#ifndef GENESIS_LIVES
+#define GENESIS_LIVES ""
+#endif
+std::string livesOf, livesFile; made::Lineage lives;
+bool grows(std::string_view text, made::B::Input& in) { const planet::Json j(text); return j.yes("grown") && made::read(j,in) && in.cast.empty(); }
 /// The same for a planet whose numbers ask for bodies that grew and were chosen ("grown":true, Descended.h); nothing for the others.
 const made::Lineage* descended(const char* json, int length) {
-    static std::string of; static made::Lineage l; const std::string_view text(json,std::size_t(length)); if (of==text) return &l;
-    const planet::Json j(text); made::B::Input in; if (!j.yes("grown") || !made::read(j,in) || !in.cast.empty()) return nullptr; if (!made::recall(beforehand,in,l)) l=made::lineage(in); of=text; return &l;
+    const std::string_view text(json,std::size_t(length)); if (livesOf==text) return &lives;
+    made::B::Input in; if (!grows(text,in)) return nullptr; lives=made::lineage(in); livesOf=text; return &lives;
 }
+/// The page brings them itself before it asks (ground-worker.js), or the first question waits for the whole choosing: out of a file (DescendedKept.h), one of the site or one this browser
+/// has kept, else by the choosing in pieces. The key tells planets and rules apart, empty: nobody grows there. The others answer 1 when it is done.
+EMSCRIPTEN_KEEPALIVE const char* world_descended_key(const char* json, int length) { static std::string key; key.clear(); made::B::Input in; if (grows({json,std::size_t(length)},in)) { char t[24]; std::snprintf(t,sizeof t,"-%016llx",static_cast<unsigned long long>(made::kept::sign(in))); key=std::string(GENESIS_LIVES)+t; } return key.c_str(); }
+EMSCRIPTEN_KEEPALIVE int world_descended(const char* json, int length, const char* file, int size) {
+    const std::string_view text(json,std::size_t(length)); if (livesOf==text) return 1; made::B::Input in; made::Lineage l; if (!grows(text,in) || !made::recall({file,std::size_t(size)},in,l)) return 0; lives=std::move(l); livesOf=text; return 1;
+}
+EMSCRIPTEN_KEEPALIVE int world_descended_try(const char* json, int length, int children) {
+    static std::string of; static std::unique_ptr<made::Choosing> now; const std::string_view text(json,std::size_t(length)); if (livesOf==text) return 1;
+    if (!now || of!=text) { made::B::Input in; if (!grows(text,in)) return 1; now=std::make_unique<made::Choosing>(in); of=text; } if (!now->run(children)) return 0; lives=now->end(); livesOf=of; now.reset(); return 1;
+}
+/// What to keep of the planet that was brought last, and how long it is.
+EMSCRIPTEN_KEEPALIVE const char* world_descended_file() { livesFile=made::keep(lives); return livesFile.data(); }
+EMSCRIPTEN_KEEPALIVE int world_descended_size() { return int(livesFile.size()); }
 /// Who lives on a planet by its numbers (Made.h): the kinds as a piece of fauna.json, a text for UTF8ToString() good until the next call; empty: nobody.
 EMSCRIPTEN_KEEPALIVE const char* world_kinds(const char* json, int length, const char* id) {
     static std::string text; text.clear(); if (const auto* g=descended(json,length)) { text=made::table(id,*g); return text.c_str(); } made::List l; if (made::read(planet::Json({json,std::size_t(length)}),l.in)) text=made::table(id,l); return text.c_str();
