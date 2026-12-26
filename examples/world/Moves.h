@@ -105,6 +105,8 @@ private:
     template<class Skin> void fold(const aiverse::render::Model& m, const Pose& rest, const std::vector<quat>& own, const Tread::Rig& walks, const Skin& skin) {
         if (walks.legs.size()!=4) return; std::vector<mat4> still; aiverse::render::worldMatrices(m,rest,still); const auto at=[&](int i) { return Tread::point(still[std::size_t(i)]); };
         double front=-1e9, rear=1e9; for (const auto& l:walks.legs) { front=std::max(front,double(l.at.z)); rear=std::min(rear,double(l.at.z)); }
+        // Four legs in a ring have neither a fore pair nor a hind pair to fold: two of them stand half way. Bent as those of a horse they would pull the skin of the trunk along.
+        for (const auto& l:walks.legs) if (std::fabs(double(l.at.z)-(front+rear)/2)<.2*(front-rear)) return;
         Pose p=rest;
         for (const auto& l:walks.legs) { const bool fore=l.at.z>(front+rear)/2; std::vector<int> chain; for (int a=l.foot;a>=0;a=m.nodes[std::size_t(a)].parent) { chain.push_back(a); if (a==l.a) break; } std::reverse(chain.begin(),chain.end()); if (chain.size()<3) return;
             const double upper=planet::length(at(chain[2])-at(chain[1])), low=chain.size()>3 ? planet::length(at(chain[3])-at(chain[2])) : 0; const bool paws=low<upper*.55;

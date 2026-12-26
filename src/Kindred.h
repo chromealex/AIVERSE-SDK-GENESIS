@@ -31,7 +31,7 @@ struct Traits {
     int bodies=1, keeps=1; double mateKg=0; bool rooted=false;       // of one mind (Wits.h): how many bodies that can die apart, and how many of them it needs; mateKg: the second of two kinds, not in massKg; rooted: the grown ones never leave their place
     felt::Senses senses;      // the least they feel
     bool hive=false;      // many bodies that decide as one (docs/hive.md)
-    bool oneMother=false, roams=false;      // how they kept together before they had fields and herds (Society.h, docs/society.md): one bore for all; they had no home to come back to
+    bool oneMother=false, roams=false, shows=false;      // how they kept together before they had fields and herds (Society.h, docs/society.md): one bore for all; they had no home to come back to; shows: they speak to the eye
 };
 
 inline constexpr double kOldEnough=4;       // billions of years

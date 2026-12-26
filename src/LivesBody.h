@@ -9,9 +9,12 @@
 
 namespace aiverse::genesis::lives {
 
-inline Grown grown(const minds::Shape& m) { Grown g; g.many=m.swarm>1; g.massKg=m.massKg/std::max(1,m.swarm); g.still=m.still; g.shore=m.home==minds::Home::shore; { const auto& w=m.ways; g.eats=std::max(w.herd,w.root)>.99 ? society::Eats::leaves : society::Eats::mixed; g.warm=std::max(w.herd,w.wing)>.99; g.digs=w.crawl>.99; } g.place=m.home==minds::Home::seabed || m.home==minds::Home::ice ? Place::seabed : m.lift>0 || m.home==minds::Home::air || m.home==minds::Home::clouds ? Place::air : Place::ground; return g; }
+/// Height of the head that would hold all of one mind, m; whether it speaks to the eye.
+inline double heads(const minds::Shape& m) { return 2*m.dome*m.heightM*std::cbrt(double(std::max(1,m.swarm))); }
+inline bool shows(const minds::Shape& m) { using S=minds::Speech; return m.speech==S::crest || m.speech==S::colour || m.speech==S::light || m.speech==S::pattern; }
+inline Grown grown(const minds::Shape& m) { Grown g; g.many=m.swarm>1; g.massKg=m.massKg/std::max(1,m.swarm); g.still=m.still; g.shore=m.home==minds::Home::shore; { const auto& w=m.ways; g.eats=std::max(w.herd,w.root)>.99 ? society::Eats::leaves : society::Eats::mixed; g.warm=std::max(w.herd,w.wing)>.99; g.digs=w.crawl>.99; } g.headM=heads(m); g.shows=shows(m); g.place=m.home==minds::Home::seabed || m.home==minds::Home::ice ? Place::seabed : m.lift>0 || m.home==minds::Home::air || m.home==minds::Home::clouds ? Place::air : Place::ground; return g; }
 /// What they eat and whether they dig as Kinfolk.h reads it.
-inline Grown grown(const upright::Shape& u) { Grown g; g.massKg=u.massKg; g.shore=u.gills>0; { const auto& l=u.life; g.eats=l.hunt>.5 && u.cold>.4 ? society::Eats::meat : l.browse>.6 ? society::Eats::leaves : society::Eats::mixed; g.digs=l.dig>.5; } if (u.wings>0) g.place=Place::air; return g; }
+inline Grown grown(const upright::Shape& u) { Grown g; g.massKg=u.massKg; g.shore=u.gills>0; { const auto& l=u.life; g.eats=l.hunt>.5 && u.cold>.4 ? society::Eats::meat : l.browse>.6 ? society::Eats::leaves : society::Eats::mixed; g.digs=l.dig>.5; } g.headM=u.head*u.heightM; if (u.wings>0) g.place=Place::air; return g; }
 
 /// One of that weight and that work.
 inline minds::Shape sized(minds::Shape m, double massKg, Role role) {

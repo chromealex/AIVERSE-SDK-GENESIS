@@ -57,10 +57,11 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
         check(up_==0,name+": the foot comes up again out of its print");
     }
     // The foot: what hangs on its bones alone.
-    std::vector<std::vector<const Read::Point*>> soles; double leg=0;
+    std::vector<std::vector<const Read::Point*>> soles, unders; double leg=0;      // unders: what touches the ground, as Tread.h takes it, also where the foot shares it with the leg
     for (const auto& l:rig.legs) { leg=std::max(leg,l.reach); std::set<int> own; std::vector<int> todo{l.foot}; while (!todo.empty()) { const int n=todo.back(); todo.pop_back(); own.insert(n); for (int c:m.nodes[std::size_t(n)].children) todo.push_back(c); }
-        std::vector<const Read::Point*> all; for (const auto& p:r.points) { float w=0; for (int c=0;c<4;++c) if (own.contains(m.skins[0].joints[std::size_t(p.joint[c])])) w+=p.weight[c]; if (w>.97f) { all.push_back(&p); } }
-        soles.push_back(all); check(!all.empty(),name+": a foot without a sole"); }
+        std::vector<const Read::Point*> all, most, half; for (const auto& p:r.points) { float w=0; for (int c=0;c<4;++c) if (own.contains(m.skins[0].joints[std::size_t(p.joint[c])])) w+=p.weight[c]; if (w>.97f) all.push_back(&p); else { if (w>.85f) most.push_back(&p); if (w>=.5f) half.push_back(&p); } }
+        if (all.empty()) all=most;      // the skin of a small foot goes over into that of the leg, no place of it is its own alone
+        soles.push_back(all); unders.push_back(half); check(!all.empty(),name+": a foot without a sole"); }
     const Ground hills{{leg},Habits::step(top)}; const auto& clip=m.clips[std::size_t(walk)]; const double stride=speed*clip.duration, turn=std::min(.55,.5*speed/leg), dt=race ? 1/60. : picture;
     Vec dir{0,0,1}; double yaw=.4, phase=0, blend=1, going=0, slip=0, hang=0, sink=0, jump=0, spent=0, stretch=0, air=0, still=0; int frames=0, planted=0, downs=0, pairs=0; bool walks=false; Tread::State st; Pose now, then; std::vector<mat4> w; std::vector<std::vector<Vec>> before; std::vector<char> was; std::vector<double> gaps, slips; Tread::Body b; Vec root{};
     const double legTime=std::max(6.0,clip.duration*4.0);
@@ -74,8 +75,9 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
         if (raw) { st.legs.resize(rig.legs.size()); for (std::size_t i=0;i<rig.legs.size();++i) st.legs[i].down=going<.15 || rig.legs[i].down(phase); }
         std::vector<mat4> bones; for (std::size_t i=0;i<m.skins[0].joints.size();++i) bones.push_back(modelSkinJointMatrix(m.skins[0],i,w));
         std::vector<std::vector<Vec>> feet(rig.legs.size()); std::vector<char> down; const std::size_t n=rig.legs.size();
-        for (std::size_t i=0;i<n;++i) { double low=1e9; for (const auto* p:soles[i]) { float3 q{}; for (int c=0;c<4;++c) if (p->weight[c]>0) q=q+bones[std::size_t(p->joint[c])].transformPoint(p->at)*p->weight[c];
-                const Vec at=ax.root+ax.side*double(q.x)+ax.up*double(q.y)+ax.fore*double(q.z); const double gap=planet::length(at)-R-hills.at(planet::normalize(at)); low=std::min(low,gap); feet[i].push_back(at); }
+        for (std::size_t i=0;i<n;++i) { if (soles[i].empty()) { feet[i]={}; down.push_back(st.legs[i].down); continue; } double low=1e9; const auto place=[&](const Read::Point& p, double& gap) { float3 q{}; for (int c=0;c<4;++c) if (p.weight[c]>0) q=q+bones[std::size_t(p.joint[c])].transformPoint(p.at)*p.weight[c];
+                const Vec at=ax.root+ax.side*double(q.x)+ax.up*double(q.y)+ax.fore*double(q.z); gap=planet::length(at)-R-hills.at(planet::normalize(at)); return at; };
+            for (const auto* p:soles[i]) { double gap=0; feet[i].push_back(place(*p,gap)); low=std::min(low,gap); } for (const auto* p:unders[i]) { double gap=0; place(*p,gap); low=std::min(low,gap); }
             const auto& l=rig.legs[i]; double least=1e9; if (t>1) for (std::size_t k=0;k<feet[i].size();++k) least=std::min(least,planet::length(feet[i][k]-before[i][k])); down.push_back(st.legs[i].down); stretch=std::max(stretch,planet::length(Tread::point(w[std::size_t(l.c)])-Tread::point(w[std::size_t(l.a)]))/l.reach);
             if (t>1 && down[i]) { ++planted; gaps.push_back(low/leg); if (was[i]) slips.push_back(least/leg); }
             if (t>1) { jump=std::max(jump,least/leg); air+=!down[i]; downs+=1; if (!down[i] && !st.legs[(i+1)%n].down && going<.02 && n>2) ++pairs; } }

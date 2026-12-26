@@ -151,7 +151,7 @@ public:
         double sag=0; { const Axes plane=ax; vault(rig,st,dt,fresh,world,ax,plane,size,aim,goals); }
         for (std::size_t i=0;i<n;++i) { aim(i); const Leg& l=rig.legs[i]; const Vec c=goals[i].to, hip=point(world[std::size_t(l.a)]); const double r=l.reach*rig.straight, x=c.x-hip.x, z=c.z-hip.z;
             if (st.legs[i].down && !l.stiff()) sag=std::max(sag,hip.y-c.y-std::sqrt(std::max(0.0,r*r-x*x-z*z))); }
-        sag=std::min(sag,kSag*rig.top)*size; st.sag+=fresh ? sag-st.sag : std::max((sag-st.sag)*(1-std::exp(-dt*(sag>st.sag ? 11 : 4))),-.4*dt*rig.top*size);      // up again no faster than a heavy body is lifted
+        sag=std::min(sag,kSag*rig.top)*size; st.sag+=fresh ? sag-st.sag : std::clamp((sag-st.sag)*(1-std::exp(-dt*(sag>st.sag ? 11 : 4))),-.4*dt*rig.top*size,kDips*dt*limb);      // up again no faster than a heavy body is lifted
         ax.root=ax.root-ax.up*st.sag;
 
         // ---- the legs
@@ -231,6 +231,8 @@ private:
     static std::vector<Goal>& aims(std::size_t n) { static thread_local std::vector<Goal> v; v.resize(n); return v; }
     static constexpr double kLeap=.2, kFar=4;      // of a leg: between two pictures more than a tenth of a second apart, between any two
     static constexpr double kGiven=.9;      // seconds a leg may be too short after the ground gave way under it: the foot goes down, it does not step anew
+    // GIVEN(dips): lengths of a leg a second by which a trunk goes down at most for a foot that is out of reach; a fifth of a free fall for a leg of 8 cm; by the push of the legs that stand.
+    static constexpr double kDips=3.3;
     static constexpr double kSteep=.7;            // no slope that anybody walks on
     static constexpr double kStray=.10, kLate=.42, kAgain=.12, kSag=.22, kUpright=.5;   // shares of a leg; seconds; of the height; of the slope to the side that the trunk of a light four-legged body takes
     // GIVEN(girdle): share of its length by which a leg of one bone moves in its girdle. In walking cats and dogs the sliding blade gives a good part of the step; here it is a guess, to be taken from the body when it has girdles of its own.
