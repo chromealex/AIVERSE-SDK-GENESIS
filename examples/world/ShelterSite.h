@@ -20,6 +20,8 @@ inline ShelterSite shelterSite(const planet::Json& j) {
     g.woodDense=j.number("plants.canopy.wood.denseKgM3",0); g.woodStiffPa=j.number("plants.canopy.wood.stiffPa",1.078e10*g.woodDense/550); g.woodStrongPa=j.number("plants.canopy.wood.strongPa",4.90e7*g.woodDense/550); g.woodHollow=j.number("plants.canopy.wood.hollow",0);
     o.work=g_::nation::craftwork(g); o.place=g_::shelter::place(o.work.ground,j.number("tiltDeg",23),365.25*std::pow(j.number("make.env.12",1000)/1000,1.5)); o.body=g_::shelter::body(folk); return o;
 }
+/// The same out of the text of the numbers, kept for whoever asks for the last planet again: a worker is asked for the name, the houses and the late buildings of one people in a row, and where beasts have to be bred first it takes a second each time.
+inline const ShelterSite& shelterSite(const std::string& numbers) { static std::string of; static ShelterSite kept; if (of!=numbers) { of.clear(); kept=shelterSite(planet::Json(numbers)); of=numbers; } return kept; }
 /// The same planet and people for the story of src/Choice.h. No other bodies: they matter only to those who have left.
 inline aiverse::genesis::choice::Home shelterHome(const ShelterSite& s) {
     aiverse::genesis::choice::Home h; h.ground=s.work.ground; h.sun=aiverse::genesis::starswarm::sunOf(s.starK,1,1); h.land=std::clamp(1-h.ground.sea,.05,1.); h.folk=aiverse::genesis::choice::folkOf(s.folk,h.ground.rainMm); aiverse::genesis::choice::ores(h,s.seed); return aiverse::genesis::phenomena::with(h,s.seed);

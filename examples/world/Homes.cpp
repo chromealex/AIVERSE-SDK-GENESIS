@@ -39,6 +39,15 @@ bool shaped(int n) {
     const shells::Form f(skin.fine.site,skin.fine.kept.plan); const auto& b=f.box; const double room=(b[3]-b[0]+.4)*(b[4]-b[1]+.4)*(b[5]+.8); const double cell=std::max(std::clamp(.045*site.body.heightM,.045,.1),std::cbrt(room/kNet)); const skins::Sealed whole(f,cell); auto up=skins::raised(f,whole,cell); const double torn=skins::torn(whole,up,cell); if (torn<skin.torn) { skin.torn=torn; skin.kept=skin.fine.kept.worth; skin.file.clear(); up.skin=gw::abode::slim(up.skin,28000,.008); auto earth=skins::ground(b,std::uint32_t(luck)); skins::laid(earth,f); earth.write(skin.file); up.write(skin.file); }
     return skin.stands=torn<kTorn || skin.next>=std::min(skin.all.size(),kTries);
 }
+/// A house to look at while the search goes on: the best that stands by now, as it was weighed, in rough cells. That is all that is rough about it: a coarser net would show it torn, and to ask it again in fine cells takes ten times as long as its skin.
+/// The search does not hear of it, so what it comes to stays the same to the last byte. false: nothing stands yet, or it cannot be shown whole.
+constexpr double kRough=.2;      // so much of its skin may lie off: rims and folds are smoothed out later, and nobody looks at it for long
+bool rough() {
+    if (!skin.find || !skin.all.empty() || skin.stands) return false; const auto& f=*skin.find; std::vector<const shells::Finder::One*> best; for (const auto& q:f.good) if (q && !keen(q->kept.plan)) best.push_back(q.get()); std::stable_sort(best.begin(),best.end(),[](auto a, auto b) { return a->mark>b->mark; }); if (best.size()>3) best.resize(3);
+    for (const auto* q:best) { const shells::Form form(f.site,q->kept.plan); const auto& b=form.box; const double room=(b[3]-b[0]+.4)*(b[4]-b[1]+.4)*(b[5]+.8), cell=std::max(std::clamp(.045*site.body.heightM,.045,.1),std::cbrt(room/kNet)); const skins::Sealed whole(form,cell); auto up=skins::raised(form,whole,cell); if (skins::torn(whole,up,cell)>=kRough) continue;
+        up.skin=gw::abode::slim(up.skin,28000,.008); auto earth=skins::ground(b,std::uint32_t(luck)); skins::laid(earth,form); bytes.clear(); earth.write(bytes); up.write(bytes); return true; }
+    return false;
+}
 /// Their neighbours have seen it and build it for a smaller or a larger family: as wide as these need at first, then changed while that pays, and asked in fine cells like the first. true: all are done.
 bool others() {
     if (skin.others>=int(std::size(kOthers))) return true; const double more=kOthers[skin.others++]; shells::Site s=skin.find->site; const int was=s.people; s.people=std::max(1,int(std::lround(was*more))); if (s.people==was) return false; const double e=std::sqrt(double(s.people)/was);
@@ -51,11 +60,11 @@ bool others() {
 extern "C" {
 /// The same name as homes_people() gives, and nothing that is being looked for is disturbed.
 EMSCRIPTEN_KEEPALIVE const char* homes_name(const char* numbers, const char* who) {
-    static std::string o; const std::string text(numbers); const auto of=[&](const gw::ShelterSite& at) { o=at.present ? own::key(at.seed,who) : ""; }; if (people && people->text==text) of(people->at); else of(gw::shelterSite(genesis::planet::Json(text))); return o.c_str();
+    static std::string o; const std::string text(numbers); const auto of=[&](const gw::ShelterSite& at) { o=at.present ? own::key(at.seed,who) : ""; }; if (people && people->text==text) of(people->at); else of(gw::shelterSite(text)); return o.c_str();
 }
 /// numbers: the JSON of the planet; who: a visitor (Own.h), whose people have bodies and a history of their own: the houses are for these. Under what name a page keeps the houses of their people; empty: nobody lives there.
 EMSCRIPTEN_KEEPALIVE const char* homes_people(const char* numbers, const char* who) {
-    const std::string text(numbers); drop(); if (!people || people->text!=text || people->who!=who) { people.reset(); auto p=std::make_unique<People>(); p->text=text; p->who=who; auto& at=p->at=gw::shelterSite(genesis::planet::Json(text)); p->fate=p->who.empty() ? at.seed : own::seed(at.seed,p->who,own::Of::history); if (at.present && !p->who.empty() && at.life.who.empty()) if (const auto b=gw::dwellWho(at,p->who); b.present) gw::dwellBody(at,b.kg,b.heightM); people=std::move(p); } name=people->at.present ? own::key(people->at.seed,who) : ""; return name.c_str();
+    const std::string text(numbers); drop(); if (!people || people->text!=text || people->who!=who) { people.reset(); auto p=std::make_unique<People>(); p->text=text; p->who=who; auto& at=p->at=gw::shelterSite(text); p->fate=p->who.empty() ? at.seed : own::seed(at.seed,p->who,own::Of::history); if (at.present && !p->who.empty() && at.life.who.empty()) if (const auto b=gw::dwellWho(at,p->who); b.present) gw::dwellBody(at,b.kg,b.heightM); people=std::move(p); } name=people->at.present ? own::key(people->at.seed,who) : ""; return name.c_str();
 }
 /// A try of their own at a house of that year, after homes_people(). Each has luck of its own, stirred: seek::Race steps its dozen beginnings evenly, and tries set apart by the same step would share eleven of them and come to one house. Skins and poles are both weighed by cells::judge() in hours a year. trials: 0 as many as it takes. Seconds for the first year of a people, then none. Returns for how many a house is.
 EMSCRIPTEN_KEEPALIVE int homes_begin(const char* who, double year, int attempt, int trials) {
@@ -68,6 +77,8 @@ EMSCRIPTEN_KEEPALIVE int homes_begin(const char* who, double year, int attempt, 
 EMSCRIPTEN_KEEPALIVE int homes_step(int n) {
     if (raising) return over=raising->step(n); if (!skin.find) return over=true; if (!shaped(n)) return 0; if (skin.stands) return over=others(); raising=std::make_unique<frames::Life>(site,hands,luck,asked>0 ? asked : 4000); return 0;
 }
+/// While they still look: the best that stands by now, in rough lines. Returns how many bytes lie at homes_bytes(), 0: none yet. A second or two; what is found in the end does not depend on whether anybody asked.
+EMSCRIPTEN_KEEPALIVE int homes_rough() { return rough() ? int(bytes.size()) : 0; }
 /// Hours of labour a year that the best so far saves all of them; 0: nothing that stands yet, or poles that are not cut to measure before the end.
 EMSCRIPTEN_KEEPALIVE double homes_found() { return !over ? 0 : raising ? std::max(0.,raising->kept().verdict.net) : skin.stands ? skin.kept : 0; }
 /// The best so far; without one the bare block, which tells how much ground it will take. Returns how many bytes lie at homes_bytes().

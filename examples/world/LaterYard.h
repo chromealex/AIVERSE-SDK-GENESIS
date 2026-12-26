@@ -26,7 +26,7 @@ inline later::Site town(const Age& a) { auto s=later::site(a.folk,a.habit); s.ea
 class Yard {
 public:
     std::vector<Age> ages;
-    Yard(const std::string& numbers, std::string_view who) : at_(shelterSite(planet::Json(numbers))) {
+    Yard(const std::string& numbers, std::string_view who) : at_(shelterSite(numbers)) {
         if (!at_.present) return; const auto b=met(at_,who); if (!b.present || b.sea || (!b.like && (b.mind.home==minds::Home::ice || b.mind.home==minds::Home::clouds))) return;      // those of the sea floor, under ice and in the clouds have no towns in the scene yet
         if (at_.life.who.empty() || b.mind.swarm>1) dwellBody(at_,b.kg,b.heightM);      /* of a mind in many bodies each has a bed of its own */ luck_=own::seed(at_.seed,who,own::Of::houses); fate_=who.empty() ? at_.seed : own::seed(at_.seed,who,own::Of::history); t_.who=shape(b); const int minds_=t_.who.minds; auto body=at_.body; body.wideM=t_.who.wideM; body.climbs=t_.who.climbs;
         t_.at.place=at_.place; t_.at.body=body; t_.at.light=at_.work.ground.flux; t_.at.eyes=at_.folk.bigEyes*(at_.folk.day ? 1 : 3); t_.kg=b.kg; t_.light=(at_.starK<3600 ? .35 : at_.starK<5000 ? .7 : 1)*(at_.work.ground.airPa>1.013e6 ? .1 : 1); t_.band=double(at_.folk.band)/minds_; t_.fire=at_.folk.fire; t_.luck=luck_;
