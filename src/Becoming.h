@@ -20,6 +20,7 @@
 #include "Flesh.h"
 #include "Kindred.h"
 #include "SkeletonLimbs.h"
+#include "SkeletonTrunk.h"
 #include "SkeletonSoma.h"
 #include "Thought.h"
 
@@ -60,7 +61,13 @@ public:
         o.brings=std::max(0.,A*dmath::log(std::max(o.wit.share,kReflex)/kReflex)+dmath::log(std::max(.05,1-o.wit.share/purse))); armed(k.trait,grip*(1-o.wit.lost),dmath::exp(o.brings)); meet(o); o.prey*=dmath::exp(o.brings); count(o); return o; }
     /// Descent.h judges it, and one thing more. GIVEN(stiff): legs without a knee cannot be drawn up as they swing, so a way costs up to a quarter more, by the share of such legs; by people who walk with a knee in plaster.
     Trait judged(const Genome& g) {
-        Trait t=descent::judge(world_.world,world_.world.places[std::size_t(where_)],body_,embryo::Whole(g)); int legs=0, stiff=0; for (int i=0;i<body_.limbCount;++i) if (t.steps>>i&1) { ++legs; stiff+=!folds(i); } if (t.stands && legs) t.needW+=.25*stiff/legs*t.cost*t.kg*t.go; return t; }
+        Trait t=descent::judge(world_.world,world_.world.places[std::size_t(where_)],body_,embryo::Whole(g)); int legs=0, stiff=0; for (int i=0;i<body_.limbCount;++i) if (t.steps>>i&1) { ++legs; stiff+=!folds(i); } if (t.stands && legs) t.needW+=.25*stiff/legs*t.cost*t.kg*t.go; if (t.stands) { const double p=pole(t,embryo::Whole(g).chitin); t.break_+=p; t.deaths+=p; } return t; }
+    /// What of the trunk stands out beyond its legs carries itself, as Descent.h asks it of every limb: three times its weight when the body moves, by its hard parts, and once at rest, by its muscles. The share of a year's deaths it brings.
+    double pole(const Trait& t, bool chitin) const {
+        int from=body_.trunk, to=-1; for (int i=0;i<body_.limbCount;++i) if (t.steps>>i&1) { from=std::min(from,body_.limbs[std::size_t(i)].row); to=std::max(to,body_.limbs[std::size_t(i)].row); } if (to<0) return 0;
+        std::vector<double> kg(std::size_t(body_.trunk),0.); for (int i=0;i<body_.trunk;++i) kg[std::size_t(i)]=body_.bits[std::size_t(i)].kg; for (int k=0;k<body_.limbCount;++k) { const auto& l=body_.limbs[std::size_t(k)]; for (int j=0;j<l.links+l.ends;++j) kg[std::size_t(l.row)]+=body_.bits[std::size_t(l.first+j)].kg; }
+        const auto end=[&](int first, int last, int step) { double own=0, moment=0, worst=0; for (int i=first;i!=last;i+=step) { const auto& b=body_.bits[std::size_t(i)]; moment+=(own+.5*kg[std::size_t(i)])*world_.world.g*b.L; own+=kg[std::size_t(i)]; const double r=descent::detail::radius(b), hard=b.q>.01 ? descent::detail::bends(b)*descent::strong(b.mineral,chitin) : 1e30, pulls=descent::kPull*b.muscle*embryo::kPi*b.w*b.h*.25*.7*r; worst=std::max({worst,3*moment/std::max(hard,1e-30),moment/std::max(pulls,1e-30)}); } return std::min(5.,worst*worst); };
+        return end(0,from,1)+end(body_.trunk-1,to,-1); }
     /// Whether a limb has a joint on its way, or bends all along.
     bool folds(int i) const { const auto& l=body_.limbs[std::size_t(i)]; return l.links>1 || body_.bits[std::size_t(l.first)].q<=.01; }
     /// Whether an eye looks to where the limb works: ahead of its root and a little below (rested()).
@@ -143,6 +150,13 @@ inline void shed(People& p) {
     std::vector<int> off; for (const auto& l:p.kind.limbs) { if (l.bears || std::find(p.hands.begin(),p.hands.end(),l.chain)!=p.hands.end()) continue; double kg=0; bool keeps=false; for (const auto& r:p.body.rods) if (r.chain==l.chain) kg+=r.mass; for (const auto& m:p.body.membranes) for (int i:m.rods) keeps|=p.body.rods[std::size_t(i)].chain==l.chain; for (const auto& t:p.body.ground) keeps|=p.body.rods[std::size_t(t.rod)].chain==l.chain; if (!keeps && kg<.01*p.body.mass) off.push_back(l.chain); }
     if (off.empty()) return; const auto out=[&](int chain) { return std::find(off.begin(),off.end(),chain)!=off.end(); }; detail::cut(p.body,[&](int i) { return p.body.rods[std::size_t(i)].order>0 && out(p.body.rods[std::size_t(i)].chain); }); std::erase_if(p.kind.limbs,[&](const soma::Limb& l) { return out(l.chain); }); std::erase_if(p.body.mouth.helpers,out); }
 
+/// A trunk that took another shape (SkeletonTrunk.h) may have drawn back from limbs that grew on the old one: those that do not stand move in with all that is theirs until their root lies in the flesh again.
+inline void seated(soma::Body& b) {
+    for (std::size_t k=0;k<b.rods.size();++k) {
+        const auto& r=b.rods[k]; if (r.order!=1 || r.link!=0 || r.parent<0) continue; const int chain=r.chain; const auto in=[&](int i) { return i>=0 && b.rods[std::size_t(i)].chain==chain; }; if (std::any_of(b.ground.begin(),b.ground.end(),[&](const soma::Touch& t) { return in(t.rod); })) continue;
+        double least=1e18; V move; for (const auto& t:b.rods) { if (t.order!=0) continue; const V way=t.b-t.a; const double f=std::clamp(soma::dot(r.a-t.a,way)/std::max(soma::dot(way,way),1e-30),0.,1.); const V off=r.a-(t.a+way*f); const double far=soma::len(off); if (far<1e-9) { least=0; break; } const V n=off*(1/far); const double w=t.wideA+(t.wideB-t.wideA)*f, h=t.highA+(t.highB-t.highA)*f, x=soma::dot(n,t.side)/w, y=soma::dot(n,t.up)/h, edge=std::min(1/std::sqrt(std::max(x*x+y*y,1e-30)),std::max(w,h)), out=far-.7*edge; if (out<least) { least=out; move=n*-out; } }
+        if (least<=0) continue; for (std::size_t i=0;i<b.rods.size();++i) if (in(int(i))) { auto& q=b.rods[i]; q.a=q.a+move; q.b=q.b+move; q.centre=q.centre+move; } for (auto& m:b.muscles) { if (in(m.from)) m.start=m.start+move; if (in(m.to)) m.end=m.end+move; } for (auto& q:b.senses) if (in(q.rod)) q.at=q.at+move; for (auto& m:b.membranes) if (std::any_of(m.rods.begin(),m.rods.end(),in)) { for (auto& q:m.edge) q=q+move; for (auto& q:m.rim) q=q+move; } } }
+
 /// Hands at rest. Flesh.h holds free limbs as they grew, stretched out; a limb with joints costs least to hold bent, its elbow below it and its end before the body, where the eyes and the mouth are.
 /// Everything fixed to a rod goes with it. GIVEN(rest): the end lies at .72 of the length from the root, half outwards, the rest ahead and down.
 inline void rested(People& p) {
@@ -184,7 +198,7 @@ inline People people(const descent::Descent& d, const soma::Tree& tree, const th
     o.present=best.worth>-19; o.genome=best.kin.genome; o.trait=best.kin.trait; o.kind=best.kind; o.kin=*kin; o.kin.genome=o.genome; o.kin.trait=best.kin.trait; o.kin.diet=best.kin.diet; o.wit=best.wit; o.thinks=o.wit.thinks; o.worth=best.worth; o.kinWorth=best.kin.worth; o.brings=best.brings; for (const auto& l:o.kind.limbs) if (thought::spares(o.kind,l) && (l.tips>1 || l.bends) && thought::strength(o.kind,l)>.5 && l.length>.12*std::cbrt(o.kind.mass/1000)) o.hands.push_back(l.chain);
     if (o.hands.empty() || o.wit.grip<kHand) { o.present=o.thinks=false; o.no=thought::No::hands; return o; }
     if (o.wit.bark<kLeastBark) { o.present=o.thinks=false; o.no=thought::No::brain; return o; }
-    o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; o.body.parent=o.from; const auto& home=d.world.places[std::size_t(o.place)]; shed(o); { skeleton::Place at; at.g=d.world.g; at.fluid=descent::wet(home.realm) ? 1025 : d.world.air; skeleton::jointed(o.body,at); } skulled(o); rested(o); handed(o,who); footed(o,d.world.g,home.dry); return o; }
+    o.body=descent::body(d.world,o.place,o.genome); o.body.species=o.from; o.body.parent=o.from; const auto& home=d.world.places[std::size_t(o.place)]; shed(o); { skeleton::Place at; at.g=d.world.g; at.fluid=descent::wet(home.realm) ? 1025 : d.world.air; skeleton::shaped(o.body,at); skeleton::jointed(o.body,at); seated(o.body); } skulled(o); rested(o); handed(o,who); footed(o,d.world.g,home.dry); return o; }
 
 /// The people of a visitor. A branch that lost its hands on the way, because on its land they were worth less than they cost, is not the one that came to work: then it was another. None of the first six: nobody on this planet.
 inline People arise(const descent::Descent& d, const soma::Tree& tree, const thought::Place& place, std::uint64_t who, long children=0) {
