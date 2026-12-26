@@ -174,7 +174,10 @@ const arrive = async (side, p, limit) => side.do(async ([p, limit]) => {
   const [dir, n] = (p.system || '').split('#'), system = dir && (await (await fetch(dir + '/systems.json')).json()).systems[n];
   if (system && !B.joined?.has(system.star.id)) { await v.system(system); (B.joined ||= new Set()).add(system.star.id); }
   if (p.walk) { await v.walk(await (await fetch('world/walk/' + p.walk + '.json')).json()); return B.settle(limit); }
-  const { body, lat, lon } = p.go; if (v.state().body !== body) { v.go({ body, lat, lon, distance: 6e6, tilt: 0, fly: false }); for (let i = 0; i < 600 && v.state().body !== body; i++) await new Promise(r => setTimeout(r, 100)); }
+  const { body, lat, lon } = p.go;
+  // Whoever has dived swims on, and would stay a metre over the next place.
+  const dived = v.mode === 'swim'; if (dived) { B.free = true; v.surface(); for (let i = 0; i < 200 && v.mode === 'swim'; i++) await new Promise(r => setTimeout(r, 50)); }
+  if (dived || v.state().body !== body) { v.go({ body, lat, lon, distance: 6e6, tilt: 0, fly: false }); for (let i = 0; i < 600 && (v.state().body !== body || dived && v.mode !== 'orbit'); i++) await new Promise(r => setTimeout(r, 100)); }
   if (p.season !== undefined) v.season(p.season); else v.sunOver(null);
   const [sunLat, sunLon] = p.sun || [lat > 0 ? 10 : -10, lon - 25], place = { heading: 0, ...p.go };
   // The ground comes after the camera, higher or lower than it was thought to be. A hand that turns the camera meanwhile leaves it where the eye is, a centimetre or a kilometre above the new ground: so here the
