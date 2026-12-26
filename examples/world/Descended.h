@@ -52,7 +52,8 @@ inline Lineage lineage(const B::Input& in) {
 /// {"grounds":{...},"kinds":[...]} as table() of Made.h. A kind stands where its place is: in its belt of warmth, on its land, among its plants.
 inline std::string table(const std::string& id, const Lineage& l) {
     std::string grounds, kinds; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.5g",v); return std::string(t); }; const double T=double(l.in.planet.env.temperature_C);
-    for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; const auto& p=k.place; const std::string n=std::to_string(i), ground="gen-"+id+"-"+n, comma=i ? "," : ""; const bool shore=p.realm==aiverse::genesis::soma::Realm::shore, woods=p.tall>5, bare=std::string_view(p.name)=="barrens";
+    for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; const auto& p=k.place; const std::string n=std::to_string(i), ground="gen-"+id+"-"+n, comma=i ? "," : ""; const bool shore=p.realm==aiverse::genesis::soma::Realm::shore, woods=p.tall>5 && !l.in.unplanted, bare=std::string_view(p.name)=="barrens";
+        // Where the woods are not planted yet (planet::waits()) their kinds stand on the open land that the maps have in place of them.
         // The belts of descent::world(): 8 above the mean of the planet, 3 and 22 below it; the bounds lie halfway.
         const double from=p.belt==0 ? T+2.5 : p.belt==1 ? T-12.5 : -200, to=p.belt==0 ? 200 : p.belt==1 ? T+2.5 : T-12.5;
         grounds+=comma+"\""+ground+"\":{\"trees\":["+(woods ? "0.25,1" : "0,0.6")+"],\"ice\":[0,"+(p.belt==2 ? "1" : "0.6")+"],\"grass\":["+(bare ? "0,0.4" : woods || shore ? "0,1" : "0.15,1")+"],\"warm\":["+num(from)+","+num(to)+"],\"high\":["+(l.in.planet.env.ocean_permille>20 ? "-500" : "-12000")+","+(shore ? "60" : "6000")+"]}";
