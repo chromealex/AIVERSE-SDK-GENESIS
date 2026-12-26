@@ -26,6 +26,7 @@
 #include "Own.h"
 #include "ThoughtTree.h"
 #include "Pelage.h"
+#include "Senses.h"
 #include <functional>
 #include <string>
 #include <vector>
@@ -43,7 +44,7 @@ struct Box { double south=-90, north=90, west=-180, east=180; };
 enum class Build { none, shelled, spiny, woolly, hoop, tumbler, rider, trade };      // bodies with files of their own, see Builds.h: new ones at the end
 struct Species {
     creature::Genome genome; Way way=Way::herd; std::string name, line; double massKg=1, density=1; int biome=0;       // density: animals to a square kilometre, by the model
-    int least=3, most=8; double share=1; Range warm, cover, trees{0,.97}; double low=0, top=0; bool hunts=false; Kin kin=Kin::none; double glade=0, spread=0; std::vector<int> with; double length=1, tall=1; bool dark=false, snow=false; Range sand{0,1}; std::vector<upright::Reason> why; double roost[4]{}; std::vector<Box> lands; Niche niche=Niche::plain; int realm=-1, zone=0; bool dry=false, woods=false; Build build=Build::none; std::vector<const char*> called; int telling=-1, one=0, gift=0; double fed=0, airC=15, npp=0, rise=0; int motion=0, food=0; const char* from=nullptr;      // dark: out only when no sun lights the place; snow: at home on ground that is all snow      // roost: latitude, longitude, metres over the ground there from and to: one flock always about that place      // lands: where on the globe, none: everywhere; realm: the part it belongs to, -1: known all over; zone: 0 cold, 1 mild, 2 hot; woods: keeps among trees
+    int least=3, most=8; double share=1; Range warm, cover, trees{0,.97}; double low=0, top=0; bool hunts=false; Kin kin=Kin::none; double glade=0, spread=0; std::vector<int> with; double length=1, tall=1; bool dark=false, snow=false; Range sand{0,1}; std::vector<upright::Reason> why; double roost[4]{}; std::vector<Box> lands; Niche niche=Niche::plain; int realm=-1, zone=0; bool dry=false, woods=false; Build build=Build::none; std::vector<const char*> called; int telling=-1, one=0, gift=0; double fed=0, airC=15, npp=0, rise=0; int motion=0, food=0; const char* from=nullptr; senses::Senses sense;      // dark: out only when no sun lights the place; snow: at home on ground that is all snow      // roost: latitude, longitude, metres over the ground there from and to: one flock always about that place      // lands: where on the globe, none: everywhere; realm: the part it belongs to, -1: known all over; zone: 0 cold, 1 mild, 2 hot; woods: keeps among trees
     // called: the nouns to choose its name from, when the build knows better than Made.h; telling: its number among ways of life (rank() of Made.h), a new one for a new build; one: kinds with the same number over 0 are one kind for whoever counts, as those of an age or a trade are; motion, food: of a trade (Trades.h), from: the second half of its name; rise: metres its ground may rise and fall within 70 m, 0: as for everybody
 };
 
@@ -89,6 +90,29 @@ inline void dressed(Species& s, const Input& in, std::uint64_t other=0) {
     }
     if (c.cover!=creature::Cover::fur || c.plan!=creature::Plan::walker || s.way>=Way::folk || c.coat>0 || c.shag>0 || c.quills>0 || c.shell || c.roll || c.span>0) return;
     c.wool=std::clamp((20-(s.warm.lo+s.warm.hi)/2)/30,0.,1.)*std::clamp(.55+.25*std::log10(std::max(s.massKg,1.)),.6,1.);
+}
+/// What everybody notices the world with (Senses.h), from the light and air of the planet, the land it lives in, who hunts it and what it eats. The first of its line handed down how many eyes there may be; a pair that does not pay is lost.
+inline void feel(std::vector<Species>& all, const Input& in) {
+    using namespace creature; const auto& env=in.planet.env; const double G=double(env.gravity_mg)/1000, wind=3.3*double(bodyplan::surfaceWind(env,bodyplan::factors(env).density))/1000;
+    const auto swift=[](const Species& s) { return s.genome.speed*(s.top>0 ? 1.4 : 3.2); }; const auto meet=[](const Species& a, const Species& b) { return a.realm<0 || b.realm<0 || (a.realm==b.realm && a.zone==b.zone); };
+    std::vector<std::size_t> changed; for (auto& s:all) {
+        auto& c=s.genome; const bool heard=c.ears>0, felt=c.whip>0; const Head face=c.head; const double long_=c.neck; if (s.way>=Way::folk || c.guise || c.plan==Plan::home || c.plan==Plan::upright || c.skull<=0) continue; const bool air=s.top>0, mobile=c.plan!=Plan::seed && c.plan!=Plan::whirl; if (!mobile) continue;
+        senses::Site at; at.light=double(env.light_permille)/1000; at.dark=env.locked ? 0 : .5; at.C=s.airC; at.air=in.airKg; at.bar=double(env.pressure_Pa)/1e5; at.sound=std::sqrt(1.4*std::max(double(env.pressure_Pa),1.)/std::max(in.airKg,1e-6)); at.wind=wind; at.g=G; at.trees=s.dry ? .02 : s.woods ? .75 : std::clamp(s.npp/2500,.05,.45);
+        senses::Life w; w.kg=s.massKg; w.head=c.skull; w.speed=swift(s); w.eyes=c.eyes; w.warm=c.cover==Cover::fur || c.cover==Cover::feathers || s.kin!=Kin::none || (c.cover==Cover::skin && s.massKg>.02); w.facets=c.cover==Cover::chitin; w.flies=air; w.round=c.plan==Plan::radial; w.sky=!air && s.massKg<20; w.burrow=false;
+        const bool shell=s.build==Build::shelled || s.build==Build::hoop || s.build==Build::tumbler || s.build==Build::rider; w.coat=c.plan==Plan::walker && (c.cover==Cover::fur || c.cover==Cover::skin) && s.kin==Kin::none && s.niche!=Niche::fisher && !shell && !c.shell && !c.roll && (s.build!=Build::trade || c.ears>0);
+        double near=1e9; for (const auto& h:all) if (h.hunts && &h!=&s && meet(h,s) && h.massKg*8>s.massKg) { const double off=std::fabs(std::log(h.massKg/s.massKg)); if (off<near) { near=off; w.foeKg=h.massKg; w.foeSpeed=swift(h); } }
+        // GIVEN(bites): a grazer looks for patches, one in the woods for a bush, a small one for seeds; by the plants of the place.
+        if (s.hunts) { near=1e9; w.foodKg=s.massKg*.3; for (const auto& p:all) if (!p.hunts && &p!=&s && meet(p,s) && p.massKg<s.massKg*3) { const double off=std::fabs(std::log(p.massKg/(s.massKg*.5))); if (off<near) { near=off; w.foodKg=p.massKg; } } w.search=1; } else { const bool low=s.massKg<30; w.foodKg=air && s.massKg<.3 ? 1e-4 : low ? .003 : 1; w.search=low ? .6 : s.way==Way::giant ? .3 : .2; w.clear=air && s.massKg<.3; }
+        w.apart=std::clamp(500/std::sqrt(std::max(s.density,1e-4)),10.,5000.); s.sense=senses::wakes(at,w); const auto& o=s.sense;
+        if (o.eye>0) { c.eye=std::clamp(o.eye,c.skull*.048,c.skull*(w.facets ? .115 : c.plan==Plan::radial ? .14 : .17)); c.eyes=o.eyes; } else if (!w.round) c.eyes=0; if (w.coat) c.ears=o.ear>c.skull*.12 ? std::min(o.ear,c.skull*1.7) : 0;
+        if (w.facets && c.plan==Plan::walker) c.whip=std::max(c.whip,o.feeler);
+        // A mouth that must come down to the grass: a light head goes there on a longer neck, a heavy one stays up and sends its nose.
+        if (c.plan==Plan::walker && s.kin==Kin::none && s.build==Build::none && !s.hunts && !w.facets && !c.level && c.legs>1 && s.niche!=Niche::browser && s.niche!=Niche::strider) { const double high=c.hip*(1+c.slope)+c.deep*.25, short_=high*.85-c.neck-c.skull, load=600*c.skull*c.skull*c.skull*G; if (c.head==Head::trunk && load<40) c.head=Head::blunt; if (short_>0) { if (load>=40) { c.head=Head::trunk; c.nose=0; c.neck=std::min(c.neck,c.trunk*.2); } else c.neck+=short_; } }
+        if (s.realm>=0 && (heard!=(c.ears>0) || felt!=(c.whip>0) || face!=c.head || c.neck>long_*1.2 || c.neck<long_*.8)) changed.push_back(std::size_t(&s-all.data()));
+    }
+    // Two that came to the same senses must part in something else, or one would crowd the other out (Brown & Wilson 1956): their colours may still draw nearer, so the bar is higher here; the later one gets other marks, then another tail and neck.
+    for (std::size_t i:changed) { auto& c=all[i].genome; const auto near=[&] { double d=1; for (std::size_t j=0;j<all.size();++j) if (j!=i) d=std::min(d,unlike(c,all[j].genome,all[i].massKg,all[j].massKg)); return d; };
+        auto best=c; double most=near(); for (int k=0;k<18 && most<.20;++k) { c=best; const int step=k%6; if (step<5 && step%2==0) c.marks=Marks((int(c.marks)+1+k/6)%6); else if (step==1) c.tail=c.tail>c.trunk*.5 ? c.tail*.5 : c.tail*2+c.trunk*.1; else if (step==3) c.neck*=1.5; else c.hip*=k%12==5 ? .8 : 1.25; if (const double d=near();d>most) { most=d; best=c; } } c=best; }
 }
 /// All kinds of a planet. Those that were told apart by colour alone must be so in their new one: whoever comes too near to another tries further draws of its lot.
 inline void dressed(std::vector<Species>& all, const Input& in) {
@@ -321,7 +345,7 @@ inline std::vector<Species> make(const Input& in, int most) {
     if (in.small) { all.insert(all.begin(),nests(in)); for (int guise=4;guise;--guise) all.insert(all.begin(),leafEared(in,guise)); for (int i=0;i<4;++i) for (int j=0;j<4;++j) if (i!=j) all[std::size_t(i)].with.push_back(j); }
     if (in.folk) { for (auto& s:all) if (s.way==Way::small && s.kin==Kin::none) s.trees.hi=1; if (in.homes) all.insert(all.begin(),homes(in)); all.insert(all.begin(),people(in)); }       // under closed crowns there is room for the small ones
     // Grazers of one land go together.
-    const auto done=[&] { builds::strange(in,all); const auto kin=kindredFor(in,all,&atlas); const int from=int(all.size()); for (int i=0;i<int(kin.size());++i) { all.push_back(kin[std::size_t(i)]); for (int j=0;j<int(kin.size());++j) if (i!=j) all.back().with.push_back(from+j); } return all; };      // a people last, so that nobody else changes a number
+    const auto done=[&] { builds::strange(in,all); feel(all,in); const auto kin=kindredFor(in,all,&atlas); const int from=int(all.size()); for (int i=0;i<int(kin.size());++i) { all.push_back(kin[std::size_t(i)]); for (int j=0;j<int(kin.size());++j) if (i!=j) all.back().with.push_back(from+j); } return all; };      // a people last, so that nobody else changes a number
     const std::size_t known=all.size();
     for (std::size_t i=0;i<known;++i) for (std::size_t j=0;j<known;++j) if (i!=j && all[i].way<Way::folk && all[j].way<Way::folk && !all[i].hunts && !all[j].hunts && all[i].low==0 && all[j].low==0 && all[i].warm.lo==all[j].warm.lo && all[i].cover.hi==all[j].cover.hi) all[i].with.push_back(int(j));
     // The kinds of every part of the planet. Their forebears are those of the whole planet, changed: the same eyes, other legs, heads and colours.

@@ -32,6 +32,7 @@ const REAL = {
   vulture: [['Голова', 'Голую голову легче держать в чистоте, когда ешь падаль.'], ['Нюх', 'Он находит падаль по запаху. Среди птиц это редкость.']],
 };
 const num = (x, d = 1) => T.num(x, d), mass = kg => kg >= 1000 ? T('{x} т', { x: num(kg / 1000) }) : T('{x} кг', { x: num(kg, kg < 10 ? 1 : 0) }), metres = m => m < 1 ? T('{x} см', { x: num(Math.round(m * 100), 0) }) : T('{x} м', { x: num(m) });
+const round = x => { const k = Math.pow(10, Math.floor(Math.log10(Math.max(x, 1e-3))) - 1); return Math.round(x / k) * k; };      // two figures: no model of an ear knows more
 const percent = x => num(Math.round(Math.abs(x) * 100), 0);
 
 // The rules of Bestiary.h, each only where it has changed this body by so much that one can see it.
@@ -44,12 +45,19 @@ function rules(k) {
   if (walks && G > 1.8 && b.legs > 2) put('legs', K('Опора'), T('При тяжести больше 1,8 g модель даёт зверям не меньше трёх пар ног. У этого их {n}.', { n: num(b.legs, 0) }));
   if (b.cold && walks) put('cold', K('Холод'), T('Он живёт в холодных землях: тело плотнее, а шея и хвост короче, и тепло уходит медленнее.'));
   if (b.hot && b.ears && walks) put('hot', K('Уши'), T('Он живёт в жарких землях, поэтому уши больше: через них уходит лишнее тепло.'));
+  // What it notices the world with (src/Senses.h).
+  if (b.echo) put('echo', K('Эхо'), T('Он кричит и слушает эхо. Так он находит мелкую добычу за {d} даже в полной темноте.', { d: metres(b.echo) }));
+  if (b.trunk && walks) put('trunk', K('Хобот'), T('Голова тяжёлая, и держать её на длинной шее слишком дорого. До земли он достаёт хоботом.'));
+  if (b.sees >= 1 && b.sharp >= .1) put('eyes', K('Глаза'), T('Днём он различает врага или корм за {d}, в темноте за {n}. Глаз крупнее стоил бы больше сил, чем приносил бы пользы.', { d: metres(round(b.sees)), n: metres(round(b.sharp)) }));
+  if (b.hears >= 1 && !(b.hot && b.ears && walks)) put('ears', K('Уши'), T('Такие уши собирают слабый звук: чужие шаги он слышит за {d}.', { d: metres(round(b.hears)) }));
+  if (b.sees && walks && b.eyes > 2) put('more', K('Глаза'), T('Лишние глаза следят за небом и за спиной, и пока они окупаются. Сколько их было у предков, решил жребий.'));
+  if (b.called >= 1) put('voice', K('Голос'), T(b.call < 20 ? 'Голос около {h} Гц, ниже того, что слышит человек. Он уходит за {d}.' : 'Голос около {h} Гц. Его слышно за {d}: этого хватает, чтобы дозваться своих.', { h: num(round(b.call), 0), d: metres(round(b.called)) }));
   if (b.star > 6200) put('star', K('Свет'), T('Звезда горячее Солнца, {t} К, и свет её жёстче. Поэтому шкура светлая.', { t: num(b.star, 0) }));
-  if (b.star < 3900) put('star', K('Свет'), T(walks ? 'Звезда красная, {t} К, и света от неё мало. Поэтому шкура тёмная, а глаза крупные.' : 'Звезда красная, {t} К, и света от неё мало. Поэтому шкура тёмная.', { t: num(b.star, 0) }));
+  if (b.star < 3900) put('star', K('Свет'), T('Звезда красная, {t} К, и света от неё мало. Поэтому шкура тёмная.', { t: num(b.star, 0) }));
   if (b.cover === 'chitin' && b.small && b.o2) put('breath', K('Дыхание'), T('Костей у него нет, тело держит панцирь. Величину таких зверей в модели задаёт кислород, здесь его {o} бар.', { o: num(b.o2, 2) }));
   if (k.massKg && b.plan !== 'floater') put('food', K('Вес'), T(b.kin ? 'Весит {m}. Модель посчитала вес по тому, сколько здесь растёт корма, и по тяжести.' : 'Весит {m}. Модель посчитала вес по тому, сколько корма растёт в его краях.', { m: mass(k.massKg) }));
   put('colour', K('Цвет'), T('Цвет взят от почвы, песка и листвы его краёв, поэтому зверь на них похож.'));
-  const free = [b.marks && T('узор'), b.horns && T('рога и гребни'), walks && b.eyes > 2 && T('число глаз'), walks && G <= 1.8 && b.legs !== 2 && T('число ног')].filter(Boolean); if (free.length) put('luck', K('Случай'), T('Не из чисел планеты, а по жребию: {list}.', { list: free.join(', ') }), 'made');
+  const free = [b.marks && T('узор'), b.horns && T('рога и гребни'), walks && b.eyes > 2 && !b.sees && T('число глаз'), walks && G <= 1.8 && b.legs !== 2 && T('число ног')].filter(Boolean); if (free.length) put('luck', K('Случай'), T('Не из чисел планеты, а по жребию: {list}.', { list: free.join(', ') }), 'made');
   return out;
 }
 // A line of Made.h that says in general what one of the rules says with numbers gives way to it.
