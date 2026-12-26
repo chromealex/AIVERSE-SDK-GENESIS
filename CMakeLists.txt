@@ -477,6 +477,9 @@ foreach(mode IN ITEMS 0 1)
     add_executable(world_nation_told examples/world/nation_told.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_nation_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(world_nation_told PRIVATE Threads::Threads)
+    add_executable(world_mat_told examples/world/mat_told.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(world_mat_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(world_mat_told PRIVATE Threads::Threads)
     add_executable(world_dwell_told examples/world/dwell_told.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_dwell_told PRIVATE "${CMAKE_SOURCE_DIR}/src")
     add_executable(world_spires_view tools/world/spires_view.cpp $<TARGET_OBJECTS:planet_open>)
@@ -501,6 +504,9 @@ foreach(mode IN ITEMS 0 1)
     # From star to star, and the wave of a people over the galaxy (docs/starfaring.md).
     add_executable(core_shipform tests/Shipform.cpp)
     add_test(NAME core_shipform COMMAND core_shipform)
+    # A home in orbit and what flies there without folk (docs/spaceflight.md).
+    add_executable(core_outpost tests/Outpost.cpp)
+    add_test(NAME core_outpost COMMAND core_outpost)
     add_executable(core_fit tests/Fit.cpp)
     add_test(NAME core_fit COMMAND core_fit)
     add_executable(core_starfaring tests/Starfaring.cpp)
@@ -824,6 +830,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(hive${mode} tests/Hive.cpp)
   target_link_libraries(hive${mode} PRIVATE genesis_package${mode})
   add_test(NAME hive_${mode} COMMAND hive${mode})
+  # Who needs a living cover on the ground, and how it lies (src/Mat.h, docs/mat.md).
+  add_executable(mat${mode} tests/Mat.cpp)
+  target_link_libraries(mat${mode} PRIVATE genesis_package${mode})
+  add_test(NAME mat_${mode} COMMAND mat${mode})
   # Game kit (src/Kit.h) behind templates/planet-game: reply -> plans -> baked bodies -> living world.
   find_package(Threads REQUIRED)
   add_executable(kit${mode} tests/Kit.cpp)
@@ -1236,6 +1246,10 @@ target_include_directories(world_township PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE
 add_executable(world_village examples/world/village_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_village PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_village COMMAND world_village "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
+# What the people of one visitor builds with kilns and with engines, reckoned in the page (examples/world/LaterYard.h, docs/later.md).
+add_executable(world_later_yard examples/world/later_yard_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_later_yard PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_later_yard COMMAND world_later_yard "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor anna 1)
 # Forms of houses grown in a worker (examples/world/AbodeGrown.h).
 add_executable(world_abode_grown examples/world/abode_grown_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_abode_grown PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
@@ -1284,6 +1298,11 @@ add_executable(ways tests/Ways.cpp)
 target_include_directories(ways PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(ways PRIVATE Threads::Threads)
 add_test(NAME ways COMMAND ways)
+# Buildings that work: vats, mirrors, hulls that are carried; ribs, points and legs out of their causes (src/Burden.h, docs/burden.md).
+add_executable(burden tests/Burden.cpp)
+target_include_directories(burden PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(burden PRIVATE Threads::Threads)
+add_test(NAME burden COMMAND burden)
 # A people takes one of the houses that stand (src/Chosen.h, docs/liking.md).
 add_executable(chosen tests/Chosen.cpp)
 target_include_directories(chosen PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1312,6 +1331,12 @@ target_include_directories(later PRIVATE "${CMAKE_SOURCE_DIR}/src")
 find_package(Threads REQUIRED)
 target_link_libraries(later PRIVATE Threads::Threads)
 add_test(NAME later COMMAND later)
+
+# How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
+add_executable(spin tests/Spin.cpp)
+target_include_directories(spin PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(spin PRIVATE Threads::Threads)
+add_test(NAME spin COMMAND spin)
 
 # Roofs that a net of forces shapes (src/Hall.h, docs/hall.md).
 add_executable(hall tests/Hall.cpp)

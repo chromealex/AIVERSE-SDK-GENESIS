@@ -17,7 +17,11 @@ int main() {
     { auto g=f; g.shy=0; const auto t=later::amid(later::site(g),7,3000); const auto k=later::live(t,7,8000); check(k.any && k.sum.own>3*a.sum.own,"without fear of strangers they share a hull"); }
     // Who has no eyes has no panes.
     { auto g=f; g.who.eyes=false; const auto t=later::amid(later::site(g),7,3000); const auto k=later::live(t,7,8000); bool blind=k.any; for (int i=0;i<k.plan.tiers;++i) blind=blind && k.sum.tiers[std::size_t(i)].pane==0; check(blind,"no eyes, no panes"); }
-    // The elastic body agrees that it stands: no softer than three times what was reckoned, and its matter not pressed beyond what cracks it.
-    { const later::Body h(s,a.plan,a.sum); const auto q=peoples::ask(s,a.plan,a.sum,h); check(q.cells>50 && q.sway<1/50.,"it stands in the storm"); check(q.press<2*q.bearPress,"its matter bears it"); }
+    // Of a few searches there is one the elastic body does not refute, and that one is built: it sways little in the storm, and its matter is not pressed beyond what cracks it.
+    { const auto k=peoples::proved(s,7,8000,4,false); check(k.held>0 && k.asked.solved && k.asked.cells>50 && k.asked.sway<1/75.,"it stands in the storm"); check(k.asked.press<1.1*k.asked.bearPress && k.asked.pull<1.1*k.asked.bearPull,"its matter bears it"); }
+    // Whirls shake what swings slowly and is slim, and heavy walls take less of it; a beam's own beat is that of the books, 3.516/2pi sqrt(EJ/m L^4).
+    { using namespace later::detail; std::array<Piece,64> p; for (auto& q:p) q={100./64,1000*100./64,1e12}; const double beat=swings(p.data(),64), book=3.516/(2*later::kPi)*std::sqrt(1e12/(1000*1e8)); check(std::fabs(beat/book-1)<.03,"a beam swings as it should"); check(shaken(.2,20,200,2e7,1.22,40)>2*shaken(.2,40,200,8e7,1.22,40),"the slim one is shaken more"); check(shaken(.2,20,200,2e7,1.22,40)>1.9*shaken(.2,20,200,4e7,1.22,40),"the heavy one less"); }
+    // Who never drives engines is asked in the year when they have learnt all.
+    { auto r=row("serpents"); r.home=peoples::Home::Seabed; const auto t=peoples::story(r,7); const double y3=peoples::when(r,*t,3,false), y18=peoples::when(r,*t,18,true); check(y3>1e8 || (y18>=y3 && y18<1e8),"a late age for all who come as far as kilns"); }
     std::printf(bad ? "%d failed\n" : "later: ok\n",bad); return bad!=0;
 }

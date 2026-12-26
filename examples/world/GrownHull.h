@@ -34,6 +34,12 @@ inline void body(Mesh& m, const Taste& t, const shape::Body& b, double folk, boo
 inline void engine(Mesh& m, const Taste& t, const shape::Body& b, bool far) {
     body(m,t,b,1,far); const V z=as3(b.axis), foot=as3(b.at)-z*(b.half+b.r*.55); const double r=b.r; m.lit(.9,0,.2,0); m.turned(foot,z*-1.,{{r*.80,-r*.1},{r*1.02,r*.45},{r*1.06,r*.75},{r*.98,r*.78},{r*.90,r*.55},{r*.86,r*.42}},far ? 20 : 40,t.second,as(kBurnt)); m.lit(1,0,0,0); m.turned(foot-z*(r*.42),z*-1.,{{r*.88,0},{0,r*.02}},far ? 20 : 40,Colour{.42,.62,1,1},as(kLamp)); if (!far) for (int i=0;i<9;++i) { V x, y; frame(z,x,y); const double q=(i-4)/4.6, l=std::sqrt(std::max(0.,1-q*q))*r*.86; cord(m,foot-z*(r*.46)+x*(q*r*.88)-y*l,foot-z*(r*.46)+x*(q*r*.88)+y*l,r*.022,t.second,kBurnt); }
 }
+/// An eye: a tube with its glass deep inside, dark before it, or an ear: a dish with what listens on three stays before it.
+inline void eye(Mesh& m, const Taste& t, const shape::Body& b, bool dish, bool far) {
+    const V z=as3(b.axis)*-1., at=as3(b.at); const double r=b.r, h=b.half; V x, y; frame(z,x,y); const int n=far ? 24 : 56; m.lit(1,0,.02,0);
+    if (dish) { for (int g:{0,1}) hide(m,n,8,0,[&](double a, double k) { if (g) a=-a; const double w=2*kPi*a, q=r*k*(1+.12*(section(t,a,1,1)-1)); return at+z*(q*q/r*.40-r*.30-(g ? 0 : r*.02))+x*(q*std::cos(w))+y*(q*std::sin(w)); },[&](double a, double k) { return g ? paint(t,a,k,2) : mix(t.second,t.accent,k*.5); },t.stuff(),r*6,r); const V focus=at+z*(r*.62); for (int i=0;i<3;++i) { const double w=2*kPi*i/3; cord(m,at+z*(r*.02)+(x*std::cos(w)+y*std::sin(w))*(r*.88),focus,r*.018,t.second,t.stuff()); } m.turned(focus,z,{{r*.10,-r*.06},{r*.12,0},{r*.08,r*.12},{0,r*.14}},16,t.accent,as(t.stuff())); m.turned(at-z*(r*.34),z*-1.,{{r*.26,-r*.04},{r*.24,r*.16},{0,r*.24}},20,t.second,as(t.stuff())); return; }
+    m.turned(at,z,{{0,-h-r*.8},{r*.7,-h-r*.7},{r*.98,-h-r*.3},{r*1.0,h*.2},{r*1.03,h+r*.95},{r*.95,h+r},{r*.93,h}},n,t.hull,as(t.stuff())); m.lit(.35,0,0,0); m.turned(at,z,{{r*.93,h+r*.5},{r*.90,-h*.4}},n,Colour{.02,.02,.025,.2},as(kDark)); m.lit(1,0,0,0); m.turned(at+z*(-h*.4),z,{{r*.90,0},{r*.5,-r*.05},{0,-r*.07}},n,Colour{.10,.14,.22,1},as(kGlass)); m.lit(1,0,0,0); for (double q:{-.55,.10,.75}) m.turned(at+z*(h*q),z,{{r*1.02,-r*.05},{r*1.07,-r*.03},{r*1.07,r*.03},{r*1.02,r*.05}},n,q>0 ? t.accent : t.second,as(t.stuff()));
+}
 /// A craft that goes down: three feet are the fewest that stand, and they reach out as far as its middle is high.
 inline void lander(Mesh& m, const Taste& t, const shape::Body& b, double folk, bool far) {
     body(m,t,b,folk,far); const V z=as3(b.axis); V x, y; frame(z,x,y); const V foot=as3(b.at)-z*(b.half+b.r*1.25); for (int i=0;i<3;++i) { const double a=2*kPi*i/3; const V d=x*std::cos(a)+y*std::sin(a), tip=foot+d*(b.r*1.35); for (double s:{-1.,1.}) { const double e=a+s*.55; cord(m,as3(b.at)-z*(b.half*.4)+(x*std::cos(e)+y*std::sin(e))*(b.r*.96),tip,b.r*.045,t.second,t.stuff()); } m.turned(tip-z*(b.r*.04),z,{{b.r*.2,0},{b.r*.17,b.r*.05},{0,b.r*.1}},12,t.accent,as(t.stuff())); }
@@ -44,8 +50,8 @@ inline void lander(Mesh& m, const Taste& t, const shape::Body& b, double folk, b
 inline void bar(Mesh& m, const Taste& t, const shape::Bar& b, bool far, double least) {
     const V p=as3(b.a), q=as3(b.b), d=q-p; const double l=std::sqrt(dot(d,d)); if (l<.05) return; if (b.group==3) { limb(m,t,[&](double k) { return p+d*k; },[&](double) { return b.r; },std::fabs(d.z)>.9*l ? V{1,0,0} : V{0,0,1},std::clamp(int(l/1.5),8,40),16,.0); return; }
     if (!b.pressed) { m.lit(1,.5,0,0);      // .5: never thinner than a point of the picture
-         cord(m,p,q,std::max({b.r,l*.00035+.02,least*.6}),mix(t.second,t.accent,.3),t.craft==Craft::Spun ? kWeave : t.stuff()); return; }
-    m.lit(1,0,0,0); const double r=std::max({b.r,.05,least}); const V z=d*(1/l); V x, y; frame(z,x,y); const auto thick=[&](double k) { return r*(.45+.60*std::sin(kPi*std::clamp(k,0.,1.))); };
+         cord(m,p,q,std::max({b.r,l*.00035+std::min(.02,l*.005),least*.6}),mix(t.second,t.accent,.3),t.craft==Craft::Spun ? kWeave : t.stuff()); return; }
+    m.lit(1,0,0,0); const double r=std::max({b.r,std::min(.05,l*.008),least}); const V z=d*(1/l); V x, y; frame(z,x,y); const auto thick=[&](double k) { return r*(.45+.60*std::sin(kPi*std::clamp(k,0.,1.))); };
     if (t.craft==Craft::Grown || t.craft==Craft::Reef || r<.22 || l<r*24 || far) { const int rows=r<.22 ? 5 : 12, cols=r<.22 ? 7 : 11; hide(m,cols,rows,0,[&](double a, double k) { const double w=2*kPi*a, root=t.craft==Craft::Grown || t.craft==Craft::Reef ? 1+1.3*std::exp(-std::min(k,1-k)*l/(r*3)) : 1; return p+d*k+(x*std::cos(w)+y*std::sin(w))*(thick(k)*root); },[&](double a, double k) { return paint(t,a,k,3); },t.stuff(),2*kPi*r,l); return; }
     // A long one is a cage: three rods and what keeps them apart.
     const int bays=std::clamp(int(l/(r*5)),5,26); const auto rod=[&](int i, double k) { const double a=2*kPi*i/3; return p+d*k+(x*std::cos(a)+y*std::sin(a))*thick(k); }; const double thin=std::max(r*.075,.02); m.lit(1,.5,0,0); for (int j=0;j<bays;++j) for (int i=0;i<3;++i) { const double k=double(j)/bays, e=double(j+1)/bays; m.pipe(rod(i,k),rod(i,e),thin,t.second,as(t.stuff()),5); m.pipe(rod(i,k),rod((i+1)%3,j%2 ? k : e),thin*.6,mix(t.second,t.accent,.4),as(t.stuff()),4); }
@@ -57,17 +63,19 @@ inline void sheet(Mesh& m, const Taste& t, const shape::Sheet& s, V face, bool c
         for (int g:{1,-1}) { m.lit(1,1,0,0);      // 1: seen from its own side alone, for the two lie closer than the depth of a picture tells apart
              const auto base=std::uint32_t(m.points.size()); for (int j=0;j<=fine;++j) for (int k=0;k<=fine;++k) { const double u=double(j)/fine, v=double(k)/fine, U=std::max(u,.03); V d=unit(cross(P(U+.01,v)-P(U-.01,v),P(U,std::min(v+.01,1.))-P(U,std::max(v-.01,0.)))); if (dot(d,face)<0) d=d*-1.; m.point(P(u,v)-face*(g<0 ? .03 : 0),d*double(g),mix(g>0 || cool ? lit : back,t.accent,g>0 ? .0 : .1*u),camp::Stuff((g>0 && !cool) ? kSail : cool ? kDark+0 : t.stuff()),u*r,v*len); }
             const bool turn=dot(cross(a,b),face)>0; for (int j=0;j<fine;++j) for (int k=0;k<fine;++k) { const auto q=base+std::uint32_t(j*(fine+1)+k), w=std::uint32_t(fine)+1; if ((g>0)==turn) m.face(q,q+w,q+w+1,q+1); else m.face(q,q+1,q+w+1,q+w); } }
-        const double hem=std::max(len*.0011,.03); const int steps=std::max(4,fine); m.lit(1,.5,0,0); for (int k=0;k<steps;++k) cord(m,P(1,double(k)/steps),P(1,double(k+1)/steps),hem,mix(t.second,t.accent,.5),alive ? t.stuff() : kWeave);
+        const double hem=std::max(len*.0011,std::min(.03,len*.006)); const int steps=std::max(4,fine); m.lit(1,.5,0,0); for (int k=0;k<steps;++k) cord(m,P(1,double(k)/steps),P(1,double(k+1)/steps),hem,mix(t.second,t.accent,.5),alive ? t.stuff() : kWeave);
         // What feeds a living one runs to its corners and splits on the way.
         if (alive) for (int c=0;c<3;++c) { const double v=(c+.0)/3; for (int k=0;k<4;++k) cord(m,P(.03+k*.24,v*(k ? 1 : .6)),P(.03+(k+1)*.24,v),hem*(2.6-.5*k),t.second,t.stuff()); } }
 }
 } // namespace grown_
 
 inline double span(const Hull& f) { return shape::span(f); }
-inline Mesh grown(const Taste& t, const Hull& f, double folk, int part=0, bool far=false) {
-    const double least=far ? shape::span(f)*.0011 : 0;
+/// part: 0 all of it, 1 all but the sheets, 2 the sheets, 3 what of 1 stays still, 4 what of it goes round with the home.
+inline Mesh grown(const Taste& t, const Hull& all, double folk, int part=0, bool far=false) {
+    Hull f=all; if (part>=3) { const bool round=part==4; std::erase_if(f.bodies,[&](const auto& b) { return b.turns!=round; }); std::erase_if(f.bars,[&](const auto& b) { return b.group!=2 && (b.group==1 || (b.group==3 && b.pressed))!=round; }); if (round) f.fins.clear(); part=1; }
+    const double least=far ? shape::span(all)*.0011 : 0;
     using namespace grown_; using K=shape::P; Mesh m;
-    if (part!=2) { for (const auto& b:f.bodies) if (b.kind==K::Engine) engine(m,t,b,far); else if (b.kind==K::Lander) lander(m,t,b,folk,far); else body(m,t,b,folk,far); for (const auto& s:f.fins) sheet(m,t,s,as3(s.face),true,far ? 2 : 6); }
+    if (part!=2) { for (const auto& b:f.bodies) if (b.kind==K::Engine) engine(m,t,b,far); else if (b.kind==K::Lander) lander(m,t,b,folk,far); else if (b.kind==K::Barrel || b.kind==K::Coil) eye(m,t,b,b.kind==K::Coil,far); else body(m,t,b,folk,far); for (const auto& s:f.fins) sheet(m,t,s,as3(s.face),true,far ? 2 : 6); }
     const auto shift=[&](shape::V v) { if (!part) v.z+=f.boom; return v; }; if (part!=1) for (auto s:f.sheets) { for (auto& p:s.rim) p=shift(p); sheet(m,t,s,{0,0,1},false,far ? 4 : 10); }
     for (auto b:f.bars) { if ((b.group==2 && part==1) || (b.group!=2 && part==2)) continue; if (b.group==2) { b.a=shift(b.a); b.b=shift(b.b); } bar(m,t,b,far,least); } if (part!=1) for (auto b:shape::hub(f)) { b.a=shift(b.a); b.b=shift(b.b); bar(m,t,b,far,least); } return m;
 }
