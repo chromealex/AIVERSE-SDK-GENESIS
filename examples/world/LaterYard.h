@@ -18,7 +18,7 @@ using namespace aiverse::genesis;
 /// A town of one age, as plain numbers: whoever reckons a building needs nothing else, neither the planet nor the years. from: when it begins; each, edge: what amid() came to.
 /// grown: it began because they plant walls. body, time, light, craft: what Burden.h asks for besides.
 struct Age { double from=0, engines=0, grown=0, each=0, edge=0; shelter::Body body; shelter::Time time; double light=1; burden::Craft craft; std::uint64_t luck=0; later::Folk folk; hollows::Habit habit; }; static_assert(std::is_trivially_copyable_v<Age>);
-inline later::Site town(const Age& a) { auto s=later::site(a.folk,a.habit); s.eachM2=a.each; s.edge=a.edge; later::spread(s); s.rent=1.2*s.edge+s.wayHours; s.landHours=.03*s.edge+s.landMid; return s; }      // the last words of later::amid()
+inline later::Site town(const Age& a) { auto s=later::site(a.folk,a.habit); s.eachM2=a.each; s.edge=a.edge; later::spread(s); s.rent=1.2*s.edge+s.wayHours; s.landHours=.03*s.edge+s.landMid; later::steps(s); return s; }      // the last words of later::amid()
 
 class Yard {
 public:
@@ -40,7 +40,7 @@ public:
         if (n==4) { parents(); return false; }
         if (looks_) { if (!looks_->step(100)) return false; auto k=looks_->kept(); if (k.sum.net>old_.sum.net) { old_=std::move(k); lived_=looking_; } looks_.reset(); if (heads_<3) { look(heads_++); return false; } if (!old_.plan.all.empty() && old_.sum.net>0) { old_=hollows::tidy(lived_,std::move(old_)); hollows::Desk d; hollows::detail::lay(lived_,old_.plan,d); habit_=hollows::manner(lived_,old_.plan,d); } return false; }
         if (age_>=int(order_.size())) return true; const int kind=order_[std::size_t(age_)];
-        Age a; a.from=from_[std::size_t(kind)]; a.engines=kind==1; a.grown=kind==2; a.body=t_.at.body; a.light=t_.at.light; a.time=means::of(t_.home,t_.story,t_.at.body,a.from).time; a.craft=late::craft(t_,a.from,t_.who.minds>1); a.folk=later::folk(t_,a.from); a.habit=habit_; a.luck=own::seed(luck_,kind==2 ? "walls" : kind ? "engines" : "kilns",own::Of::houses); const auto s=later::amid(later::site(a.folk,habit_),a.luck,4000); a.each=s.eachM2; a.edge=s.edge; ages.push_back(a); return ++age_>=int(order_.size());
+        Age a; a.from=from_[std::size_t(kind)]; a.engines=kind==1; a.grown=kind==2; a.body=t_.at.body; a.light=t_.at.light; a.time=means::of(t_.home,t_.story,t_.at.body,a.from).time; a.craft=late::craft(t_,a.from,t_.who.minds>1); a.folk=later::folk(t_,a.from); a.habit=habit_; a.luck=own::seed(luck_,kind==2 ? "walls" : kind ? "engines" : "kilns",own::Of::houses); const auto s=later::amid(later::site(a.folk,habit_),a.luck,4000); a.each=s.eachM2; a.edge=s.edge; a.folk.comes=later::comes(t_,s,a.from,a.luck); ages.push_back(a); return ++age_>=int(order_.size());
     }
     const later::Tale& tale() const { return t_; }
     /// How a body is built, as Hollows.h asks for it.
