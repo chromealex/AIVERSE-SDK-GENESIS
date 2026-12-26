@@ -110,16 +110,6 @@ def moss(rng, tall):
     return join(parts)
 
 
-def blade(rng):
-    q = np.linspace(0, 1, 18); bend = rng.uniform(-.8, .8); a = bend * (q - .5); x = np.cumsum(np.cos(a)) / 18; y = np.cumsum(np.sin(a)) / 18
-    p = np.stack([x - x.mean(), y - y.mean(), .04 * np.sin(q * rng.uniform(3, 8))], 1); across = np.stack([-np.sin(a), np.cos(a), .25 * np.sin(q * 5)], 1)
-    # Seven veins along a folded blade: seen from three centimetres they are what a blade is made of.
-    rows = 29; u = np.linspace(-1, 1, rows); wide = .0135 * np.minimum(1, (1.02 - q) * 4); vein = np.cos(u * np.pi * 7) * .5 + .5; up = -.35 * (1 - np.abs(u)) + .055 * vein; n = np.array([0, 0, 1.])
-    v = (p[None] + across[None] * (u[:, None] * wide)[..., None] + n * (up[:, None] * wide)[..., None]).reshape(-1, 3); k = np.arange(rows - 1)[:, None] * 18 + np.arange(17); f = np.stack([k, k + 1, k + 19, k + 18], -1).reshape(-1, 4); f = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])
-    tone = (.72 + .34 * vein + .06 * np.abs(u))[:, None] * (.85 + .3 * lattice((18,), int(rng.integers(1e6)))); place = np.clip(rng.uniform(.5, .85) + .22 * vein[:, None] + 0 * tone, 0, 1)
-    return join([(v, f, np.stack([tone.ravel(), place.ravel()], 1))])
-
-
 def shell(rng):
     """Half of a cockle, ribbed, with growth lines; one unit wide."""
     n, m = 26, 41; r, a = np.meshgrid(np.linspace(.02, 1, n), np.linspace(-1.25, 1.25, m), indexing="ij")
@@ -238,10 +228,6 @@ MOUND = lambda x, y: .012 * ridged(x, y, 4, 141, 3) + .008 * fbm(x, y, 9, 9, 142
 
 def mossy(h):
     s = things("moss", lambda r: moss(r, r.uniform(1.0, 1.9)), 12); h.scatter(s, 6500, (.0030, .0062), (-.004, .001), .22, (.6, 1.15), None)
-
-
-def turf(h):
-    b = things("blade", blade, 24); h.scatter(b, 260, (.06, .16), (0, .006), .08, (.5, .85), (.3, .7)); h.scatter(b, 260, (.07, .20), (.005, .014), .12, (.7, 1.15), (.5, 1)); h.scatter(b, 75, (.10, .24), (.012, .022), .15, (.95, 1.4), (.7, 1))
 
 
 def gravel(h):
@@ -413,7 +399,6 @@ MATERIALS = {
     "needles": (.55, SOIL(.55), plain(.05), conifer),
     "twigs": (1.1, SOIL(1.1), plain(.05), branches),
     "moss": (.32, MOUND, lambda x, y, h: (.35 + 0 * x, .1 + 0 * x), mossy),
-    "straw": (.32, SOIL(.32), plain(0.), turf),
     "gravel": (.9, SOIL(.6), plain(.2), gravel),
     "cobbles": (1.5, SOIL(.9), plain(.1), cobbles),
     "shells": (.7, lambda x, y: .010 * fbm(x, y, 3, 3, 131, 4) + .0008 * fbm(x, y, 130, 130, 132, 3), plain(.25), beach),
@@ -462,7 +447,7 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True); ground.clear(); sheet = a.out / "ground.json"
     for name in (a.only.split(",") if a.only else MATERIALS):
         row = make(name, a.out, a.size); table = json.loads(sheet.read_text()) if sheet.exists() else {}; table[name] = row
-        sheet.write_text(json.dumps({k: table[k] for k in [*ground.PATCHES, *MATERIALS] if k in table}, separators=(",", ":")) + "\n")
+        sheet.write_text(json.dumps({k: table[k] for k in [*ground.PATCHES, *MATERIALS, "straw"] if k in table}, separators=(",", ":")) + "\n")      # straw: tools/macro/sward.py
 
 
 if __name__ == "__main__":
