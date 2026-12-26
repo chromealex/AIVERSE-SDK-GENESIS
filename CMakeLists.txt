@@ -160,7 +160,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h FoodWeb.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h FrameReport.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Traverse.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h KitGame.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h FrameReport.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Traverse.h Evolution.h Biome.h Daily.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h KitGame.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 # The body plans against Earth data (docs/body-validation.md).
 list(APPEND files BodyValidation.h)
@@ -191,7 +191,7 @@ list(APPEND files Surface.h Mineral.h)
 # The whole planet as maps, seen from orbit down to the ground (docs/globe.md).
 list(APPEND files Globe.h GlobeFiles.h)
 # Real planets from catalogue values (ROADMAP 2e).
-list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSystem.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
+list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSystem.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h Spin.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
   ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetLifeless.h ExoplanetLifelessCheck.h ExoplanetPhotochem.h ExoplanetUltraviolet.h ExoplanetMinds.h ExoplanetOdds.h ExoplanetWater.h ExoplanetInterior.h ExoplanetEnvelope.h Fire.h
   ExoplanetSpectrum.h ExoplanetSpectrumTables.h ExoplanetSpectrumCheck.h ExoplanetTelescope.h ExoplanetForecast.h
@@ -1423,6 +1423,10 @@ add_executable(choice_worlds tests/ChoiceWorlds.cpp)
 target_link_libraries(choice_worlds PRIVATE Threads::Threads)
 add_test(NAME choice_worlds COMMAND choice_worlds)
 add_test(NAME choice_worlds_years COMMAND choice_worlds 40 years)
+# The day, the lean and the brakes of a planet, day against night at a place, years without rain (src/Spin.h, src/Daily.h, docs/turning.md).
+add_executable(turning tests/Turning.cpp)
+target_include_directories(turning PRIVATE src)
+add_test(NAME turning COMMAND turning)
 # Lore that is handed on, set down and lost, and land that tires: towns that fall and rise again (src/Lore.h, src/Decline.h, docs/lore.md).
 add_executable(decline tests/Decline.cpp)
 target_link_libraries(decline PRIVATE Threads::Threads)

@@ -37,8 +37,9 @@
 // a neighbouring biome. Day and night: daylight hours of every month, the
 // diurnal temperature swing and the hours each niche is active.
 //
-// Integer arithmetic only, so an atlas is identical in both numeric modes.
+// Integer arithmetic, and for the swing of a day Daily.h, whose doubles use only exact operations: an atlas is identical in both numeric modes.
 #include "Behavior.h"
+#include "Daily.h"
 #include "BodyPlan.h"
 #include "PlantPlan.h"
 #include <algorithm>
@@ -163,7 +164,7 @@ struct Climate {
     I yearDays=365;              // local solar days per year
     I yearEarthDays=365;
     I radiusKm=6371;
-    I diurnalMilliC=10000;       // day-night swing on open land, full amplitude
+    I diurnalMilliC=10000;       // day against night on open land, coldest to warmest: the planet's mean place (Daily.h)
     bool seasons=true, locked=false;
 };
 
@@ -204,6 +205,16 @@ inline I fieldKJ(I massMg,bool endotherm) {
 }
 } // namespace detail
 
+// Day against night at a latitude, coldest to warmest hour (Daily.h). The clouds are those that so much rain brings: a sixth of the sky over a
+// desert, two thirds where all that the sun could dry up falls again.
+inline daily::Place dayAt(const Planet& p,double latDeg,double meanC,double rainMm,bool sea=false,double leanDeg=0,double slopeK=0) {
+    const auto& e=p.env; auto air=e; if (air.day_hours<=0) air.day_hours=p.dayHours;
+    daily::Place d; d.latDeg=latDeg; d.leanDeg=leanDeg; d.slopeK=slopeK; d.meanC=meanC; d.rainMm=rainMm; d.flux=double(e.light_permille)/1000; d.gravityG=double(detail::clampI(e.gravity_mg,100,5000))/1000;
+    d.airPa=double(e.pressure_Pa); d.molar=double(detail::clampI(e.molar_mg,2000,100000))*1e-6; d.dayHours=double(detail::clampI(p.dayHours,1,100000)); d.radiusM=6.371e6*d.gravityG; d.sea=sea; d.locked=e.locked!=0;
+    d.windMps=3.3*double(bodyplan::surfaceWind(air,bodyplan::factors(air).density))/1000; d.cloud=.5; d.cloud=rainMm>0 ? .15+.5*daily::wetness(d) : 0; return d;
+}
+inline I diurnal(const Planet& p,double latDeg,double meanC,double rainMm,bool sea=false,double slopeK=0) { return I(std::llround(1000*daily::swing(dayAt(p,latDeg,meanC,rainMm,sea,0,slopeK)).air)); }
+
 inline Climate climate(const Planet& p) {
     using bodyplan::sqrtP;
     Climate c;
@@ -226,8 +237,8 @@ inline Climate climate(const Planet& p) {
     c.yearDays=std::max<I>(c.yearEarthDays*24/day,1);
     // Constant mean density: radius grows with surface gravity.
     c.radiusKm=6371*g/1000;
-    // Long days and thin air swing harder between day and night.
-    c.diurnalMilliC=std::min<I>(10000*sqrtP(day*1000/24)/1000*1000/std::max<I>(sqrtP(column),100),80000);
+    // Long days and thin air swing harder between day and night: at 30 degrees, between which and the equator half of a planet lies.
+    c.diurnalMilliC=diurnal(p,30,double(e.temperature_C),double(e.rain_mm));
     return c;
 }
 
@@ -655,21 +666,11 @@ inline Year year(const Planet& p,const Climate& c) {
     return yr;
 }
 
-inline Atlas atlas(const Planet& p,const Species& species={}) {
+/// Rain of every band and month, mm: circulation cells, warm air, the rain belt following the sun.
+inline std::array<std::array<I,months>,bands> rains(const Planet& p,const Climate& c,const Year& yr) {
     using namespace detail;
-    Atlas at;
-    at.planet=p;
-    const auto c=climate(p);
-    at.climate=c;
-    const auto& e=p.env;
+    const auto& e=p.env; const auto &seaT=yr.sea; const auto& w=yr.w; const I weight=yr.weight;
     const I tilt=p.tiltTenths>900 ? 1800-p.tiltTenths : std::clamp<I>(p.tiltTenths,0,900);
-    const I ocean=clampI(e.ocean_permille,0,1000);
-    const I g=clampI(e.gravity_mg,100,5000);
-
-    // Sunlight and temperatures of every band and month.
-    const Year yr=year(p,c); const auto &flux=yr.flux, &lit=yr.lit, &landT=yr.land, &seaT=yr.sea; const auto& w=yr.w; const I weight=yr.weight;
-
-    // Rain: circulation cells, warm air, the rain belt following the sun.
     std::array<std::array<I,months>,bands> rain{};
     I rainTotal=0;
     for (int b=0;b<bands;++b) {
@@ -689,6 +690,51 @@ inline Atlas atlas(const Planet& p,const Species& species={}) {
     }
     const I rainScale=clampI(e.rain_mm,0,10000)*weight*1000/std::max<I>(rainTotal,1);   // x 1000
     for (auto& row:rain) for (auto& r:row) r=r*rainScale/1000/months;
+    return rain;
+}
+
+/// K a degree of latitude that it gets colder towards the nearer pole, on land; m: the month, -1: the whole year.
+inline double slope(const Year& yr,double latDeg,int m=-1) {
+    const double at=std::clamp((latDeg+85)/10,1.,double(bands-2)); const int i=int(std::lround(at)), way=latDeg<0 ? -1 : 1; double k=0;
+    for (int n=0;n<months;++n) if (m<0 || n==m) k+=double(yr.land[std::size_t(i-way)][std::size_t(n)]-yr.land[std::size_t(i+way)][std::size_t(n)])/20000/(m<0 ? months : 1);
+    return std::max(k,0.);
+}
+/// The year of one place at the level of the sea, for whoever needs no atlas: houses, fields, stores. Months as in Year.
+struct PlaceYear {
+    std::array<double,months> tempC{}, rainMm{}, light{};     // light: 1 the mean of planet and year
+    double meanC=0, seasonK=0;       // half of the way from the coldest month to the warmest
+    double dayK=0;                   // the whole way from the coldest hour to the warmest, mean of the year
+    std::array<double,months> dayMonthK{};      // and of every month
+    double rainMmYear=0, wettest=1;  // of the mean month
+    int dryMonths=0;                 // with less than a third of the wettest
+    daily::Rains years;              // how one year differs from another
+};
+/// rainMm, meanC: what is known of the place itself; the months keep the shape that the planet gives them. inland: seasons swing half as much again far from the sea.
+inline PlaceYear placeYear(const Planet& p,double latDeg,double meanC,double rainMm,double inland=1) {
+    const auto c=climate(p); const auto yr=year(p,c); const auto wet=rains(p,c,yr); PlaceYear o;
+    const double at=std::clamp((latDeg+85)/10,0.,double(bands-1)); const int i=std::min(int(at),bands-2); const double k=at-i; const auto mix=[&](const auto& a,int m) { return double(a[std::size_t(i)][std::size_t(m)])*(1-k)+double(a[std::size_t(i+1)][std::size_t(m)])*k; };
+    double t=0, r=0; for (int m=0;m<months;++m) { const auto n=std::size_t(m); o.tempC[n]=mix(yr.land,m)/1000; o.rainMm[n]=mix(wet,m); o.light[n]=mix(yr.flux,m)/1000; t+=o.tempC[n]/months; r+=o.rainMm[n]; }
+    double cold=1e9, warm=-1e9, most=0; for (int m=0;m<months;++m) { const auto n=std::size_t(m); o.tempC[n]=meanC+(o.tempC[n]-t)*inland; o.rainMm[n]=r>0 ? o.rainMm[n]*rainMm/r : rainMm/months; cold=std::min(cold,o.tempC[n]); warm=std::max(warm,o.tempC[n]); most=std::max(most,o.rainMm[n]); }
+    o.meanC=meanC; o.seasonK=(warm-cold)/2; o.rainMmYear=rainMm; o.wettest=rainMm>0 ? most*months/rainMm : 1; for (const double x:o.rainMm) o.dryMonths+=x*3<most;
+    const auto d=dayAt(p,latDeg,meanC,rainMm); const I tilt=p.tiltTenths>900 ? 1800-p.tiltTenths : std::clamp<I>(p.tiltTenths,0,900);
+    for (int m=0;m<months;++m) { const auto n=std::size_t(m); o.dayMonthK[n]=daily::swing(dayAt(p,latDeg,o.tempC[n],rainMm,false,double(detail::declination(tilt,m))/10,slope(yr,latDeg,m))).air; o.dayK+=o.dayMonthK[n]/months; }
+    o.years=daily::rains(d,double(c.yearDays)*double(std::max<I>(p.dayHours,1))); return o;
+}
+
+inline Atlas atlas(const Planet& p,const Species& species={}) {
+    using namespace detail;
+    Atlas at;
+    at.planet=p;
+    const auto c=climate(p);
+    at.climate=c;
+    const auto& e=p.env;
+    const I ocean=clampI(e.ocean_permille,0,1000);
+    const I g=clampI(e.gravity_mg,100,5000);
+
+    // Sunlight and temperatures of every band and month.
+    const Year yr=year(p,c); const auto &flux=yr.flux, &lit=yr.lit, &landT=yr.land, &seaT=yr.sea; const auto& w=yr.w;
+
+    const auto rain=rains(p,c,yr);
 
     // Cells.
     const I lee=150+ocean*ocean*700/1000000;      // interior share of rain
@@ -800,8 +846,7 @@ inline Atlas atlas(const Planet& p,const Species& species={}) {
         I gs=0;
         for (auto v:bm.growth) gs+=v;
         for (auto& v:bm.growth) v=gs>0 ? v*months*1000/gs : 1000;
-        bm.diurnalMilliC=marine(bm.kind) ? c.diurnalMilliC/10 :
-            c.diurnalMilliC*clampI(1500-bm.rainYearMm*1000/2000,500,1500)/1000;
+        bm.diurnalMilliC=diurnal(p,double(bm.latMeanTenths)/10,double(bm.meanMilliC)/1000,double(bm.rainYearMm),marine(bm.kind),slope(yr,double(bm.latMeanTenths)/10));
         const auto env=local(p,bm.meanMilliC,bm.rainYearMm,bm.fluxMean,(bm.warmMilliC-bm.coldMilliC)/2);
         bm.plants=plantplan::flora(env);
         if (marine(bm.kind)) for (auto& pl:bm.plants) if (pl.layer!=plantplan::Layer::aquatic) { pl.viable=false; pl.coverPermille=0; }

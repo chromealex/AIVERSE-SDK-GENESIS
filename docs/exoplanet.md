@@ -51,7 +51,7 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `companions` | list of up to 4 | the other stars of the system ([below](#several-stars-and-moons)) |
 | `host` | object | the body is a moon of this planet ([below](#several-stars-and-moons)) |
 | `massEarth`, `minimumMassEarth`, `radiusEarth` | M⊕, R⊕ | the planet (`pl_bmasse`, `pl_msinie`, `pl_rade`) |
-| `rotationHours`, `tiltDeg`, `locked` | h, °, bool | spin; derived when absent |
+| `rotationHours`, `tiltDeg`, `locked` | h, °, bool | spin; when absent the birth spin is a draw by the planet's name (or `spinSeed` in C++) and the braking since then is derived ([turning.md](turning.md)) |
 | `pressurePa`, `carbonDioxidePpm`, `oxygenPpm`, `temperatureC`, `bondAlbedo`, `oceanPermille`, `magneticPermille` | | measured surface values (Solar System planets) |
 | `hydrogenPpm` | | H2 share of the air, measured or posed (never derived): its collision-induced absorption with N2, CO2 and itself (Titan, early Mars) |
 | `methanePpm` | | abiotic CH4 share at the ground, measured (Titan 57000): N2-CH4 pairs, cold-trapped aloft; biogenic methane comes on top. As a reply value it is the total |
