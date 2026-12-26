@@ -1,6 +1,6 @@
 // Roofs over many (src/Hall.h, docs/hall.md): the net rests, its supports carry what lies on it, and how it stands follows from stuffs, bodies and storm.
 //   c++ -std=c++20 -O2 tests/Hall.cpp -o hall && ./hall
-#include "../src/Hall.h"
+#include "../tools/world/hall_check.h"
 #include "../tools/world/later_table.h"
 #include <cstdio>
 #include <string>
@@ -14,6 +14,7 @@ int main() {
     // A drawn net between two heights has no top and no hollow of its own: it stays between them.
     { hall::Plan p; p.press=false; p.feet=6; p.grip=.1; p.swing=7; p.halfM=12; const auto n=hall::rest(p); bool between=true; for (const auto& q:n.p) between=between && q[2]>-1e-3 && q[2]<7+1e-3; check(between,"a drawn net stays between its anchors"); }
     const auto nox=town("nox",18,true); const auto need=hall::need(nox); const auto a=hall::live(nox,need,7,1500), b=hall::live(nox,need,7,1500); check(a.any && a.sum.hours==b.sum.hours && a.plan.halfM==b.plan.halfM,"twice the same"); check(a.sum.over<1e-6 && a.sum.gives>=1-1e-6,"all find room");
+    { const auto q=peoples::ask(nox,a.plan,a.sum); check(q.moves>0 && q.moves<.06,"the elastic skin holds it"); auto thin=a.sum; for (auto& t:thin.t) t*=.02f; const auto w=peoples::ask(nox,a.plan,thin); check(!w.stands,"a fiftieth of its thickness does not stand"); }
     // Stone cannot be drawn: with nothing but what cracks, the roof is pressed.
     { auto s=nox; std::vector<later::Stuff> weak; for (const auto& q:s.have) if (q.weak && q.kind!=fabric::Kind::Glass) weak.push_back(q); s.have=weak; s.glass=-1; s.skin=0; const auto k=hall::live(s,need,7,1500); check(!k.any || k.plan.press,"stone is pressed"); }
     // More storm, more hours. Who flies uses the height.

@@ -15,3 +15,6 @@ for w in p["walls"]:
     for q in w: print(q[0], q[1])
 print(len(p["gates"]))
 for q in p["gates"]: print(q[0], q[1])
+joins = p.get("joins", [])
+print(len(joins))
+for q in joins: print(*(f"{float(v):g}" for v in q[:7]), int(q[7]), int(q[8]))
