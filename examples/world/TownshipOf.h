@@ -5,6 +5,7 @@
 #include "AbodeGrown.h"
 #include "AbodeNation.h"
 #include "AbodeTaste.h"
+#include "CityStreets.h"
 #include "NationLand.h"
 #include "Diggings.h"
 #include "Dwellers.h"
@@ -49,10 +50,11 @@ public:
             t.away[i]=opening(m).deep>0 ? 2 : 1; abode::Seedling s; s.mass=std::move(m); if (raised) s.raised=std::move(t.raised[i]); s.land=o.land; s.folk=o.build; s.material=t.material; s.era=t.era; s.own=int(i); s.lean=lean; all[i]=s.packed(); m=std::move(s.mass); m.cells=std::vector<mass::Cell>(); m.pieces.clear(); if (raised) t.raised[i]={}; } return all;
     }
 private:
-    /// A city where the model has put it, with nothing of the town the history has there. Its walks and errands are not told yet (Dwellers.h), so nobody is out.
-    static void settled(const abode::Found& f, Township& o) {
+    /// A city where the model has put it, with nothing of the town the history has there. Its people live by its own doors and paths (CityStreets.h).
+    void settled(const abode::Found& f, Township& o) const {
         auto& t=o.homes; t.up=planet::direction(f.place.lat,f.place.lon); t.population=f.place.people; t.id^=0x43495459ull; t.version^=std::uint64_t(f.works.size())*0x9e3779b97f4a7c15ull; t.plots.clear(); t.districts.clear(); t.whole=0; double far=0; for (const auto& w:t.works) far=std::max(far,std::hypot(w.x,w.y)+12); for (const auto& w:t.ways) for (const auto& p:w.line) far=std::max(far,std::hypot(p[0],p[1])+8); t.radius=far;
         auto& p=o.plan; p.dir={t.up.x,t.up.y,t.up.z}; p.id^=0x43495459u; p.population=f.place.people; p.radius=far; ++p.version; p.nodes.clear(); p.plots.clear(); p.roads.clear(); p.walls.clear(); p.districts.clear();
+        const double R=land_.radius(); const planet::Vec up=t.up, x=planet::normalize(planet::cross(std::fabs(up.y)<.9999 ? planet::Vec{0,1,0} : planet::Vec{1,0,0},up)), y=planet::cross(up,x); urban::streets(t,p,o.year,[&](double e, double n) { const double h=land_.height(planet::normalize(up*R+x*e+y*n),2); return !(h<.2); },std::clamp(o.folk.heightM/1.72,.6,1.7));
     }
     /// The city of a hive is one body (AbodeHive.h): instead of houses on plots it has a reach, by the age of the people and by how many live there. The plan keeps its number, place and people.
     static void hived(Township& o) {

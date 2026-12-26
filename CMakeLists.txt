@@ -1243,6 +1243,10 @@ target_include_directories(world_township PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE
 add_executable(world_abode_grown examples/world/abode_grown_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_abode_grown PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
 add_test(NAME world_abode_grown COMMAND world_abode_grown)
+# Paths, squares and people of a whole city (examples/world/CityStreets.h).
+add_executable(world_city_streets examples/world/city_streets_check.cpp $<TARGET_OBJECTS:planet_open>)
+target_include_directories(world_city_streets PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src" "${AIVERSE_ROOT}")
+add_test(NAME world_city_streets COMMAND world_city_streets)
 add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -3000)
 add_test(NAME world_township_hive COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Nox 2000)
 # How a people comes to its houses, storeys and streets by itself (src/Shelter.h, docs/shelter.md).

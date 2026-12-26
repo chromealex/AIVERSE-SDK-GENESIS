@@ -104,9 +104,9 @@ private:
     }
     /// The houses stand: from now on everybody goes in where the door is, and smoke leaves where the roof is highest. A house of no plot is a shed.
     void houses() {
-        housed_=true; const auto homes=abodes->homes(town_.homes.id); if (homes.empty()) return; bool moved=false;
+        housed_=true; const auto homes=abodes->homes(town_.homes.id); if (homes.empty()) return; bool moved=false; const bool city=abode::lived(town_.homes);      // the doors of a city are known from its forms
         for (auto& p:town_.plan.plots) { const Abodes::Home* own=nullptr; double best=std::max(1.5,.35*std::min(p.width,p.depth)); for (const auto& h:homes) if (const double off=std::hypot(h.x-p.x,h.y-p.z);off<best) { best=off; own=&h; } if (!own) continue;
-            roofs_[p.id]={own->smoke[0],own->smoke[1],own->smoke[2]}; const double way=planet::kPi/2-own->out, turn=std::fabs(std::remainder(way-p.heading,2*planet::kPi)); const bool square=std::fabs(p.width-p.depth)<.25*std::max(p.width,p.depth); if (turn>.6 && !square) continue;
+            roofs_[p.id]={own->smoke[0],own->smoke[1],own->smoke[2]}; if (city) continue; const double way=planet::kPi/2-own->out, turn=std::fabs(std::remainder(way-p.heading,2*planet::kPi)); const bool square=std::fabs(p.width-p.depth)<.25*std::max(p.width,p.depth); if (turn>.6 && !square) continue;
             p.door={own->door[0],own->door[1]}; if (square) p.heading=way; moved=true; }
         if (moved) { life_.dig(town_.pit()); life_.set(town_.plan,town_.era,town_.folk,customs_,town_.year); }
     }
