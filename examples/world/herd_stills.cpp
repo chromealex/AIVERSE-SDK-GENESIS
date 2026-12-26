@@ -1,7 +1,7 @@
 // Stills of a herd that lives by its rules (Fauna.h, Habits.h) and is drawn by Herd.h, on a plain without grass, on a headless GLES 3 context.
 //   genesis_herd_stills fauna.json BODY FOLDER FILE OUT FROM EVERY COUNT [DISTANCE TILT HEADING]
 // FILE: a kind of BODY. FROM, EVERY: seconds since one came to it, between the pictures; OUT.000.jpg and so on. FOLDER: models as tools/world/herd_stills.py unpacks them.
-// In the environment: GAME=1 its game beside it; FOLLOW=n the pictures begin when somebody is at this deed (Beast.h) and the camera goes after them (11: two who fight, from the first roar, HEADING against theirs); SEED, WIDE, HIGH; GAPE=0..1 all mouths open so far.
+// In the environment: GAME=1 its game beside it; FOLLOW=n the pictures begin when somebody is at this deed (Beast.h) and the camera goes after them (11: two who fight, from the first roar, HEADING against theirs); SEED, WIDE, HIGH; SUMMER=-1..1 how high the sun of the year stands; GAPE=0..1 all mouths open so far.
 #include "FaunaTable.h"
 #include "Air.h"
 #include "CloudAir.h"
@@ -68,6 +68,7 @@ int main(int argc, char** argv) {
     // FOLDER/NAME.glb and NAME.rgba, .n.rgba, .m.rgba: two numbers of 32 bits, then the pixels (herd_stills.py unpacks them).
     const auto load=[&](const std::string& name, double speed) { const int k=herd.kind(*dev,name,slurp(folder+"/"+name+".glb"),speed); if (k<0) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return -1; } const char* of[3]{".rgba",".n.rgba",".m.rgba"}; for (int i=0;i<3;++i) { const auto q=slurp(folder+"/"+name+of[i]); if (q.size()<9) continue; std::uint32_t n[2]; std::memcpy(n,q.data(),8); herd.picture(*dev,k,i,int(n[0]),int(n[1]),reinterpret_cast<const std::uint8_t*>(q.data()+8)); } return k; };
     const auto tell=[&](auto& k, int n) { k.beast=n; if (n<0) return; k.stride=herd.stride(n); k.run=herd.runs(n); k.runStride=herd.runStride(n); k.lies=herd.lies(n); k.room=herd.room(n); };
+    if (std::getenv("SUMMER")) rules.summer=[&](Vec) { return env("SUMMER",1); };
     std::map<int,bool> here; const auto fetch=[&] { for (int k:rules.present()) if (!here[k]) { here[k]=true; tell(rules.kind(k),load(files[std::size_t(k)],rules.kind(k).speed)); auto& forms=rules.kind(k).forms; for (std::size_t f=0;f<forms.size();++f) if (forms[f].own) tell(forms[f],load(table.word("planets."+body+".kinds."+std::to_string(k)+".forms."+std::to_string(f)+".file"),forms[f].speed)); } };
 
     // The nearest herd of the kind, by what the workers would answer.

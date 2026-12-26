@@ -71,11 +71,12 @@ public:
     /// What is heard of it. Blows, spades, words and knocks begin at a moment; fire, wheels and many voices go on: loudness as one metre from one of them would be 1.
     enum Sort { Hammer, Tool, Spade, Word, Knock, Hum };
     struct Noise { Sort sort; Vec dir; double force, pitch, size; };
-    struct Murmur { double fire=0, wheels=0, strong=0; };
+    struct Murmur { double fire=0, wheels=0, strong=0; double at[3][2]{}; };      // at: where the middle of each is, in metres of the plan
     const std::vector<Noise>& noises() const { return noises_; }
     Murmur murmur(int body, Vec eye) const {
         Murmur m; if (away(body,eye)>400) return m; const auto at=place(eye); const double up=std::max(0.,planet::length(eye)-radius_-ground_), k=laid_ && haul_.strong() ? 1 : 0; const auto near=[&](double x, double z, double y) { const double d=std::hypot(x-at.x,z-at.z,up-y); return 1/(1+d*d*.25); };
-        if (bustle) for (const auto& r:bustle->reeks) if (r.sort==Reek::Smoke && r.lift<1.5) m.fire+=r.much*near(r.x,r.z,.5); for (const auto& w:haul_.all()) if (w.out>.3 && w.pace>.1) { const double v=near(w.x,w.z,w.level ? up : w.lift)*std::min(w.pace/2,1.5); (k>0 ? m.strong : m.wheels)+=v; } return m;
+        if (bustle) for (const auto& r:bustle->reeks) if (r.sort==Reek::Smoke && r.lift<1.5) { const double v=r.much*near(r.x,r.z,.5); m.fire+=v; m.at[0][0]+=v*r.x; m.at[0][1]+=v*r.z; } for (const auto& w:haul_.all()) if (w.out>.3 && w.pace>.1) { const double v=near(w.x,w.z,w.level ? up : w.lift)*std::min(w.pace/2,1.5); (k>0 ? m.strong : m.wheels)+=v; auto& q=m.at[k>0 ? 2 : 1]; q[0]+=v*w.x; q[1]+=v*w.z; }
+        for (int i=0;i<3;++i) if (const double v=i==0 ? m.fire : i==1 ? m.wheels : m.strong;v>0) { m.at[i][0]/=v; m.at[i][1]/=v; } return m;
     }
     /// What it does to grass, stones and the trees of the wild.
     /// Where nobody lets a tree stand: on what is paved, and between the houses, where the wood was felled long ago. A few old ones are left for their shade, away from walls; past the rim it thickens again.

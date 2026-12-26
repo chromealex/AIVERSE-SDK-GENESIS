@@ -64,6 +64,7 @@ public:
 
     /// A foot as it stands on the ground, metres: a pad and digits that spread from its middle. Angles from ahead, positive outwards; hoof: it ends in one.
     struct Sole { struct Digit { double angle, length, wide; bool hoof; }; double pad=.18, depth=.034, middle=0; std::vector<Digit> digits; double across=0; };      // middle: of the whole length, ahead of the middle of the pad; across: the pad lies outward by so much
+    // GIVEN(print-depth): 34 mm under a fore foot and 30 under a hind one, 11 more under a hoof. Dense sand (Bekker: k_c 102 kN/m^1.79, k_phi 5301 kN/m^2.79, n .79) would give way by 1 cm under some 160 kPa of such a foot, looser ground by more; by the weight on the foot, its sole and the ground of the place.
     static const Sole& sole(bool hind) {
         static const Sole fore{.165,.034,.09,{{-.91,.22,.070,true},{-.38,.27,.075,true},{.14,.27,.075,true},{.66,.21,.066,false},{1.15,.17,.060,false}},.014},
                           back{.185,.030,.15,{{-.63,.33,.078,true},{-.24,.39,.085,true},{.14,.39,.085,true},{.52,.34,.078,true}}};      // Triceratops (tools/blender/dinos_macro.py)

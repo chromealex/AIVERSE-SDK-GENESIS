@@ -1558,7 +1558,7 @@ async function mount(canvas, o) {
       for (let k = 0; k < 300; k++) { if (this.state().body === id && this.under && M._world_leviathan_call(which)) return p; await new Promise(ok => setTimeout(ok, 100)); } return false;
     },
     /// The giant that is near: {name, plan, length, metres to its skin, calls: how many times it has raised its voice, state: 'comes', 'beside', 'leaves'}; null: none. leviathans: how many kinds live in the sea at hand.
-    get giant() { const p = M._world_leviathan() >> 3, s = M.HEAPF64; return s[p + 1] ? { name: ['Громада', 'Лента', 'Колокол'][s[p + 2]], plan: s[p + 2], length: s[p + 3], metres: s[p + 4], calls: s[p + 5], state: ['', 'comes', 'beside', 'leaves'][s[p + 6]] } : null; },
+    get giant() { const p = M._world_leviathan() >> 3, s = M.HEAPF64; return s[p + 1] ? { name: ['Громада', 'Лента', 'Колокол'][s[p + 2]], plan: s[p + 2], length: s[p + 3], metres: s[p + 4], calls: s[p + 5], state: ['', 'comes', 'beside', 'leaves'][s[p + 6]], at: [s[p + 7], s[p + 8], s[p + 9]] } : null; },
     get leviathans() { return M.HEAPF64[M._world_leviathan() >> 3]; },
     /// To the floaters, animals under a roof of stone (docs/drifters.md), over the nearest open deep of a planet; the largest dives in so many seconds, 200 at most. under: to them from below. False where none live.
     async raft(id = this.state().body, { seconds = 45, under = false } = {}) {
@@ -2008,12 +2008,12 @@ async function mount(canvas, o) {
     },
     /// The one led stands still in the middle of its step, as long as the film does; null of march() does not end that.
     halt(on) { M._world_march_stands(on ? 1 : 0); return this; },
-    /// A herd every step of which the caller gives, one call a picture: drove(file, [{lat, lon, heading, size, gone: metres walked, was, act, blend}, ...]); was, act: 0 stands, 1 walks, 3 looks, 6 runs, 8 all ears.
+    /// A herd every step of which the caller gives, one call a picture: drove(file, [{lat, lon, heading, size, gone: metres walked, was, act, blend, look, raise, bend}, ...]); look, raise: degrees the head is turned to the right and up, bend: the body to the right; was, act: 0 stands, 1 walks, 3 looks, 6 runs, 8 all ears.
     /// Its model has to be there: await drove(file). False: it is not. Null: the herds of the place come back.
     drove(file, all) {
       if (!file) { if (this.droves) M._world_drove(-1, 0, 0); this.droves = null; return true; } const w = this.living || this.wild; if (!w) return false;
       if (!all) { const speed = (Object.values(w.table.planets).flatMap(p => p.kinds).find(k => k.file === file) || {}).speed || LED[file] || 1; return this.beast(file, w.base, speed).then(async kind => { for (let i = 0; !M._world_hold(kind) && i < 1200; i++) await new Promise(ok => setTimeout(ok, 100)); this.droves = { file, kind }; return true; }); }
-      if (!this.droves || this.droves.file !== file) return false; if (!all.length) { M._world_drove(-1, 0, 0); return true; } const v = new Float64Array(all.length * 8); all.forEach((b, i) => v.set([b.lat, b.lon, b.heading, b.size, b.gone, b.was, b.act, b.blend], i * 8)); let ok = false; heap8(v, p => { ok = !!M._world_drove(this.droves.kind, p, all.length); }); return ok;
+      if (!this.droves || this.droves.file !== file) return false; if (!all.length) { M._world_drove(-1, 0, 0); return true; } const v = new Float64Array(all.length * 11); all.forEach((b, i) => v.set([b.lat, b.lon, b.heading, b.size, b.gone, b.was, b.act, b.blend, b.look || 0, b.raise || 0, b.bend || 0], i * 11)); let ok = false; heap8(v, p => { ok = !!M._world_drove(this.droves.kind, p, all.length); }); return ok;
     },
     /// The fall of the asteroid seen from the ground (Omen.h): {body, toward: degrees from north to the place of the blow, ago: seconds since the flash, azimuth, high, wide: of the stone, degrees, clock}; null: nothing.
     /// True once its program is built.
@@ -2026,12 +2026,26 @@ async function mount(canvas, o) {
       const n = M._malloc(4), a = M._world_herds(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n);
       for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 6, a + i * 6 + 6), k = p.kinds[r[0]]; out.push({ id: r[5], file: k.file, name: k.name, latin: k.latin || null, real: p.real, past: !!p.past, count: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
     },
-    /// Animals that have begun to call since the last question: {mass in kg, length, distance in metres, side -1..1, force 0..1, seconds, mouth, kind, why: 0 its own, 1 alarm, 2 threat, 3 a child}.
-    cries() { const n = M._malloc(4), a = M._world_cries(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i + 8 < c; i += 9) { const [mass, length, distance, side, force, seconds, mouth, kind, why] = M.HEAPF32.subarray(a + i, a + i + 9); out.push({ mass, length, distance, side, force, seconds, mouth: mouth > 0, kind, why }); }
-      for (const l of M.UTF8ToString(M._world_sea_cries()).split('\n')) if (l) { const [file, length, distance, side, why, voice] = l.split('\t'); out.push({ sea: true, file, length: +length, distance: +distance, side: +side, why: +why, force: 1, voice: voice ? JSON.parse(voice) : null }); }      // whom one hears under water
+    /// Where the ear is and what stands round it (Hearing.h, site/space.js): {body, right, up, back: axes of the camera in those of the body, eye: metres, over: the ground, under: water, woods, snow: 0..1, roof: metres or -1, brink: metres down to the nearest water,
+    /// ways: eight from north to east, {wall, hill, high, water} in metres, -1 none}; null far from every ground.
+    ear() {
+      if (!M._world_ear) return null; const n = M._malloc(4), a = M._world_ear(n) >> 3, c = M.HEAP32[n >> 2]; M._free(n); if (c < 19) return null; const v = [...M.HEAPF64.subarray(a, a + c)], ways = [];
+      for (let i = 19; i + 3 < c; i += 4) ways.push({ wall: v[i], hill: v[i + 1], high: v[i + 2], water: v[i + 3] });
+      return { body: v[0], right: v.slice(1, 4), up: v.slice(4, 7), back: v.slice(7, 10), eye: v.slice(10, 13), over: v[13], under: v[14], woods: v[15], snow: v[16], roof: v[17], brink: v[18], ways };
+    },
+    /// Great things that go on sounding: {what: 'plane' | 'train' | 'strike' | 'tornado' | 'rocket', id, at: as in cries(), size, speed, burns}.
+    sources() {
+      if (!M._world_sources) return []; const n = M._malloc(4), a = M._world_sources(n) >> 3, c = M.HEAP32[n >> 2], out = []; M._free(n);
+      for (let i = 0; i + 7 < c; i += 8) { const [what, id, x, y, z, size, speed, burns] = M.HEAPF64.subarray(a + i, a + i + 8); out.push({ what: ['', 'plane', 'train', 'strike', 'tornado', 'rocket'][what], id, at: [x, y, z], size, speed, burns }); } return out;
+    },
+    /// What is between the ear and a place, `at` as in cries(): {over: metres the way over the hills is longer, wall: metres to a house in the way or -1}.
+    muffled(at) { const p = M._world_muffled(at[0], at[1], at[2]) >> 3; return { over: M.HEAPF64[p], wall: M.HEAPF64[p + 1] }; },
+    /// Animals that have begun to call since the last question: {mass in kg, length, distance in metres, side -1..1, force 0..1, seconds, mouth, kind, why: 0 its own, 1 alarm, 2 threat, 3 a child, at: metres from the eye along the axes of the body}.
+    cries() { const n = M._malloc(4), a = M._world_cries(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i + 11 < c; i += 12) { const [mass, length, distance, side, force, seconds, mouth, kind, why, ...at] = M.HEAPF32.subarray(a + i, a + i + 12); out.push({ mass, length, distance, side, force, seconds, mouth: mouth > 0, kind, why, at }); }
+      for (const l of M.UTF8ToString(M._world_sea_cries()).split('\n')) if (l) { const [file, length, distance, side, why, at, voice] = l.split('\t'); out.push({ sea: true, file, length: +length, distance: +distance, side: +side, why: +why, force: 1, at: at.split(',').map(Number), voice: voice ? JSON.parse(voice) : null }); }      // whom one hears under water
       return out; },
     /// What is heard of a settlement (Settlers.h): fire, wheels, engines: how loud they go on beside the camera; blows: what has begun since the last question, {sort, distance in metres, side -1..1, force, pitch 0..1, tall}.
-    noises() { const n = M._malloc(4), a = M._world_noises(n) >> 2, c = M.HEAP32[n >> 2], [fire, wheels, engines] = M.HEAPF32.subarray(a, a + 3), blows = []; M._free(n); for (let i = 3; i + 5 < c; i += 6) { const [sort, distance, side, force, pitch, tall] = M.HEAPF32.subarray(a + i, a + i + 6); blows.push({ sort: ['hammer', 'tool', 'spade', 'word', 'knock', 'hum'][sort], distance, side, force, pitch, tall }); } return { fire, wheels, engines, blows }; },
+    noises() { const n = M._malloc(4), a = M._world_noises(n) >> 2, c = M.HEAP32[n >> 2], [fire, wheels, engines, ...w] = M.HEAPF32.subarray(a, a + 12), where = [w.slice(0, 3), w.slice(3, 6), w.slice(6, 9)], blows = []; M._free(n); for (let i = 12; i + 8 < c; i += 9) { const [sort, distance, side, force, pitch, tall, ...at] = M.HEAPF32.subarray(a + i, a + i + 9); blows.push({ sort: ['hammer', 'tool', 'spade', 'word', 'knock', 'hum'][sort], distance, side, force, pitch, tall, at }); } return { fire, wheels, engines, where, blows }; },
     /// The animal under a point of the page (shares of it), null: none. slack: how far beside it one may press, in shares of the height. {id, file, name, latin, calf, count, act: one of DEEDS, size, body, distance: metres from the eye to its middle}.
     beastAt(x, y, slack = 0) { const id = M._world_beast_at(x, y, slack) >>> 0; return id ? this.beastOf(id) : null; },
     /// The same of an animal by its number; 0: of the one the camera goes along with, with speed (m/s). {id, gone: true}, once: that one is gone and the camera stands.

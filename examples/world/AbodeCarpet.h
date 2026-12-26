@@ -14,7 +14,7 @@ namespace genesis::world::abode {
 
 inline constexpr double kPiece=520;                        // metres of a piece of the city
 inline constexpr int kCoarse=4;                            // so many of them, across, one coarse piece stands for
-inline constexpr double kPlainFrom=850, kCoarseFrom=3300; // metres
+inline constexpr double kPlainFrom=850, kCoarseFrom=2200; // metres
 /// Stuffs of AbodesLook.inc that are only here: a wall of storeys, a roof, a sign, the bottom of a street, a craft that flies along x.
 inline constexpr Stuff kStack=Stuff(101), kTop=Stuff(102), kSign=Stuff(103), kDeep=Stuff(104), kFlyer=Stuff(105), kPad=Stuff(106), kLawn=Stuff(107), kBand=Stuff(108);      // clear of the stuffs of the planet, which go up to kStuffs
 static_assert(int(kStack)>=int(kStuffs) && int(kLawn)<128,"a number means one stuff to the shaders");

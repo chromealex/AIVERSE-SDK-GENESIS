@@ -54,7 +54,8 @@ public:
         for (const auto& h:held) { using H=Dwellers::Held; static constexpr int of[]{wain::kJar,wain::kCargo,wain::kPack,wain::kSheaf}; const double k=h.size*(h.what==H::Bundle ? .30 : 1); add(f,of[h.what],{h.x,h.z,ground(h.x,h.z)+h.lift-(h.what==H::Bundle ? .06*h.size : 0)},times(about({0,0,1},planet::kPi/2-h.turn),about(h.what==H::Bundle ? V{0,0,1} : V{0,1,0},h.what==H::Bundle ? planet::kPi/2 : h.what==H::Poles ? -.10 : 0)),k,k,float(Haul::dice(h.id,41)),0,true); }
         puffs(f);
     }
-    void casts(const Frame& f, Casts& out) override { if (f.body==body_) for (const auto& l:list_) for (const auto& o:l) if (o.moves && o.away<900) out.moving.push_back({o.at,o.size}); }
+    void casts(const Frame& f, Casts& out) override { movers(f,out.moving); }
+    void movers(const Frame& f, std::vector<Casts::Ball>& out) const override { if (f.body==body_) for (const auto& l:list_) for (const auto& o:l) if (o.moves && o.away<900) out.push_back({o.at,o.size}); }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; bool any=false; for (int p=0;p<wain::kParts;++p) { some_.clear(); for (const auto& o:list_[std::size_t(p)]) if ((o.moves ? f.column.moves() : f.column.still()) && o.size>f.column.texel*.75 && f.column.meets(o.at-f.eye,o.size)) some_.push_back(&o); if (some_.empty()) continue; if (!any) { any=true; dev.setPipeline(castPipe_); } put(dev,f,p,f.sunClip); }
     }

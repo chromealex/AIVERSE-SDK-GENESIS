@@ -45,6 +45,7 @@ public:
             float tint[3]{1,1,1};
             int least=0, most=1000;                             // in one herd; `least` come before all others
             bool young=false, own=false;                        // a calf; a model of its own
+            int season=0, turn=-1;                              // 1: worn while the sun of the year stands high there, -1: while it stands low, 0: always; the look it changes for then
             int beast=-1; double speed=1, stride=1, run=0, runStride=0; bool lies=false, guards=false; Room room;       // of that model
         };
         bool roosts=false; double roost[2]{}, above[2]{};       // one flock more, always about this place (latitude, longitude), metres over its ground: between cliffs, at rocks in the air
@@ -78,6 +79,8 @@ public:
     std::function<double(Vec)> light;
     /// How much of the months of courting it is there, 0 .. 1; without it as on the mean of a year.
     std::function<double(Vec)> courts;
+    /// How high the sun of the year stands at a place: 1 at midsummer, -1 at midwinter; without it nobody changes the coat.
+    std::function<double(Vec)> summer;
     bool any() const { return !kinds_.empty(); }
     Kind& kind(int i) { return kinds_[std::size_t(i)]; }
     int kinds() const { return int(kinds_.size()); }
@@ -101,13 +104,14 @@ public:
             if (h->far>shown(*h)) continue;       // only made ready
             h->owed+=std::min(dt,.1); if (!k.flies() && h->far>kNear && (frame_+h->turn)%6) dt=0; else dt=std::exchange(h->owed,0.0);
             if (courts && (frame_+h->turn)%300==0) h->courts=courts(h->dir);
+            if (summer && (frame_+h->turn)%300==0) h->season=summer(h->dir)<0 ? -1 : 1;
             if (dt>0) { if (k.flies()) soar(*h,k,dt); else if (!k.rooted()) live(*h,dt,height); }
             if (k.dark) { const double open=light && light(h->dir)<.03 ? 1 : 0; h->out=h->out<0 ? open : std::clamp(h->out+(open>.5 ? pace/8 : -pace/5),0.0,1.0); if (h->out<=0) continue; }
             // A flock keeps its height over one place. What is loaded of the ground changes with the camera, so it comes to a new measure of that place slowly.
             if (double base=h->base; !k.flies()) { if (height(h->dir,base)) h->base=base; } else if (h->hangs && height(h->over,base)) h->base+=h->all.empty() || h->all[0].high<-1e29 ? base-h->base : std::clamp(base-h->base,-1.5*pace,1.5*pace);
             if (k.flies()) rise(*h,k,std::min(pace,.1),height);
-            for (const One& m:h->all) {
-                const int model=modelOf(m); if (model<0) continue;
+            for (One& m:h->all) {
+                moult(*h,m); const int model=modelOf(m); if (model<0) continue;
                 Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.gape=float(m.own.gape); b.curl=float(smooth(m.own.ride.curl)); b.rolled=m.own.ride.rolled/std::max(.01f,m.size); b.butts=float(m.own.butts); b.cry=m.own.cry; b.force=m.own.force; b.why=std::uint8_t(m.own.why); b.voice=float(m.own.voice); b.rooted=k.rooted(); b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
                 if (k.rooted()) {       // a grove is seen less far than its height would let it: there each body grows out of the ground at its own distance, none springs up
                     const double far=h->small ? std::min(k.sight,kFew) : k.sight, end=far*(.62+.38*double(m.id*2654435761u>>8&1023)/1023), w=std::clamp((end-h->far)/(far*.3),0.0,1.0); if (w<.02) continue; b.size*=float(w*w*(3-2*w)); }
@@ -122,6 +126,11 @@ public:
     }
     /// Kinds in sight or soon to be, for their models to be fetched and kept: a land of hundreds of kinds has thirty of them within ten kilometres, most
     /// too small to be seen from there. Who stands where the camera is going to land counts as near.
+    /// Whether a look of a kind is asked for: one of a season is only where somebody wears it or is about to.
+    bool worn(int kind, int form) const {
+        const auto& f=kinds_[std::size_t(kind)].forms[std::size_t(form)]; if (!f.season) return true;
+        for (const auto* h:near_) if (h->kind==kind || h->guests==kind) for (const auto& m:h->all) if (m.kind==kind && (m.form==form || (f.season==h->season && m.form>=0 && kinds_[std::size_t(kind)].forms[std::size_t(m.form)].turn==form))) return true;
+        return false; }
     std::vector<int> present() const {
         std::vector<int> v; for (const auto* h:near_) if (std::min(h->far,length(h->dir-look_)*radius_)<shown(*h)+kSoon) for (int k:{h->kind,h->guests}) if (k>=0 && std::find(v.begin(),v.end(),k)==v.end()) v.push_back(k);
         return v;
@@ -177,7 +186,7 @@ public:
 
 private:
     struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30, high=-1e30, climb=0, over=0, pass=0; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; Habits::Own own; };
-    struct Flock { bool awake=false, tight=false, warned=false; double hush=8, ear=0, courts=.4; Habits::Band bands[2]; bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all; std::vector<Stand> others; double extent=1e4; Rocks rocks; mutable std::vector<Rocks::One> seen; std::uint64_t laid=0;
+    struct Flock { bool awake=false, tight=false, warned=false; double hush=8, ear=0, courts=.4; int season=1; Habits::Band bands[2]; bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all; std::vector<Stand> others; double extent=1e4; Rocks rocks; mutable std::vector<Rocks::One> seen; std::uint64_t laid=0;
         double roll() { dice^=dice<<13; dice^=dice>>17; dice^=dice<<5; return double(dice>>8)/16777216.0; } };
     struct Host { Vec place; bool set=false; std::unique_ptr<Flock> flock; };
     struct Cell { Site site; bool here=false; std::uint64_t seen=0; std::unique_ptr<Flock> flocks[3]; };
@@ -198,6 +207,10 @@ private:
         const Kind& k=kinds_[std::size_t(h.kind)]; const double far=std::max(k.sight,h.guests<0 ? 0 : kinds_[std::size_t(h.guests)].sight)+300;
         return h.small ? std::min(far,std::max(300.,.5*std::hypot(k.length,k.tall)/(1.5*sharp_))) : far;
     }
+    /// Another season has come: the coat goes once the new one is here.
+    void moult(const Flock& h, One& m) const {
+        if (m.form<0) return; const auto& k=kinds_[std::size_t(m.kind)]; const auto& f=k.forms[std::size_t(m.form)]; if (!f.season || f.season==h.season || f.turn<0 || std::size_t(f.turn)>=k.forms.size()) return;
+        const auto& n=k.forms[std::size_t(f.turn)]; if ((n.own ? n.beast : k.beast)>=0) m.form=f.turn; }
     int modelOf(const One& m) const { const Kind& k=kinds_[std::size_t(m.kind)]; return m.form>=0 && k.forms[std::size_t(m.form)].own ? k.forms[std::size_t(m.form)].beast : k.beast; }
     bool roostsIn(const Kind& k, const planet::Tile& t) const { return k.roosts && k.flies() && tile(planet::direction(k.roost[0],k.roost[1]),level_)==t; }
     /// The kind that lives in a cell, -1 for none. Hangs on the tile and its site only.
@@ -215,7 +228,7 @@ private:
     std::unique_ptr<Flock> flock(const planet::Tile& t, const Site& s, int slot, int who=-1, bool small=false) {
         const int i=who<0 ? pick(t,s,slot) : who; if (i<0) return nullptr;
         const Kind& k=kinds_[std::size_t(i)]; auto h=std::make_unique<Flock>(); h->kind=i; h->dice=dice(t,slot)^0x9e3779b9u; if (!h->dice) h->dice=1; for (int j=0;j<4;++j) h->roll();
-        h->dir=faunaSpot(t); h->low=k.low; h->top=k.top; if (roostsIn(k,t)) { h->dir=planet::direction(k.roost[0],k.roost[1]); h->low=k.above[0]; h->top=k.above[1]; h->wide=4; h->hangs=true; h->over=h->dir; }
+        h->dir=faunaSpot(t); if (summer) h->season=summer(h->dir)<0 ? -1 : 1; h->low=k.low; h->top=k.top; if (roostsIn(k,t)) { h->dir=planet::direction(k.roost[0],k.roost[1]); h->low=k.above[0]; h->top=k.above[1]; h->wide=4; h->hangs=true; h->over=h->dir; }
         h->e=planet::normalize(planet::cross(std::fabs(h->dir.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},h->dir)); h->n=planet::cross(h->dir,h->e); h->base=s.height;
         int n=k.least+int(h->roll()*(k.most-k.least+1)), guests=0; if (small) n=std::clamp(int(std::lround(n*(.25+.35*h->roll()))),1,6);
         // Some herds graze together with others of the same land.
@@ -250,7 +263,7 @@ private:
     /// Sex, age and coat of one animal, by the shares of the looks and what the herd has already.
     static void choose(Flock& h, const Kind& k, One& m, bool young) {
         if (young && std::none_of(k.forms.begin(),k.forms.end(),[](const auto& f) { return f.young; })) young=false;     // a calf looks like the grown ones, only small
-        const auto open=[&](std::size_t f) { return k.forms[f].young==young && std::count_if(h.all.begin(),h.all.end(),[&](const One& o) { return o.kind==m.kind && o.form==int(f); })<k.forms[f].most; };
+        const auto open=[&](std::size_t f) { return k.forms[f].young==young && (!k.forms[f].season || k.forms[f].season==h.season) && std::count_if(h.all.begin(),h.all.end(),[&](const One& o) { return o.kind==m.kind && o.form==int(f); })<k.forms[f].most; };
         for (std::size_t f=0;f<k.forms.size() && m.form<0;++f) if (open(f) && std::count_if(h.all.begin(),h.all.end(),[&](const One& o) { return o.kind==m.kind && o.form==int(f); })<k.forms[f].least) m.form=int(f);
         double sum=0; for (std::size_t f=0;f<k.forms.size();++f) if (open(f)) sum+=k.forms[f].share;
         double q=h.roll()*sum; if (m.form<0) for (std::size_t f=0;f<k.forms.size();++f) if (open(f)) { m.form=int(f); if ((q-=k.forms[f].share)<=0) break; }
