@@ -38,7 +38,7 @@ inline Veil veiled(const Stand& u, V q, double wob) {
     if (brow==3) for (int i=0;i<3;++i) { const double x=q.x-.030-.045*i, y=q.y-top-.055-.028*i+.4*x; lay((std::hypot(x/.013,y/(.050-.010*i))-1)*.013,.005); }      // a crown of short strokes
     if (cheek==1) for (int i=0;i<2+int(fc*2);++i) { const double a=-.55-.25*fc, x=q.x-.150-.012*i, y=q.y-(u.low+.115-.050*i), X=x*std::cos(a)+y*std::sin(a), Y=-x*std::sin(a)+y*std::cos(a); lay((std::hypot(X/(.075-.012*i),Y/.0125)-1)*.0125,.005); }      // bars across the cheek
     if (cheek==2) { const double x=q.x-.168, y=q.y-u.low-.050; lay((std::hypot((x+.55*y)/.030,y/(.115+.03*fc))-1)*.030,.006); }      // a tear from the eye to the jaw
-    if (cheek==3) for (int i=0;i<4;++i) { const double a=.5+.42*i, x=q.x-.150-.052*std::cos(a), y=q.y-u.low-.095+.075*std::sin(a); lay(std::hypot(x,y)-.0125+.0015*i,.005); }      // a row of drops under the cheekbone
+    if (cheek==3) for (int i=0;i<4;++i) { const double a=.5+.42*i, x=q.x-.172-.042*std::cos(a), y=q.y-u.low-.150+.070*std::sin(a); lay(std::hypot(x,y)-.0125+.0015*i,.005); }      // a row of drops under the cheekbone
     if (chin==1) lay(std::max(q.x-.014-.010*fh-.25*std::max(0.,u.low-.03-q.y),q.y-u.low+.034),.005);      // from the lip down the chin
     if (chin==2) { const double x=q.x-.040-.02*fh; lay(std::max(std::fabs(x)-.0095,q.y-u.low+.040-.3*x),.005); }
     return o;
