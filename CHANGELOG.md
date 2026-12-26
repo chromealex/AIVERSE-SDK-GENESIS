@@ -6,6 +6,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- The film about the Universe has no cuts: one flight between the galaxies and one between the stars (`view.between`, `Course::between`), matter in the dark ages instead of a black screen, and the asteroid falls once: from beside the stone down to the triceratops, the step, the blow seen from the ground, and up out of the dust over the burning Earth. Where the glade cannot be shown the blow is seen from space, as before.
+- The film goes down to the triceratops on phones too. A phone whose Safari gave the page up there sees the film without the glade for a month.
+- The film slows down before a place that is not ready instead of standing still, and what is made ready behind it no longer costs its picture any pixels on a phone (`Tempo::excuse`). On a phone the camera goes down to the ground of Venus, not to two kilometres over it, where there was only haze.
 - The film about the Universe no longer stands for a quarter of a minute before the Mars of today: Mars is made ready first, Mercury and Venus as far as there is time. The Earth of the triceratops wears the clouds of the film (`examples/world/then.js`), and the two melt into each other while both stand; its shallow seas are whole, not a lace of islands. The animal of the step walks before it is shown, the clock says 66 million years throughout the fall, and the shade under the words ends softly.
 - A foot that stands keeps the slope it came down on, and one first seen standing takes that of the ground round its print (`examples/world/Tread.h`): on the rim of its own print it turned over, as the forefoot in the step of the film did.
 - `tools/site/record.mjs` records the film as a video, with its sound and its words.

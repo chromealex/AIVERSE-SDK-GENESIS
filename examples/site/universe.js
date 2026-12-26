@@ -24,13 +24,13 @@ const CHAPTERS = [
   [1.3e8, 'model', () => [T('Первые звёзды'), T('Они загораются в самых плотных местах. Точное время пока неизвестно: примерно от 100 до 200 млн лет.')]],
   [3.5e8, 'model', () => [T('Первые галактики'), T('Самые ранние из них уже видны телескопу «Джеймс Уэбб».')]],
   [C.at(C.GALAXIES + 1), 'measured', () => [T('Какими бывают галактики'), T('Спиральные, как М51, круглые, как М87, и неправильные, как Большое Магелланово Облако. Такими они видны сегодня.')]],
-  [C.at(C.GALAXIES + 13), 'measured', () => [T('Сотни миллиардов галактик'), T('Почти в каждой крупной галактике есть огромная чёрная дыра. В М87 она тяжелее Солнца в 6,5 млрд раз.')]],
+  [C.at(C.GALAXIES + 17.5), 'measured', () => [T('Сотни миллиардов галактик'), T('Почти в каждой крупной галактике есть огромная чёрная дыра. В М87 она тяжелее Солнца в 6,5 млрд раз.')]],
   [1.3e9, 'model', () => [T('Космическая паутина'), T('Тяготение вытянуло вещество в нити, а на их пересечениях собрались галактики.')]],
   [2.6e9, 'drawn', () => [T('Растёт Млечный Путь'), T('Наша Галактика притягивает малых соседок и вплетает их звёзды в себя.')]],
   [4.1e9, 'drawn', () => [T('Большое столкновение'), T('Около 10 млрд лет назад в неё упала крупная галактика. Её звёзды до сих пор летают вокруг нас, их нашёл телескоп «Гайя».')]],
   [6e9, 'drawn', () => [T('Спокойный диск'), T('Газ улёгся в тонкий диск, и в нём закрутились рукава. Рождаются поколения звёзд, а с ними железо, кислород и углерод.')]],
   [C.at(C.STARS + 1), 'measured', () => [T('Какими бывают звёзды'), T('Красный карлик горит триллионы лет, голубой гигант сгорает за несколько миллионов. Такими они видны сегодня.')]],
-  [C.at(C.STARS + 13), 'measured', () => [T('Что остаётся от звёзд'), T('Крабовидная туманность появилась после взрыва, который видели на Земле в 1054 году. В её середине осталась нейтронная звезда.')]],
+  [C.at(C.STARS + 14), 'measured', () => [T('Что остаётся от звёзд'), T('Крабовидная туманность появилась после взрыва, который видели на Земле в 1054 году. В её середине осталась нейтронная звезда.')]],
   [9.02e9, 'drawn', () => [T('Внутрь Галактики'), T('Летим туда, где появится Солнце: примерно на полпути от центра Галактики к её краю.')]],
   [9.165e9, 'drawn', () => [T('Облако, из которого вышло Солнце'), T('Холодное облако газа и пыли сжимается под собственной тяжестью.')]],
   [C.BIRTH - 1.8e6, 'drawn', () => [T('Родилось Солнце'), T('Это случилось 4,57 млрд лет назад: середина облака сжалась и раскалилась, и в ней загорелась звезда.')]],
@@ -69,9 +69,9 @@ const CHAPTERS = [
   [C.BIRTH + 4.05e9, 'model', () => [T('Жизнь выходит на сушу'), T('Материки стоят там, где их помещают расчёты по горным породам. Сначала суша голая, потом зеленеет.')]],
   [C.BIRTH + 4.29e9, 'model', () => [T('Время динозавров'), T('Почти вся суша собралась в один материк, Пангею. Потом она раскололась, и открылся Атлантический океан.')]],
   [C.at(C.DIVE + 6), 'drawn', () => [T('Рядом с трицератопсами'), T('67 млн лет назад, запад Северной Америки. До падения астероида ещё около миллиона лет. Окраска и поведение животных условны.')]],
-  [C.at(C.SUN + C.STRIKE - 17), 'drawn', () => [T('Летит астероид'), T('66 млн лет назад к Земле летит каменная глыба шириной около 10 км. Её скорость примерно 20 км в секунду.')]],
+  [C.at(C.EYES - 6), 'drawn', () => [T('Летит астероид'), T('66 млн лет назад к Земле летит каменная глыба шириной около 10 км. Её скорость примерно 20 км в секунду.')]],
+  [C.at(C.EYES + C.TREADS - 3), 'drawn', () => [T('Глазами динозавров'), T('Отсюда до места удара 3500 км. Глыба уходит за горизонт, и небо вспыхивает. Дрожит земля, падают раскалённые обломки, последней приходит ударная волна. На деле её ждали бы около трёх часов, а глыба нарисована крупнее.')]],
   [C.at(C.SUN + C.STRIKE - .3), 'drawn', () => [T('Падение астероида'), T('Он упал в мелкое море у нынешней Мексики и пробил кратер шириной около 180 км. Обломки падали обратно по всей Земле и раскаляли небо.')]],
-  [C.at(C.EYES + .1), 'drawn', () => [T('Глазами динозавров'), T('То же падение за 3500 км от удара. Глыба уходит за горизонт, и небо вспыхивает. Дрожит земля, падают раскалённые обломки, последней приходит ударная волна. На деле её ждали бы около трёх часов, а глыба нарисована крупнее.')]],
   [C.at(C.EYES + C.EYED + 3.1), 'drawn', () => [T('Небо потемнело'), T('Пыль и сажа на годы закрыли Солнце, стало холодно. Вымерли все динозавры, кроме птиц.')]],
   [C.BIRTH + 4.548e9, 'measured', () => [T('Земля сегодня'), T('От начала прошло 13,8 млрд лет. Материки и облака сняты со спутников.')]],
   [C.at(C.SUN + C.put(211)), 'measured', () => [T('Наш дом'), T('Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.')]],
@@ -141,7 +141,7 @@ const step = way => way < 0 ? [...CHAPTERS].reverse().find(c => c.s < s - 1.2) :
 function tick(now) {
   raf = requestAnimationFrame(tick); const dt = Math.min(.25, Math.max(0, now - then) / 1000), was = s; then = now; pace = dt;
   if (!hand.on && (hand.turn || hand.tilt || hand.near !== 1)) { const k = Math.exp(-3.2 * dt); hand.turn *= k; hand.tilt *= k; hand.near **= k; if (Math.abs(hand.turn) + Math.abs(hand.tilt) + Math.abs(hand.near - 1) < .01) { hand.turn = hand.tilt = 0; hand.near = 1; } }
-  const stands = holds(now, dt), idle = !playing || stands; if (idle !== tick.idle) view.stands(tick.idle = idle); if (playing && !stands) { s = Math.min(C.END, s + dt); if (s >= C.END) play(false); }
+  const stands = holds(now, dt), idle = !playing || stands; if (idle !== tick.idle) view.stands(tick.idle = idle); if (playing && !stands) { s = Math.min(C.END, s + dt * eased(dt)); if (s >= C.END) play(false); }
   spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); const landed = descend(); view.moment(C.moment(s, !!visit && !!visit.goes), spin); sound.at(s, playing); voice.at(s, playing);
   const x = s / C.END * 100; if (Math.abs(x - tick.x) > .005) { tick.x = x; $('.knob').style.left = $('.track').style.width = x + '%'; if (+input.value !== Math.round(s * 100)) input.value = Math.round(s * 100); }
   if (sound.on && sound.ctx && sound.ctx.state !== 'running') { hushed = now; quiet = quiet || now; } else quiet = 0; const ask = $('.quiet'), dumb = quiet > 0 && now - quiet > 1200; if (ask.hidden === dumb) ask.hidden = !dumb;
@@ -159,9 +159,14 @@ const crossed = () => { try { localStorage.removeItem(NOTE); } catch (e) {} };
 document.addEventListener('visibilitychange', () => { if (document.hidden) crossed(); }); addEventListener('pagehide', crossed);
 // ---- down to the dinosaurs ---------------------------------------------------------------------------------------------
 // For the seconds C.ground() tells of, the common scene is seen: the Earth 67 million years ago at Hell Creek, the same place the button of the triceratops leads to (ancient/). It is made
-// ready behind the film (view.aside) from AHEAD seconds before. A scene that is not ready in time, or a phone, keeps the film over the Earth from outside: nothing waits.
-// A phone does not go down: Safari on an iPhone gave the page up there (Dec 25 2026), and then the whole film is lost. ?dive=1 goes down all the same, to look for the cause.
-const GLADE = { body: 'earth', lat: 53.703037, lon: -66.66825 }, AHEAD = 100, ROUND = 60, DIVES = () => !view.lean || /[?&]dive=1\b/.test(location.search); let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1, up: 0 };      // what the hand has added while the film stands; up: how far it has looked up into the sky, as a share of the height
+// ready behind the film (view.aside) from AHEAD seconds before.
+// The glade takes nearly all the memory Safari gives a page on an iPhone, and a page that is given up there takes the whole film with it. So a phone writes down that it goes there and strikes it out when it is over, when the page is left or goes out of sight. Where the
+// note still stands when the page comes again, Safari gave it up: for a month that phone sees the film without the glade. ?dive=1 goes down all the same, ?dive=0 does not.
+const GOES = 'genesis-film-dive', minds = v => { try { v == null ? localStorage.removeItem(GOES) : localStorage.setItem(GOES, v); } catch (e) {} };
+const LOST = (() => { try { const v = localStorage.getItem(GOES) || ''; if (v === 'on') { minds(String(Date.now())); return true; } return +v > Date.now() - 30 * 864e5; } catch (e) { return false; } })();
+const marks = () => { if (view && view.lean && !LOST) minds(visit && !visit.kind && !document.hidden ? 'on' : null); };
+document.addEventListener('visibilitychange', marks); addEventListener('pagehide', () => { if (view && view.lean && !LOST) minds(null); });
+const GLADE = { body: 'earth', lat: 53.703037, lon: -66.66825 }, AHEAD = 100, ROUND = 60, DIVES = () => !view.lean || /[?&]dive=1\b/.test(location.search) || !LOST && !/[?&]dive=0\b/.test(location.search); let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1, up: 0 };      // what the hand has added while the film stands; up: how far it has looked up into the sky, as a share of the height
 async function prepare() {
   const mine = visit = { ready: false, herds: false, was: null }, x = window.GENESIS_EXPLORE, e = window.GenesisEpochs, gone = () => visit !== mine; if (!e || !window.GenesisEra || x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); e.set(window.GenesisEra.NOW - .067);
@@ -216,8 +221,8 @@ function borne(at) {
   const side = (v => v.map(y => y / Math.hypot(...v)))(cross(q.look, q.up)), up = cross(side, q.look); q.look = turn(turn(q.look, side, clamp(hand.tilt, -80, 80)), up, -hand.turn); q.up = turn(up, side, clamp(hand.tilt, -80, 80)); return q;
 }
 /// From where the film has come to, straight down out of space to the herd, round it, and up a little before the film takes over again. g: 0..1, C.ground(). One even breath down: nothing is hidden on the way, the sky over the place is clear.
-/// TREAD, for the first seconds of the fall seen from the glade: a few steps off, low over the bare trail (Vale.h), one of them comes, sets its foot down before the camera and leaves its print.
-const STAY = C.CLOUD[1] - C.CLOUD[0], FAIR = 1500, TREAD = { file: 'triceratops-macro', east: 36, north: -8, way: 100, long: C.TROD, land: 3.4 };
+/// TREAD, for the seconds from C.TREADS of the fall seen from the glade: a few steps off, low over the bare trail (Vale.h), one of them comes, sets its foot down before the camera and leaves its print.
+const STAY = C.CLOUD[1] - C.CLOUD[0], FAIR = 1500, TREAD = { file: 'triceratops-macro', east: 36, north: -8, way: 100, long: 8.2, land: 3.4 };
 /// The place on the trail, `on` metres further along it.
 function footfall(on = 0) { const a = TREAD.way * Math.PI / 180, R = 6.371e6 * Math.PI / 180; return { lat: GLADE.lat + (TREAD.north + on * Math.cos(a)) / R, lon: GLADE.lon + (TREAD.east + on * Math.sin(a)) / R / Math.cos(GLADE.lat * Math.PI / 180) }; }
 function lead(land, on = 0) { return view.march({ file: TREAD.file, ...footfall(on), heading: TREAD.way, foot: 'right', land }).catch(() => false); }
@@ -237,7 +242,7 @@ let again = 0; function assure() { if (again && performance.now() > again) { ser
 function serene() { again = performance.now() + 2500; view.sunOver(-10, GLADE.lon + 40, true, GLADE.body); view.fair({ body: GLADE.body, lat: GLADE.lat, lon: GLADE.lon, km: FAIR }); }
 function graze(v, t) { if (v.herds) view.drove('triceratops', grazers(clamp(t, 0, STAY))); }
 /// The page leaves room for its panels and holds what the camera looks at beside the middle; the film has none. Both have to show a planet in the same place, or it leaps as the one melts into the other.
-let held_ = null, low_ = false; function centre(on) { const a = view.anchor; if (!on) { lower(false); if (held_) view.layout(held_); held_ = null; return; } if (!a || a.x === .5 && a.y === .5) return; held_ = { x: a.x, y: a.y }; view.layout({ x: .5, y: .5 }); }
+let held_ = null, low_ = 0; function centre(on) { const a = view.anchor; if (!on) { lower(false); if (held_) view.layout(held_); held_ = null; return; } if (!a || a.x === .5 && a.y === .5) return; held_ = { x: a.x, y: a.y }; view.layout({ x: .5, y: .5 }); }
 /// How far over the ground (metres) the scene stands so that a planet is as large in it as in the film, which has another lens and stands `far` radii from the middle.
 const level = (R, far) => R * (Math.hypot(1, Math.sqrt(Math.max(far * far - 1, 1e-6)) * .3249 / .3202) - 1), tall = () => Math.max(1, .8 * el.clientHeight / Math.max(el.clientWidth, 1));
 const even = (a, b, t) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, round_ = (a, b, k) => a + (((b - a) % 360 + 540) % 360 - 180) * k;
@@ -261,7 +266,8 @@ const dives = () => s - C.DIVE - C.CLOUD[0], diving = () => dives() > LEAVES && 
 // Kept in reserve and not shown by itself: with ?dive=0 a phone shows these seconds as a video, taken from the same scene picture by picture (tools/site/reel.js), if the site has it. The live glade can be turned by hand, the video cannot. The film keeps the clock: the video
 // follows it, stands and is wound with it. The picture is laid over all of the screen and cut at its edges: an upright film stands further off the narrower the screen is, so the Earth has the size of the live one there.
 /// [the second of the film a part begins, how long it is, where it lies in the video, seconds of the melting]. The first picture and the last are the whole Earth, as in beside().
-const PER = 30, REELS = (a => [[C.DIVE + .16, a / PER, 0, 1.4], [C.EYES, Math.floor((C.EYED - .05) * PER) / PER, a / PER, .6]])(Math.floor((C.LONG - .43) * PER)), reels = () => view.lean && !DIVES() && !calm && /[?&]dive=0\b/.test(location.search), shape = () => el.clientHeight > el.clientWidth ? 'tall' : 'wide';
+const PER = 30, REELS = (a => [[C.DIVE + .16, a / PER, 0, 1.4], [C.EYES + C.DROPS, Math.floor((C.EYED - C.DROPS - .05) * PER) / PER, a / PER, .6]])(Math.floor((C.LONG - .43) * PER)), reels = () => view.lean && !DIVES() && !calm && /[?&]dive=0\b/.test(location.search), shape = () => el.clientHeight > el.clientWidth ? 'tall' : 'wide';
+const TREADS_ = C.TREADS - C.DROPS + 3.4;
 async function project() {
   const f = document.createElement('video'), mine = visit = { kind: 'reel', ready: false, was: {}, film: f, shape: shape(), part: -1, free: 0 }; f.className = 'reel'; f.muted = f.playsInline = true; f.preload = 'auto'; f.disableRemotePlayback = true; for (const n of ['muted', 'playsinline', 'aria-hidden']) f.setAttribute(n, n === 'aria-hidden');
   f.addEventListener('error', () => { mine.never = true; }); f.src = `universe-reel/${mine.shape}.mp4`; el.prepend(f);
@@ -269,8 +275,8 @@ async function project() {
   await f.play().then(() => { if (!mine.seen) f.pause(); }, () => { mine.led = true; });
 }
 function reeled() {
-  if (visit && (visit.kind !== 'reel' || visit.shape !== shape() && !visit.seen || s < C.DIVE - 45 || s > C.EYES + C.EYED + 2)) part(); if (!visit && s > C.DIVE - 45 && s < C.EYES + C.EYED && settled()) begin(project);
-  const w = $('.mist'); if (w.style.opacity !== '0') w.style.opacity = '0'; const v = visit; if (!v) return false;
+  if (visit && (visit.kind !== 'reel' || visit.shape !== shape() && !visit.seen || s < C.DIVE - 45 || s > C.EYES + C.EYED + 7)) part(); if (!visit && s > C.DIVE - 45 && s < C.EYES + C.EYED && settled()) begin(project);
+  const v = visit; dusty(v, s - C.EYES); if (!v) return false;
   const f = v.film, now = performance.now(), n = s < REELS[0][0] + REELS[0][1] ? 0 : 1, [from, long, lies, fade] = REELS[n], t = s - from, on = t >= 0 && t < long, moves = on && playing && !tick.idle, want = lies + clamp(t, 0, long - 1.5 / PER), off = f.currentTime - want;
   if (now > v.free) {      // else its last picture still melts away
     if (v.part !== n) { v.part = n; v.goes = v.late = false; v.held = 0; }
@@ -279,15 +285,16 @@ function reeled() {
     v.ready = f.readyState > 1 && (v.goes || !f.seeking && Math.abs(off) < .1); if (v.ready && !v.late && (t < .1 || !playing)) v.goes = true;
   }
   v.starves = moves && !!v.goes && !v.led && (f.readyState < 3 || f.seeking);
-  if (t > 0 && n && on && playing && lost(v)) { leap(from + long); return false; }
-  if (v.seen && n && playing && v.was_ < TREAD.land && t >= TREAD.land && t < TREAD.land + .5) sound.foot(); v.was_ = t;
+  if (t > 0 && n && s < C.EYES + C.CATCHES && playing && lost(v)) { leap(C.EYES + C.CATCHES); return false; }
+  if (v.seen && n && playing && v.was_ < TREADS_ && t >= TREADS_ && t < TREADS_ + .5) sound.foot(); v.was_ = t;
   const wants = on && !!v.goes; if (!!v.seen !== wants) { v.seen = wants; v.since = now; f.style.transitionDuration = fade + 's'; f.style.opacity = +wants; el.classList.toggle('ground', wants); if (!wants) { f.pause(); v.free = now + fade * 1000 + 100; } }
   const under = wants && now - v.since > fade * 1000 + 200 && t < long - .4; if (!!v.under !== under) { v.under = under; view.sleep(under); }      // nobody sees the film then: it is not drawn
   return !!v.seen;
 }
 // ---- the asteroid seen by the dinosaurs --------------------------------------------------------------------------------
-// The same field once more (C.EYES, C.EYED seconds). First the step before the camera, C.TROD seconds; from there the seconds here are counted. A visit without the step shows the herd all the while. The herd crosses the field, the stone goes down behind the horizon, the sky flares up (C.FLARE), the ground shakes and they run from the fire, past the camera.
+// The same field once more (C.EYES, C.EYED seconds). First the step before the camera; from C.TROD the seconds here are counted. A visit without the step goes down to the herd at once. The herd crosses the field, the stone goes down behind the horizon, the sky flares up (C.FLARE), the ground shakes and they run from the fire, past the camera.
 // The sky of it is Omen.h. What each animal does is a sum of the second alone, so the film can be wound and stopped here as everywhere.
+/// One flight from space to space (beheld()): down from where the film hangs over the glade (C.DROPS) to the trail, up from the print to the herd, and after the blast out of the dust, where the film goes on.
 const LEADS = 5, FLARE = C.FLARE - C.TROD, SHAKES = FLARE + 4.2, FIELD = { ...GLADE, distance: 27, tilt: 86.7, heading: 183 }, GAIT = 1.077, HASTE = 6.4;
 // Metres to the right of the look and ahead of the place it goes to at first; size; seconds until each has understood.
 const HERD = [[6, 8, 1, .35], [-3, 15, .93, .15], [14, 17, 1.05, .5], [21, 9, .97, .25], [15.5, 5, .55, .3], [2, 29, 1.02, .6], [27, 26, .95, .4], [36, 18, 1.04, .3], [11, 41, 1, .7]];
@@ -310,13 +317,23 @@ function herd(t) {
     return { lat: FIELD.lat + (z * Math.cos(a) - x * Math.sin(a)) / n, lon: FIELD.lon + (z * Math.sin(a) + x * Math.cos(a)) / n / Math.cos(FIELD.lat * Math.PI / 180), heading: FIELD.heading + at_(2), size, gone: at_(3), was: p[4], act: p[5], blend: p[6] }; });
 }
 /// An upright screen has the words over its upper third and shows little to the sides: there the horizon lies lower, so that the stone goes down under the words, and the camera turns to where the fire will stand.
-const upright = () => clamp((el.clientHeight / Math.max(el.clientWidth, 1) - 1) / .5, 0, 1), lower = on => { low_ = on; if (!on) hand.up = 0; lowers(); };
-let lowered = 0; function lowers() { const share = (low_ ? .14 * upright() : 0) + hand.up; if (Math.abs(share - lowered) > 1e-4 || !share && lowered) view.lower(lowered = share); }
+const upright = () => clamp((el.clientHeight / Math.max(el.clientWidth, 1) - 1) / .5, 0, 1), lower = on => { low_ = +on; if (!on) hand.up = 0; lowers(); };
+let lowered = 0; function lowers() { const share = .14 * upright() * low_ + hand.up; if (Math.abs(share - lowered) > 1e-4 || !share && lowered) view.lower(lowered = share); }
 /// The camera of it: low over the ferns, drifting with the herd; it trembles with the ground.
 function watch(t) {
   const u = t - SHAKES, shake = u > 0 ? Math.min(u / .3, 1) * (.75 * Math.exp(-u / 2.6) + .10) * (calm ? 0 : 1) : 0, b = t - C.BLAST + C.TROD, blow = calm || b < -.1 ? 0 : Math.min((b + .1) / .14, 1) * Math.exp(-Math.max(b, 0) / .75), sway = (a, b, c) => .5 * Math.sin(t * 31 + a) + .32 * Math.sin(t * 47.3 + b) + .26 * Math.sin(t * 13.9 + c), eased = clamp(t / (C.EYED - C.TROD), 0, 1);
   return { ...FIELD, distance: FIELD.distance * (1 - .06 * eased) * hand.near, tilt: leant(FIELD.tilt + .30 * (shake + 2.2 * blow) * sway(0, 1.7, 4) - 1.5 * blow, 87.5), heading: FIELD.heading - 5 + 7 * eased + 4 * upright() * even(2, FLARE + 1, t) + .34 * (shake + 2 * blow) * sway(2.2, .4, 5.1) + hand.turn };
 }
+/// The whole way at a second of the part.
+let hangs_ = null; const mixed = (a, b, k) => k <= 0 ? a : k >= 1 ? b : { body: a.body, ...across(a, b, k), distance: Math.exp(Math.log(a.distance) * (1 - k) + Math.log(b.distance) * k), tilt: a.tilt + (b.tilt - a.tilt) * k, heading: round_(a.heading, b.heading, k) };
+function flight(v, t) {
+  const wide = tall(), low = v.steps && !v.plain ? tread(v, t - C.TREADS) : watch(t - C.TROD), herd_ = watch(t - C.TROD), D = C.DROPS, b = t - C.BLAST; if (!hangs_ || hangs_.wide !== wide) { const q = C.beheld(C.EYES + D, wide); hangs_ = { ...q, distance: level(6.371e6, q.far), wide }; }
+  low_ = even(C.TREADS + 5.4, C.TROD + 1.6, t) * (1 - even(.6, 3, b));
+  if (t < C.TREADS + 2.4) { const k = even(D - .3, C.TREADS + 2.2, t); return { body: GLADE.body, ...across(hangs_, low, even(D - .3, D + 4, t)), distance: Math.exp(Math.log(hangs_.distance) * (1 - k) + Math.log(low.distance) * k), tilt: low.tilt * even(D + 3.2, C.TREADS + 2, t), heading: round_(hangs_.heading + hand.turn, low.heading, even(D - .3, C.TREADS + 1, t)) }; }
+  const q = mixed(low, herd_, even(C.TREADS + 5.2, C.TROD + 1.6, t)); if (b > .4) { q.distance *= Math.exp(8 * even(.4, 5.4, b)); q.tilt *= 1 - .5 * even(.6, 5, b); } return q;
+}
+/// The dust the blast brings: it closes round the camera as it rises, and thins out over the burning Earth.
+function dusty(v, t) { const w = $('.mist'), o = v && v.goes && !v.late && (v.seen || t > C.EYED - .5) ? even(C.BLAST + .5, C.BLAST + 2.5, t) * (1 - even(C.EYED + .8, C.EYED + 3.4, t)) : 0, was = +w.style.opacity || 0; if (o > 0 && !w.classList.contains('dust')) w.classList.add('dust'); if (was !== o) w.style.opacity = o; }
 /// The stone: a minute and a half of its way go by in the first nine.
 function omen(t) {
   const T = -145 + (145 - 43) * t / FLARE, q = C.sighted(Math.min(T, -1)); return view.omen({ body: 'earth', toward: q.toward, ago: t - FLARE, azimuth: q.azimuth, high: q.high, wide: T < -38 ? 1.5 + 1.2 * clamp(t / FLARE, 0, 1) : 0, clock: t });
@@ -324,18 +341,20 @@ function omen(t) {
 /// Everything of it that is drawn for the first time, while the place is made ready: the view to the south, the animals in all their points, the sky.
 async function overture(v, built, stop = () => false) { if (visit !== v || !await view.drove('triceratops').catch(() => false) || visit !== v) return; view.aside(3); for (const t of [1, FLARE + 6]) { played(v, C.TROD + t); await built(6, 15000); if (visit !== v || v.seen) return; if (stop()) break; } forgo(v); view.aside(1); }
 /// t: seconds of the whole part.
-function played(v, t) { const u = t - C.TROD; view.ride(v.shot ? tread(v, t) : watch(u)); lowers(); if (v.seen) assure(); view.drove('triceratops', herd(u)); omen(u); }
+function played(v, t) { const u = t - C.TROD; view.ride(flight(v, t)); lowers(); if (v.seen) assure(); view.drove('triceratops', herd(u)); omen(u); }
 function forgo(v) { v.eyes = v.led = false; if (v.stands) view.halt(v.stands = false); lower(false); if (v.shot) view.march(null); v.shot = ''; view.omen(null); view.drove('triceratops', []); }
 function beheld(v, t) {
-  if (!v.goes) { if (v.ready && !v.late && (t < .1 || !playing)) v.goes = true; else return false; }
-  const wants = t >= 0, shot = v.steps && t < C.TROD ? 'step' : '', come = () => { v.wound = false; if (v.shot && !shot) view.march(null); v.shot = shot; if (!shot) return; const m = playing && v.led && view.marching(); if (!m || Math.abs(m.land - lands()) > .3) lead(playing ? lands : TREAD.land - Math.max(t, 0)); v.led = false; }, lands = () => Math.max(1, TREAD.land - (s - C.EYES)), stands = !!v.seen && !!v.shot && !!tick.idle; if (!!v.stands !== stands) view.halt(v.stands = stands);
-  if (!v.eyes) { v.eyes = true; if (!v.seen) { view.aside(1); v.shot = shot; } } played(v, Math.max(t, 0));
-  if (!v.seen && !v.led && playing && shot && t > -4) { v.led = true; lead(lands); }      // it walks behind the film already: a second or two may pass until its files are at hand again, and the trail would lie empty
+  if (!v.goes) { if (v.ready && !v.late && (t < .1 || !playing)) { v.goes = true; v.plain = !v.steps; } else return false; }
+  const land = C.TREADS + TREAD.land, wants = t >= C.DROPS, shot = v.steps && !v.plain && t < C.TROD + 1.6 ? 'step' : '', lands = () => Math.max(1, land - (s - C.EYES)), stands = !!v.seen && !!v.shot && !!tick.idle; if (!!v.stands !== stands) view.halt(v.stands = stands);
+  const come = () => { v.wound = false; if (v.shot && !shot) view.march(null); v.shot = shot; if (!shot) return; const m = playing && v.led && view.marching(); if (!m || Math.abs(m.land - lands()) > .3) lead(playing ? lands : land - Math.max(t, 0)); v.led = false; };
+  if (!v.eyes) { v.eyes = true; if (!v.seen) { view.aside(1); v.shot = shot; } } played(v, Math.max(t, C.DROPS));
+  if (!v.seen && !v.led && playing && shot && t > -1) { v.led = true; lead(lands); }      // it walks behind the film already: a second or two may pass until its files are at hand again, and the trail would lie empty
   if (v.seen && v.shot) { const m = view.marching(), down = !!m && m.land <= 0; if (down && !v.trod && playing) sound.foot(); v.trod = down; }
   if (v.wound && v.seen && wants && shot && v.shot === shot && !v.melts && performance.now() - sought > 250) come();      // wound within the step: it goes by its own clock, so it is led anew from there
-  if (v.seen && wants && v.shot !== shot) melt(v, come); if (!!v.seen !== wants) melt(v, () => { v.seen = wants; lower(wants); if (wants) { serene(); come(); } view.aside(wants ? 2 : 1); el.classList.toggle('ground', wants); }); const w = $('.mist'); if (w.style.opacity !== '0') w.style.opacity = '0'; return !!v.seen;
+  if (v.seen && wants && v.shot !== shot) come();      // by then the camera has turned away from it
+  if (!!v.seen !== wants) melt(v, () => { v.seen = wants; if (wants) { serene(); come(); } else lower(false); view.aside(wants ? 2 : 1); el.classList.toggle('ground', wants); }, MELTS); return !!v.seen;
 }
-function part(quiet) { if (!visit) return; const v = visit; visit = null; if (v.kind === 'reel') { if (v.under) view.sleep(false); v.film.pause(); v.film.removeAttribute('src'); v.film.load(); v.film.remove(); el.classList.remove('ground'); return; } if (v.eyes || v.herds) forgo(v); if (!v.was) return; if (!v.kind) view.march(null); view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null && !aged) e.set(null); view.go({ ...v.was, fly: false });
+function part(quiet) { if (!visit) return; const v = visit; visit = null; if (!v.kind) marks(); if (v.kind === 'reel') { if (v.under) view.sleep(false); v.film.pause(); v.film.removeAttribute('src'); v.film.load(); v.film.remove(); el.classList.remove('ground'); return; } if (v.eyes || v.herds) forgo(v); if (!v.was) return; if (!v.kind) view.march(null); view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null && !aged) e.set(null); view.go({ ...v.was, fly: false });
   if (quiet) return void view.aside(0); view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
 /// Under the words before the film the picture stands dark, and nobody sees it stop: a computer goes through the preparations of both descents there once. What is drawn for the first time holds a Mac for .2 to .4 s
 /// a piece, and at the second time, behind the running film, it is no longer the first. Whatever is not done when the words are over is left. Gives what ends it.
@@ -352,53 +371,79 @@ function leap(to) { s = Math.min(to, Math.max(s, C.full(C.bare(s) + pace))); voi
 /// Whoever leads the slider over the film comes past many places. None of them is made ready before the hand has stood for half a second: each beginning is seconds of work, and it would only be thrown away.
 let sought = -1e9; const settled = () => performance.now() - sought > 500, lost = v => v ? !v.goes && (v.late || v.never) : settled();
 /// A visit that ends without a place (no such list, no net) is never waited for.
-function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !v.was) v.never = true; }
+function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !v.was) v.never = true; if (v && !v.kind) marks(); }
 /// Each place the film visits, and how long it stays there. If the place is not ready by then, the film waits over it, PATIENCE seconds at most, instead of leaving it out: always just before the visit, or right where somebody has wound to.
-const PATIENCE = 30, STAYS = () => [[C.DIVE, C.LONG], [C.EYES, C.EYED], ...Object.values(C.GIANTS).map(g => [g.at, g.long]), ...Object.values(TOURS).map(q => [q.at, q.long]), ...Object.values(C.TODAY)];
+/// Before that the flight slows down (eased): NEARS seconds before a place that is not ready it begins to, so it gets some fifteen seconds more and nobody sees it stand.
+const PATIENCE = () => view.lean ? 8 : 30, STAYS = () => [[C.DIVE, C.LONG], [C.EYES, C.CATCHES], ...Object.values(C.GIANTS).map(g => [g.at, g.long]), ...Object.values(TOURS).map(q => [q.at, q.long]), ...Object.values(C.TODAY)];
+let speed = 1; const NEARS = 9; function eased(dt) {
+  const v = visit, off = !calm && !(v && (v.ready || v.goes || v.never || v.late)) ? STAYS().reduce((d, [a]) => a > s && a - s < d ? a - s : d, NEARS) : NEARS; speed += (clamp(off / NEARS, .2, 1) - speed) * Math.min(1, dt * 2.5); return speed;
+}
 function holds(now, dt) {
   const due = playing && !calm && STAYS().some(([a, long]) => s >= a - .05 - dt && s < a + long - 3), v = visit, wait_ = due && v && !v.goes && !v.ready && !v.never && !v.late, w = $('.wait');
   if (due && !v && !settled()) return true;
-  if (wait_ && !v.held) v.held = now; if (wait_ && now - v.held > PATIENCE * 1000) v.late = true; if (due && v && v.ready && !v.late) v.goes = true;
-  const dry = !!v && !!v.starves; if (dry) v.dry ??= now; else if (v) v.dry = null; const told_ = !!wait_ && now - v.held > 600 || dry && now - v.dry > 600; if (w.hidden === told_) { w.hidden = !told_; w.textContent = told_ ? T('Загружаю данные…') : ''; } return !!wait_ && !v.late || dry && now - v.dry < PATIENCE * 1000;
+  if (wait_ && !v.held) v.held = now; if (wait_ && now - v.held > PATIENCE() * 1000) v.late = true; if (due && v && v.ready && !v.late) v.goes = true;
+  const dry = !!v && !!v.starves; if (dry) v.dry ??= now; else if (v) v.dry = null; const told_ = !!wait_ && now - v.held > 600 || dry && now - v.dry > 600; if (w.hidden === told_) { w.hidden = !told_; w.textContent = told_ ? T('Загружаю данные…') : ''; } return !!wait_ && !v.late || dry && now - v.dry < PATIENCE() * 1000;
 }
 /// The picture that is seen melts into the other one: `change` is made in the moment the old one has been laid over it.
 function melt(v, change, seconds) { if (v.melts) return; v.melts = true; view.melt().catch(() => null).then(c => { v.melts = false; if (visit === v) change(); if (c) c.fade(seconds); }); }
 function descend() {
   centre(true);
-  if (s > C.RING - ROUND && s < C.NEPTUNE + C.PASS) return round(); if (s > C.TODAY.mars[0] - NIGH && s < C.TODAY.venus[0] + C.TODAY.venus[1]) return neighbours(); for (const k in TOURS) if (s > TOURS[k].at - LEAD && s < TOURS[k].at + TOURS[k].long) return tour(k); if (reels()) return reeled(); if (visit && visit.kind) part();
-  const near = DIVES() && s > C.DIVE - AHEAD && s < C.EYES + C.EYED, eyes = s - C.EYES; if (near && !visit && !calm && settled()) begin(prepare); else if (!near && visit) part();
+  if (s > C.RING - ROUND && s < C.NEPTUNE + C.PASS) return round(); if (s > C.TODAY.mars[0] - NIGH && s < C.TODAY.venus[0] + C.TODAY.venus[1]) return neighbours(); for (const k in TOURS) if (s > TOURS[k].at - LEAD[k] && s < TOURS[k].at + TOURS[k].long) return tour(k); if (reels()) return reeled(); if (visit && visit.kind) part();
+  const near = DIVES() && s > C.DIVE - AHEAD && s < C.EYES + C.EYED, eyes = s - C.EYES; if (near && !visit && !calm && settled()) begin(prepare); else if (visit && (s < C.DIVE - AHEAD || eyes > C.EYED + 7 || !DIVES())) part(); dusty(visit, eyes);      // till the film is on its own way again it has to know that the glade was seen
   // Whether it goes all the way down is settled before, once.
   if (visit && !visit.late && (s < C.DIVE + .1 || visit.ready && !playing && dives() < BACK)) visit.goes = visit.ready;
   if (visit && visit.late && !visit.anew && dives() > BACK) { visit.anew = true; visit.late = visit.held = 0; }      // given up for the way down, not for the fall
-  if (eyes > 0 && eyes < C.EYED && playing && lost(visit)) { leap(C.EYES + C.EYED); return false; }
+  if (eyes > 0 && eyes < C.CATCHES && playing && lost(visit)) { leap(C.EYES + C.CATCHES); return false; }      // no glade: the film goes on beside the stone, and the blow is seen from space
   if (visit && eyes > -LEADS && eyes < C.EYED) return beheld(visit, eyes); if (visit && visit.eyes) forgo(visit);
   const v = visit, wants = !!v && !!v.goes && diving(), stand = () => { graze(v, dives()); view.ride(beside(v, dives())); lowers(); assure(); }; if (v) {
     if (v.seen) stand(); if (!!v.seen !== wants) melt(v, () => { v.seen = wants; if (wants) { serene(); stand(); } else { lower(false); view.drove('triceratops', []); } view.aside(wants ? 2 : 0); el.classList.toggle('ground', wants); }, MELTS); }      // slowly: the Earth of the film is a little brighter
-  const w = $('.mist'); if (near && w.style.opacity !== '0') w.style.opacity = '0'; return !!v && !!v.seen;
+  return !!v && !!v.seen;
 }
-// ---- the galaxies and stars of today: cuts between bodies of the common scene, each hidden by a dip into the dark ---------------------------------------
-// [second of the visit it begins, body, from, to]: far: metres (a narrow screen stands further off), up and round: degrees from the place where the page shows it first.
-const LEAD = 32, TOURS = {
-  galaxies: { at: C.GALAXIES, long: C.GLONG, shots: [[1, 'galaxy-m51', { far: 1.3e21, up: 25 }, { far: 8.1e20, up: 48, round: 12 }], [6, 'galaxy-m87', { far: 2.4e21 }, { far: 1.4e21, up: 10 }], [9.5, 'galaxy-lmc', { far: 3.2e20, up: 12 }, { far: 1.9e20, up: 28, round: 10 }],
-    [13, 'galaxy-m87', { far: 1.2e22, up: 34 }, { far: 5.3e21, up: 20 }], [18, 'm87', { far: 3.7e14, up: 6 }, { far: 1.5e14, up: 2, round: 14 }]] },
-  stars: { at: C.STARS, long: C.SLONG, shots: [[1, 'trappist-1', { far: 4.3e8 }, { far: 2.7e8, round: 10 }], [7, 'rigel', { far: 2.6e11 }, { far: 1.2e11, round: 8 }], [13, 'crab-nebula', { far: 2.4e17 }, { far: 1.2e17, up: 16 }], [18, 'crab', { far: 1.9e5 }, { far: 7.9e4, round: 20 }], [23.4, 'cyg-x-1', { far: 3.6e6, up: 4 }, { far: 1.8e6, round: 16 }]] } };
+// ---- the galaxies and stars of today: one flight from body to body of the common scene, without a cut ----------------------------------------------------
+// way: for each body rows of [second of the visit, metres (a narrow screen stands further off), degrees up and round from the place where the page shows it first]. hops: from and till which second the camera is between two of
+// them (view.between). The rows of both go on through the hop, so the camera never stands. It comes from as far off as the film stands, and goes back there: film and scene melt into each other where both show the same crowd.
+const LEAD = { galaxies: 80, stars: 34 }, FARTHEST = 1.6e24, GALAXY = 3.2e21, TOURS = {
+  galaxies: { at: C.GALAXIES, long: C.GLONG, way: {
+    'galaxy-m51': [[0, FARTHEST, 10, -14], [5, 1.3e21, 25, 0], [11, 7e20, 48, 14]], 'galaxy-m87': [[6, 3e21, 0, 0], [11.5, 1.9e21, 4, 0], [17, 1.4e21, 10, 0]],
+    'galaxy-lmc': [[12.5, 4e20, 12, 0], [17.5, 2.6e20, 20, 5], [25, 1.9e20, 30, 12]], m87: [[18.5, 6e14, 8, 0], [26.5, 3e14, 5, 8], [30.5, 1.5e14, 3, 14], [36.4, FARTHEST, 24, 20]] },
+    hops: [[6.2, 11, 'galaxy-m51', 'galaxy-m87'], [12.4, 17, 'galaxy-m87', 'galaxy-lmc'], [18.6, 26.5, 'galaxy-lmc', 'm87']] },
+  stars: { at: C.STARS, long: C.SLONG, way: {
+    'trappist-1': [[0, GALAXY, 0, 0], [5.8, 4.1e8, 0, 0], [12, 2.5e8, 0, 14]], rigel: [[7.4, 3.2e11, 0, 0], [12, 2.2e11, 0, 4], [18, 1.2e11, 0, 10]], 'crab-nebula': [[13.4, 3e17, 0, 0], [18, 2.2e17, 4, 0], [25, 1.2e17, 14, 0]],
+    crab: [[19.8, 2.2e5, 0, 0], [24.5, 1.5e5, 0, 8], [31, 7.9e4, 0, 20]], 'cyg-x-1': [[26.4, 4.2e6, 4, 0], [31, 3.2e6, 3, 6], [34.6, 1.8e6, 0, 16], [40.4, GALAXY, 0, 20]] },
+    hops: [[7.4, 12, 'trappist-1', 'rigel'], [13.4, 18, 'rigel', 'crab-nebula'], [19.8, 24.5, 'crab-nebula', 'crab'], [26.4, 31, 'crab', 'cyg-x-1']] } };
+/// Row n of a way at a second: through all the rows without a corner (Fritsch and Carlson), never past one.
+function along(rows, n, t) {
+  const y = i => n === 1 ? Math.log(rows[i][1]) : rows[i][n], last = rows.length - 1; t = clamp(t, rows[0][0], rows[last][0]); let i = 0; while (i < last - 1 && t > rows[i + 1][0]) i++;
+  const rise = j => (y(j + 1) - y(j)) / (rows[j + 1][0] - rows[j][0]), slope = j => { if (j <= 0 || j >= last) return j <= 0 ? rise(0) * .3 : rise(last - 1) * .3; const a = rise(j - 1), b = rise(j); return a * b > 0 ? 2 * a * b / (a + b) : 0; }, h = rows[i + 1][0] - rows[i][0], k = (t - rows[i][0]) / h;
+  return y(i) * (1 + 2 * k) * (1 - k) ** 2 + y(i + 1) * k * k * (3 - 2 * k) + h * (slope(i) * k * (1 - k) ** 2 - slope(i + 1) * k * k * (1 - k));
+}
+/// Where the camera is by one body of a tour at this second.
+function beheldFrom(v, rows, id, t) {
+  const base = v.bases[id]; return { body: id, lat: clamp(base.lat + along(rows, 2, t) * (base.lat > 45 ? -1 : 1) + hand.tilt, -89.9, 89.9), lon: base.lon + along(rows, 3, t) + hand.turn, distance: Math.exp(along(rows, 1, t)) * Math.max(1, 1.3 * el.clientHeight / el.clientWidth) * hand.near, tilt: 0, heading: 0 };
+}
+/// The whole tour as one way.
+function toured(v, k, t) {
+  const { way, hops } = TOURS[k], hop = hops.find(h => t > h[0] && t < h[1]), at = id => beheldFrom(v, way[id], id, t); if (hop) { v.at = hop[2]; return void view.between(at(hop[2]), at(hop[3]), even(hop[0], hop[1], t)); }
+  const past = hops.findLast(h => t >= h[1]), id = past ? past[3] : hops[0][2]; v.at = id; view.ride(at(id));
+}
 /// Every body is looked at once behind the film, till its programs are built (without them a hole is a black point), so that the page has it by the time of its shot; the place it is shown from is remembered.
 async function ripen(k) {
   const mine = visit = { kind: k, ready: false, was: null, at: '', bases: {} }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1);
-  for (const [, id] of TOURS[k].shots) { if (mine.bases[id]) continue; await view.show(id, false); if (gone()) return; while (view.state().body !== id) { await wait(80); if (gone()) return; }
+  for (const id of Object.keys(TOURS[k].way)) { await view.show(id, false); if (gone()) return; while (view.state().body !== id) { await wait(80); if (gone()) return; }
     const q = view.state(); mine.bases[id] = { lat: q.lat, lon: q.lon }; const from = performance.now(); for (let still = 0; still < 4 && (performance.now() - from < 5000 || view.state().share < .5 || view.building);) { await wait(120); if (gone()) return; still = view.state().share >= .97 && !view.building ? still + 1 : 0; } }
+  // The ends of the way and the middles of the hops, for what is drawn only there.
+  if (!view.lean) for (const t of [TOURS[k].long, ...TOURS[k].hops.map(h => (h[0] + h[1]) / 2).reverse(), 0]) { toured(mine, k, t); const from = performance.now(); for (let still = 0; still < 3 && performance.now() - from < 3000;) { await wait(120); if (gone()) return; still = view.state().share >= .97 && !view.building ? still + 1 : 0; } }
   mine.ready = true; if (!mine.seen) view.aside(0);
 }
 function tour(k) {
-  const { at, long, shots } = TOURS[k], t = s - at, w = $('.mist'), end = long - .9; if (visit && visit.kind !== k) part(); if (!visit && !calm && settled()) begin(() => ripen(k));
-  if (visit && (t < .1 || visit.ready && !playing)) visit.goes = visit.ready;
-  if (t > 0 && playing && lost(visit)) { leap(at + long); return false; }
-  const seen = !!visit && !!visit.goes && t >= shots[0][0] && t < end; if (visit) { if (seen) { const i = shots.findLastIndex(q => q[0] <= t), [a, id, from, to] = shots[i], b = i + 1 < shots.length ? shots[i + 1][0] : end, g = (t - a) / (b - a), base = visit.bases[id], go = n => (from[n] || 0) + ((to[n] || 0) - (from[n] || 0)) * g;
-      if (visit.at !== id) { visit.at = id; view.show(id, false); }
-      view.ride({ body: id, lat: clamp(base.lat + go('up') * (base.lat > 45 ? -1 : 1) + hand.tilt, -89.9, 89.9), lon: base.lon + go('round') + hand.turn, distance: from.far * (to.far / from.far) ** g * Math.max(1, 1.3 * el.clientHeight / el.clientWidth) * hand.near, tilt: 0, heading: 0 }); }
-    if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
-  const dip = visit && visit.goes ? Math.max(0, ...[...shots.map(q => q[0]), end].map(e => 1 - Math.max(0, Math.abs(t - e) - .1) / .4)) : 0, o = String(+dip.toFixed(3)); w.classList.add('night'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
+  const { at, long } = TOURS[k], t = s - at, w = $('.mist'); if (visit && visit.kind !== k) part(); if (!visit && !calm && settled()) begin(() => ripen(k)); if (w.style.opacity !== '0') w.style.opacity = '0';
+  const v = visit; if (v && (t < .1 || v.ready && !playing)) v.goes = v.ready;
+  if (t > 0 && playing && lost(v)) { leap(at + long); return false; }
+  if (!v) return false; const wants = !!v.goes && t >= .1 && t < long - 1; if (v.seen) toured(v, k, clamp(t, 0, long));
+  else if (v.goes && !v.melts && t > -5) { if (!v.wakes) { v.wakes = true; view.aside(1); } toured(v, k, Math.max(t, 0)); }      // it waits at its first place behind the film
+  if (!!v.seen !== wants) melt(v, () => { v.seen = wants; v.wakes = false; if (wants) toured(v, k, clamp(s - at, 0, long)); view.aside(wants ? 2 : 0); el.classList.toggle('ground', wants); }, 1.6);
+  return !!v.seen;
 }
 // ---- Mars, Mercury and Venus as they are today ---------------------------------------------------------------------------
 // Each is shown right after its birth. The planet of the film melts into the same planet of the common scene, as large and in the same place, the camera flies down to what the teller speaks of and back, and it melts into
@@ -413,7 +458,7 @@ function flown(id, t) {
   let i = 0; while (i < way.length - 2 && t > way[i + 1][0]) i++; const h = way[i + 1][0] - way[i][0], k = (t - way[i][0]) / h;
   const [lat, lon, far_, tilt, heading] = [1, 2, 3, 4, 5].map(n => { const y = v(n), rise = j => (y(j + 1) - y(j)) / (way[j + 1][0] - way[j][0]), slope = j => { if (j <= 0 || j >= way.length - 1) return 0; const a = rise(j - 1), b = rise(j); return a * b > 0 ? 2 * a * b / (a + b) : 0; };
     return y(i) * (1 + 2 * k) * (1 - k) ** 2 + y(i + 1) * k * k * (3 - 2 * k) + h * (slope(i) * k * (1 - k) ** 2 - slope(i + 1) * k * k * (1 - k)); });
-  return { body: id, lat: clamp(lat + (tilt < 5 ? hand.tilt : 0), -89, 89), lon, distance: Math.max(Math.exp(far_), view.lean ? 2 : 0) * 1e3 * hand.near, tilt: clamp(tilt + (tilt < 5 ? 0 : hand.tilt), 0, 88), heading: heading + hand.turn };      // a phone stays two kilometres over the ground
+  return { body: id, lat: clamp(lat + (tilt < 5 ? hand.tilt : 0), -89, 89), lon, distance: Math.exp(far_) * 1e3 * hand.near, tilt: clamp(tilt + (tilt < 5 ? 0 : hand.tilt), 0, 88), heading: heading + hand.turn };
 }
 function over(id, t) { visit.at = id; view.ride(flown(id, t)); view.sunOver(...NEAR[id].sun, true, id); }
 /// Every row of the ways is looked at once behind the film. The planet the film comes to first is looked at whole, the others for as long as there is time: the film goes on a few seconds after Neptune and must not stand
@@ -423,7 +468,7 @@ async function near() {
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1);
   // What the film is past already is left out, and where it is at one of them already, only that one is waited for: whoever winds to Venus waits for Venus.
   const left = Object.keys(NEAR).filter(id => s < C.TODAY[id][0] + C.TODAY[id][1]), first = left[0], hurry = !!first && s > C.TODAY[first][0] - 8, spare = q => !playing || !first || s < C.TODAY[first][0] - q;
-  mine.made = hurry ? [first] : left; for (const id of mine.made) mine.rest[id] = NEAR[id].way.map(q => q[0]).reverse();
+  mine.made = hurry ? [first] : left; for (const id of mine.made) mine.rest[id] = (view.lean ? NEAR[id].way.filter((q, i, all) => !i || q[3] === Math.min(...all.map(x => x[3] ?? 1e9))) : NEAR[id].way).map(q => q[0]).reverse();      // a phone looks at the first place and the lowest one; the rest gets finer as it comes by
   const to = async id => { if (view.state().body === id) return; await view.show(id, false); while (!gone() && view.state().body !== id) await wait(80); };
   const look = async (id, enough) => { while (mine.rest[id].length && enough()) { const from = performance.now(), t = mine.rest[id][0]; for (let still = 0; still < 2 && performance.now() - from < 5000 && enough();) { if (mine.seen || gone()) return; over(id, t); await wait(120); if (gone()) return; still = there() ? still + 1 : 0; } mine.rest[id].shift(); } };
   for (const id of mine.made) { if (id !== first && !spare(4.5)) break; await to(id); if (gone()) return; await look(id, () => hurry || spare(id === first ? 1.5 : 4.5)); if (gone() || mine.seen) return; }
