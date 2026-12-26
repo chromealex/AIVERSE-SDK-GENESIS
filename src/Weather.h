@@ -121,6 +121,7 @@ inline Climate climate(const bodyplan::Environment& e,I yearDays=365) {
         c.rainMm[std::size_t(m)]=std::max<I>(e.rain_mm,0)/12;
     }
     c.pressurePa=e.pressure_Pa; c.oxygenPermille=e.oxygen_permille; c.gravityMg=e.gravity_mg;
+    { biome::Planet p; p.env=e; p.dayHours=std::max<I>(e.day_hours,1); c.diurnalMilliC=biome::diurnal(p,45,double(e.temperature_C),double(e.rain_mm)); }
     c.oceanPermille=e.ocean_permille; c.rainYearMm=e.rain_mm; c.meanMilliC=e.temperature_C*1000;
     c.yearDays=std::max<I>(yearDays,1); c.locked=e.locked;
     dustAndFrost(c,e);
@@ -459,7 +460,7 @@ private:
     void catWeights() {
         // History.h `schedule` weights, from the planet's own numbers.
         catW_[0]=200+std::clamp<I>(1000-c_.oceanPermille,0,1000)+std::clamp<I>(900-c_.rainYearMm,0,900)/2;
-        catW_[1]=200+std::clamp<I>(c_.tiltTenths,0,900)*2+c_.eccentricityPermille*4+std::clamp<I>(25-c_.meanMilliC/1000,0,60)*15;
+        catW_[1]=200+std::clamp<I>(c_.tiltTenths>900 ? 1800-c_.tiltTenths : c_.tiltTenths,0,900)*2+c_.eccentricityPermille*4+std::clamp<I>(25-c_.meanMilliC/1000,0,60)*15;
         catW_[2]=200+std::clamp<I>(c_.gravityMg,0,5000)*3/10;
         catTotal_=catW_[0]+catW_[1]+catW_[2];
     }

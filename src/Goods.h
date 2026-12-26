@@ -130,12 +130,14 @@ inline constexpr std::array<Said,kLays> kLaySaid{{{"ничего","nothing"},{"�
 struct Wear { int id=0; Lay lay=Lay::Bare; Make stuff=Make::Hide; No no=No::None; std::array<double,4> cover{}; double mm=0, clo=0, kg=0, need=0, winterC=0, summerC=0, cost=0, net=0; };
 inline std::string told(const Wear& w, bool ru) { std::string o=ru ? kLaySaid[std::size_t(w.lay)].ru : kLaySaid[std::size_t(w.lay)].en; if (w.lay==Lay::Bare) return o; const auto n=int(w.stuff)<kRaw ? kLies[std::size_t(w.stuff)].name : ph::kBody[std::size_t(int(w.stuff)-kRaw)].name; return o+": "+(ru ? n.ru : n.en); }
 
+/// Half of what the warmest hour has over the coldest at their homes, half way to the pole, where nobody has said where they are.
+inline double night(const nation::Ground& g) { daily::Place p; p.meanC=g.homeC; p.rainMm=g.rainMm; p.cloud=g.cloud; p.flux=g.flux; p.gravityG=g.gravityG; p.airPa=g.airPa; p.molar=g.molar; p.dayHours=g.dayHours; p.radiusM=g.radius; return daily::swing(p).air/2; }
 /// Every way of dressing, best first. Hides are Full where too many live for each to have a beast's skin every few years: four kilograms a year where nearly nobody lives.
 ///  What a dress is worth is the share of a year that cold, heat, sun and wet would take from the work of a bare one.
 inline std::vector<Wear> wear(const Then& t, const Frame& f) {
     using namespace detail; std::vector<Wear> out; const auto& g=t.state.ground; const double c=t.craft(), life=t.state.art(ph::Art::Life), Q=f.foodW*1.5, area=1.85*pow(f.massKg/66,.67), air=std::max(g.air/1.225,.02);
-    // The year swings about its mean, the day the more the longer and drier it is and the thinner the air.
-    const double day=std::min(25.,6*pow(g.dayHours/24,.5)*(1+g.dry)/pow(air,.4)), winter=g.homeC-7-day, summer=g.homeC+7+day*.6, still=.155*.7/pow(air,.5)*(f.wet ? .05 : 1), own=.155*2.2*f.fur; const double flux=1361*g.flux*(1-.6*g.cloud)*.25;
+    // The year swings about its mean, and the day about that (Daily.h).
+    const double day=std::min(25.,night(g)), winter=g.homeC-7-day, summer=g.homeC+7+day*.6, still=.155*.7/pow(air,.5)*(f.wet ? .05 : 1), own=.155*2.2*f.fur; const double flux=1361*g.flux*(1-.6*g.cloud)*.25;
     const auto lost=[&](double clo, double cover, double tight, double shade, bool helped, double kg, double damp) {
         const double cloth=clo*.155*std::min(1.,.15+cover), out_=.76*Q/area, bears=33-out_*(still+own+cloth/(1+(1-tight)*.35*pow(air,.5))); const double chill=std::max(0.,bears-winter), wet=(1-tight)*std::min(1.,g.rainMm/2500)*(chill>0 ? .10 : .02);
         // Warm: what cannot be shed; dry air takes sweat away, a tight skin keeps it in, the sun adds to it.

@@ -12,11 +12,11 @@ namespace watering=aiverse::genesis::watering;
 
 struct Waterings { watering::Land land; watering::Sky sky; watering::Purse purse; std::vector<watering::Field> fields; std::vector<int> plots; watering::Plan plan; std::vector<double> begun; };      // plots: of the plan, by fields; begun: the year of each work
 
-/// The year of a place in twelve parts: rain that falls in one season where the land is dry, and what the warmth and the light of each part draw out of a wet field (Hargreaves).
+/// The year of a place in twelve parts, as the planet turns and leans (src/Biome.h, placeYear): its rain, and what the warmth, the light and the swing of a day of each part draw out of a wet field (Hargreaves).
 inline watering::Sky skyOf(const planet::Json& numbers, double warm, double rainMm, double latitude, double g) {
-    watering::Sky s; s.g=g; const double tilt=numbers.number("tiltDeg",23), lean=std::clamp(std::fabs(latitude)*1.6,.12,1.), swing=std::min(.42*tilt*lean,22.), dry=std::clamp(1-(rainMm-150)/1100,0.,1.), once=.25+.70*dry, late=std::fabs(latitude)<.55 ? 0 : planet::kPi;      // near the equator it rains in the warm part, farther off in the cool one
-    double sum=0; for (int m=0;m<12;++m) { const auto i=std::size_t(m); const double a=(m+.5)*planet::kPi/6, high=std::cos(a), T=warm+swing*high; s.rainMm[i]=std::max(0.,1+once*1.6*std::cos(a-late-.4)); sum+=s.rainMm[i]; const double light=15*std::cos(std::min(std::fabs(latitude),1.4))*(1+.45*lean*high*std::min(tilt/23,2.)); s.thirstMm[i]=30.4*std::max(0.,.0023*std::max(T+17.8,0.)*std::sqrt(9+8*dry)*std::max(light,0.)); s.grows[i]=std::clamp((T-3)/7,0.,1.); }
-    for (auto& r:s.rainMm) r*=rainMm/std::max(sum,1e-9); return s;
+    watering::Sky s; s.g=g; const auto y=placeOf(numbers,latitude,warm,rainMm); const double sun=numbers.number("star.fluxEarth",1);      // the light over a mean place of the Earth would evaporate 12 mm a day
+    for (int m=0;m<12;++m) { const auto i=std::size_t(m); const double T=y.tempC[i]; s.rainMm[i]=y.rainMm[i]; s.thirstMm[i]=30.4*.0023*std::max(T+17.8,0.)*std::sqrt(std::max(y.dayK,0.))*12*y.light[i]*sun; s.grows[i]=std::clamp((T-3)/7,0.,1.); }
+    return s;
 }
 /// The square of ground round a town: its heights, what stands open, where the water of the ground is and what nobody digs through.
 inline watering::Land groundRound(const planet::Surface& surface, const nation::Land& land, const nation::Town& town, const watering::Sky& sky, double year, std::span<const Digging> digs={}, int side=80, double cell=13) {
