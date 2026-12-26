@@ -22,8 +22,8 @@ struct Lineage {
     struct Kind { aiverse::genesis::soma::Body body; D::Place place; double speed=1, beat=1; std::string name, line; bool hunts=false, flies=false, swims=false; int legs=0, least=1, most=1, rank=0; };
     B::Input in; aiverse::genesis::locomotion::World world; std::vector<Kind> kinds, wet;      // on land and its shores; in the water
 };
-// GIVEN(lineage): how many children are tried (60000 leave most lands to crawlers, 200000 take 4 to 12 s on one core and give legs to nearly every planet), how many kinds a page takes, and the smallest animal that is shown, m: in the water one comes nearer.
-inline constexpr long kTried=200000; inline constexpr std::size_t kShown=40, kShownWet=24; inline constexpr double kSeen=.04, kSeenWet=.02;
+// GIVEN(lineage): how many children are tried (60000 leave most lands to crawlers, 200000 take 4 to 12 s on one core and give legs to nearly every planet), how many kinds a page takes (as many as the lists of Made.h have, so that all are shown), and the smallest animal that is shown, m: in the water one comes nearer.
+inline constexpr long kTried=200000; inline constexpr std::size_t kShown=700, kShownWet=24; inline constexpr double kSeen=.04, kSeenWet=.02;
 
 /// The words are those the kinds of Made.h have, for what is seen on the body and for how it lives.
 inline std::vector<const char*> names(const Lineage::Kind& k) {
