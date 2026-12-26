@@ -75,7 +75,7 @@ private:
         const auto all=[&](auto&... v) { (p(v),...); };
         { auto& t=plan; all(t.id,t.body,t.dir,t.founded,t.ended,t.population,t.radius,t.material,t.capital,t.port,t.wealth,t.power,t.stock,t.needs,t.jobs,t.version,t.nodes,t.plots,t.roads,t.walls,t.districts); }
         { auto& f=folk; all(f.present,f.no,f.seed,f.gravity,f.warmC,f.heightM,f.headM,f.massKg,f.fingers,f.girth,f.limbs,f.fur,f.snout,f.dark,f.bigEyes,f.longEars,f.wideNose,f.warmBlooded,f.day,f.fire,f.settled,f.food,f.stage,f.band,f.lifeYears,f.grownYears,f.foodKgDay,f.loadKg,f.walkMps,f.coldC,f.hotC,f.awakened,f.epochs,f.hive,f.oneMother,f.senses.light,f.sensed,f.sense.see,f.sense.hear,f.sense.smell,f.sense.touch,f.sense.field,f.sense.need,f.sense.dark); }
-        { auto& t=homes; all(t.id,t.up,t.radius,t.whole,t.hall,t.population,t.power,t.material,t.era,t.seed,t.version,t.since,t.plots,t.ways,t.walls,t.districts,t.masses,t.raised,t.works,t.trunks,t.hangs,t.away,t.dress); }
+        { auto& t=homes; all(t.id,t.up,t.radius,t.whole,t.hall,t.population,t.power,t.material,t.era,t.seed,t.version,t.since,t.plots,t.ways,t.walls,t.districts,t.masses,t.raised,t.works,t.trunks,t.hangs,t.away,t.lights,t.burdens,t.dress); }
         all(era,ways,manner,year,dayHours,locked,land,build,kinds,speeds,wings,castes,worn,works,digs,house,cart); { auto& s=sod; all(s.any,s.lit,s.why,s.net,s.share,s.wet,s.quick,s.frontM,s.m2,s.years,s.half,s.deepM,s.veinM,s.reachM,s.tideM,s.hours,s.tint,s.map); }
     }
 };

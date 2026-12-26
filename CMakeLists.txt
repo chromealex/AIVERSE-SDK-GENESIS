@@ -1208,6 +1208,10 @@ if(TARGET world_made)
     set_tests_properties(world_made_film_skin PROPERTIES FIXTURES_REQUIRED film_bodies TIMEOUT 1200)
 endif()
 # The diver and the schools of fish (docs/sea.md).
+add_executable(world_hearing examples/world/hearing_check.cpp)      # what stands round an ear (docs/sound.md)
+target_include_directories(world_hearing PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_hearing COMMAND world_hearing)
+
 add_executable(world_sea examples/world/sea_check.cpp)
 target_include_directories(world_sea PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_sea COMMAND world_sea)
@@ -1336,7 +1340,7 @@ target_include_directories(world_city_streets PRIVATE "${CMAKE_SOURCE_DIR}" "${C
 add_test(NAME world_city_streets COMMAND world_city_streets)
 add_test(NAME world_township COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Vihor -3000)
 add_test(NAME world_township_hive COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Lethe 2000 v19 hive)      # nobody is made a hive by hand: this visitor's people have one mother and castes (src/Lives.h)
-add_test(NAME world_township_hive_village COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Lethe -3000 v19)      # the same people while they are few: grown houses on a living cover, not one body yet
+add_test(NAME world_township_hive_village COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Lethe -8000 v19)      # the same people while they are few: grown houses on a living cover, not one body yet
 add_test(NAME world_township_nox COMMAND world_township "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" Nox -3000 a)
 # How a people comes to its houses, storeys and streets by itself (src/Shelter.h, docs/shelter.md).
 add_executable(shelter tests/Shelter.cpp)
@@ -1440,6 +1444,14 @@ add_test(NAME hollows COMMAND hollows)
 add_executable(hollows_cast tests/HollowsCast.cpp)
 target_include_directories(hollows_cast PRIVATE ${CMAKE_SOURCE_DIR} src examples/world ${AIVERSE_ROOT})
 add_test(NAME hollows_cast COMMAND hollows_cast)
+# What stands in a house: held bodies, work, food, fire and light, out of weight, limbs and stuffs (src/Things.h, docs/things.md).
+add_executable(things tests/Things.cpp)
+target_include_directories(things PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME things COMMAND things)
+# What stands on the ground beside it, if it pays (src/Yard.h, src/YardCast.h, docs/yard.md).
+add_executable(yard tests/Yard.cpp)
+target_include_directories(yard PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME yard COMMAND yard)
 # What a town builds together, out of the deed (src/Commons.h, docs/commons.md).
 add_executable(commons tests/Commons.cpp)
 target_include_directories(commons PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -1461,6 +1473,16 @@ add_executable(later_fit tests/LaterFit.cpp)
 target_include_directories(later_fit PRIVATE "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(later_fit PRIVATE Threads::Threads)
 add_test(NAME later_fit COMMAND later_fit)
+# The light on their ways at night, or none (src/Lamps.h, docs/lamps.md).
+add_executable(lamps tests/Lamps.cpp)
+target_include_directories(lamps PRIVATE "${CMAKE_SOURCE_DIR}/src")
+target_compile_options(lamps PRIVATE ${genesis_no_contract})
+add_test(NAME lamps COMMAND lamps)
+# What they bring home by hand, and in what (src/Borne.h, docs/borne.md).
+add_executable(borne tests/Borne.cpp)
+target_include_directories(borne PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+target_compile_options(borne PRIVATE ${genesis_no_contract})
+add_test(NAME borne COMMAND borne)
 
 # How planets of peoples without a system of their own turn, and what their bare ground looks like (tools/world/spin.h, docs/burden.md).
 add_executable(spin tests/Spin.cpp)
@@ -1537,6 +1559,11 @@ add_executable(facade tests/Facade.cpp)
 target_include_directories(facade PRIVATE "${CMAKE_SOURCE_DIR}/src")
 add_test(NAME facade COMMAND facade)
 set_tests_properties(facade PROPERTIES TIMEOUT 120)
+# Which storey of a tower is what: halls, places in the open, walls without windows, walls made new (src/Storeys.h, docs/facade.md).
+add_executable(storeys tests/Storeys.cpp)
+target_include_directories(storeys PRIVATE "${CMAKE_SOURCE_DIR}/src")
+add_test(NAME storeys COMMAND storeys)
+set_tests_properties(storeys PROPERTIES TIMEOUT 120)
 
 # What stands free, as a smooth outline from the ground to the top, and the low houses between (src/Rise.h, docs/tall.md).
 add_executable(rise tests/Rise.cpp)
@@ -1625,6 +1652,10 @@ add_test(NAME discoveries COMMAND discoveries)
 # How many live together in one place, out of food, carrying and walking (src/Throng.h, docs/throng.md).
 add_executable(throng tests/Throng.cpp)
 add_test(NAME throng COMMAND throng)
+# One pace of learning against all milestones of the Earth at once (src/Choice.h, docs/choice.md).
+add_executable(pace tests/Pace.cpp)
+target_link_libraries(pace PRIVATE Threads::Threads)
+add_test(NAME pace COMMAND pace)
 # Metal from small bodies: whether it pays a people, and with what stuffs and phenomena (src/Skymetal.h, docs/skymetal.md).
 add_executable(skymetal tests/Skymetal.cpp)
 add_test(NAME skymetal COMMAND skymetal)
@@ -1684,6 +1715,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME world_melts COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/melts.mjs" --check)      # seas of molten rock in worlds.json
     add_test(NAME release_speed COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/release_speed.mjs")   # when a slower scene stops a release (docs/world-viewer.md)
     add_test(NAME world_cosmos_film COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cosmos.js")   # the history of the Universe (docs/cosmos.md)
+    add_test(NAME world_stampede COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/stampede.js")   # the herd on the day the asteroid falls (docs/bygone.md)
     add_test(NAME system_then COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/then.js")
     # Animals of the Earth's past: places of finds ride with the plates; the same rules as today's herds (docs/bygone.md).
     add_test(NAME bygone COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/bygone.js" "${CMAKE_BINARY_DIR}/bygone-67.json")
@@ -1693,6 +1725,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME site_own_animals COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_animals.js")
     add_test(NAME site_own_places COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own_places.js")
     add_test(NAME site_own COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/own.js")      # a people for every visitor (docs/peoples.md)
+    add_test(NAME site_space COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/space.js")      # the way of a sound to the ear (docs/sound.md)
     add_test(NAME site_cries COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cries.js" "$<$<TARGET_EXISTS:voices>:$<TARGET_FILE:voices>>")      # the calls of animals as the page sings them (docs/voice.md)
     add_test(NAME site_why COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/why.js")      # why an animal is so, the camera beside it
     add_test(NAME site_journal COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/journal.js")
