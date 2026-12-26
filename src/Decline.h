@@ -46,7 +46,7 @@ struct Row { double year=0, people=0, bounty=1, soilM=0, woods=0, warmK=0, hungr
 struct Tale { std::vector<Event> events; std::vector<Row> rows; double hunger=0; among::Met met; };      // hunger: all who died of it; met: what the lands did to one another
 
 /// To ask what would have been: in `year` only a share `left` of all is alive, whatever the cause; mute: they never make marks.
-struct Trial { double year=1e9, left=1; bool mute=false, raids=false; };      // raids: some live by robbing their neighbours, others deal in food and keep watch together (Among.h); off, for places it was not set by come out wrong (tests/Raids.cpp)
+struct Trial { double year=1e9, left=1; bool mute=false, raids=true; };      // raids: where lands meet some live by robbing their neighbours, others deal in food and keep watch together (Among.h); how often that comes out as it was on the Earth: tests/Raids.cpp
 struct Land {
     double rain=900, warm=15, slope=.06, weight=0, wet=1, dry=0, trees0=0;        // as it is by nature
     double flat=.4, keeps=0, soil=1, soil0=1, good=1, salt=0, trees=0, used=0, care=0;              // flat: share of the fields on valley floors, which gain what the slopes lose; soil: metres on the slopes; keeps: what is carried off under its own cover, as much as is made; good: what cropping has left in it, 0..1
