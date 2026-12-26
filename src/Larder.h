@@ -32,7 +32,7 @@ inline constexpr double kKept=.5, kWarm=.02, kCold=.2;
 // GIVEN(tame): half of the grass can be bitten off and grows again, and of that a kept herd gets half, the wild ones the rest; what suckles its young gives as much again in milk as in flesh.
 inline constexpr double kTame=.25;
 // GIVEN(bred): of the grazers the large kinds weigh twice the usual one, and a tame beast is bred to four times that within some thousands of years; it works a third of a day.
-inline constexpr std::int64_t kBredMass=8000, kBredLength=2000; inline constexpr double kWorks=8*3600;
+inline constexpr std::int64_t kBredMass=std::int64_t(society::kGrown*1000), kBredLength=2000; inline constexpr double kWorks=8*3600;
 
 /// Days of work a year of bare hands for each who is fed. What has to be turned over and reaped grows as the harvest of a square metre shrinks, and the seed has to be left over from it.
 // GIVEN(thirst): of the rain of a year 110 mm go off without having been through a plant (French and Schultz 1984), at 650 mm there is enough; of ten years one is so dry that rain a third and more below the usual falls where it is dry, and who sows has to live through that one too.
@@ -47,15 +47,16 @@ inline double toils(double rainMm, double flux, double cloud, double living, dou
 inline double thirsts(double kg, double warmC, double rainMm) { return (.125+.125*society::ramp(500,150,rainMm))/(.05*barter::pow(200/std::max(kg,1.),.25)*barter::pow(2,(warmC-25)/10)); }
 inline double watered(double days, double rainMm) { const double r=days*20/2, wells=rainMm*rainMm/1e4/5000; return std::min(1.,3.1416*r*r*wells); }      // share of the grass that lies near enough to a drink
 /// Fills in what tame beasts and sown ground give; what grows wild is there already. grass: W/m2 of it.
-struct Tamer { double ride=0, pack=0; Beasts beasts; Kinds kinds; bodyplan::Environment env; double riderKg=65; };
+struct Tamer { double ride=0, pack=0, ridden=0; Beasts beasts; Kinds kinds; bodyplan::Environment env; double riderKg=65; };
 inline Tamer tamer(const bodyplan::Environment& e, double riderKg, double legM) {
     Tamer t; t.beasts=beasts(e); t.kinds=kinds(e,t.beasts.warm); t.env=e; t.riderKg=riderKg; if (t.beasts.grazerKg<=0) return t; mount::Use u; u.gravityMg=e.gravity_mg; u.massPermille=kBredMass; u.lengthPermille=kBredLength; u.riderMg=std::int64_t(riderKg*1e6); u.riderLegMm=std::int64_t(legM*1000); u.loadMg=u.riderMg; const auto c=mount::capacity(t.beasts.grazer,u);
+    if (c.rideable) for (std::int64_t k=1000;k<=kBredMass && t.ridden<=0;k+=250) { auto y=u; y.massPermille=k; y.lengthPermille=std::int64_t(1000*barter::pow(double(k)/1000,1./3)+.5); if (mount::capacity(t.beasts.grazer,y).rideable) t.ridden=double(k)/1000; }
     if (c.rideable) t.ride=double(c.walkMmS)*1e-6*kWorks*1.6; t.pack=std::max(0.,double(c.comfortMg)*1e-6-(c.rideable ? riderKg : 0)); return t;      // walks and trots by turns
 }
 /// W/m2 of seeds and fruit, leaves and grass on land with that rain and warmth.
 inline void feeds(society::Ground& g, const Tamer& t, double seedsW, double leavesW, double grassW, double living, double hand=1) {
     constexpr double kDay=.0864*1e6; const auto& b=t.beasts; const auto& e=t.env;      // W/m2 into MJ on a square kilometre in a day
-    const double green=grassW+leavesW; g.handMJ=seedsW*kDay/(t.kinds.hand*floors(g.rainMm)); g.leafMJ=green*kDay/t.kinds.leaf; g.gameMJ=b.grazerKg>0 ? green*kDay*watered(thirsts(b.grazerKg,g.meanC,g.rainMm),g.rainMm)*kKept*(b.warm ? kWarm : kCold)/t.kinds.game : 0; g.preyKg=std::max(b.grazerKg,1e-3); g.foeKg=std::max(b.hunterKg,1e-3); g.foes=b.hunterKg>0 ? 1 : .1; g.rideKm=t.ride; g.packKg=t.pack; g.airPa=double(e.pressure_Pa); g.airKg=g.airPa*double(e.molar_mg)*1e-6/(8.314*(g.meanC+273.15));
+    const double green=grassW+leavesW; g.handMJ=seedsW*kDay/(t.kinds.hand*floors(g.rainMm)); g.leafMJ=green*kDay/t.kinds.leaf; g.gameMJ=b.grazerKg>0 ? green*kDay*watered(thirsts(b.grazerKg,g.meanC,g.rainMm),g.rainMm)*kKept*(b.warm ? kWarm : kCold)/t.kinds.game : 0; g.preyKg=std::max(b.grazerKg,1e-3); g.foeKg=std::max(b.hunterKg,1e-3); g.foes=b.hunterKg>0 ? 1 : .1; g.rideKm=t.ride; g.packKg=t.pack; g.ridden=t.ridden; g.airPa=double(e.pressure_Pa); g.airKg=g.airPa*double(e.molar_mg)*1e-6/(8.314*(g.meanC+273.15));
     nation::Ground soil; soil.gravityG=double(e.gravity_mg)/1000; soil.warmC=g.meanC; soil.rainMm=g.rainMm; soil.flux=double(e.light_permille)/1000; soil.airPa=double(e.pressure_Pa); soil.oxygenPermille=double(e.oxygen_permille); soil.sea=double(e.ocean_permille)/1000; soil.grass=1; soil.of();
     // Craftwork.h spreads the rain of a whole planet over its lands; here it is known what falls.
     { using S=nation::Ground; const double usual=S::spread(200,700,900); soil.grow*=S::ramp(200,700,g.rainMm)/usual/std::max(std::min(1.,S::spread(200,700,g.rainMm)/usual),1e-9); }

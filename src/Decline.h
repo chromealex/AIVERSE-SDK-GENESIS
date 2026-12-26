@@ -169,7 +169,7 @@ inline constexpr double kMeets=1.2;
 // GIVEN(pace): and once more on the map of a planet: people live where rain is enough, so they lose fewer harvests than on lands drawn at random, and practice has to teach less.
 inline constexpr double kMapped=.71;
 // GIVEN(pace): robbers hold a planet back, so with them practice has to teach a little more.
-inline constexpr double kRobbed=1.125;
+inline constexpr double kRobbed=1;
 /// The home with years that take as well as give. The answer remembers one life; live() asks a copy of it, so every life begins anew. `tale` is written over by each life. meet: the lands deal, fall ill and fight (Among.h). map: the lands as they lie on the planet (Chart.h); without it they are drawn.
 inline choice::Home with(choice::Home home, std::uint64_t seed, Tale* tale=nullptr, const Trial& trial={}, bool meet=false, const chart::Map* map=nullptr) {
     // GIVEN(pace): the same number of Choice.h over again: with years that also take, practice has to teach a little more for the Earth to be off its planet about 1950.
