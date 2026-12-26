@@ -240,7 +240,7 @@ private:
     void ripen(Site& s, Made& m) {
         const auto own=std::size_t(m.raw); auto& t=s.town; abode::Seedling q; q.mass=t.masses[own]; if (own<t.raised.size()) q.raised=t.raised[own]; q.land=land_; q.folk=folk_; q.material=t.material; q.era=t.era; q.own=m.raw; q.lean=lean_; take(s,m,std::make_unique<abode::Grown>(q.grow()));
     }
-    void take(Site& s, Made& m, std::unique_ptr<abode::Grown> g) const { m.raw=-1; m.unmade=false; if (m.cut!=g->cut) s.settled=false; m.mid=g->mid; if (!g->cut) m.mid.z=std::max(m.mid.z,0.); m.size=g->size; m.until=lean_ ? g->until*.5 : g->until; m.high=g->high; m.walls=g->walls; m.laid=g->laid; m.cut=g->cut; m.shaped=g->shaped; m.form.doors=g->doors; m.form.smoke=g->smoke; m.form.bent=g->bent; m.grown=std::move(g); s.moved=true; }
+    void take(Site& s, Made& m, std::unique_ptr<abode::Grown> g) const { m.raw=-1; m.unmade=false; if (m.cut!=g->cut) s.settled=false; m.mid=g->mid; if (!g->cut) m.mid.z=std::max(m.mid.z,0.); m.size=g->size; m.until=lean_ ? g->until*(s.town.whole>0 ? .33 : .5) : g->until; m.high=g->high; m.walls=g->walls; m.laid=g->laid; m.cut=g->cut; m.shaped=g->shaped; m.form.doors=g->doors; m.form.smoke=g->smoke; m.form.bent=g->bent; m.grown=std::move(g); s.moved=true; }
     Made* unripe(Site& s, const Vec& eye, bool away) const { Made* best=nullptr; double least=1e300; for (auto& m:s.forms) if (m.raw>=0 && !m.asked && bool(this->away(s.town,m.raw))==away) for (const auto& o:m.all) if (const double d=planet::length(place(s,o,m)-eye); d<least) { least=d; best=&m; } return best; }
     void paint(gfx::Device& dev, Site& s) {
         const int side=s.side=lean_ || s.half<700 ? kMap : kWide; const double cell=2*s.half/side; std::vector<float> road(std::size_t(side*side),-1e9f); auto& o=s.paint; o.assign(std::size_t(side*side*4),0); const auto span=[&](double lo, double hi, int n) { return std::array<int,2>{std::clamp(int((lo/s.half*.5+.5)*n),0,n),std::clamp(int((hi/s.half*.5+.5)*n)+1,0,n)}; };
@@ -263,12 +263,12 @@ private:
     }
     /// Bytes on the card of the weights that are seen from close by, and how many they may be: a phone closes a page that asks for more.
     static std::size_t close(const Site& s) { std::size_t n=0; for (const auto& m:s.forms) n+=m.close; return n; }
-    std::size_t most() const { return lean_ ? 28'000'000 : 320'000'000; }
+    std::size_t most() const { return lean_ ? 16'000'000 : 320'000'000; }
     /// Builds some forms by the plan, as many as there is time for in a picture: a quarter of what the last one took.
     void make(Site& s, std::vector<int> which) { if (which.empty()) return; todo_=std::move(which); until_=std::chrono::steady_clock::now()+std::chrono::microseconds(int(1000*std::clamp(.25*frame_,lean_ ? 6. : 12.,80.))); plan(s); todo_.clear(); }
     /// No two pieces of a city over all the land are alike, too many to keep: those are built that will soon be wanted, and whoever has gone far from one lets go of it.
     void stock(gfx::Device& dev, Site& s, const Vec& eye) {
-        if (s.town.whole<=0) return; for (auto& m:s.forms) { if (m.band!=1) continue; double off=1e300; for (const auto& o:m.all) off=std::min(off,planet::length(eye-s.at-s.x*o.ax-s.y*o.ay)); if (m.unmade) { m.idle=off>fineTo()*1.25; if (!m.idle) s.loaded=false; continue; } if (off<fineTo()*1.6) continue;
+        if (s.town.whole<=0) return; for (auto& m:s.forms) { if (m.band!=1) continue; double off=1e300; for (const auto& o:m.all) off=std::min(off,planet::length(eye-s.at-s.x*o.ax-s.y*o.ay)); if (m.unmade) { m.idle=off>fineTo()*(lean_ ? 1.1 : 1.25); if (!m.idle) s.loaded=false; continue; } if (off<fineTo()*(lean_ ? 1.2 : 1.6)) continue;
             for (int l=0;l<kLevels;++l) { for (auto* b:{&m.points[l],&m.index[l]}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } m.count[l]=m.casts[l]=m.sheer[l]=0; } m.grown.reset(); m.bytes=m.close=0; m.fine=false; m.unmade=m.idle=true; }
     }
     /// The first time everything comes, the nearest to the camera first; what is near comes with all its weights.
@@ -287,7 +287,7 @@ private:
     }
     /// Its weights onto the card. full: also those that are seen from close by.
     std::size_t upload(gfx::Device& dev, Made& m, const abode::Grown& g, bool full) {
-        full|=g.weight[1].index.empty() || m.shaped || m.loose; std::size_t all=0; for (int l=0;l<kLevels;++l) { const auto& w=g.weight[l]; const bool near=l==0 || l==3; if (w.index.empty() || m.points[l].valid() || (near && !full)) continue; gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=w.points.size()*sizeof(hamlet::Point); b.data=w.points.data(); b.label="abodes"; m.points[l]=dev.createBuffer(b); std::size_t n=b.size; b.type=gfx::BufferType::Index; b.size=w.index.size()*4; b.data=w.index.data(); m.index[l]=dev.createBuffer(b); n+=b.size; all+=n; if (near) m.close+=n; m.count[l]=std::uint32_t(w.index.size()); m.casts[l]=w.casts; m.sheer[l]=w.sheer; }
+        full|=g.weight[1].index.empty() || m.shaped || m.loose; std::size_t all=0; for (int l=0;l<kLevels;++l) { const auto& w=g.weight[l]; const bool near=l==0 || l==3; /* the coarse city has the same */ if ((l==2 && lean_ && m.band==1) || w.index.empty() || m.points[l].valid() || (near && !full)) continue; gfx::BufferDesc b; b.type=gfx::BufferType::Vertex; b.size=w.points.size()*sizeof(hamlet::Point); b.data=w.points.data(); b.label="abodes"; m.points[l]=dev.createBuffer(b); std::size_t n=b.size; b.type=gfx::BufferType::Index; b.size=w.index.size()*4; b.data=w.index.data(); m.index[l]=dev.createBuffer(b); n+=b.size; all+=n; if (near) m.close+=n; m.count[l]=std::uint32_t(w.index.size()); m.casts[l]=w.casts; m.sheer[l]=w.sheer; }
         m.fine|=full && (!m.later || !g.weight[0].index.empty()); m.seen=tick_; m.missed=1e300; if (!g.weight[0].index.empty()) { std::copy(g.ring,g.ring+3,m.ring); m.middling=g.middling; } if (!g.weight[1].index.empty()) { m.clump=g.clump*(m.shaped && lean_ ? 1.6 : 1); m.dim=g.dim; } m.bytes+=all; return all;
     }
     // ----- on the ground -----------------------------------------------------------------------------------------------------------------------------------------
@@ -327,7 +327,7 @@ private:
     static double sizeOf(const Made& m, const One& o) { return o.own>=0 ? std::hypot(o.round,o.tall*.5) : m.size*o.scale; }
     Vec place(const Site& s, const One& o, const Made& m) const { if (o.own>=0) return s.at+s.x*o.x+s.y*o.y+s.up*(o.z+o.tall*.5); const double c=std::cos(o.turn), q=std::sin(o.turn), x=m.mid.x*o.scale, y=m.mid.y*o.scale; return s.at+s.x*(o.x+x*c-y*q)+s.y*(o.y+x*q+y*c)+s.up*(o.z+m.mid.z*o.scale); }
     /// Whether the eye is near enough to the great piece of a city that this one belongs to for its small pieces to stand instead.
-    double fineTo() const { return lean_ ? abode::kCoarseFrom*.62 : abode::kCoarseFrom; }
+    double fineTo() const { return lean_ ? abode::kCoarseFrom*.43 : abode::kCoarseFrom; }
     bool close(const Site& s, const One& o, const Frame& f) const { return planet::length(f.eye-s.at-s.x*o.ax-s.y*o.ay)<fineTo(); }
     void sort(Site& s, const Frame& f, double pixel) {
         for (auto& m:s.forms) { m.missed=1e300; if (!m.count[0] && !m.count[1]) continue; for (const auto& o:m.all) { if (!o.stands || (m.band && close(s,o,f)!=(m.band==1))) continue; const Vec mid=place(s,o,m); const double r=sizeOf(m,o), d=std::max(planet::length(mid-f.eye)-r,0.); if (!m.flat) close_=std::min(close_,d<.5 ? .3 : d); if (2*r/std::max(d,1.)/pixel<(m.flat ? 9 : m.least) || (m.flat && d>(lean_ ? 45 : 110)) || f.needed(mid,r)<1) continue; const double coarse=d*pixel*(lean_ ? 3 : 1.4)/o.scale; const bool far=d>m.until && m.count[1]; if (!far) { if (m.fine) m.seen=tick_; else m.missed=std::min(m.missed,d); } m.drawn[far || !m.fine ? m.count[4] && coarse>m.dim ? 4 : m.count[2] && coarse>m.clump ? 2 : 1 : m.count[3] && d*pixel*(lean_ ? 3.6 : 2.4)>m.middling*o.scale ? 3 : 0].push_back(&o); o.away=d; } for (auto& q:m.drawn) std::sort(q.begin(),q.end(),[](const One* a, const One* b) { return a->away<b->away; }); }
