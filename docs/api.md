@@ -98,7 +98,7 @@ schema change so far was additive.
 
 ```json
 {"schema":1,"method":"api","sdk":"0.1.0","build":"0.1.0+3f9c1a0b7d52","license":"Apache-2.0",
- "engine":"d1147faa48c75e3a17b84ff43f02cbd1c6ef40ea",
+ "engine":"e1eb91bc5e3f58c034fb539fa79eb07baad9d0ea",
  "methods":[{"name":"api","schema":1,"oldest":1,"floor":1,"stability":"stable"},
             {"name":"ecosystem","schema":2,"oldest":2,"floor":2,"stability":"stable","tag":"genesis.ecosystem/2"}, …]}
 ```

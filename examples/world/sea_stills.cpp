@@ -1,6 +1,7 @@
 // Stills of the sea alone, over a bare sphere with a drawn coast, on a headless GLES 3 context: what World.cpp does with a layer.
 //   genesis_sea_stills OUT.jpg EAST NORTH HEIGHT PITCH HEADING SUN_ELEVATION SUN_AZIMUTH [WIDTH HEIGHT SECONDS WIND_PRESSURE GRAVITY]
 // LINE=.01 in the environment: the eye floats so many metres over the water, as World.cpp has it near the surface; with the line of the water on the glass.
+// STALE="METRES FRAMES" in the environment: the ground the sea has learnt stood so much too high, as a draft does, until so many frames ago.
 // FLY=1 in the environment: the same still after a flight, frame by frame, as a viewer draws.
 //   genesis_sea_stills --heights        the waves the eye rides on against the drawn ones
 // WHIRL="CORE SPEED [SOUTH]" in the environment: a whirlpool SOUTH m (900) from the beach, metres and metres a second. BED: depth it has there; DEEP: an even bed so deep from 2 km out.
@@ -131,7 +132,8 @@ int main(int argc, char** argv) {
     const Vec o=genesis::planet::direction(20,0), oe=genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},o)), on=genesis::planet::cross(o,oe);
     const double R=model.radius; const Vec up=genesis::planet::normalize(oe*x+on*y+o*std::sqrt(R*R-x*x-y*y)), east=genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},up)), north=genesis::planet::cross(up,east);
     gw::Sea* layer=nullptr;
-    const auto ground=[&](Vec d, double) { return coast(genesis::planet::dot(d,oe)*R,genesis::planet::dot(d,on)*R); };
+    double early=0;      // metres the first, coarse ground stands too high: STALE
+    const auto ground=[&](Vec d, double) { return early+coast(genesis::planet::dot(d,oe)*R,genesis::planet::dot(d,on)*R); };
     if (alt>0) f.unit=std::max(std::max(std::min(alt,alt-ground(up,0))*.2,.002)/gw::kNear,alt/50);      // as World.cpp: the near plane at a fifth of the way to the sand
     gw::CloudAir air; gw::AirModel am; am.ozone=true;
     gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); },[&] { return &air.own(); }},ground,std::getenv("PHONE")!=nullptr); layer=&sea; sea.instant(!std::getenv("FLY")); sea.set(3,model);
@@ -175,6 +177,9 @@ int main(int argc, char** argv) {
     const auto t0=std::chrono::steady_clock::now();
     if (std::getenv("FLY")) for (int i=240;i>0;--i) {     // as a viewer does it: a flight of four seconds over 600 m to the same place
         gw::Frame g2=f; g2.eye=f.eye+(oe*2.5+on*-.8)*double(i); g2.seconds=f.seconds-i/60.0; layer->prepare(*dev,g2); dev->endFrame(); dev->beginFrame(f.width,f.height); }
+    if (const char* w=std::getenv("STALE")) {      // the sea has learnt a coarse ground, then the finer one comes, and so many frames are drawn
+        double metres=3; int frames=30; std::sscanf(w,"%lf %d",&metres,&frames); sea.instant(false); early=metres; for (int i=0;i<900;++i) { gw::Frame g2=f; g2.seconds=f.seconds; layer->prepare(*dev,g2); dev->endFrame(); dev->beginFrame(f.width,f.height); }
+        early=0; for (int i=0;i<frames;++i) { gw::Frame g2=f; g2.seconds=f.seconds; layer->prepare(*dev,g2); dev->endFrame(); dev->beginFrame(f.width,f.height); } }
     gw::Waterline line; gw::WaterlinePass glass; if (const char* at=std::getenv("LINE")) {
         if (!glass.init(*dev,sea)) { std::fprintf(stderr,"%s\n",glass.error().c_str()); return 1; }
         layer->prepare(*dev,f); const auto l=gw::Lens::of(f); for (int i=0;i<60;++i) line.step(std::atof(at),sea.heightAt(up*R),ground(up,0),gw::Waterline::sides(up,l.x,l.y,l.z,l.wide),1/60.);
