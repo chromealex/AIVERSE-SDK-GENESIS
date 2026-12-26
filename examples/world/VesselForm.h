@@ -1,12 +1,9 @@
 #pragma once
-// The ships of a people from its first ferry to the one that leaves for another star (src/Vessel.h says how large each is). A people is known in all of them
-// by its craft (RocketForm.h): what grows is the size, the number of bodies, of lights and of docks. None burns anything, none is a warship. Metres, +z ahead.
-#include "../../src/Vessel.h"
+// What ships have in common, whatever their form: windows in streets, a coil held by stays, a skin that light presses on. A people is known in them by its
+// craft (RocketForm.h). No whole ship is drawn here: the forms come from src/Shipform.h. Metres, +z ahead.
 #include "RocketForm.h"
 
 namespace genesis::world::rocket {
-namespace fleet=aiverse::genesis::vessel;
-
 /// Windows in streets round a body: k0..k1 along it, rows apart by `gap` metres, one lit of those that are there. Small as windows are, whatever the ship.
 inline void streets(Mesh& m, const Taste& t, const Shape& s, double k0, double k1, double gap, double size, double lit, unsigned salt, std::size_t most=2600) {
     V x, y; const V z=unit(s.axis); frame(z,x,y); m.lit(1,0,0,0); const int rows=std::max(int(s.length*(k1-k0)/gap),1); double each=gap*.8; const double all=rows*2*kPi*s.r/each; if (all>double(most)) each*=all/double(most); 
@@ -22,37 +19,5 @@ inline void coil(Mesh& m, const Taste& t, double z, double radius, double thick,
 inline void skin(Mesh& m, const Taste& t, double z, double radius, double from) {
     const bool web=t.craft==Craft::Spun; const int n=web ? 24 : t.lobes; m.lit(1,0,0,0); for (int g:{0,1}) hide(m,n*10,16,0,[&](double a, double k) { const double w=2*kPi*(g ? -a : a), pet=web ? 1-.05*std::fabs(std::sin(w*n/2)) : .72+.28*std::pow(std::fabs(std::sin(w*n/2)),.6), q=from+(radius-from)*k*(1+(pet-1)*k); return V{q*std::cos(w),q*std::sin(w),z+radius*(.16*k*k+.012*std::sin(w*n)*k)+(g ? radius*.0006 : 0)}; },[&](double a, double k) { const double rib=std::pow(std::fabs(std::cos(kPi*a*n)),24.); return web ? (fold(k*9)<.10 || rib>.4 ? t.accent : mix(t.hull,{.8,.76,.66,.6},.6)) : mix(mix({.80,.72,.62,.8},t.accent,.35+.45*k),t.second,rib*.8); },web ? kWeave : kVeil,double(n),radius);
     for (int i=0;i<n;++i) { const double a=2*kPi*i/n; const V x{std::cos(a),std::sin(a),0}; limb(m,t,[&](double k) { return x*(from+(radius*(web ? .98 : .72)-from)*k)+V{0,0,z+radius*.155*k*k-radius*.004}; },[&](double k) { return radius*.008*(1.3-k); },{-x.y,x.x,0},20,6,.4); }
-}
-
-/// The ship of a step, `v.length` metres from its tail (z=0) to its nose.
-inline Mesh vessel(const Taste& t, const fleet::Vessel& v) {
-    using S=fleet::Step; Mesh m; const double L=v.length; const int s=int(v.step); const double window=std::clamp(L*.006,.45,3.2), gap=std::clamp(L*.022,3.4,L*.05); const auto roll=[&](unsigned i) { return dice(t.seed,1600+unsigned(s)*100+i); }; const bool field=v.drive==fleet::Drive::Field;
-    const auto whole=[&](const Shape& q, double k0, double k1, unsigned salt, double lit=.55, std::size_t most=2600) { m.lit(1,0,.04,0); body(m,t,q); streets(m,t,q,k0,k1,gap,window,lit,salt,most); };
-    const auto horns=[&](int n, double z, double r, double out, double fwd, double thick, double phase) { for (int i=0;i<n;++i) { const double a=2*kPi*(i+phase)/n; const V x{std::cos(a),std::sin(a),0}; m.lit(1,0,.04,0); limb(m,t,[&](double k) { return x*(r+out*(std::sin(kPi*k*.62)-.30*k*k))+V{0,0,z+fwd*k*(.35+.65*k)}; },[&](double k) { return thick*(1.1*std::pow(1-k,.75)+.04); },{-x.y,x.x,0},52,22,1.3); } };
-    switch (v.step) {
-        case S::First: return m;
-        case S::Ferry: { const double r=L*.13; whole({{0,0,L*.30},{0,0,1},L*.70,r,1,kTip,0,96,70},.05,.45,1); whole({{0,0,L*.32},{0,0,-1},L*.24,r,1,kTip,1,96,30},.1,.4,2); const int n=5; for (int i=0;i<n;++i) { const double a=2*kPi*(i+.5)/n; const V x{std::cos(a),std::sin(a),0}; Taste u=t; u.phase=fold(t.phase+.2*i); m.lit(.9,0,.04,0); body(m,u,{x*(r*1.32)+V{0,0,L*.12},{0,0,1},L*.34,r*.46,1,kPod,i,44,34}); } if (field) coil(m,t,L*.30,r*2.7,r*.14,n,r*.9,L*.14); else skin(m,t,L*.10,L*.55,r*.8); break; }
-        case S::Moon: { const double r=L*.062; m.lit(.9,0,.04,0); limb(m,t,[&](double k) { return V{0,0,L*(.03+.90*k)}; },[&](double k) { return r*(.40-.10*std::sin(kPi*k)); },{0,1,0},60,20); whole({{0,0,L*.70},{0,0,1},L*.30,r*1.5,1,kTip,0,96,70},.04,.5,1); whole({{0,0,L*.71},{0,0,-1},L*.09,r*1.5,1,kTip,1,96,24},.1,.5,2); for (int j=0;j<3;++j) for (int i=0;i<4;++i) { const double a=kPi/2*(i+.5*(j%2)); const V x{std::cos(a),std::sin(a),0}; Taste u=t; u.phase=fold(t.phase+.23*i+.4*j); m.lit(.95,0,.04,0); body(m,u,{x*(r*1.35)+V{0,0,L*(.10+.185*j)},{0,0,1},L*.18,r*.95,1,kPod,i+j,48,36}); } if (field) coil(m,t,L*.60,L*.30,L*.014,6,r,L*.10); else skin(m,t,L*.08,v.spread*.35,r); break; }
-        case S::Worlds: { const double r=L*.095; whole({{0,0,L*.44},{0,0,1},L*.56,r,1,kTip,0,128,110},.03,.55,1); whole({{0,0,L*.45},{0,0,-1},L*.43,r,1,kTip,1,128,80},.04,.5,2); for (int i=0;i<3;++i) { const double a=2*kPi*i/3+.4; const V x{std::cos(a),std::sin(a),0}; whole({x*(r*1.25)+V{0,0,L*.20},{0,0,1},L*.42,r*.56,1,kPod,i,72,60},.2,.8,10+i,.5,900); }
-            // a wheel that turns, for weight
-            m.lit(1,0,.04,0); hide(m,220,24,0,[&](double a, double k) { const double w=2*kPi*a, b=-2*kPi*k, q=r*.34*(1+.18*std::pow(std::fabs(std::sin(w*t.lobes)),3.)); return V{(r*2.5+q*std::cos(b))*std::cos(w),(r*2.5+q*std::cos(b))*std::sin(w),L*.64+q*1.3*std::sin(b)}; },[&](double a, double k) { return paint(t,k,fold(a*4),0); },t.stuff(),2*kPi*r*2.5,r*2); for (int i=0;i<6;++i) { const double a=kPi/3*i; const V x{std::cos(a),std::sin(a),0}; limb(m,t,[&](double k) { return x*(r*(.7+1.6*k))+V{0,0,L*.64}; },[&](double) { return r*.13; },{0,0,1},14,12); } m.lit(1,0,0,0); for (int i=0;i<150;++i) for (int g:{-1,1}) { const double a=2*kPi*(i+.5)/150; if (roll(unsigned(200+i*2+(g>0)))<.35) continue; const V x{std::cos(a),std::sin(a),0}; m.block(x*(r*2.5+r*.30)+V{0,0,L*.64+g*r*.22},{window*.2,window,window*.4},t.glow,as(kLamp),x,{-x.y,x.x,0},0); }
-            if (field) coil(m,t,L*.30,v.spread*.62,L*.010,8,r,L*.16); else skin(m,t,L*.06,std::min(v.spread*.35,L*1.6),r); horns(4,L*.05,r*.4,r*1.8,-L*.10,r*.24,.25); break; }
-        case S::Great: { const double r=L*.13; whole({{0,0,L*.36},{0,0,1},L*.64,r,1,kTip,0,160,130},.02,.6,1,.6,3600); whole({{0,0,L*.37},{0,0,-1},L*.36,r,1,kTip,1,160,80},.04,.6,2); for (int i=0;i<5;++i) { const double a=2*kPi*(i+.5)/5; const V x{std::cos(a),std::sin(a),0}; whole({x*(r*1.18)+V{0,0,L*(.10+.03*(i%2))},unit(V{0,0,1}+x*.06),L*(.50+.06*(i%3)),r*.52,1,kPod,i,84,80},.15,.85,20+i,.55,1100); }
-            horns(5,L*.52,r*.9,r*1.7,L*.36,r*.20,0); if (field) { coil(m,t,L*.24,L*.40,L*.012,10,r*1.4,L*.10); coil(m,t,L*.12,L*.28,L*.010,10,r*1.2,L*.05); } else skin(m,t,L*.04,L*1.1,r);
-            // docks: dark mouths with light at the rim, small craft before them
-            for (int i=0;i<5;++i) { const double a=2*kPi*i/5; const V x{std::cos(a),std::sin(a),0}, c=x*(r*1.0)+V{0,0,L*.30}; m.lit(.4,0,0,0); m.turned(c,x,{{L*.020,0},{L*.017,L*.004},{L*.014,-L*.006},{0,-L*.008}},28,t.second*.4,as(kDark)); m.lit(1,0,0,0); for (int e=0;e<14;++e) { const double w=2*kPi*e/14; const V y{-x.y,x.x,0}; m.block(c+(y*std::cos(w)+V{0,0,1}*std::sin(w))*(L*.0185)+x*(L*.003),{window*.4,window*.5,window*.5},t.glow,as(kLamp),x,y,0); } } break; }
-        case S::City: { const double r=L*.155; const Shape trunk{{0,0,L*.30},{0,0,1},L*.70,r,1.2,kTip,0,240,200}; whole(trunk,.02,.75,1,.62,9000); const Shape aft{{0,0,L*.31},{0,0,-1},L*.30,r,1.2,kTip,1,240,90}; whole(aft,.03,.7,2,.62,4000);
-            for (int j=0;j<2;++j) for (int i=0;i<7;++i) { const double a=2*kPi*(i+.5*j)/7; const V x{std::cos(a),std::sin(a),0}; whole({x*(r*(1.05+.10*j))+V{0,0,L*(.06+.24*j)},unit(V{0,0,1}+x*(.05+.05*j)),L*(.34+.10*roll(unsigned(i+j*9))),r*(.34-.05*j),1,kPod,i+j,90,90},.12,.9,40+i+j*9,.6,1100); }
-            // towers on its shoulders, the largest as tall as a hill
-            for (int i=0;i<230;++i) { const double a=roll(unsigned(300+i)), k=.03+.42*roll(unsigned(600+i)); V x, y; const V z{0,0,1}; frame(z,x,y); const V p=place(t,trunk,x,y,z,a,k), n=unit(V{p.x,p.y,0}); const double h=L*(.006+.022*std::pow(roll(unsigned(900+i)),3.)), q=h*(.16+.12*roll(unsigned(1200+i))); m.lit(1,0,.04,0); const Shape tower{p-n*(h*.1),unit(n+z*.12),h,q,1,kTip,i,14,10}; body(m,t,tower); m.lit(1,0,0,0); for (int e=0;e<5;++e) { const double w=2*kPi*roll(unsigned(2000+i*5+e)), kk=.15+.6*roll(unsigned(4000+i*5+e)); V tx, ty; const V tz=unit(tower.axis); frame(tz,tx,ty); m.block(p+tz*(h*kk)+(tx*std::cos(w)+ty*std::sin(w))*(q*(1-kk*.6)),{window*.7,window*.8,window*1.4},t.glow,as(kLamp),tx,ty,0); } }
-            horns(7,L*.42,r*.85,r*1.35,L*.42,r*.13,.25); horns(7,L*.10,r*.7,r*1.5,-L*.16,r*.12,.0); if (field) for (int j=0;j<3;++j) coil(m,t,L*(.10+.09*j),L*(.44-.09*j),L*.0075,14,r*1.35,L*.06); else skin(m,t,L*.03,L*.9,r); break; }
-        case S::Star: { const double r=L*.040; whole({{0,0,L*.34},{0,0,1},L*.60,r,1,kTrunk,0,110,150},.02,.98,1,.5,3600);
-            // a shield runs ahead of it: what lies in the way strikes that
-            m.lit(1,0,.2,0); for (int g:{0,1}) hide(m,120,16,0,[&](double a, double k) { const double w=2*kPi*(g ? -a : a), q=r*2.7*k*(1+.05*(section(t,a,1,1)-1)*6); return V{q*std::cos(w),q*std::sin(w),L-r*1.2*k*k-(g ? r*.16 : 0)}; },[&](double a, double k) { return g ? t.second : mix({.10,.09,.085,.3},paint(t,a,k,1),.35); },g ? t.stuff() : kBurnt,14*r,3*r); for (int i=0;i<6;++i) { const double a=kPi/3*i; const V x{std::cos(a),std::sin(a),0}; m.lit(1,0,.04,0); limb(m,t,[&](double k) { return x*(r*(.7+.9*std::sin(kPi*k*.5)))+V{0,0,L*(.92+.055*k)}; },[&](double) { return r*.08; },{-x.y,x.x,0},14,8); }
-            // rows of seeds: the people of generations to come, their gardens and their water
-            for (int j=0;j<5;++j) for (int i=0;i<6;++i) { const double a=kPi/3*(i+.5*(j%2)); const V x{std::cos(a),std::sin(a),0}; Taste u=t; u.phase=fold(t.phase+.17*i+.31*j); m.lit(.95,0,.04,0); const Shape p{x*(r*1.30)+V{0,0,L*(.36+.108*j)},{0,0,1},L*.105,r*.62,1,kPod,i+j,52,44}; body(m,u,p); streets(m,u,p,.25,.8,gap,window,.45,unsigned(70+i+j*6),160); }
-            m.lit(.95,0,.04,0); limb(m,t,[&](double k) { return V{0,0,L*(.02+.34*k)}; },[&](double k) { return r*(.30+.35*k*k); },{0,1,0},60,24); for (int j=0;j<4;++j) coil(m,t,L*(.03+.075*j),L*(.075+.028*j),L*.0055,6,r*.4,L*.03); if (!field) skin(m,t,L*.02,L*1.4,r); break; }
-    }
-    return m;
 }
 } // namespace genesis::world::rocket

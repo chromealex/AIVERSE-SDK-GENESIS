@@ -88,9 +88,10 @@ struct Frame {
         bool lamp=false; Vec to;        // the map of the searchlight instead: one, seen from the lamp, which looks along `to` (axes of the body)
         /// pages: a piece of the engine's virtual shadow maps, kept while it is seen and nothing in it changes: draw what stands still and
         /// tell of every change in casts(). moving: only what moves, drawn every frame over the kept piece.
-        bool pages=false, moving=false;
+        /// apart: the same for one of the nested maps that is not drawn every frame: once what stands still, and what moves in every frame over a copy of it.
+        bool pages=false, moving=false, apart=false;
         bool still() const { return !moving; }
-        bool moves() const { return moving || !pages; }
+        bool moves() const { return moving || !(pages || apart); }
         bool meets(Vec p, double r) const { return half>1e299 || (std::fabs(planet::dot(x,p)-cx)<half+r && std::fabs(planet::dot(y,p)-cy)<half+r); }
     } column;
     /// The shadows of this frame are kept from one to the next: what stands near throws one, whether it is in the picture or not, as long as its tile is.
@@ -220,6 +221,8 @@ public:
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // for every map of the sun, see Frame::column
     /// After prepare(), only with Frame::kept: what changed since the last frame and what moves.
     virtual void casts(const Frame&, Casts&) {}
+    /// After prepare(), every frame with shadows: balls round what moves and throws one, metres from the body's centre. shadow() draws it only where Column::moves().
+    virtual void movers(const Frame&, std::vector<Casts::Ball>&) const {}
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
     /// Shaders of the opaque pass so long that their first drawing holds the picture. While the planet is looked at from afar and nothing moves the
