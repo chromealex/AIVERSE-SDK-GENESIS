@@ -8,7 +8,7 @@
 //
 // Craft: not every people can keep a fire. Under water there is none; below some 16 parts of oxygen in a hundred nothing burns, above 35 everything does. What
 // they use instead is reckoned here too, for whoever builds their houses and reckons their history.
-#include "Abodes.h"
+#include "Adrift.h"
 #include "Fire.h"
 #include "Upright.h"
 #include <functional>
@@ -53,7 +53,8 @@ inline Craft craft(const biome::Planet& planet, Home home, double starK) {
     o.why="огонь горит, как на Земле"; o.instead=""; o.shelter="очаг стоит внутри"; o.light="лампы на масле"; o.metal="плавят в печах"; return o; }
 
 /// What of the planet a skin feels where they live: under the ice and in a giant's clouds the air of the surface says nothing.
-inline biome::Planet felt(biome::Planet p, const World& w) { if (w.kind!=World::rock) { p.env.oxygen_permille=210; p.env.pressure_Pa=101325; p.env.light_permille=w.kind==World::giant ? std::llround(1000*clouds(w,double(p.env.light_permille)).light) : 1; p.env.temperature_C=w.kind==World::giant ? 15 : -30; p.env.rain_mm=1000; if (w.kind==World::shell) p.env.ocean_permille=1000; } return p; }
+inline biome::Planet felt(biome::Planet p, const World& w) { if (w.kind!=World::rock) { p.env.oxygen_permille=w.kind==World::giant ? 0 : 210;      // GIVEN(under-ice): the water under ice is as good to breathe as our air; to come out of what oxygen gets there
+     p.env.pressure_Pa=101325; p.env.light_permille=w.kind==World::giant ? std::llround(1000*clouds(w,double(p.env.light_permille)).light) : 1; p.env.temperature_C=w.kind==World::giant ? 15 : -30; p.env.rain_mm=1000; if (w.kind==World::shell) p.env.ocean_permille=1000; } return p; }
 /// Craft where there is no ground: all around is hydrogen, and what burns there is oxygen.
 inline Craft craftOfClouds(const Clouds& c) { Craft o; (void)c; o.heat=Heat::gas; o.why="вокруг один водород, кислорода нет, гореть нечему"; o.instead="горелка наоборот: кислород, добытый из воды облаков, горит в здешнем водороде"; o.shelter="дом висит на общих мешках, его ткут из своей кожи и нитей, а тяжёлого в нём нет ничего"; o.light="светлячки облаков в пузырях"; o.metal="металла нет: ни земли, ни камня"; return o; }
 
@@ -63,7 +64,7 @@ namespace aiverse::genesis::minds {
 
 inline Shape look(const biome::Planet& given, std::uint64_t seed, double starK, double ageGyr, double airKgGiven, const std::vector<Forebear>& beasts, const World& world={}, bool plain=false) {
     const bool giant=world.kind==World::giant; const Clouds sky=giant ? clouds(world,double(given.env.light_permille)) : Clouds{}; const biome::Planet planet=felt(given,world); const double airKg=giant ? sky.airKg : world.kind==World::shell ? 1.2 : airKgGiven;
-    const auto body=upright::look(planet,seed,starK,ageGyr,airKg); Shape o; o.seed=seed^0x3a9d1full; if (!body.present) { o.no=body.no; return o; } if (giant && !sky.lives) { o.no=upright::No::air; return o; } o.present=true;
+    const auto body=upright::look(planet,seed,starK,ageGyr,airKg,nullptr,giant); Shape o; o.seed=seed^0x3a9d1full; if (!body.present) { o.no=body.no; return o; } if (giant && !living(world,sky,double(given.env.gravity_mg)/1000).lives) { o.no=upright::No::air; return o; } o.present=true;
     const auto& e=planet.env; const double G=std::max(.05,double(e.gravity_mg)/1000), T=double(e.temperature_C), sea=double(e.ocean_permille)/1000, air=airKg/1.2, heavy=body.heavy, light=body.light, wet=body.wet, dry=body.dry, cold=body.cold, dim=body.dim, o2=double(e.pressure_Pa)/1e5*double(e.oxygen_permille)/1000;
     std::uint64_t x=o.seed; const auto roll=[&](double a, double b) { x+=0x9e3779b97f4a7c15ull; std::uint64_t z=x; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; }; const auto luck=[&](double p) { return roll(0,1)<p; }; const auto pick=[&](int a, int b) { return std::min(b,a+int(roll(0,1)*(b-a+1))); };
     std::uint64_t y=o.seed^0x71b05ull; const auto draw=[&](double a, double b) { y+=0x9e3779b97f4a7c15ull; std::uint64_t z=y; z=(z^z>>30)*0xbf58476d1ce4e5b9ull; z=(z^z>>27)*0x94d049bb133111ebull; return a+(b-a)*double((z^z>>31)>>11)*0x1p-53; }; const auto fate=[&](double p) { return draw(0,1)<p; }; const auto take=[&](int a, int b) { return std::min(b,a+int(draw(0,1)*(b-a+1))); };      // a second row of throws, so that what is new leaves the old ones as they were
@@ -116,8 +117,9 @@ inline Shape look(const biome::Planet& given, std::uint64_t seed, double starK, 
     if (far>1 && o.legs) { o.clear*=.88; }
     if (far!=1 && first!=Mat) { o.dome*=brain; if (far<1 && o.legs) { o.clear=std::min(.60,o.clear*1.30+.04); o.reach*=.9; } }
     if (giant) {      // a small body under a large bag: the bag is reckoned from what it has to carry
-        o.why.pop_back(); const double load=draw(16,34); o.axis=0; o.vanes=0; o.tail=0; o.legs=0; o.clear=.03; o.wide=o.deep=draw(.120,.165); o.waist=draw(.66,.95); o.dome=draw(.125,.165); o.high=draw(.85,1.15); o.beards=take(5,8); o.beard=draw(.42,.62); o.lift=draw(.42,.55); tall=o.heightM=std::cbrt(load/(1000*o.wide*o.deep*3.3)); o.bags=std::array{1,1,3,4}[std::size_t(take(0,3))]; if (o.bags==1 && fate(.5)) o.bagLong=draw(1.4,2.2); const Bags b=bags(sky.liftKg,load,o.bags); if (b.radiusM<=0) { o.present=false; o.no=upright::No::air; return o; } o.bagM=b.radiusM; o.bag=b.radiusM/std::cbrt(o.bagLong)/tall; o.massKg=load+b.skinKg;
-        say(o.bags==1 ? "Маленькое тело под огромным мешком" : "Маленькое тело под "+std::to_string(o.bags)+" мешками","воздух сам почти один водород, и кубометр тёплого водорода держит всего "+num(sky.liftKg*1000,0)+" г; чтобы поднять "+num(load,0)+" кг, мешку нужно "+num(2*b.radiusM)+" м в ширину"); if (o.bagLong>1) say("Мешок вытянут","так легче идти поперёк ветра"); else if (o.bags>1) say("Мешков несколько","если один порвётся, остальные удержат, пока он зарастёт"); }
+        o.why.pop_back(); const double load=draw(16,34); o.axis=0; o.vanes=0; o.tail=0; o.legs=0; o.clear=.03; o.wide=o.deep=draw(.120,.165); o.waist=draw(.66,.95); o.dome=draw(.125,.165); o.high=draw(.85,1.15); o.beards=take(5,8); o.beard=draw(.42,.62); o.lift=draw(.42,.55); tall=o.heightM=std::cbrt(load/(1000*o.wide*o.deep*3.3)); o.bags=std::array{1,1,3,4}[std::size_t(take(0,3))]; if (o.bags==1 && fate(.5)) o.bagLong=draw(1.4,2.2); const Living live=living(world,sky,double(given.env.gravity_mg)/1000,load,o.bags); const Bags b{live.radiusM,live.massKg-load}; if (!live.lives) { o.present=false; o.no=upright::No::air; return o; } o.bagM=b.radiusM; o.bag=b.radiusM/std::cbrt(o.bagLong)/tall; o.massKg=load+b.skinKg;
+        say("Дышат водородом","кислорода вокруг нет; водород превращает пищу обратно в метан и воду, и сил из неё выходит в 3,5 раза меньше, чем у нас");
+        say(o.bags==1 ? "Маленькое тело под огромным мешком" : "Маленькое тело под "+std::to_string(o.bags)+" мешками","вокруг почти один водород, и кубометр чистого водорода держит всего "+num(live.liftKg*1000,0)+" г; чтобы поднять "+num(load,0)+" кг, мешку нужно "+num(2*b.radiusM)+" м в ширину"); if (o.bagLong>1) say("Мешок вытянут","так легче идти поперёк ветра"); else if (o.bags>1) say("Мешков несколько","если один порвётся, остальные удержат, пока он зарастёт"); }
     if (under && first==Crawl) { o.lift=draw(.10,.22); o.fin=draw(.09,.15); o.tail=std::max(o.tail,.7); o.pitch=draw(.50,.72); o.length=std::max(o.length,.85); o.deep=std::max(o.deep,.15); o.dome=std::max(o.dome,.13); o.why.pop_back(); for (auto& y:o.why) if (y.trait.starts_with("Ходят по нижней")) y.trait="Живут у нижней стороны льда"; say("Не ходят, а плывут","вода держит тело, и оно гонит волну по плавнику вдоль спины"); }
 
     // ---- what the second life leaves in the body

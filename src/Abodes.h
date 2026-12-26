@@ -13,6 +13,8 @@ namespace aiverse::genesis::minds {
 struct World {
     enum Kind { rock, shell, giant } kind=rock;      // shell: an ocean closed by ice; giant: gas all the way down
     double barK=165, mu=2.3;                         // of a giant: warmth at one bar, kelvin, and the mean weight of its gas
+    double bar=0;                                    // of a giant: the pressure where its gas is 15 C warm, if it is known; 0: reckoned from barK
+    bool seeds=true;                                 // of a giant: there is a world by the same star where life could begin on wet rock, and stones struck off it bring it here. In gas alone nobody has shown a way for it to begin
     double heatWm2=0, waterKm=0;                     // of a shell: heat from below and depth of ice and water together; 0: not known, reckoned from the pull
 };
 
@@ -24,11 +26,11 @@ inline UnderIce underIce(const World& w, double gravityG, double surfaceC, doubl
     const double all=w.waterKm>0 ? w.waterKm : 3.7*std::max(.1,sea)/.71; o.iceKm=std::min(567*std::log(273/T)/o.heatWm2/1000,all*.95); o.waterKm=all-o.iceKm; o.bottomMPa=(920*o.iceKm+1030*o.waterKm)*g/1000; o.roof=o.bottomMPa>110; return o; }
 
 /// The level of a giant where water is liquid, and what the gas lifts there.
-struct Clouds { bool lives=false; double bar=0, airKg=0, liftKg=0, light=0; };
-inline constexpr double kLivedK=288, kWarmer=25;      // GIVEN(warmer): a bag is kept 25 K warmer than the gas about it, by the sun on its skin and by the body
-/// Dry air of hydrogen warms downwards as p^0.29. Nothing is lighter than hydrogen, so what lifts is the helium left out of the bag, and the warmth in it.
+struct Clouds { bool level=false; double bar=0, airKg=0, liftKg=0, light=0; };      // level: there is one; who can live there: living() of Adrift.h
+inline constexpr double kLivedK=288;
+/// Dry air of hydrogen warms downwards as p^0.29, heavier gas more slowly. Nothing is lighter than hydrogen, so what lifts is the helium, and all that is heavier, left out of the bag; the warmth in it adds little.
 inline Clouds clouds(const World& w, double lightPermille) {
-    Clouds o; o.bar=std::pow(kLivedK/std::max(20.,w.barK),1/.29); o.lives=w.kind==World::giant && o.bar>.3 && o.bar<200; o.airKg=o.bar*1e5*w.mu*1e-3/(8.314*kLivedK); o.liftKg=o.airKg*(1-2.016/w.mu*kLivedK/(kLivedK+kWarmer));
+    Clouds o; o.bar=w.bar>0 ? w.bar : std::pow(kLivedK/std::max(20.,w.barK),w.mu/2.3/.29); o.level=w.kind==World::giant && o.bar>.3 && o.bar<200; o.airKg=o.bar*1e5*w.mu*1e-3/(8.314*kLivedK); o.liftKg=o.airKg*(1-2.016/w.mu);
     o.light=lightPermille/1000*std::exp(-.30*std::sqrt(o.bar)); return o; }      // GIVEN(haze): what the clouds above let through
 /// The bag that carries so much: its radius in metres when there are n of them, and what they weigh themselves. radius 0: no size of it flies.
 struct Bags { double radiusM=0, skinKg=0; };
