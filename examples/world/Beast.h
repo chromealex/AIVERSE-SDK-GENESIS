@@ -1,6 +1,7 @@
 #pragma once
 // One animal as Herd.h draws it. Apart from the drawing, so that the rules of who lives where are checked without a renderer.
 #include "../planet/Tile.h"
+#include "../../src/Self.h"
 #include <cstdint>
 
 namespace genesis::world {
@@ -25,7 +26,8 @@ struct Beast {
     double heading=0;               // radians from north towards east
     double phase=0;                 // steps walked, whole cycles: metres walked / Herd::stride(kind) / size
     float size=1;                   // of the grown animal
-    float tint[3]{1,1,1};
+    float tint[3]{1,1,1};           // of the whole hide; of one with a self: of its clothes alone
+    aiverse::genesis::selves::Self self;      // how it differs from the body of its people (src/Selves.h)
     Deed was=Deed::Stand, act=Deed::Stand;
     float blend=1;
     bool rooted=false;              // stands upright on any slope and never steps

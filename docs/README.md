@@ -142,6 +142,7 @@ Labels:
 | Sapient species, culture and tools | `sapience` | experimental | [sapience.md](sapience.md) *RU*, [tutorial 8](tutorials/08-minds.md) |
 | Thinking peoples of a planet, each visitor's own | `src/Bestiary.h`, `src/Own.h` | experimental | [peoples.md](peoples.md) *RU* |
 | How a people lives its life: bodies of the young, long winters, sexes and castes | `src/Lives.h` | experimental | [lives.md](lives.md) *RU* |
+| Why no two of one people look alike: ages, growth, kin, faces, colour, work and wounds | `src/Selves.h` | experimental | [selves.md](selves.md) *RU* |
 | How many live together and how: alone, in packs, in houses with one mother, on the move, by robbing | `src/Society.h` | experimental | [society.md](society.md) *RU* |
 | The food of a planet out of its own plants and beasts: seeds, leaves, game, herds, fields, mounts | `src/Larder.h` | experimental | [society.md](society.md) *RU* |
 | Peoples with a mind in many bodies | `src/Wits.h` | experimental | [other-minds.md](other-minds.md) *RU* |

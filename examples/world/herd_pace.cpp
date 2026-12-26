@@ -1,12 +1,14 @@
 // What the animals cost the processor in one picture, without a window or a video card: the rules (Fauna.h), then poses, feet and the list of draws (Herd.h).
-//   world_herd_pace [--limit K] [--bare] [--near] fauna.json BODY FOLDER [COUNT ...]
+//   world_herd_pace [--limit K] [--bare] [--near] [--people] fauna.json BODY FOLDER [COUNT ...]
 // FOLDER: examples/world/animals. COUNT animals of every walking kind of BODY stand and walk round the eye from five metres to a kilometre and a half,
 // thicker near it; a step of the clock is 1/30 s. --limit K: fails when the poses of COUNT animals make more than K matrices of whole skeletons a picture,
 // a number that does not hang on the machine. Their hides are rough, so fur (Pelt.h) grows on whoever has it, and the count begins when all of it has grown; --bare: smooth hides, no fur.
-// --near: all of them stand from eight to forty metres off. systems.json#PLANET in place of BODY's table: the woolly beasts of a made planet (herd_pace_made.cpp), nine of them near.
+// --near: all of them stand from eight to forty metres off. systems.json#PLANET in place of BODY's table: the woolly beasts of a made planet (herd_pace_made.cpp), nine of them near;
+// --people: its people in their place, each number of them twice: as copies of the bodies of their people, then each a self of its own (src/Selves.h).
 #include "FaunaTable.h"
 #include "BodyFile.h"
 #include "Herd.h"
+#include "../../src/Selves.h"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -40,9 +42,9 @@ struct Idle final : gfx::Device {
 };
 
 int main(int argc, char** argv) {
-    double limit=0; bool bare=false, near=false; std::vector<std::string> a;
-    for (int i=1;i<argc;++i) { const std::string w=argv[i]; if (w=="--limit" && i+1<argc) limit=std::atof(argv[++i]); else if (w=="--bare") bare=true; else if (w=="--near") near=true; else a.push_back(w); }
-    if (a.size()<3) { std::fprintf(stderr,"world_herd_pace [--limit K] [--bare] [--near] fauna.json BODY FOLDER [COUNT ...]\n"); return 2; }
+    double limit=0; bool bare=false, near=false, people=false; std::vector<std::string> a;
+    for (int i=1;i<argc;++i) { const std::string w=argv[i]; if (w=="--limit" && i+1<argc) limit=std::atof(argv[++i]); else if (w=="--bare") bare=true; else if (w=="--near") near=true; else if (w=="--people") people=true; else a.push_back(w); }
+    if (a.size()<3) { std::fprintf(stderr,"world_herd_pace [--limit K] [--bare] [--near] [--people] fauna.json BODY FOLDER [COUNT ...]\n"); return 2; }
     const double R=6371000; const bool made=a[0].find("systems.json")!=std::string::npos;
     std::vector<int> counts; for (std::size_t i=3;i<a.size();++i) counts.push_back(std::atoi(a[i].c_str())); if (counts.empty()) counts=made ? std::vector<int>{1,9} : std::vector<int>{50,150,400};
     long asked=0; const auto ground=[&](Vec d, double& h, Vec* n) { ++asked; const double x=d.y*R, y=d.z*R; h=100+1.6*std::sin(x*.035)*std::cos(y*.03)+.25*std::sin(x*.21+1)*std::sin(y*.17);
@@ -52,16 +54,18 @@ int main(int argc, char** argv) {
     struct One { int kind; double length, stride, speed; }; std::vector<One> all; const std::vector<std::uint8_t> hide(16*16*4,bare ? 128 : 230);      // roughness: hair grows from 200 up (Herd::kFurry)
     const auto take=[&](const std::string& name, const std::string& glb, double length, double speed) { const int k=herd.kind(dev,name,glb,speed); if (k<0) { std::fprintf(stderr,"%s\n",herd.error().c_str()); return false; }
         for (int t=0;t<3;++t) herd.picture(dev,k,t,16,16,hide.data()); all.push_back({k,length,herd.stride(k),speed}); return true; };
-    if (made) { for (const auto& b:woolly(a[0],a[1])) if (!take(b.name,b.glb,b.length,b.speed)) return 1; }
+    if (made) { for (const auto& b:woolly(a[0],a[1],people)) if (!take(b.name,b.glb,b.length,b.speed)) return 1; }
     else { const std::string text=gw::bodyfile::slurp(a[0]); const gp::Json table(text); const auto kinds=gw::faunaKinds(table,a[1]);
         for (std::size_t i=0;i<kinds.size();++i) { if (kinds[i].flies() || kinds[i].rooted()) continue; const std::string name=table.word("planets."+a[1]+".kinds."+std::to_string(i)+".file");
             if (!take(name,gw::bodyfile::body(a[2]+"/"+name+".glb.gz"),kinds[i].length,kinds[i].speed)) return 1; } }
     if (all.empty()) { std::fprintf(stderr,"nobody walks there\n"); return 1; }
     const Vec up=gp::direction(0,0), east{0,0,-1}, north{0,1,0}; double floor; ground(up,floor,nullptr); int bad=0; double now=0;
     std::printf("%zu kinds\n%8s %8s %8s %10s %10s %10s %8s %8s %8s %8s\n",all.size(),"animals","rows","ms","worst ms","poses","ground","draws","of fur","k faces","of fur");
+    if (people) { std::vector<int> twice; for (int n:counts) twice.insert(twice.end(),2,n); counts=twice; } aiverse::genesis::selves::People kin; aiverse::genesis::selves::grow(kin); int run=0;
     for (const int count:counts) {
+        const bool own=people && run++%2;
         std::vector<gw::Beast> list; std::vector<double> times; std::uint32_t d=12345; const auto roll=[&] { d=d*1664525u+1013904223u; return double(d>>8)/16777216.; }; std::vector<double> x, y, v;
-        for (int i=0;i<count;++i) { const auto& k=all[std::size_t(i)%all.size()]; const double r=near ? 8+32*(i+.5)/count : 5*std::pow(300.,std::pow((i+.5)/count,.6)), w=(roll()-.5)*(near ? .9 : 1.1); gw::Beast b; b.id=std::uint32_t(count*1000+i+1); b.kind=k.kind; b.heading=roll()*6.28; b.led=true; b.act=b.was=i%2 ? gw::Deed::Walk : i%4 ? gw::Deed::Look : gw::Deed::Graze; x.push_back(r*std::sin(w)); y.push_back(r*std::cos(w)); v.push_back(b.act==gw::Deed::Walk ? k.speed : 0); list.push_back(b); }
+        for (int i=0;i<count;++i) { const auto& k=all[std::size_t(i)%all.size()]; const double r=near ? 8+32*(i+.5)/count : 5*std::pow(300.,std::pow((i+.5)/count,.6)), w=(roll()-.5)*(near ? .9 : 1.1); gw::Beast b; b.id=std::uint32_t(count*1000+i+1); if (own) { b.self=aiverse::genesis::selves::self(kin,{b.id,b.id/5,1,.4,1},20+i%40); b.size=b.self.size; } b.kind=k.kind; b.heading=roll()*6.28; b.led=true; b.act=b.was=i%2 ? gw::Deed::Walk : i%4 ? gw::Deed::Look : gw::Deed::Graze; x.push_back(r*std::sin(w)); y.push_back(r*std::cos(w)); v.push_back(b.act==gw::Deed::Walk ? k.speed : 0); list.push_back(b); }
         long poses=0, draws=0, calls=0, furs=0, faces=0, hairs=0; int warm=60; const int frames=240;
         for (int n=0;n<warm+frames;++n) {
             now+=1/30.; for (std::size_t i=0;i<list.size();++i) { auto& b=list[i]; const auto& k=all[i%all.size()]; x[i]+=std::sin(b.heading)*v[i]/30; y[i]+=std::cos(b.heading)*v[i]/30; b.phase+=v[i]/30/k.stride; b.dir=gp::normalize(up*R+east*x[i]+north*y[i]); }

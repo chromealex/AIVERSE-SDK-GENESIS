@@ -4,5 +4,5 @@
 #include <vector>
 
 struct PaceBeast { std::string name, glb; double length=1, speed=1; };
-/// Those of a planet of systems.json whose coat hangs (src/CreatureWool.h).
-std::vector<PaceBeast> woolly(const std::string& file, const std::string& planet);
+/// Those of a planet of systems.json whose coat hangs (src/CreatureWool.h); people: those of its people instead.
+std::vector<PaceBeast> woolly(const std::string& file, const std::string& planet, bool people=false);
