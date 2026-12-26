@@ -28,6 +28,7 @@
 #include "Own.h"
 #include "ThoughtTree.h"
 #include "CloakKin.h"
+#include "Call.h"
 #include "Senses.h"
 #include "SignalsOf.h"
 #include <map>
@@ -48,7 +49,7 @@ struct Box { double south=-90, north=90, west=-180, east=180; };
 enum class Build { none, shelled, spiny, woolly, hoop, tumbler, rider, trade };      // bodies with files of their own, see Builds.h: new ones at the end
 struct Species {
     creature::Genome genome; Way way=Way::herd; std::string name, line; double massKg=1, density=1; int biome=0;       // density: animals to a square kilometre, by the model
-    int least=3, most=8; double share=1; Range warm, cover, trees{0,.97}; double low=0, top=0; bool hunts=false; Kin kin=Kin::none; double glade=0, spread=0; std::vector<int> with; double length=1, tall=1; bool dark=false, snow=false; Range sand{0,1}; std::vector<upright::Reason> why; double roost[4]{}; std::vector<Box> lands; Niche niche=Niche::plain; int realm=-1, zone=0; bool dry=false, woods=false; Build build=Build::none; std::vector<const char*> called; int telling=-1, one=0, gift=0; double fed=0, airC=15, npp=0, rise=0; int motion=0, food=0; const char* from=nullptr; senses::Senses sense; double day=5, year=8, rain=-1; int blood=-1;      // dark: out only when no sun lights the place; snow: at home on ground that is all snow      // roost: latitude, longitude, metres over the ground there from and to: one flock always about that place      // lands: where on the globe, none: everywhere; realm: the part it belongs to, -1: known all over; zone: 0 cold, 1 mild, 2 hot; woods: keeps among trees
+    int least=3, most=8; double share=1; Range warm, cover, trees{0,.97}; double low=0, top=0; bool hunts=false; Kin kin=Kin::none; double glade=0, spread=0; std::vector<int> with; double length=1, tall=1; bool dark=false, snow=false; Range sand{0,1}; std::vector<upright::Reason> why; double roost[4]{}; std::vector<Box> lands; Niche niche=Niche::plain; int realm=-1, zone=0; bool dry=false, woods=false; Build build=Build::none; std::vector<const char*> called; int telling=-1, one=0, gift=0; double fed=0, airC=15, npp=0, rise=0; int motion=0, food=0; const char* from=nullptr; senses::Senses sense; call::Voice voice; double day=5, year=8, rain=-1; int blood=-1;      // dark: out only when no sun lights the place; snow: at home on ground that is all snow      // roost: latitude, longitude, metres over the ground there from and to: one flock always about that place      // lands: where on the globe, none: everywhere; realm: the part it belongs to, -1: known all over; zone: 0 cold, 1 mild, 2 hot; woods: keeps among trees
     // called: the nouns to choose its name from, when the build knows better than Made.h; telling: its number among ways of life (rank() of Made.h), a new one for a new build; one: kinds with the same number over 0 are one kind for whoever counts, as those of an age or a trade are; motion, food: of a trade (Trades.h), from: the second half of its name; day, year: how far noon and summer are above the mean of its place, C; rain: mm a year, below 0: that of the planet; blood: 1 keeps its own warmth, 0 does not, below 0: ask warmed(); rise: metres its ground may rise and fall within 70 m, 0: as for everybody
 };
 
@@ -147,6 +148,15 @@ inline void dressed(std::vector<Species>& all, const Input& in) {
     std::vector<int> now(all.size(),-1); int n=0; for (std::size_t i=0;i<all.size();++i) if (all[i].density>=0) now[i]=n++; if (n==int(all.size())) return; for (auto& s:all) { std::vector<int> w; for (int j:s.with) if (now[std::size_t(j)]>=0) w.push_back(now[std::size_t(j)]); s.with=w; } std::erase_if(all,[](const Species& s) { return s.density<0; });
 }
 
+/// With what everybody but the thinking peoples makes its voice (Call.h): from its flesh, the length of its throat and the air. Asked last, when the bodies are done.
+// GIVEN(crest): a blade of a crest is hollow and the breath goes up and down it; fur, feathers and bare skin on more than 20 g are warm. By the skull and the blood of the body itself.
+inline void voiced(std::vector<Species>& all, const Input& in) {
+    using namespace creature; const auto sky=upright::ground(in.planet,in.airKg);
+    for (auto& s:all) { const auto& c=s.genome; if (s.way>=Way::folk || c.guise || c.plan==Plan::home || c.plan==Plan::upright) continue; const bool floats=c.plan==Plan::floater, still=c.plan==Plan::seed || c.plan==Plan::whirl;
+        senses::Site at=sky; at.C=s.airC; at.trees=s.dry ? .02 : s.woods ? .75 : std::clamp(s.npp/2500,.05,.45); senses::Life w; w.kg=s.massKg; w.warm=c.cover==Cover::fur || c.cover==Cover::feathers || s.kin!=Kin::none || (c.cover==Cover::skin && s.massKg>.02); w.walked=c.sprawl>.45 || c.plan==Plan::serpent; w.apart=std::clamp(500/std::sqrt(std::max(s.density,1e-4)),10.,5000.); for (const auto& h:all) if (h.hunts && &h!=&s && h.massKg<s.massKg*30) w.foeKg=std::max(w.foeKg,h.massKg);
+        call::Body b; b.kg=s.massKg; b.skull=c.skull>0 ? c.skull : .3*std::cbrt(s.massKg/1000); b.neck=c.plan==Plan::serpent ? .1*c.trunk : c.neck; b.nose=c.head==Head::trunk ? (c.nose>0 ? c.nose : std::max(.2,c.hip-c.skull)) : c.horn==Horn::blade ? 1.6*c.horns : 0; b.quills=c.mane; b.sac=floats ? s.massKg/std::max(in.airKg,.02) : 0; b.bodyC=w.warm ? 38 : std::clamp(s.airC+5,0.,42.);
+        b.hard=c.cover==Cover::chitin; b.feathers=c.cover==Cover::feathers; b.lungs=!floats; b.dumb=still; s.voice=call::voice(at,w,b,c.seed); } }
+
 /// The people of the woods: upright, with two pairs of arms, one to climb and one to work, under a coat of long locks that the rain runs down.
 /// Weight from food as for beasts of that size; legs and arms from gravity, the coat from warmth, its colour from the leaves they hide among. They live in glades and at the edges, where the light comes down.
 inline Species people(const Input& in) {
@@ -209,7 +219,7 @@ inline Species kindredOf(const Input& in, const kindred::Traits& t, int guise) {
         const double k=guise==P::Man ? 1.16 : woman ? 1.02 : old ? 1.10 : .72; const double T=c.trunk=std::clamp(t.heightM*1.12,1.5,2.5)*k*d.in(.985,1.015); c.cover=Cover::skin; c.hip=.535*T; c.arm=.520*T; c.skull=T*(child ? .185 : woman ? .172 : .158); c.eye=c.skull*.098; c.ears=c.skull*(woman ? 1.30 : old ? 1.15 : child ? .80 : .95); c.wide=t.girth*(guise==P::Man ? 1.10 : woman ? .84 : child ? .92 : .96); c.gloss=.5;
         f.fingers=4; f.broad=1; f.neck=.040; f.tail=(woman ? .30 : old ? .40 : .34); f.heel=.205; f.hand=1.05; f.foot=1; f.hem=0; f.marks=.7; c.belly=tone(V{.55,.45,.42},0,.75,.30); c.base=tone(V{.34,.24,.26},0,1,.15); c.mark=tone(V{.050,.030,.034},0,1.1,guise==P::Man ? .030 : .042); c.accent=tone(V{.17,.060,.062},0,1.,.060); }
     f.garb=t.stage>=sapience::Stage::toolMaker; f.strap=all.luck(.4); f.furs=t.warmC<8 && !fur; c.speed=.45*std::sqrt(c.gravity*c.hip); s.massKg=t.massKg*(child ? .33 : woman ? .86 : 1); s.density=1; s.least=1; s.most=guise==P::Man || guise==P::Woman ? 3 : 1; s.share=16; s.warm={t.coldC,t.hotC}; s.cover={0,1}; s.trees={0,.6}; 
-    if (!in.hive) c.manner=signals::manner(signals::bodyOf(t,fur,bird,upright::ground(in.planet,in.airKg)));
+    c.manner=signals::manner(signals::bodyOf(t,fur && !in.hive,bird && !in.hive,upright::ground(in.planet,in.airKg))); if (in.hive) c.manner.shy*=.2f;      // GIVEN(manners.sterile): one who bears no young of its own gives little for its own skin (Hamilton 1964)
     if (f.garb>0) { auto worn=attire::dress(wearerOf(t,in,c,s.massKg),landOf(in,upright::look(in.planet,t.seed,in.starK,in.ageGyr,in.airKg))); f.own.wear=std::move(worn.clothes); for (auto& r:worn.why) s.why.push_back({std::move(r.trait),std::move(r.because)}); }
     return s; }
 /// Colours and clothes of a people that stands as we do. The skin takes after the ground, the leaves or the dusk the forebears hid in; where they had rather be seen, luck turns the hue. The clothes follow the weather, the work and the body.

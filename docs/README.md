@@ -80,6 +80,7 @@ Labels:
 | Food, stuffs, scales of craft and works round a star, put together and not listed | `src/Fare.h`, `src/Bonds.h`, `src/Reach.h`, `src/StarWork.h` | experimental | [derived.md](derived.md) *RU* |
 | Every user has peoples of their own: one seed, and in which order it is reckoned in the browser | `src/Own.h`, `src/Kinfolk.h` | experimental | [own.md](own.md) *RU* |
 | Houses of any outline, for any body | `src/Hollows.h` | experimental | [hollows.md](hollows.md) *RU* |
+| What stands in a house: beds, seats, work, stores, fire, light | `src/Things.h` | experimental | [things.md](things.md) *RU* |
 | What a town builds together: hall, holy place, workshop, market, stores, byres, quay, mill, wall, each out of its deed | `src/Commons.h` | experimental | [commons.md](commons.md) *RU* |
 | Houses of one skin, and the air that goes through them | `src/Shells.h`, `src/Breath.h` | experimental | [shells.md](shells.md) *RU* |
 | Holes in a shell, by the body and the senses | `src/Openings.h` | experimental | [openings.md](openings.md) *RU* |
@@ -101,6 +102,7 @@ Labels:
 | Dwellings that bodies put out of themselves: hives, living walls | `src/Accrete.h` | experimental | [accrete.md](accrete.md) *RU* |
 | Houses grown, frozen, settled and spun; the hill of old houses; walkways of thread | `src/Bred.h`, `src/BredTown.h` | experimental | [bred.md](bred.md) *RU* |
 | What is high or wide: towns that grow into the air, halls without a post | `src/Tall.h` | experimental | [tall.md](tall.md) *RU* |
+| Where the model of peoples is still wrong, with its goals | `tests/Known.h` | list | [flaws.md](flaws.md) *RU* |
 | Buildings that work: vats, water towers, mirrors, hulls that are taken along; ribs, points and legs out of pressure, heat, beasts and carrying | `src/Burden.h` | experimental | [burden.md](burden.md) *RU* |
 | What the model of peoples is still given by hand, and what is to take its place | marks `GIVEN(` in `src/` | list | [given.md](given.md) *RU* |
 | Technology out of what nature does: what takes the place of electricity | `src/Phenomena.h` | experimental | [phenomena.md](phenomena.md) *RU* |

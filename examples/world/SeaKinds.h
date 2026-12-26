@@ -47,6 +47,7 @@ struct LifeModel {
     bool tinted=false; std::array<float,3> main{}, second{};
     bool film=false, loose=false;       // of a film; a school whose fish keep far apart, as those of the twilight do
     std::string line;           // what makes it as it is, of a kind made by the numbers of an invented planet
+    std::string voice;          // of such a kind, as src/Call.h writes it; empty: it is dumb, or one of the Earth, whose voice the page knows by its file
 };
 struct Range { double from=0, to=0; };
 struct Swimmer { LifeModel m; double speed; Swims way; Range deep, off; int count; std::function<bool(const Haunt&)> where; };
@@ -163,8 +164,8 @@ inline const Swimmer& clownfish(bool eastern) {
 ///   sea ID KIND LATITUDE
 ///   body PLAN ID SHARE_OF_1000 LENGTH HEIGHT WIDTH  MAIN_R G B  SECOND_R G B  SEA SEA ...
 /// An invented planet has kinds with models of their own instead (SeaMade.h):
-///   kind FILE MOTION RATE STROKE WAY SPEED COUNT  DEPTH FROM TO  OVER_THE_BED FROM TO  LENGTH LOOSE|NAME|LINE|OF_A_FILM|LANDS|RANK
-/// LANDS: south north west east of every piece of the globe it lives in, a comma between two; none: everywhere. RANK is for the page.
+///   kind FILE MOTION RATE STROKE WAY SPEED COUNT  DEPTH FROM TO  OVER_THE_BED FROM TO  LENGTH LOOSE|NAME|LINE|OF_A_FILM|LANDS|RANK|VOICE
+/// LANDS: south north west east of every piece of the globe it lives in, a comma between two; none: everywhere. RANK is for the page. VOICE: src/Call.h.
 /// WAY: 0 roams, 1 school, 2 cruises, 3 drifts, 4 walks on the bed, 5 sits on it, 6 glides down and up.
 struct Computed {
     struct Sea { int id; std::string kind; double lat; };
@@ -185,7 +186,7 @@ struct Computed {
         std::vector<std::string> part; { std::istringstream all(line); for (std::string p;std::getline(all,p,'|');) part.push_back(p); } if (part.size()<4) return;
         std::istringstream in(part[0]); std::string word; LifeModel m; int way=0, count=1, loose=0; double speed=0, length=1; Range deep, off;
         if (!(in>>word>>m.file>>m.move>>m.rate>>m.stroke>>way>>speed>>count>>deep.from>>deep.to>>off.from>>off.to>>length>>loose) || way<0 || way>6) return;
-        m.name=part[1]; m.line=part[2]; m.film=part[3]=="1"; m.loose=loose;
+        m.name=part[1]; m.line=part[2]; m.film=part[3]=="1"; m.loose=loose; if (part.size()>6) m.voice=part[6];
         std::vector<std::array<double,4>> lands; if (part.size()>4) { std::istringstream all(part[4]); for (std::string p;std::getline(all,p,',');) { std::istringstream q(p); std::array<double,4> b{}; if (q>>b[0]>>b[1]>>b[2]>>b[3]) lands.push_back(b); } }
         const auto lives=[lands](const Haunt& e) { return lands.empty() || std::any_of(lands.begin(),lands.end(),[&](const auto& b) { if (e.lat<b[0] || e.lat>b[1]) return false; for (const double turn:{-360.,0.,360.}) if (e.lon+turn>=b[2] && e.lon+turn<=b[3]) return true; return false; }); };
         if (way!=5) { constexpr Swims ways[]{Swims::Roam,Swims::School,Swims::Cruise,Swims::Drift,Swims::Walk,Swims::Walk,Swims::Glide}; swim.push_back({m,speed,ways[way],deep,off,count,lives}); return; }

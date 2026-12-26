@@ -190,7 +190,7 @@ public:
         if (air_>=0 && (air_+=f.dt)>5) air_=-1;
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (!shown_ || !lots_ || dark_>.9) return;
+        if (!shown_ || !lots_ || dark_>.9 || f.column.moving) return;
         Block b=u_; matrix(b.clip,f.sunClip,f); b.unit.y=0;
         dev.setPipeline(cast_); draw(dev,b,nullptr,Shadow);
     }
