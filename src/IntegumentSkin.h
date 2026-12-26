@@ -9,10 +9,10 @@ namespace aiverse::genesis::integument {
 using creature::Skin;
 
 namespace detail {
-/// Folds over the joints of the limbs: how strong at a place of the skin and which of them, counted in turns.
+/// Folds over the joints of the limbs, not over those of a barrel, whose bones are shorter than it is thick and hardly bend it: how strong at a place of the skin and which of them, counted in turns.
 struct Folds {
     struct Joint { V at, along; double r; }; std::vector<Joint> joints;
-    explicit Folds(const Made& m, const Form& f) { const auto& b=f.bones; for (std::size_t i=0;i<b.size();++i) { const int up=b[i].parent; if (up<0 || len(b[std::size_t(up)].b-b[i].a)>b[i].ra*.8) continue; (void)m; joints.push_back({b[i].a,unit(unit(b[i].b-b[i].a)+unit(b[std::size_t(up)].b-b[std::size_t(up)].a)),std::max(b[i].ra,1e-9)}); } }
+    explicit Folds(const Made& m, const Form& f) { const auto& b=f.bones; for (std::size_t i=0;i<b.size();++i) { const int up=b[i].parent; if (up<0 || len(b[std::size_t(up)].b-b[i].a)>b[i].ra*.8 || std::min(len(b[i].b-b[i].a),len(b[std::size_t(up)].b-b[std::size_t(up)].a))<b[i].ra) continue; (void)m; joints.push_back({b[i].a,unit(unit(b[i].b-b[i].a)+unit(b[std::size_t(up)].b-b[std::size_t(up)].a)),std::max(b[i].ra,1e-9)}); } }
     void at(V p, V n, float& much, float& turn) const { much=0; turn=0; double best=1.9; for (const auto& j:joints) { const V d=p-j.at; const double q=len(d)/j.r; if (q>=best) continue; best=q; turn=float(dot(d,j.along)/j.r*2.4); much=float(smooth(1.9,1.1,q)*std::sqrt(std::max(0.,1-std::pow(dot(n,j.along),2.)))); } }
 };
 } // namespace detail
