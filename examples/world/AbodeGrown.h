@@ -37,7 +37,7 @@ inline std::uint32_t clumped(std::vector<hamlet::Point>& points, std::vector<std
 } // namespace grown
 
 struct Grown {
-    Weight weight[kWeights]; V mid; double size=1, until=130, high=3, clump=1e9, middling=1e9, dim=1e9, ring[3]{}; bool cut=false, bent=false;      // clump, middling, dim: how near to each other corners of the weights 2, 3 and 4 have become one; ring: middle and radius of walls that go round, 0 for others; cut: it goes into the ground; bent: Form::bent
+    Weight weight[kWeights]; V mid; double size=1, until=130, high=3, clump=1e9, middling=1e9, dim=1e9, ring[3]{}; bool cut=false, bent=false, shaped=false;      // clump, middling, dim: how near to each other corners of the weights 2, 3 and 4 have become one; ring: middle and radius of walls that go round, 0 for others; cut: it goes into the ground; bent, shaped: Form::bent, Form::shaped; the second is not written, no worker makes such a form
     std::vector<hamlet::Wall> walls; std::vector<Laid> laid; std::vector<std::pair<V,V>> doors; std::vector<V> smoke;
     std::size_t bytes() const { std::size_t n=0; for (const auto& w:weight) n+=w.points.size()*sizeof(hamlet::Point)+w.index.size()*4; return n; }
     std::vector<std::uint8_t> packed() { std::vector<std::uint8_t> o; o.reserve(bytes()+4096); grown::Pen p{&o}; auto m=kMark; p(m); each(p); return o; }
@@ -49,7 +49,8 @@ private:
 
 /// The weights of a form, or of what there is of it: one that is made in two goes has only its far mesh at first. unit: Style::unit; flat: it lies on the ground and is never seen from afar.
 inline Grown cook(Form& f, double unit, bool flat=false) {
-    Grown o; const auto& n=f.near.index.empty() ? f.far : f.near; o.mid=(n.low+n.high)*.5; const auto h=(n.high-n.low)*.5; o.size=std::sqrt(camp::dot(h,h)); o.until=f.until; o.high=f.high; o.walls=f.walls; o.laid=f.laid; o.doors=f.doors; o.smoke=f.smoke; o.cut=bool(f.pit); o.bent=f.bent;
+    Grown o; const auto& n=f.near.index.empty() ? f.far : f.near; o.mid=(n.low+n.high)*.5; const auto h=(n.high-n.low)*.5; o.size=std::sqrt(camp::dot(h,h)); o.until=f.until; o.high=f.high; o.walls=f.walls; o.laid=f.laid; o.doors=f.doors; o.smoke=f.smoke; o.cut=bool(f.pit); o.bent=f.bent; o.shaped=f.shaped;
+    if (f.shaped) { int l=0; for (auto* q:{&f.near,&f.far,&f.remote,&f.middle}) { auto& w=o.weight[l++]; w.points=q->packed(); w.index=q->index; w.casts=std::uint32_t(w.index.size()); } o.clump=4; o.middling=.4; return o; }      // its corners are no places: nothing to measure, nothing to put together
     {   // walls that look away from one middle go round it
         const auto& q=f.near; double sum[4]{}, ok=0; const auto wall=[&](auto&& each) { for (std::size_t i=0;i+2<q.index.size();i+=3) { const auto &a=q.points[q.index[i]], &b=q.points[q.index[i+1]], &c=q.points[q.index[i+2]]; const double ux=b.x-a.x, uy=b.y-a.y, uz=b.z-a.z, vx=c.x-a.x, vy=c.y-a.y, vz=c.z-a.z, nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, n=std::sqrt(nx*nx+ny*ny+nz*nz); if (n<1e-9 || std::fabs(nz)>.6*n || std::min({a.z,b.z,c.z})<-.1) continue; each((a.x+b.x+c.x)/3.,(a.y+b.y+c.y)/3.,nx/n,ny/n,n); } };
         wall([&](double x, double y, double, double, double n) { sum[0]+=x*n; sum[1]+=y*n; sum[2]+=n; }); if (sum[2]>0) { const double x0=sum[0]/sum[2], y0=sum[1]/sum[2]; wall([&](double x, double y, double nx, double ny, double n) { const double r=std::hypot(x-x0,y-y0); sum[3]+=r*n; if (std::fabs((x-x0)*nx+(y-y0)*ny)>.90*r*std::hypot(nx,ny)) ok+=n; }); if (ok>.72*sum[2]) { o.ring[0]=x0; o.ring[1]=y0; o.ring[2]=sum[3]/sum[2]; } } }
@@ -57,7 +58,8 @@ inline Grown cook(Form& f, double unit, bool flat=false) {
     for (int l=0;l<2;++l) { auto& q=l ? f.far : f.near; if (q.index.empty()) continue; const auto p=q.packed(); lay(l,p,q.index); auto& w=o.weight[l]; w.casts-=std::uint32_t(std::min(f.quiet[l],q.index.size())); w.sheer=std::uint32_t(std::min<std::size_t>(f.sheer[l],w.casts)); if (flat) continue;
         if (!l && !f.middle.index.empty()) { auto& t=f.middle; o.middling=o.size/90; lay(3,t.packed(),t.index); auto& v=o.weight[3]; v.casts-=std::uint32_t(std::min(f.quiet[3],t.index.size())); v.sheer=std::uint32_t(std::min<std::size_t>(f.sheer[3],v.casts)); }
         else if (!l && q.index.size()>15000) { auto r=p; auto i=q.index; o.middling=std::max(.10*unit,o.size/45); const auto clear=grown::clumped(r,i,o.middling,w.sheer); if (i.size()*5<q.index.size()*3) { lay(3,std::move(r),std::move(i)); o.weight[3].sheer=clear; } }
-        if (l) for (const bool dim:{false,true}) {      // thinned by hand it keeps its shape with fewer triangles than corners put together
+        if (l && f.rough>0) { lay(2,f.remote.packed(),f.remote.index); o.clump=f.rough; }
+        else if (l) for (const bool dim:{false,true}) {      // thinned by hand it keeps its shape with fewer triangles than corners put together
             const bool own=!f.remote.index.empty(); auto r=own ? f.remote.packed() : p; auto i=own ? f.remote.index : q.index; if (!own) i.resize(w.casts); double& cell=dim ? o.dim : o.clump; cell=o.size/(dim ? 4.5 : own ? 18 : 8); const auto clear=grown::clumped(r,i,cell,own ? std::uint32_t(f.sheer[2]) : w.sheer); if (!i.empty() && i.size()*2<(dim && !o.weight[2].index.empty() ? o.weight[2].index.size() : q.index.size())) { const int to=dim ? 4 : 2; lay(to,std::move(r),std::move(i)); o.weight[to].sheer=clear; } } }
     return o;
 }
