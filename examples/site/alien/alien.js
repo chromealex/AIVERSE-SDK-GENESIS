@@ -287,15 +287,21 @@ window.GenesisAlien = async o => {
   }
   /// Only the cards of the strip that are in sight, and the next one: the rest are drawn when somebody turns to them.
   const shown = f => { const e = document.querySelector(`.dwellers [data-face="${f}"]`), box = e && e.closest('.dwellers'); if (!box) return false; const a = e.getBoundingClientRect(), b = box.getBoundingClientRect(); return a.right > b.left && a.left < b.right + a.width; };
-  /// The engine of the cards lives for these few pictures and is given back.
+  /// The engine of the cards lives for these few pictures. A computer keeps it for three minutes more: on Windows its programs take half a minute to build, and the next planet needs the same ones.
+  let painter = null, leaving = 0;
+  const dismiss = () => { const p = painter; painter = null; if (!p) return; const gl = p.canvas.getContext('webgl2'); try { p.close(); } catch (e) { console.warn(e); } if (gl && !gl.isContextLost()) (gl.getExtension('WEBGL_lose_context') || { loseContext() {} }).loseContext(); };
+  async function painting() {
+    clearTimeout(leaving); if (painter && painter.canvas.getContext('webgl2').isContextLost()) dismiss(); if (painter) return painter;
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 320; return painter = { canvas, ...await (await engine()).portraits(canvas) };
+  }
   async function shoot(w) {
     const list = folk(w).map(b => b[0]).filter(f => !faces[f] && shown(f)); if (!list.length || drawing) return;
-    drawing = true; const canvas = document.createElement('canvas'); canvas.width = canvas.height = 320; let p = null;
+    drawing = true; let p = null;
     try {
-      p = await (await engine()).portraits(canvas);
+      p = await painting();
       for (const f of list) { if (!at || at.world !== w) break; const url = URL.createObjectURL(await whole(f)); try { face(f, await p.shoot(url)); } finally { URL.revokeObjectURL(url); } await new Promise(r => setTimeout(r, 60)); }
-    } catch (e) { console.warn(e); for (const f of list) if (!faces[f]) if (LIFE[w.id].beasts.some(b => b[0] === f)) face(f, shot(f)); }      // no engine: a frame of the scene, taken before
-    const gl = canvas.getContext('webgl2'); if (gl && !gl.isContextLost()) (gl.getExtension('WEBGL_lose_context') || { loseContext() {} }).loseContext(); drawing = false; if (at && at.world.living && (at.world !== w || folk(w).some(b => !faces[b[0]] && shown(b[0]) && !list.includes(b[0])))) later(at.world);
+    } catch (e) { console.warn(e); p = null; for (const f of list) if (!faces[f]) if (LIFE[w.id].beasts.some(b => b[0] === f)) face(f, shot(f)); }      // no engine: a frame of the scene, taken before
+    if (!p || matchMedia('(pointer:coarse)').matches) dismiss(); else leaving = setTimeout(dismiss, 180000); drawing = false; if (at && at.world.living && (at.world !== w || folk(w).some(b => !faces[b[0]] && shown(b[0]) && !list.includes(b[0])))) later(at.world);
   }
   /// Marks on the ball, apart from one another: from any side somebody is in sight.
   const pins = w => (LIFE[w.id] ? LIFE[w.id].beasts : []).flatMap(([f, n], i) => (homes[f] || []).filter((q, k, all) => all.length < 6 ? k === i : k >> 1 === i).map(q => ({ ...q, title: n, beast: f })));
