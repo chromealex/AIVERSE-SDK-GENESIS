@@ -53,7 +53,9 @@ struct Body {
     double hearsM=100;           // how far a call is heard
     double shuts=0;              // share of danger that a home keeps out: a hole in the ground, a wall
     bool still=false;            // does not walk
+    bool roots=false;            // what they eat stands in one place: who sows cannot walk on
     bool follows=false;          // the young walk with the grown from the first days on
+    double scouts=0;             // km a day that pasture is looked for from the saddle, 0: on foot
     double rides=0;              // km a day for one who leaves his household and herd behind
 };
 /// lost: share of lone grown ones taken in a year; foeKg: weight of who takes them.
@@ -83,7 +85,7 @@ inline Sum year(const Land& land, const Body& b, const Way& w, double left) {
     // Abreast, everyone within call of the next, and together again to share: the wider they go, the more of the day that takes. From a home everyone goes his own way.
     const double wide=std::min((n-1)*std::min(strip,2*b.hearsM/1000),b.kmDay*.5);
     o.walked=b.still ? 0 : w.home ? std::min(1.,2*far/std::max({b.kmDay,b.goes,1e-9})/days) : wide/2/std::max({b.kmDay,b.goes,1e-9})/days;
-    const double sweep=b.still ? 3.14159265358979*strip*strip/4 : (w.home ? strip : (strip+wide)/n)*b.kmDay*(1-o.walked);
+    const double sweep=b.still ? 3.14159265358979*strip*strip/4 : (w.home ? strip : (strip+wide)/n)*std::max(b.kmDay,b.scouts)*(1-o.walked);
     const double able=(f.strength>0 ? 1-ebb(n*b.kg/f.strength) : 1)/(1+f.shy*(n>2 ? n-2 : 0)), finds=left*f.dayMJ/f.findMJ*f.stays*sweep*able*f.gets;
     const double hands=n*need*kMost*std::max(f.lasts,1.), of=hands/f.findMJ, worth=f.findMJ*(of>50 ? 1 : of/(1+of)); const double got=finds*worth; o.eats=got/(1+got/(kMost*need));
     // What is lost among them.
@@ -114,7 +116,7 @@ struct Found { Way way; double left=2; bool lives=false; Sum year; double perKm2
 inline constexpr int kSizes=33;
 inline double size(int i) { return i==0 ? 1 : i==1 ? 2 : std::floor(2*pow(2,(i-1)*.5)+.5); }
 inline Found best(const Land& land, const Body& b) {
-    Found o; for (int kind=0;kind<4;++kind) { Way at; double low=2; for (int i=0;i<kSizes;++i) { const Way w{size(i),(kind&1)!=0,(kind&2)==0}; if (w.one && w.n<4) continue; if (b.still && !w.home) continue; const double l=least(land,b,w); if (l<low*(1-1e-6)) { low=l; at=w; } } o.tried.push_back({at,low}); if (low<o.left*(1-1e-6)) { o.left=low; o.way=at; } }
+    Found o; for (int kind=0;kind<4;++kind) { Way at; double low=2; for (int i=0;i<kSizes;++i) { const Way w{size(i),(kind&1)!=0,(kind&2)==0}; if (w.one && w.n<4) continue; if ((b.still || b.roots) && !w.home) continue; const double l=least(land,b,w); if (l<low*(1-1e-6)) { low=l; at=w; } } o.tried.push_back({at,low}); if (low<o.left*(1-1e-6)) { o.left=low; o.way=at; } }
     o.lives=o.left<=1; if (o.lives) { o.year=year(land,b,o.way,o.left); o.perKm2=land.food.dayMJ*kReach*(1-o.left)/std::max(b.needMJ,1e-12); } return o;
 }
 
@@ -123,10 +125,10 @@ inline Found best(const Land& land, const Body& b) {
 /// The land: what grows in a year, dry grams on a square metre; how long nothing grows; whether cold does it or drought; how far it is to where it grows meanwhile.
 struct Ground { double nppGm2=800, rainMm=800, meanC=15, leanDays=0, yearDays=365; bool cold=false; double elsewhereKm=300;
     // What the planet itself says of its food and beasts (Larder.h); below 0: nobody has said, then shares of what grows as on the Earth. MJ on a square kilometre in a day; km a day.
-    double handMJ=-1, gameMJ=-1, leafMJ=-1, herdMJ=-1, fieldMJ=-1, preyKg=-1, foeKg=-1, foes=1, rideKm=-1, packKg=-1; };      // hand: what one kind that eats seeds and fruit finds; herd, field: what tame beasts and sown ground give; foes: hunters against those of the Earth; ride, pack: how far a tame beast carries one of them, and what besides, 0: none can
+    double handMJ=-1, gameMJ=-1, leafMJ=-1, herdMJ=-1, fieldMJ=-1, preyKg=-1, foeKg=-1, foes=1, rideKm=-1, packKg=-1, led=0, ledMJ=0, ledLean=0; bool ledCold=false; double airKg=1.2, airPa=1.013e5; bool water=false; };      // hand: what one kind that eats seeds and fruit finds; herd, field: what tame beasts and sown ground give; foes: hunters against those of the Earth; ride, pack: how far a tame beast carries one of them, and what besides, 0: none can; led: share of the land to which water is led, ledMJ: what sown ground gives there, ledLean, ledCold: its season without growth, which is the cold one only; airKg, airPa: of a cubic metre and of the air, for whoever calls in it; water: they call in water
 enum class Eats { mixed, meat, leaves, herds, fields };      // the last two are learnt: the milk and flesh of beasts that eat what they cannot, and what they sow
 /// Of a grown one. eggKg: a new-born; care 0..1: how long it is looked after (Lives.h).
-struct Who { double kg=65, eggKg=3.3, care=1, grown=16, lives=60, kin=.5; Eats eats=Eats::mixed; bool warm=true, wings=false, digs=false, still=false; };
+struct Who { double kg=65, eggKg=3.3, care=1, grown=16, lives=60, kin=.5; Eats eats=Eats::mixed; bool warm=true, wings=false, digs=false, still=false; double headM=0; bool shows=false; };      // headM: height of the head, 0: such a one as the body can feed; shows: speaks by light, colour or gesture
 inline double ramp(double a, double b, double v) { const double t=std::clamp((v-a)/(b-a),0.,1.); return t*t*(3-2*t); }
 
 // GIVEN(larder): of what grows a hundredth of a hundredth is roots, fruit and seeds that a clever hand finds, twice that is game, two hundredths are leaves fit to eat. In dry lands plants keep their food in few large roots that wait for years,
@@ -144,10 +146,24 @@ inline Food larder(const Ground& g, const Who& w) {
 }
 // GIVEN(threat): of lone ones of our weight one in ten is taken in a year in rich lands, of smaller ones more, by beasts of twice their weight.
 inline Danger threat(const Ground& g, const Who& w) { return {.10*pow(65/std::max(w.kg,1e-9),.25)*(.3+.7*ramp(100,1200,g.nppGm2))*g.foes,g.foeKg>0 ? g.foeKg : 2*w.kg}; }
-// GIVEN(kept-in-mind): one who thinks tells a hundred and fifty others apart (Dunbar 1992), is heard over three hundred metres, and his large brain makes his young grow at three tenths of the pace of other beasts.
+/// The brain a head can hold and a body can feed, kg.
+// GIVEN(brain): a head of 23 cm holds 1.4 kg; 17 % of the food of those who think goes into it; a brain of m kg takes 15.5 m^0.86 W (Karbowski 2007).
+inline double brainKg(double headM, double needMJ) { const double fed=pow(.17*needMJ/.0864/15.5,1/.86); return headM>0 ? std::min(fed,115*headM*headM*headM) : fed; }
+/// How many others one tells apart: neurons of the bark grow as the 0.92 of its weight (Herculano-Houzel 2014), those one knows as the 3/4 of them.
+// GIVEN(kept-in-mind): a hundred and fifty for 1.25 kg (Dunbar 1992; Lindenfors 2021 finds anything from 4 to 520 in the same apes); the 3/4 is the way from macaque over chimpanzee to us.
+inline double acquainted(double brain) { return std::max(2.,150*pow(brain/1.25,.69)); }
+/// How far a call is understood, m: it thins out over a sphere, air and leaves swallow the rest, down to the noise of the wind. A heavier body calls louder and lower, thin air carries less and swallows more.
+// GIVEN(call): 65 dB from the mouth of one of 65 kg down to the noise; power goes as the food one needs, pitch as M^-0.4 (Fletcher 2004) from 500 Hz; air takes .3 dB in a hundred metres there, a wood 7, open ground 1. In water next to nothing is swallowed.
+inline double called(double kg, double airKg, double airPa, double open, bool water) {
+    const double size=std::max(kg,1e-9)/65, dB=4.342944819; if (!water && airKg<=1e-4) return 1; const double f=pow(size,-.4)*(water ? 1 : pow(airKg/1.2,-.125)), left=65+dB*(.75*ln(size)+(water ? 0 : .5*ln(airKg/1.2*airPa/1.013e5))), takes=water ? 1e-4*f : .003*pow(f,1.6)*1.013e5/std::max(airPa,1.)+(.07-.06*open)*pow(f,.3);      // rho c goes as the root of density times pressure
+    double a=0, b=1e5; for (int i=0;i<40;++i) { const double r=(a+b)/2; (2*dB*ln(std::max(r,1.))+takes*r<left ? a : b)=r; } return std::max(a,1.); }
+/// How far a sign is seen that one gives with his body: a patch a quarter as long as he is, a two-hundredth of its distance wide; among trees no further than forty metres.
+// GIVEN(sign): these three numbers.
+inline double shown(double kg, double open) { return std::min(.25*1.6*pow(std::max(kg,1e-9)/65,1./3)*200*(1+4*open),40+1e4*open*open); }
+// GIVEN(slow-young): his large brain makes his young grow at three tenths of the pace of other beasts.
 inline Body body(const Who& w, const Ground& g={}) {
     Body b; const double size=w.kg/65; b.kg=w.kg; b.needMJ=9.5*pow(size,.75)*(w.warm ? 1 : .5); b.loadMJ=150*pow(size,.67)*(w.wings ? .3 : 1); b.kmDay=14*pow(size,.2)*(w.wings ? 4 : 1); b.fatDays=30*pow(size,.25)*(w.warm ? 1 : 2); b.lives=w.lives; b.grown=w.grown; b.kin=w.kin;
-    b.feeds=w.grown*std::clamp(w.care,.1,1.)*(w.eats==Eats::leaves ? .4 : 1); b.bornKg=w.eggKg*(1+2*pow(w.care,4)); b.pace=.3; b.knows=150; b.hearsM=300; b.shuts=w.digs ? .8 : .4; b.still=w.still; b.follows=w.wings; if (w.eats==Eats::herds && !w.wings) { b.follows=true; if (g.rideKm<0) { b.rides=kRide; b.loadMJ*=kPack; } else { b.rides=g.rideKm; b.loadMJ+=std::max(g.packKg,0.)*7; } } return b;      // whom a mother gives milk she feeds till it weighs three times as much
+    b.feeds=w.grown*std::clamp(w.care,.1,1.)*(w.eats==Eats::leaves ? .4 : 1); b.bornKg=w.eggKg*(1+2*pow(w.care,4)); b.pace=.3; b.knows=acquainted(brainKg(w.headM,b.needMJ)); { const double open=ramp(1300,300,g.nppGm2); b.hearsM=w.shows ? shown(w.kg,open) : called(w.kg,g.airKg,g.airPa,open,g.water); } b.shuts=w.digs ? .8 : .4; b.still=w.still; b.roots=w.eats==Eats::fields; b.follows=w.wings; if (w.eats==Eats::herds && !w.wings) { b.follows=true; if (g.rideKm<0) { b.rides=kRide; b.loadMJ*=kPack; } else { b.rides=b.scouts=g.rideKm; b.loadMJ+=std::max(g.packKg,0.)*7; } } return b;      // whom a mother gives milk she feeds till it weighs three times as much
 }
 /// A land of the middle of a planet, for whoever has no map of it: what grows by warmth and rain (Lieth 1975, the Miami sum), how long the lean season is by the tilt and the rain. Lives.h, which has the map, reads its own cell instead.
 // GIVEN(mean-land): at forty degrees the year swings by half a degree for each degree of tilt either way; under seven hundred millimetres up to eight months are dry.
@@ -163,10 +179,10 @@ inline Land land(const Ground& g, const Who& w) { return {larder(g,w),threat(g,w
 // ---- others who have something
 
 /// Those who could be robbed, and what one of them has: laid by for the lean season, or on the hoof.
-struct Prey { Found way; double kg=65, needMJ=9.5, storeMJ=0, hoofMJ=0, spare=0, force=1, open=0; };      // spare: share of what he eats that he can lose every year and still leave two children; force: of one against one on foot; open: the same for those out in the fields and with the beasts, whom no wall helps, 0: as at home
+struct Prey { Found way; double kg=65, needMJ=9.5, storeMJ=0, hoofMJ=0, spare=0, force=1, open=0, fast=0; };      // spare: share of what he eats that he can lose every year and still leave two children; force: of one against one on foot; open: the same for those out in the fields and with the beasts, whom no wall helps, 0: as at home; fast: km a day at which they leave with all they have, 0: they have a home to stay by
 inline double forceOf(const Who& w, const Ground& g={}) { return w.kg*(w.eats==Eats::herds && g.rideKm!=0 ? kMounted : 1); }
 inline Prey prey(const Land& l, const Body& b, const Found& f, const Who& w, const Ground& g={}) {
-    Prey p; p.way=f; p.kg=b.kg; p.needMJ=b.needMJ; p.force=forceOf(w,g); if (!f.lives) return p; if (w.eats==Eats::herds) p.hoofMJ=b.needMJ*kHoofDays; else p.storeMJ=f.way.home ? b.needMJ*std::min(l.food.leanDays,l.food.keeps) : 0;
+    Prey p; p.way=f; p.kg=b.kg; p.needMJ=b.needMJ; p.force=forceOf(w,g); p.fast=f.way.home ? 0 : b.kmDay*1.6+b.rides*.5; if (!f.lives) return p; if (w.eats==Eats::herds) p.hoofMJ=b.needMJ*kHoofDays; else p.storeMJ=f.way.home ? b.needMJ*std::min(l.food.leanDays,l.food.keeps) : 0;
     p.spare=std::clamp(1-b.needMJ/std::max(year(l,b,f.way,1).eats,1e-9),0.,.25); return p;
 }
 /// each: MJ a day while they are out, the dead reckoned in; loot: MJ of food one of them brings home from one raid; days: there and back; many: how many go; share: of their food that is taken; ends: whether the others give, fight or are left alone.
@@ -174,12 +190,14 @@ struct Taking { bool pays=false; double each=0, own=0, loot=0, share=0, days=0, 
 // GIVEN(robbers): those who know one another go out together, or those who obey one word; of a hundred who rob their like one falls (Mathew and Boyd 2011, the Turkana), twice as many where the robbed know their home and come after them; one drives off three beasts.
 inline constexpr double kFalls=.011, kDrives=4000;
 /// Whether it feeds one of `a` better to rob those of `b`, who live km away, than to find his own. dealing: MJ a day that honest exchange with them brings him, for it ends then. perOne: how many of b there are for one of a.
-inline Taking raids(const Who& who, const Body& a, const Found& own, const Prey& b, double km, double dealing=0, double perOne=1, double arms=0, double obey=0) {      // arms: worth of one of a in a fight, 0: as his body has it; obey: how many go where one word sends them
+inline Taking raids(const Who& who, const Body& a, const Found& own, const Prey& b, double km, double dealing=0, double perOne=1, double arms=0, double obey=0, bool hidden=false) {      // arms: worth of one of a in a fight, 0: as his body has it; obey: how many go where one word sends them; hidden: nobody can come after them, for the sea lies between
     Taking t; if (!own.lives || !b.way.lives || a.still || b.storeMJ+b.hoofMJ<=0) return t; const double theirs=b.way.way.n; t.days=2*km/std::max(a.kmDay*1.6,a.rides)+1; t.own=own.year.eats+dealing;
-    const double child=a.kg*kFlesh+a.needMJ*365*a.grown*.45, back=own.way.home ? 2 : 1;
+    const double child=a.kg*kFlesh+a.needMJ*365*a.grown*.45, back=own.way.home && !hidden ? 2 : 1;
+    // Those with no home to stay by go away from whoever is slower: he sweeps less land in the days he has.
+    const double pace=std::max(a.kmDay*1.6,a.rides), met=b.fast>pace ? pace*pace/(b.fast*b.fast) : 1;
     // Into the village, for what lies there; or no farther than the fields and the herds outside it.
     for (int out=0;out<(b.open>0 ? 2 : 1);++out) for (double m=4;m<=std::max({4.,a.knows,obey});m*=1.5) {
-        const double p=strife::wins(m*(arms>0 ? arms : forceOf(who)),theirs*(out ? b.open : b.force)), food=((out ? 0. : std::min(m*a.loadMJ,theirs*b.storeMJ))+std::min(m*kDrives,theirs*b.hoofMJ))*p/m, each=(food-kFalls*back*2*(1-p)*child)/t.days;
+        const double p=strife::wins(m*(arms>0 ? arms : forceOf(who)),theirs*(out ? b.open : b.force)), food=((out ? 0. : std::min(m*a.loadMJ,theirs*b.storeMJ))+std::min(m*kDrives,theirs*b.hoofMJ))*p*met/m, each=(food-kFalls*back*2*(1-p)*child)/t.days;
         if (each>t.each) { t.each=each; t.loot=food; t.many=m; t.wins=p; } }
     t.pays=t.each>t.own; if (!t.pays) return t; const double fed=perOne*b.spare*b.needMJ/std::max(a.needMJ,1e-9); t.share=fed/(1+fed);      // so much there is to take for each of them, against what he would find himself
     // Both know who is stronger the better the more openly they live: whoever walks on is seldom counted.
@@ -191,8 +209,11 @@ inline double dealing(const Who& who, const Who& other, const Body& a, const Fou
     if (who.eats==other.eats || !own.lives || !theirs.lives) return 0; const double cheaper=std::fabs(ln(own.left/std::max(theirs.left,1e-9))), way=2*km/std::max(a.kmDay,a.rides)*a.needMJ/std::max(a.loadMJ,1e-9); return std::max(0.,.2*a.needMJ*(std::min(cheaper,1.)-way)*.5);
 }
 /// The learnt way that feeds most on this land; who feeds more to the square kilometre crowds out the others.
-struct Living { Eats eats=Eats::mixed; Found found; };
+struct Living { Eats eats=Eats::mixed; Found found; double on=1; };      // on: share of the land they live on, less than 1: along the water that is led to the fields
 inline Living living(const Ground& g, Who w, bool tames=true) {
-    Living o{w.eats,best(land(g,w),body(w,g))}; if (tames) for (Eats e:{Eats::herds,Eats::fields}) { w.eats=e; if (larder(g,w).dayMJ<=0) continue; const auto f=best(land(g,w),body(w,g)); if (f.lives && (!o.found.lives || f.perKm2>o.found.perKm2)) o={e,f}; } return o;
+    Living o{w.eats,best(land(g,w),body(w,g))}; if (tames) for (Eats e:{Eats::herds,Eats::fields}) { w.eats=e; if (larder(g,w).dayMJ<=0) continue; const auto f=best(land(g,w),body(w,g)); if (f.lives && (!o.found.lives || f.perKm2>o.found.perKm2)) o={e,f}; }
+    // Where a river brings water into a dry land the fields lie along it, and all who live off them.
+    if (tames && g.led>0 && g.ledMJ>std::max(g.fieldMJ,0.)) { auto wet=g; wet.fieldMJ=g.ledMJ; wet.leanDays=g.ledLean; wet.cold=g.ledCold; w.eats=Eats::fields; const auto f=best(land(wet,w),body(w,wet)); if (f.lives && (!o.found.lives || f.perKm2*g.led>o.found.perKm2*o.on)) o={Eats::fields,f,g.led}; }
+    return o;
 }
 } // namespace aiverse::genesis::society
