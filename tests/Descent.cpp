@@ -12,7 +12,7 @@ using namespace aiverse::genesis;
 #define CHECK(test) do { if (!(test)) throw std::runtime_error(#test); } while(false)
 
 namespace {
-constexpr std::uint64_t kGolden=0x528f5aa4386bec52ull;
+constexpr std::uint64_t kGolden=0x3204efcf7c8eb9d2ull;
 std::uint64_t mark(const descent::Descent& d) { std::uint64_t h=1469598103934665603ull; for (const auto& k:d.living) { for (const auto g:k.genome.g) { h^=std::uint8_t(g); h*=1099511628211ull; } h^=std::uint64_t(k.number); h*=1099511628211ull; h^=std::uint64_t(k.place); h*=1099511628211ull; } return h; }
 
 struct Slope { double n=0, x=0, y=0, xx=0, xy=0; void add(double a, double b) { ++n; x+=a; y+=b; xx+=a*a; xy+=a*b; } double get() const { return (n*xy-x*y)/(n*xx-x*x); } };
@@ -63,6 +63,10 @@ void history() {
     CHECK(a.living.size()*10>=d.living.size()*8); for (const auto& k:a.living) CHECK(was.at(k.number)==embryo::text(k.genome)); a.run(3000); b.run(3000); c.run(3000); CHECK(mark(a)==mark(b) && mark(a)!=mark(c)); const auto tree=descent::tree(a); for (const auto& k:tree.kinds) CHECK(k.parent<k.number);
     for (const std::string& bad:{std::string("descent 1"),std::string("other"),text.substr(0,text.size()/2)}) { bool refused=false; try { descent::Descent x(w,bad,1); } catch (const std::invalid_argument&) { refused=true; } CHECK(refused); } }
 
+// A stump with a bone in it holds no grass, fingers do, and so does a soft arm long enough to wind round it.
+void grips() {
+    static descent::Small o; o.bits[0]={}; o.bits[0].w=o.bits[0].h=.02; embryo::Limb l{}; l.first=0; l.links=1; l.ends=0; l.length=.3; o.bits[0].q=.1; CHECK(descent::detail::grips(o,l)==0); l.ends=3; CHECK(descent::detail::grips(o,l)==1); l.ends=0; o.bits[0].q=0; CHECK(descent::detail::grips(o,l)==1); l.length=.04; CHECK(descent::detail::grips(o,l)<.3);
+}
 void plans() {
     // What the first kinds are laid out as: the swimmer has two girdles apart from each other and from the head with its two eyes, the crawler more pairs of legs, the ring no left and right.
     auto o=std::make_unique<embryo::Small>(); const auto grown=[&](const embryo::Genome& g) { embryo::grow(g,embryo::Whole(g),*o); }; grown(descent::founder(0)); CHECK(o->limbCount==0 && o->eyeCount==0);
@@ -98,4 +102,4 @@ void pasture() {
     const auto own=descent::pasture(e,w,b); double was=0, land=0, wood=0, eaten=0, grown=0; for (const auto& p:given.places) if (p.realm==soma::Realm::ground) was+=p.share; for (const auto& p:own.places) { if (p.realm==soma::Realm::ground) land+=p.share; if (p.realm==soma::Realm::crowns) { wood+=p.share; CHECK(p.belt==0 && p.tall==20 && p.gives[descent::leaves]>0); } if (p.realm==soma::Realm::ground || p.realm==soma::Realm::crowns) for (double g:p.gives) eaten+=g*p.share; } for (const auto& q:b) for (const auto& r:q.at) grown+=(r.leafYear*fodder::kLeafJ+r.seedYear*fodder::kSeedJ+r.fruitYear*fodder::kFruitJ)/3.156e7*land/2;
     CHECK(std::fabs(land/was-1)<.15 && std::fabs(wood/land-.3)<.02 && eaten>0 && eaten<grown); }
 
-int main() { try { genes(); insides(); pasture(); same(); camps(); history(); plans(); crowns(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }
+int main() { try { genes(); insides(); pasture(); same(); camps(); history(); plans(); grips(); crowns(); planets(); gravity(); std::cout<<"descent ok\n"; return 0; } catch (const std::exception& e) { std::cerr<<"FAILED: "<<e.what()<<'\n'; return 1; } }
