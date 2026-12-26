@@ -83,8 +83,8 @@ inline void sheet(Mesh& m, const Taste& t, const shape::Sheet& s, V face, bool c
              const auto base=std::uint32_t(m.points.size()); for (int j=0;j<=fine;++j) for (int k=0;k<=fine;++k) { const double u=double(j)/fine, v=double(k)/fine, U=std::max(u,.03); V d=unit(cross(P(U+.01,v)-P(U-.01,v),P(U,std::min(v+.01,1.))-P(U,std::max(v-.01,0.)))); if (dot(d,face)<0) d=d*-1.; m.point(P(u,v)-face*(g<0 ? .03 : 0),d*double(g),mix(g>0 || cool ? lit : back,t.accent,g>0 ? .0 : .1*u),camp::Stuff((g>0 && !cool) ? kSail : cool ? kDark+0 : t.stuff()),u*r,v*len); }
             const bool turn=dot(cross(a,b),face)>0; for (int j=0;j<fine;++j) for (int k=0;k<fine;++k) { const auto q=base+std::uint32_t(j*(fine+1)+k), w=std::uint32_t(fine)+1; if ((g>0)==turn) m.face(q,q+w,q+w+1,q+1); else m.face(q,q+1,q+w+1,q+w); } }
         const double hem=std::max(len*.0011,std::min(.03,len*.006)); const int steps=std::max(4,fine); m.lit(1,.5,0,0); for (int k=0;k<steps;++k) cord(m,P(1,double(k)/steps),P(1,double(k+1)/steps),hem,mix(t.second,t.accent,.5),alive ? t.stuff() : kWeave);
-        // What feeds a living one runs to its corners and splits on the way.
-        if (alive) for (int c=0;c<3;++c) { const double v=(c+.0)/3; for (int k=0;k<4;++k) cord(m,P(.03+k*.24,v*(k ? 1 : .6)),P(.03+(k+1)*.24,v),hem*(2.6-.5*k),t.second,t.stuff()); } }
+        // What feeds a living one runs to its corners and splits on the way; a round one has veins of its own among the bars.
+        if (alive && n<12) for (int c=0;c<3;++c) { const double v=(c+.0)/3; for (int k=0;k<4;++k) cord(m,P(.03+k*.24,v*(k ? 1 : .6)),P(.03+(k+1)*.24,v),hem*(2.6-.5*k),t.second,t.stuff()); } }
 }
 } // namespace grown_
 

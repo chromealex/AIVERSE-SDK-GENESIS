@@ -24,9 +24,7 @@ Peoples without a story still take the cheapest way of `src/Ascent.h`: a thread,
 
 ## Ships
 
-`src/Vessel.h`: seven steps, from the first craft to the one that leaves for another star. A fiftieth of all power goes into space; sixty megajoules bring up a kilogram with all losses; one ship gets a three-hundredth of what a year brings up. These are assumptions, not data. The drive: a coil that the wind of the star presses on where there is metal, a skin in the light where there is none, a throw from the far end of a thread where one stands. The ship to a star takes a twentieth of all power for twenty years and goes at a twentieth of the speed of light.
-
-`examples/world/VesselForm.h` builds them. A people is known by its craft in all of them. No ship is a warship.
+Every ship is worked out, none is drawn by hand: the one between planets and the one to the moon (`src/Shipwright.h`), the station (`src/Outpost.h`), the ferries (`src/Ferry.h`), the largest ones of later ages (`src/Liner.h`), the one to another star (`src/Farship.h`). A people is known in all of them by its craft. No ship is a warship.
 
 ## A ship that the model works out
 
@@ -40,14 +38,36 @@ One errand, 60 folk there and back and 200 t of cargo over 0.58 au:
 | Aera | grown | 330 | 7 302 t | 1.84 km² | none |
 | Lethe | thread | 220 | 5 614 t | 1.96 km² | turns |
 
-All throw water, charged and driven by the light of the star at 120 km/s: an engine of their own finding (`src/Thrust.h`, `src/Fit.h`). A sheet weighs more for every metre of its side, for something has to hold it out. The coil of `src/Vessel.h` fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out.
+All throw water, charged and driven by the light of the star at 120 km/s: an engine of their own finding (`src/Thrust.h`, `src/Fit.h`). A sheet weighs more for every metre of its side, for something has to hold it out. A coil that the wind of the star presses on fails: the wind of a star is too weak for it. Prices of stuffs and work and masses of machines are assumptions, named in the file; the pull of the star is left out.
 
 ## Its form
 `src/Shipform.h` knows what has to be aboard, what it weighs and what the frame is made of, and no picture of a ship. Rooms, tanks, holds, engines and landing craft are bodies with a volume. A search splits, stretches and turns them; each set goes out along its own directions until it touches nothing. What counts is mass: walls that hold air, stone or water against rays (none where a tank stands before the wall), ways between rooms, wheels that turn the ship, room behind the jet, balance full and empty. The sheets are searched by themselves: how many, with how many corners, how long.
 
 Then the frame: every bar that could join two places is there at first, the forces of a berthing, a turn and the spin go through all of them, and those that carry least are taken away for as long as the whole grows lighter. Long bars that are pressed become cages. What hangs on nothing after that is tied by three bars. No bar goes that would leave a corner of a sheet without a way to the pin, and a hub joins the two wings, which turn on it after the star (`hub()`). The same numbers and seed give the same form; another seed gives another ship that weighs a few parts in a hundred more or less.
 
-Two ships of each people are grown so, one to planets and one to the nearest moon, and kept as rows of numbers with their planet (`form`, `near` in `systems.json`, by `tools/world/spaceports.py`). `examples/world/GrownHull.h` draws the rows and adds nothing but skin: how a wall is put together follows from its thickness and stuff. Assumed: volumes for each person, the jolt of a berthing (0.05 m/s²), safety factors, a room worth twenty tonnes of spare. Not reckoned: heat inside, noise, fatigue. The great ships of `src/Vessel.h` and the craft of the launch are still drawn shapes.
+Two ships of each people are grown so, one to planets and one to the nearest moon, and kept as rows of numbers with their planet (`form`, `near` in `systems.json`, by `tools/world/spaceports.py`). `examples/world/GrownHull.h` draws the rows and adds nothing but skin: how a wall is put together follows from its thickness and stuff. Assumed: volumes for each person, the jolt of a berthing (0.05 m/s²), safety factors, a room worth twenty tonnes of spare. Not reckoned: heat inside, noise, fatigue. The craft of the launch are still drawn shapes.
+
+## The largest ships
+
+`src/Liner.h` asks how large a ship between planets may grow. It tries 33 numbers of heads from sixty to sixty million, every engine the people has come to by then (`src/Thrust.h`), 21 paces, rooms that turn or not and three ways against rays, and counts joules for a head. A larger ship needs less wall and fewer hands for each of those aboard. But its frame, its ropes and its pipes grow faster than itself, and folk wait longer until it is full. So there is a size that costs least, and it is flat: many sizes cost nearly the same. The largest that costs no more than a hundredth above the least is the great ship; the column "as cheap from" names the smallest. Two years of the history are asked, 350 years after the first ships to planets and a thousand after a city covers the planet; the larger ship is shown.
+
+| People | Year from now | Heads | As cheap from | One way | Leaves with | Pushed by | Rooms | Rays kept off by | Across |
+|---|---|---|---|---|---|---|---|---|---|
+| Vihor | 1 940 | 4 499 400 | 92 400 | 130 days | 10 930 000 t | fusion flashes | turn | a field | 6.8 km |
+| Aera | 2 067 | 337 400 | 60 000 | 270 days | 2 227 000 t | fusion flashes | turn | a field | 4.3 km |
+| Lethe | 327 | 10 700 | 6 900 | 220 days | 166 500 t | charged gas, a plant of split nuclei | turn | a field | 2.3 km |
+| Verna | 1 989 | 60 000 | 6 900 | 150 days | 140 400 t | fusion flashes | still | their walls | 1.8 km |
+
+What follows:
+
+- **Heat gives the form.** What pushes and what lights the gardens leave heat, and in empty space it goes only as light. Leaves that stand in one plane see nothing but the sky, so there are two halves of a disc for what is hot and two for what is lukewarm, edges to the star. Round ones have the shortest pipes; the pipes branch as veins do (Murray's law). A cone behind the engine stays free. The leaves are kilometres wide, the rest is small beside them.
+- **Who works there sets the shield.** A traveller bears the rays of one way. A crew that stays five years does not, and a wall of water costs far more than a field between coils that turns the rays aside. Without weight the crew goes home after half a year and needs neither: this is what Verna does.
+- **Pace.** 130 to 270 days a way. Faster is possible, but the heat of a stronger engine asks for larger leaves.
+- **Later is not always larger.** Lethe's later age does best with ships of 520 heads, and fusion giants would cost it six hundredths more, so its largest are the early ones.
+
+Assumed: one in a thousand of all the people goes such a way each year, over 0.58 au in light of 1 kW/m²; 55 m³ of rooms and as much garden a head, 300 kg of goods; one hand for thirty travellers; magnets that hold 12 kJ a kilogram, 24 if bound with threads; the spectrum of the rays falls as the power 1.7; a hundredth of a fusion jet stays as heat, a plant of split nuclei turns a third of its heat into current; leaves of 4 kg/m². What engines weigh is good to a factor of ten ([engines.md](engines.md)), and the sizes are no better known. Left out: the loss of a whole ship at once, the ends of the field, rays that a fusion engine makes itself, the pull of the star, the years when planets stand badly. There is nothing here that physics does not know: no force without recoil, no weight without turning, no shield that stops a thing.
+
+`liner::grow()` lets `src/Shipform.h` place rooms, tanks, holds and engines, then adds the leaves and the coils from the numbers. `view.farship(row)` shows it, the button is «Большой корабль».
 
 ## Put together in orbit
 
@@ -104,17 +124,17 @@ So many wait at the station that all who live there can leave at once. `quay()` 
 - `examples/world/LiftForm.h`: the launch places. `sit()` puts a part into the ground with `Footing.h`: soil lies against it, stones round it. Hardened ground and tracks follow the ground point by point.
 - `examples/world/RoadForm.h`: the craft with wings and its field, the tubes and their sledge. The road lies on a smooth line over the real ground; banks and legs go down to it.
 - `examples/world/Spaceport.h`: draws them. What stands on the ground is set on the triangles that are drawn (`Ground::Floor`), anew when finer ground comes.
-- `spaceport` of a planet in `systems.json`: place, craft, load, stuffs, years and power of the steps. `tools/world/spaceports.py` writes it from the history; `site_spaceports` tells when that was forgotten.
+- `spaceport` of a planet in `systems.json`: place, craft, load, stuffs, years of the steps, and the rows of what flies. `tools/world/spaceports.py` writes it from the history; `site_spaceports` tells when that was forgotten.
 - `view.launch(12)` starts in twelve seconds, `view.launch(-60)` a minute ago. A rocket that is carried is let go then; its carrier starts `view.rocket.lead` seconds before. `view.rocket` tells where the craft is.
 - `genesis_spaceport_stills` (`examples/world/spaceport_stills.cpp`): pictures without a browser.
 
 ## Checks
 
-`core_carrier`: wings bear what they carry, a stronger stuff gives a lighter craft, the climb ends where it should. `core_shipwright`: parts add up to the ship, nothing is made of what the planet lacks, more to do never costs less. `core_ferry`: it fits its rocket, the fall can be borne, every craft has its place at the station and nothing touches it, the first satellite calls louder from higher up. `world_spaceport`: the ways and what forbids them, whole meshes, no part held by two places of the ground, each step larger than the last. `site_spaceports`: the list agrees with the history.
+`core_carrier`: wings bear what they carry, a stronger stuff gives a lighter craft, the climb ends where it should. `core_shipwright`: parts add up to the ship, nothing is made of what the planet lacks, more to do never costs less. `core_ferry`: it fits its rocket, the fall can be borne, every craft has its place at the station and nothing touches it, the first satellite calls louder from higher up. `core_liner`: too small and too large both cost more, fewer travellers get a smaller ship, a field weighs less than a wall, the leaves are as large as the heat asks and no room swings through them. `world_spaceport`: the ways and what forbids them, whole meshes, no part held by two places of the ground, each step larger than the last. `site_spaceports`: the list agrees with the history.
 
 ## Open
 
-- The ferry and the great ships of `src/Vessel.h` are still drawn shapes and fly nowhere in the scene; the one to another star is worked out ([starfaring.md](starfaring.md)).
+- The great ship hangs beside the station of today, though its year has not come; it goes nowhere yet.
 - The craft of a town are in no town yet.
 - The ships of later ages do not fly in the scene yet: today's go to the moon and to planets.
 - Triangles of a launch place (up to 660 000) have no coarser form for a phone.

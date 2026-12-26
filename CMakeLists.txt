@@ -529,6 +529,9 @@ foreach(mode IN ITEMS 0 1)
     # The craft for the folk of that home, and the first thing a people puts up (docs/spaceflight.md).
     add_executable(core_ferry tests/Ferry.cpp)
     add_test(NAME core_ferry COMMAND core_ferry)
+    # The largest ships between planets, and why they are no larger (docs/spaceflight.md).
+    add_executable(core_liner tests/Liner.cpp)
+    add_test(NAME core_liner COMMAND core_liner)
     # The ship to another star as a thing one could stand before (docs/starfaring.md).
     add_executable(core_farship tests/Farship.cpp)
     add_test(NAME core_farship COMMAND core_farship)
