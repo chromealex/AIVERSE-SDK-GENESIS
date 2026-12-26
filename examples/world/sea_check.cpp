@@ -59,7 +59,7 @@ void flight() {
             check(t<9 && std::fabs(d.height()-3)<.01 && d.pitch()==.9 && std::fabs(d.heading()-1)<1e-6 && planet_same(d.direction(),from),"the way to the surface ends over it");
         }
         d.start(3,from,2,1,-.9); d.lift(-500,false); for (double t=0;t<20;t+=dt) d.step(dt,R,flat);
-        check(std::fabs(d.height()+20-Dive::kClear)<1e-6 && d.pitch()==-.9,"down to a depth it stops over the bed");
+        check(std::fabs(d.height()+20-Dive::kLies)<1e-6 && d.pitch()==-.9,"down to a depth it stops over the bed");
         // Over land below the level of a sea that is not there nothing swims.
         d.start(3,from,-3990,0,-.3,false,-4000); d.stroke(1,0,0,false); for (double t=0;t<20;t+=dt) d.step(dt,R,[](Vec) { return -4000.; });
         check(d.air() && std::fabs(d.height()+4000-Dive::kClear)<.01,"in a hollow of a dry planet it flies");
@@ -74,7 +74,7 @@ void flight() {
         check(least>=Dive::kScrape-1e-6,"no speed goes through rock");
         d.start(3,from,-60,0,-1.4); d.stroke(1,0,0,true); least=1e9;
         for (double t=0;t<20;t+=dt) { d.step(dt,R,ridge); least=std::min(least,d.height()-ridge(d.direction())); }
-        check(least>=Dive::kScrape-1e-6 && least<Dive::kClear+.2,"straight down it stops over the bed");
+        check(least>=Dive::kScrape-1e-6 && least<Dive::kLies+.2,"straight down it stops over the bed");
     }
     // From one end of a wreck to the other: over the hull between them, to the very place, and a key takes the camera back.
     for (const double dt:{1/60.,.1}) {
@@ -85,7 +85,7 @@ void flight() {
             d.step(dt,R,hull); least=std::min(least,d.height()-hull(d.direction())); const double now=genesis::planet::length(d.eye(R)-was)/dt; leap=std::max(leap,std::fabs(now-speed)/dt); speed=now; was=d.eye(R);
             turn=std::max(turn,std::fabs(d.heading()-facing)/dt); facing=d.heading();
         }
-        check(t<16.5 && least>=Dive::kClear-1e-6,"glides over what stands in the way");
+        check(t<16.5 && least>=Dive::kLies-1e-6,"glides over what stands in the way");
         check(dt>.05 || (least>1.5 && leap<90 && turn<1.2),("smoothly: "+std::to_string(least)+" m over it, "+std::to_string(leap)+" m/s2, "+std::to_string(turn)+" rad/s").c_str());
         check(genesis::planet::length(d.direction()-there)*R<.01 && std::fabs(d.height()+96)<.01 && std::fabs(std::remainder(d.heading()+3,2*genesis::planet::kPi))<1e-6 && d.led(),"and comes to the place, the short way round");
         { Dive e; e.start(3,from,-59,0,0,true,-60); e.lead(-90); e.step(dt,R,[](Vec) { return -60.; }); const double held=e.height(); e.step(dt,R,[](Vec) { return -100.; }); const double next=e.height(); for (int i=0;i<600;++i) e.step(dt,R,[](Vec) { return -100.; }); check(held>-60 && held-next<32*(1-std::exp(-dt*2)) && std::fabs(e.height()+90)<.02 && !e.swimming(),"finer ground comes: down to the height it was sent to, not to the bed"); }

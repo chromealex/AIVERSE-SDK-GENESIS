@@ -73,7 +73,7 @@ namespace detail { struct Course; }
 /// A tree of a street, a yard or a park; a: its number, age 0..1, kind: any of the country, birch, spruce, pine, palm, shrub, plane, chestnut.
 struct Sapling { Point at; float a=0, age=.5f; std::uint32_t kind=0; };
 struct Tree { Vec at; float a, age; std::uint32_t kind, part; };
-struct Patch { Area kind=NoArea; std::vector<Ring> rings; bool made=false, bare=false; std::uint8_t look=0; Color paint{}; bool flows=false; };       // flows: a river, a canal or a dock, not a pond; made: by hand (Places.h), in its own colour and stuff; bare: only people walk there, nothing is drawn
+struct Patch { Area kind=NoArea; std::vector<Ring> rings; bool made=false, bare=false; std::uint8_t look=0; Color paint{}; bool flows=false, tidal=false; };       // tidal: water whose bed the heights have where the sea comes up to it (Shore.h); flows: a river, a canal or a dock, not a pond; made: by hand (Places.h), in its own colour and stuff; bare: only people walk there, nothing is drawn
 inline constexpr std::uint8_t kPan=40, kPans=8;      // Patch::look of waste where water stands for some weeks a year and is gone the rest: one patch in another, from the trodden silt of the rim to the crust that the water leaves
 inline constexpr std::uint8_t kBrine=1;      // Patch::look of a salt pond: `paint` is the colour of its water
 /// Sea water goes from pond to pond and grows thicker: grey green at first, then milky, pink with the microbes of brine, and in the end a white crust with little over it.
@@ -728,7 +728,7 @@ inline void overWater(Cell& c) {
 
 // ---- the flat sheet: seen from above, laid over the ground
 
-/// `at` runs 0..1 across the cell, y southwards. `color`: square root of the reflectance; `kind` 0 asphalt, 40 paving, 80 grass, 120 earth and sand, 160 roof, 200 nothing (ruins), 236 a pond, 255 a river.
+/// `at` runs 0..1 across the cell, y southwards. `color`: square root of the reflectance; `kind` 0 asphalt, 40 paving, 80 grass, 120 earth and sand, 160 roof, 200 nothing (ruins), 236 a pond, 248 a lagoon, 255 a river.
 struct FlatVertex { float x, y; std::uint8_t color[3], kind; };
 /// A pool of light: middle, corner -1..1 in bytes 0 and 255, radius in quarters of a metre, colour of the lamp (0 sodium .. 255 white).
 struct LightVertex { float x, y; std::uint8_t cx, cy, radius, tone, power, more, pad[2]; };       // radius in quarters of a metre, times 1+more
@@ -851,7 +851,7 @@ inline Flat flat(const Cell& c) {
                 const double in=w*(pass ? 3.2+beaches.wave(x,y,19,81)*1.8+beaches.wave(x,y,6,82)*.5 : 7.5+beaches.wave(x,y,31,83)*3+beaches.wave(x,y,8,84)*.8), out=w*16; const Color k2=pass ? Color{118,103,82} : Color{150,132,104}; const auto p=vertex(x+nx*in,y+ny*in,k2,120), q=vertex(x-nx*out,y-ny*out,k2,120); if (open) for (const auto v:{last[0],last[1],p,p,last[1],q}) f.index.push_back(v); last[0]=p; last[1]=q; open=true; } } } }
     for (const auto& a:c.patches) if (a.kind==Water && a.look!=kBrine) {      // the map calls many a creek a pond: what is wider than a pond of a park has the silt too
         double area=0; for (const auto& r:a.rings) for (std::size_t i=0,j=r.size()-1;i<r.size();j=i++) area+=double(r[j].x)*r[i].y-double(r[i].x)*r[j].y;
-        const auto from=f.points.size(); fill(a.rings,sea,a.flows ? 255 : 236); if (a.flows || std::abs(area)*.5*unit*unit>2e4) for (auto k=from;k<f.points.size();++k) { const auto t=tinted(c.waterAt(f.points[k].x*double(kUnit),f.points[k].y*double(kUnit))); std::copy(t.begin(),t.end(),f.points[k].color); }
+        const auto from=f.points.size(); fill(a.rings,sea,a.flows ? 255 : a.tidal ? 248 : 236); if (a.flows || std::abs(area)*.5*unit*unit>2e4) for (auto k=from;k<f.points.size();++k) { const auto t=tinted(c.waterAt(f.points[k].x*double(kUnit),f.points[k].y*double(kUnit))); std::copy(t.begin(),t.end(),f.points[k].color); }
     }
     for (const auto& a:c.patches) if (a.kind==Water && a.look==kBrine) {
         fill(a.rings,a.paint,241);

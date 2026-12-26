@@ -21,7 +21,7 @@ namespace aiverse::genesis::api {
 inline constexpr int sdkMajor=0, sdkMinor=1, sdkPatch=0;
 inline constexpr const char* license="Apache-2.0";
 // Engine revision the SDK is built and tested against (AGENTS.md).
-inline constexpr const char* engineRevision="f18acca31b44afee6354142a221785f30477a3be";
+inline constexpr const char* engineRevision="e1eb91bc5e3f58c034fb539fa79eb07baad9d0ea";
 
 enum class Stability { Stable, Experimental, Legacy };
 

@@ -71,6 +71,8 @@ public:
         const double u=std::clamp(x-c*double(kSheet),0.,kSheet-1.001), v=std::clamp(y-l*double(kSheet),0.,kSheet-1.001); const int a=int(u), b=int(v); const auto at=[&](int q, int w) { return i->second.share[0][std::size_t(w)*std::size_t(kSheet)+std::size_t(q)]/255.; };
         const double f=(at(a,b)*(a+1-u)+at(a+1,b)*(u-a))*(b+1-v)+(at(a,b+1)*(a+1-u)+at(a+1,b+1)*(u-a))*(v-b); return f*f;
     }
+    /// The land under the eye lies lower than a sea that is not there: no water of the map is the sea's. World.cpp says it every frame; the shaders read it as the quarter in sLook.y.
+    bool sunken=false;
     /// Paved, built or wet; a lawn; among houses; or nothing of a town. Where a town stands close, the street shader paves the gaps of the map too.
     int ground(Vec direction) const { const auto [x,y]=mercator(direction); const auto i=cells_.find(key(int(std::floor(x)),int(std::floor(y)))); if (i==cells_.end()) return 0; const auto& m=i->second.mask; return m.is(direction,town::Mask::Hard) ? 1 : m.is(direction,town::Mask::Lawn) ? 2 : builtAt(direction)>.27 ? 1 : m.taken(direction) ? 3 : 0; }
     /// Heads of the street lamps within reach of a place, metres from the centre of the body; how bright they are now.
@@ -648,7 +650,7 @@ private:
         // A camera in orbit is set for the lights, one in a street for the street.
         const double open=std::clamp((std::log(std::max(f.altitude,1.))-std::log(2e3))/std::log(2e5/2e3),0.,1.);
         const Vec here=planet::normalize(f.eye);        // the country and its climate: the Earth's axes, not the scene's
-        shared_.up={up.x,up.y,up.z,float(pixel)}; shared_.more={float(lamps*(1+open*open*open*open*42)*(1+.8*std::clamp(1.3-f.altitude/800,0.,1.))),float(std::fmod(f.seconds,4096.)),float(f.altitude),float(f.radius)}; shared_.look={float(f.unit),frontHas_==(1ull<<kFronts)-1 ? 1.f : 0.f,float(green(planet::latitude(here),planet::longitude(here))),street_.named() ? float(town::kit(planet::latitude(here),planet::longitude(here))+1) : 0.f};
+        shared_.up={up.x,up.y,up.z,float(pixel)}; shared_.more={float(lamps*(1+open*open*open*open*42)*(1+.8*std::clamp(1.3-f.altitude/800,0.,1.))),float(std::fmod(f.seconds,4096.)),float(f.altitude),float(f.radius)}; shared_.look={float(f.unit),(frontHas_==(1ull<<kFronts)-1 ? 1.f : 0.f)+(sunken ? .25f : 0.f),float(green(planet::latitude(here),planet::longitude(here))),street_.named() ? float(town::kit(planet::latitude(here),planet::longitude(here))+1) : 0.f};
     }
     HouseBlock block(const Frame& f, const Part& p) const {
         HouseBlock h{}; const auto col=[&](Vec v, float* o) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); };
@@ -878,7 +880,7 @@ void main(){
   textureLod(tex2,vUv,0.).a;
 #endif
   float dry=smoothstep(-6.,-.5,sea);
-  vec4 a=vec4(0.),m=vec4(0.); int lev=13; float cover=0., known=0.; float fs=max(foot,foot/nv*.25); bool got=false; vec2 uv;
+  vec4 a=vec4(0.),m=vec4(0.); int lev=13; float cover=0., known=0., rim=0.; float fs=max(foot,foot/nv*.25); bool got=false; vec2 uv;
   if(sMore.z<130000.){
     vec2 smear=dir*max(foot/nv-foot,0.)*uAt.w*.9; float want=log2(max(fs*.9,.0313)/.03125); int l0=int(want);
     for(int l=l0;l<13;l++) if(inside(l,c,uv)){ sheet(l,c,smear,a,m); got=true; lev=l;
@@ -899,7 +901,7 @@ void main(){
        // water and nothing. Its line goes through the middle of the dots, and on either side stands what is there.
        if(m.a>.02&&foot<.03125*exp2(float(lev))&&lev<12){ vec2 at=((c-uLevel[lev].xy)*uLevel[lev].z+.5)*float(textureSize(tex7,0).x)-.5, f=fract(at); ivec2 b=ivec2(floor(at)); vec4 wx=vec4((1.-f.x)*(1.-f.x)*(1.-f.x),f.x*f.x*(3.*f.x-6.)+4.,0.,f.x*f.x*f.x)/6., wy=vec4((1.-f.y)*(1.-f.y)*(1.-f.y),f.y*f.y*(3.*f.y-6.)+4.,0.,f.y*f.y*f.y)/6.; wx.z=1.-wx.x-wx.y-wx.w; wy.z=1.-wy.x-wy.y-wy.w;
          float s=0., best0=0., best1=0.; ivec2 dryAt=b, wetAt=b; for(int y=0;y<4;y++) for(int x=0;x<4;x++){ ivec2 k=b+ivec2(x-1,y-1); float w=wx[x]*wy[y]; if(texelFetch(tex7,ivec3(k,lev),0).a>.885){ s+=w; if(w>best1){ best1=w; wetAt=k; } } else if(w>best0){ best0=w; dryAt=k; } }
-         if(best1>0.&&best0>0.){ vec2 g9=c*uGrain.x+uGeo.zw; bool in9=s+(grain(g9*11.,2816.)-.5)*.30>.5; vec4 t=texelFetch(tex6,ivec3(in9?wetAt:dryAt,lev),0); a=vec4(t.rgb*t.rgb,in9?1.:t.a); m.a=texelFetch(tex7,ivec3(in9?wetAt:dryAt,lev),0).a; cover=a.a*fade; } }
+         if(best1>0.&&best0>0.){ vec2 g9=c*uGrain.x+uGeo.zw; bool in9=s+(grain(g9*11.,2816.)-.5)*.30>.5; vec4 t=texelFetch(tex6,ivec3(in9?wetAt:dryAt,lev),0); a=vec4(t.rgb*t.rgb,in9?1.:t.a); m.a=texelFetch(tex7,ivec3(in9?wetAt:dryAt,lev),0).a; cover=a.a*fade; if(!in9&&a.a<.98&&texelFetch(tex7,ivec3(wetAt,lev),0).a>.958) rim=1.; } }      // rim: a dot half of which is such water
 #endif
      } }
 #ifndef WHOLE
@@ -920,7 +922,19 @@ void main(){
     *step(known,.995); if(close>0.&&shine+built>.02) web=mix(web,net(c*uGrain.x+uGrain.zw,foot),close);
   float share=min(built*1.3,.93)*dry; vec3 town=vec3(.182,.174,.150)*(1.+(web.z-.5)*1.1*close*(1.-smoothstep(4.,16.,foot)))*mix(1.,.55,web.y*close); share*=(1.-known)*(1.-cover); float A=min(share+cover,1.);
   vec3 base=(town*share+a.rgb*cover)/max(A,1e-4);
-  vec3 body=base; float kind=m.a*255.; bool wet=kind>225.&&cover>.5; if(kind>185.&&kind<215.&&cover>.5) discard;      // ruins: Town.h, kRuins
+  vec3 body=base; float kind=m.a*255.;
+#ifndef KERB
+  // In open country the sea comes up a river and into a lagoon by itself, and the ground has their beds and beaches. The outline of the sheet is another one: laid over that beach it was a
+  // second water on the sand, with its own colour and edge, up the slope and in steps. In a town the outline is a quay, and stays.
+  if((kind>244.5||rim>.5)&&cover>.004&&foot<8.&&fract(sLook.y)<.1){ float stays=max(max(smoothstep(1.6,2.6,sea),smoothstep(.02,.10,textureLod(tex10,gw,2.).r)),smoothstep(4.,8.,foot));
+#ifdef WHOLE
+    if(stays<.999) A=0.;
+#else
+    A*=stays;
+#endif
+  }
+#endif
+  bool wet=kind>225.&&cover>.5; if(kind>185.&&kind<215.&&cover>.5) discard;      // ruins: Town.h, kRuins
 #ifndef KERB
   bool dirt=kind>132.&&kind<180.&&cover>.1;
 #ifndef WHOLE
@@ -955,7 +969,7 @@ void main(){
 R"(  // sheet until it meets the water or the wall where the sheet's water ends. Piers stand in the sheet as islands.
   vec3 gn=up; float deep=0.; bool stone=false; vec2 low=c; 
 #ifdef FINE
-  if(wet&&kind>246.&&foot<4.){ deep=uGrain.y*smoothstep(.02,.10,textureLod(tex10,gw,2.).r)*(1.-smoothstep(1.5,4.,foot));
+  if(wet&&kind>251.&&foot<4.){ deep=uGrain.y*smoothstep(.02,.10,textureLod(tex10,gw,2.).r)*(1.-smoothstep(1.5,4.,foot));
     if(deep>.2){ vec2 way=dir*min(deep*sqrt(max(1.-nv*nv,0.))/nv,500.)*uAt.w; float h=bank(lev,c,way,28.);
       if(h<1.5){ stone=true; wet=false; low=c+way*h; vec2 e=vec2(max(.7,foot)*uAt.w,0.), n=vec2(float(river(lev,low+e.xy))-float(river(lev,low-e.xy)),float(river(lev,low+e.yx))-float(river(lev,low-e.yx)))+vec2(float(river(lev,low+e.xx*.7))-float(river(lev,low-e.xx*.7)))*.7+vec2(1.,-1.)*(float(river(lev,low+vec2(e.x,-e.x)*.7))-float(river(lev,low+vec2(-e.x,e.x)*.7)))*.7;
         n=length(n)>.1?normalize(n):-dir; gn=normalize(uEast.xyz)*n.x-normalize(uNorth.xyz)*n.y; vec2 at=low*uGrain.x+uGeo.zw; base=ashlar(vec2(dot(at,vec2(-n.y,n.x)),deep*h),deep*(1.-h),foot); }

@@ -389,6 +389,13 @@ std::vector<std::uint8_t> seaMap(int cut,int from=-64,const char* kind="ocean") 
     part(value,1,std::string(kind)); part(layer,1,std::string("water")); part(layer,2,thing); part(layer,3,std::string("subtype")); part(layer,4,value); number(layer,5<<3); number(layer,4096);
     part(tile,3,layer); return tile;
 }
+// The map ends its ocean on a line across the mouth of a river. That line is no land, so no bar of sand rises along it: from both waters it is far to the nearest bank.
+void mouth() {
+    auto both=seaMap(2048), river=seaMap(3000,2048,"river"); both.insert(both.end(),river.begin(),river.end());
+    const auto m=Shore(both).mask(11,1100,1000,72,240); check(m.all.size()==65536,"a mouth is one water",double(m.all.size())); if (m.all.size()!=65536) return;
+    for (int x=126;x<=129;++x) { const std::size_t at=std::size_t(128*256+x); check(std::max(m.sea[at],m.inland[at])<200,"the line of the map is close",x); check(m.all[at]>=239,"and the land is not",m.all[at]); }
+    check(m.all[128*256+190]<0,"the bank of the river is land",m.all[128*256+190]);
+}
 // The survey leaves the sea at +3 m and the beach at -2: the line of the map decides, and both sides meet it at the water.
 void coast() {
     Heights h; const std::vector<std::uint8_t> none, geoid(360*41*2);
@@ -581,7 +588,7 @@ int main() {
     Ground living=planet(false), bare=planet(true), slabs=planet(false,true);
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
-    survey(living); creek(living); beach(living); heights(living); coast(); street(); early(); beds();
+    survey(living); creek(living); beach(living); heights(living); mouth(); coast(); street(); early(); beds();
     pillars(); flanks(); shoals();
     steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:"); venus(slabs);
     if (!failures) std::puts("planet ground: ok");

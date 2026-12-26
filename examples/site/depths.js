@@ -77,7 +77,7 @@ window.GenesisDepths=parent=>{
   }
   return {sea(u,afar=false){
     const on=!!u;if(!on)return this.show(null,null);const now=performance.now();if(now-told<90)return;told=now;
-    const h=canvas.parentNode.clientHeight,bed=Math.max(u.bedM,u.depthM+.4),was=of&&of.sea;el.classList.add('on');if(!was||Math.abs(was-bed)>bed*.03||of.afar!==afar||size!==h||code!==T.code){of={sea:bed,afar};size=h;code=T.code;if(h)water(bed,afar);}
+    const h=canvas.parentNode.clientHeight,bed=Math.max(u.bedM,u.depthM+.15),was=of&&of.sea;el.classList.add('on');if(!was||Math.abs(was-bed)>bed*.03||of.afar!==afar||size!==h||code!==T.code){of={sea:bed,afar};size=h;code=T.code;if(h)water(bed,afar);}
     const zone=ZONES.filter(z=>z[0]<=u.depthM).pop()||ZONES[0];el.classList.add('sea');set(big,T(zoned(zone[1],afar)));set(small,T('дно на глубине {h}',{h:long(bed)}));set(basis,'');set(note,u.light<1e-5?dark(afar):'');
     for(const n of names.children)if(n!==bead)n.classList.toggle('now',n.dataset.name===zoned(zone[1],afar));bead.style.top=100*down(u.depthM,of.sea)+'%';
   },show(P,r,afar=false){el.classList.remove('sea');
