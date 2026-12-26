@@ -26,5 +26,6 @@ int main() {
             check(same,name+": not the same twice"); check(faces<=before,name+": a coarser copy has more"); before=faces; }
         // An eye looks out: nothing that is worn stands within 45 degrees of where it looks, nor before the mouth.
         { const auto h=fitting::hides(a,f,fit,naked.body.copies[0].size()); check(h.cloth+h.gear==0,name+": something hangs before its face",h.cloth,h.gear); } }
+    { const auto f=G::trial::kAll[0].make(); const auto fit=fitting::take(f); auto b=weighed(f,0); b.life.water=1; b.life.swim=2; b.life.walk=b.life.run=0; for (double C:{4.,28.}) for (double dim:{0.,1.}) { attire::Land sea; sea.meanC=C; sea.dim=dim; const auto o=fitting::outfit(fitting::wearer(fit,b,{0},7,1),sea); check(o.clothes.pieces.empty(),"cloth in the water",C,dim); check(!o.clothes.bags.empty(),"empty hands in the water",C,dim); check(dim<1 || o.clothes.jewels.empty(),"jewels where nobody sees them",C,dim); } }
     check(dressed>=6,"hardly any of them can be dressed",dressed); check(strapped>0,"nobody carries a thing"); if (!failed) std::printf("fitting ok, %d dressed\n",dressed); return failed ? 1 : 0;
 }

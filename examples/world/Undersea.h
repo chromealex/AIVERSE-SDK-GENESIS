@@ -441,11 +441,11 @@ layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFl
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;
-out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK; flat out float vDeep; flat out float vShare; out vec3 vRest; out vec3 vOwn; flat out vec3 vFore; flat out vec3 vUp;
+out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK; flat out float vDeep; flat out float vShare; out vec3 vDye; out vec3 vRest; out vec3 vOwn; flat out vec3 vFore; flat out vec3 vUp;
 float s16(float lo,float hi){ float v=lo+hi*256.; return (v>=32768.?v-65536.:v)/32767.; } float s8(float v){ return (v>=128.?v-256.:v)/127.; }
 vec4 JOINT(int i){ return texelFetch(ROWS,ivec2(i%768,int(lMain.y+.5)+i/768),0); }
 void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>>8); vec4 iA=texelFetch(ROWS,at,0), iB=texelFetch(ROWS,at+ivec2(1,0),0), iC=texelFetch(ROWS,at+ivec2(2,0),0);
-  vShare=fract(iC.w)/.49-1.; float half_=lBody.x, L=lBody.y, m=lBody.z, A=floor(iC.w)*.01*lBody.w, ph=iB.w, time=lUnit.z, f=max(s16(aB.z,aB.w),0.); int k=int(aC.w+.5);
+  vShare=fract(iC.w)/.49-1.; float half_=lBody.x, L=lBody.y, m=lBody.z, A=floor(iC.w)*.01*lBody.w, ph=iB.w, time=lUnit.z, f=max(s16(aB.z,aB.w),0.); int k=int(aC.w+.5); vDye=vec3(1.); if(k==12){ float c=aB.z+aB.w*256.; vDye=vec3(floor(c/2048.)/31.,floor(mod(c,2048.)/32.)/63.,mod(c,32.)/31.); vDye*=vDye; }
   vec3 p=vec3(s16(aA.x,aA.y),s16(aA.z,aA.w),s16(aB.x,aB.y))*half_*lForm.xyz, n=normalize(vec3(s8(aC.x),s8(aC.y),s8(aC.z))/lForm.xyz), sway=vec3(0.); vRest=p*iA.w; vOwn=n; vFore=iB.xyz; vUp=iC.xyz; vT=vec2(aD.x+aD.y*256.,aD.z+aD.w*256.)/65535.; vAo=1.; float s=clamp(.5-p.x/L,0.,1.3);
   // The body moves as its kind does. 1 fish: a wave from side to side that grows to the tail; 2 whales: up and down; 3 ray: wings; 4 jellyfish: the bell;
   // 5 turtle: flippers; 6 what stands in the current; 7 octopus; 8 legs; 9 squid;
@@ -500,7 +500,7 @@ void lit(vec3 alb,vec3 N,vec3 p,float ao,float gloss,out vec3 day,out vec3 lamp)
 vec3 seen(vec3 p,vec3 day,vec3 lamp){ float t=length(p); vec3 T=exp(-uLost.rgb*t); return (day*T+waterGlow(p/t,t,uKd.w,uUp.xyz,daylight(uA.w,uSun.w)))*eyeAt()+lamp*T; }
 )";
     static constexpr const char* kSkin=R"(
-in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; flat in float vDeep; flat in float vShare; in vec3 vRest; in vec3 vOwn; flat in vec3 vFore; flat in vec3 vUp;
+in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; flat in float vDeep; flat in float vShare; in vec3 vDye; in vec3 vRest; in vec3 vOwn; flat in vec3 vFore; flat in vec3 vUp;
 // The height of the skin tilts the normal: scales, folds, suckers. A step of one in 255 is the grain of the picture itself and would draw contour lines on a smooth shell.
 vec3 relief(vec3 N){ if(vDeep<=0.) return N; vec2 z=1./vec2(textureSize(RELIEF,0)), g=vec2(texture(RELIEF,vT+vec2(z.x,0.)).r-texture(RELIEF,vT-vec2(z.x,0.)).r,texture(RELIEF,vT+vec2(0.,z.y)).r-texture(RELIEF,vT-vec2(0.,z.y)).r);
   g=(g-clamp(g,-.006,.006))/z*.5*vDeep; vec3 px=dFdx(vP), py=dFdy(vP), a=cross(py,N), b=cross(N,px); float d=dot(px,a); return normalize(max(abs(d),1e-12)*N-sign(d)*(dot(g,dFdx(vT))*a+dot(g,dFdy(vT))*b)); }
@@ -513,7 +513,7 @@ float close(inout vec3 a,inout vec3 N){ float px=length(vP)*lMisc.x, much=lHide.
 void main(){ if(abs(vShare)<.99){ float n=fract(ign()+fract(lUnit.z*37.17)); if(vShare>0.?n>=vShare:n<-vShare) discard; }      // a share of the grains: levels that change places, what only just takes shape
   // The rim of a blade of kelp: small teeth that lean to the tip, none like its neighbour. Cut only where they are wider than a pixel.
   if(vK==7.){ float t=(vT.x-.01)/.72*38., e=abs((vT.y-.677083)/.3125*2.-1.), w=fwidth(t), i=floor(t), r=fract(sin(i*12.9898+step(.833,vT.y)*4.1)*437.58), c=fract(t)-.35-.3*r; if(w<.6&&t>2.) { float rim=.925+.012*sin(t*.9), lim=mix(1.,rim+.075*(.55+.45*r)*max(0.,1.-abs(c+.10*(e-rim)/.075)*6.5),smoothstep(.6,.25,w)); if(e>lim) discard; } }
-  vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb; if(lMain.w>0.) a=lMain.rgb*a.r+lSecond.rgb*a.g+vec3(a.b);
+  vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb*vDye; if(lMain.w>0.) a=lMain.rgb*a.r+lSecond.rgb*a.g+vec3(a.b);
   a=mix(a,vec3(dot(a,vec3(.2,.6,.2))),.75*smoothstep(0.,14.,uKd.w)*smoothstep(200.,90.,uKd.w)*smoothstep(.3,.9,1.-a.b/max(a.g,1e-4)));      // yellow in blue light is a dull olive, not a green lamp
   a.b=min(a.b,a.g*3.5+.03);                                                                       // the blue of a skin is no blue lamp either
   if(vK==10.){ float h=vRest.x/max(lBody.y,1e-3)*2.4+lUnit.z*.55; vec3 c=.5+.5*cos(6.2832*(h+vec3(0.,.33,.67))); a=mix(a,c*c*.85+.05,.35+.65*pow(.5+.5*sin(vT.x*330.),2.)); }      // plates finer than the light is long split it: the colours run as they row, and there are none in the dark
