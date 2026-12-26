@@ -127,6 +127,10 @@ add_test(NAME becoming COMMAND becoming)
 add_executable(cloak tests/Cloak.cpp)
 target_include_directories(cloak PRIVATE src)
 add_test(NAME cloak COMMAND cloak)
+# What sticks to a hide and what takes it off (src/Grime.h, docs/grime.md).
+add_executable(grime tests/Grime.cpp)
+target_include_directories(grime PRIVATE src)
+add_test(NAME grime COMMAND grime)
 # Whether a body made of bones and muscle moves, how fast and at what price, against living animals (src/Locomotion.h, docs/locomotion.md).
 add_executable(locomotion tests/Locomotion.cpp)
 target_include_directories(locomotion PRIVATE src)

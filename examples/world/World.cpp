@@ -588,6 +588,7 @@ public:
     double tracing=-1; bool corners=true;       // for checks: ms a frame for the light between a craft and its ground, -1: as the machine has it; shade in corners
     /// For checks: a layer by its name, off or on again (then the last one).
     void layer(std::string_view name, bool on) {
+        if (name=="dirt") { if (herd) herd->weather.dirt=on; dirty=true; return; }      // what clings to a hide (src/Grime.h)
         if (name=="fur") { shaggy=on; if (herd) herd->shag(on); dirty=true; return; }      // no layer of its own: the locks on grown bodies (Herd.h)
         if (clouds && (name=="cloudlight" || name==clouds->name())) clouds->through(on);       // what is not drawn throws no shade
         auto &from=on ? asleep : layers, &to=on ? layers : asleep;
@@ -640,7 +641,7 @@ public:
             // Over a bog it lies while the star is low, and thin rags stay for the day.
             if (bog>0 && misty<0 && !p.out && (!wished || rain->wish==planet::Wish::Fall)) { const double up=dot(space.axes(near,jd).in(starward(near,sunOf(near))),dir); mist->want=std::max(mist->want,bog*W::ramp(-6,4,groundC)*(.16+.44*W::ramp(.34,.10,up))); }
         }
-        billows=nears; const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); if (herd) herd->breeze=std::clamp(rain->now.wind/4,.25,3.); if (fauna) fauna->rules.wind=fauna->body()==near ? rain->now.wind : -1; return on;
+        billows=nears; const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); if (herd) { herd->breeze=std::clamp(rain->now.wind/4,.25,3.); herd->weather.wet=rain->soaked.wet; } if (fauna) fauna->rules.wind=fauna->body()==near ? rain->now.wind : -1; return on;
     }
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
@@ -1238,6 +1239,7 @@ public:
         rules.light=[this,b](Vec d) { return lightAt(b,d); }; rules.shore=extra[std::size_t(b)].sea ? 1.5 : -1e30;
         // GIVEN(courts): they court while the days grow longer, so that the young come with the food; where there are no seasons it is always a little. By how long the young are carried.
         rules.courts=[this,b](Vec d) { Years::Orbit o; if (yearOf(b,o).kind==planet::YearOf::None) return .4; const double w=std::min(1.,std::fabs(d.y)*std::fabs(o.tilt)/12); return .4*(1-w)+w*std::max(0.,std::cos(seasonOf(b,o)*planet::kPi/180)*(d.y<0 ? -1 : 1)); };
+        rules.summer=[this,b](Vec d) { Years::Orbit o; return yearOf(b,o).kind==planet::YearOf::None ? 0. : std::min(1.,std::fabs(d.y)*std::fabs(o.tilt)/12)*std::sin(seasonOf(b,o)*planet::kPi/180)*(d.y<0 ? -1 : 1); };
         // Where the camera is going to stand, for the flock that meets it there.
         rules.fresh=soon || (here && seconds-cut_<20 && share<.97); if (soon) { const Vec up=landing.dir, e=normalize(cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)), n=cross(up,e); double h=0; ground.height(b,up,R,h);
             rules.from=up*(R+h+landing.distance*std::cos(landing.tilt))-(n*std::cos(landing.heading)+e*std::sin(landing.heading))*(landing.distance*std::sin(landing.tilt)); }
@@ -3325,7 +3327,7 @@ public:
             a.block.season=inYear && int(i)==near ? years.here(near,planet::normalize(f.eye),d-b.radius-altitude) : float4{0,0,0,0}; if (int(i)==home_) underEye=a.block.season;
             if (x.glows>0) {      // the glow of a wood is lost in some 300 lux; a day has a hundred thousand
                 double lux=0; for (int k=0;k<f.moreCount;++k) { const auto& m=f.more[k]; lux+=1.1e5*m.power*std::max(m.way.y,0.f)*(m.colour.x+m.colour.y+m.colour.z)/(3*power/all); }
-                const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) { herd->life=a.block.life; herd->bounce=x.soil && std::min({x.soil->x,x.soil->y,x.soil->z})>.5f ? *x.soil : float3{.30f,.24f,.15f}; }      // the glow of a wood is lost in some 300 lux
+                const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) { herd->weather.g=x.gravity; herd->weather.rainMm=x.rain; herd->life=a.block.life; herd->bounce=x.soil && std::min({x.soil->x,x.soil->y,x.soil->z})>.5f ? *x.soil : float3{.30f,.24f,.15f}; const float3 c=x.soil ? *x.soil : herd->bounce; auto& l=herd->weather.land; const float bare=float(std::clamp(1-x.rain/800,.1,.9)); l={true,{c.x,c.y,c.z},bare,.6f*(1-bare),0,0,std::uint32_t(i)+1}; }      // the glow of a wood is lost in some 300 lux
             a.block.cave=settlers.hive() && int(i)==settlers.body() && int(i)==near ? float4{float(settlers.abodes->cave(f.eye)),1/420.f,0,0} : float4{};
             if (wetter) a.block.season.x=std::max({a.block.season.x,float(rain->soaked.white),rain->soaked.wet>0 ? 1e-4f : 0.f});      // fresh snow lies as the old one does; shaders look at what is on a thing only when this is over zero
             if (b.look==Body::Hole || b.look==Body::Place) { x.seen=false; continue; }

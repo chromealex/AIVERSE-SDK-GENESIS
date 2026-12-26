@@ -467,7 +467,9 @@
 | `burden-shine` | `src/Burden.h` | зеркало отдаёт 0,85 света, поворот стоит на две пятых дороже; заменится их металлами |
 | `burden-reach` | `src/Burden.h` | зверь достаёт на 0,6 м и приходит раз в десять ночей; заменится зверями этого места |
 
-Покров и окраска тел: пометки в `Cloak.h`, `CloakSky.h`, `CloakLife.h`, `CloakSoma.h`, `Upright.h` и `Bestiary.h`, список в [cloak.md](cloak.md#что-остаётся-допущением).
+Грязь на шкурах: пометки в `Grime.h`, список в [grime.md](grime.md#что-остаётся-допущением).
+
+Покров и окраска тел: пометки в `Cloak.h`, `Plumage.h`, `CloakSky.h`, `CloakLife.h`, `CloakSoma.h`, `Upright.h` и `Bestiary.h`, список в [cloak.md](cloak.md#что-остаётся-допущением).
 
 ## Растения отбором
 
