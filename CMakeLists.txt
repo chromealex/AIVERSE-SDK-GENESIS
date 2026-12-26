@@ -451,6 +451,9 @@ foreach(mode IN ITEMS 0 1)
     # What a town needs beyond houses, and why.
     add_executable(civic tests/Civic.cpp)
     add_test(NAME civic COMMAND civic)
+    # What it does about harm: revenge, payment or a judge, against peoples who are known.
+    add_executable(laws tests/Laws.cpp)
+    add_test(NAME laws COMMAND laws)
     add_executable(planet_great_whirl tests/GreatWhirl.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_great_whirl PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_great_whirl PRIVATE Threads::Threads)
