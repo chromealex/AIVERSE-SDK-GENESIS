@@ -281,6 +281,10 @@ struct Nation {
 
 /// What the history asks of a planet. high, water and spot take a unit direction; water is -infinity where none stands.
 struct Cover { double warm=15, soil=0, grass=0, trees=0, rock=0, sand=0, ice=0; };
+struct History;
+/// What the course of a people says (src/Course.h): from which year after the first camp each step is due, and what it did, stage by stage. A step it knows nothing of, or nobody can tell yet: kNever.
+struct Chapter { double year=0; std::vector<Said> say; Era asks=Era::Wander; };      // asks: the step without which there is no such stage
+struct Told { std::array<double,kEras> due{}; std::vector<Chapter> chapters; };
 struct Land {
     Ground ground;                          // for Craftwork.h: cloud, light, soil, haze and star; the rest of it is taken from Land and the folk
     double mats=0;                          // 0..1: how much of the soil is under low mats of plants that are not told as grass
@@ -291,6 +295,7 @@ struct Land {
     double skinC=std::numeric_limits<double>::quiet_NaN();      // how warm the planet is to the sky, where that is not the warmth they live in
     std::function<bool(Craft)> rises;       // does the way of that craft lead off this planet (src/Ascent.h)? If not, only rockets do; none: it does
     Era last=Era::Whole; Stall ends=Stall::None;      // the last step that place can pay for, and why no further
+    std::function<Told(const History&)> course;      // asked once, when their ways and sites are known; only for Abode::Land; none: steps come by the heads that learn (people-numbers)
     double mostTown=0, mostWatts=0;         // how many can keep together, and all the power one of them can have there; 0: no bound but those of the steps
     int mostPlaces=0;                       // how many places can feed a town at all; 0: as many as are found
     int rocket=0;                           // rocketry::Reach: 0 easy, 1 hard, 2 barely, 3 never
@@ -314,7 +319,7 @@ struct Life { mutable std::shared_ptr<const Layout> ground; std::uint32_t id=0; 
 
 struct History {
     Craftwork work; Ways ways; std::uint64_t seed=0; kindred::Traits folk; bool any=false; Abode abode=Abode::Land; double from=0, to=0, ended=kNever, gravityG=1, mostWatts=0; int rocket=0, moons=0; bool rises=true;
-    std::array<double,kEras> since{}; Stall stalled=Stall::None; std::vector<detail::Site> sites; std::vector<detail::Life> lives; std::vector<float> knowledge;      // knowledge: every step
+    std::array<double,kEras> since{}; Stall stalled=Stall::None; std::vector<detail::Site> sites; std::vector<detail::Life> lives; std::vector<float> knowledge; std::vector<Chapter> chapters;      // knowledge: every step; chapters: what Land::course told
     std::uint32_t padTown=0; V pad; double landShare=0, radius=0, before=0, cores=0, airPa=0, oxygenPermille=0, dayHours=24, skinC=15, remakes=kNever; std::vector<footprint::Mark> marks; std::vector<float> feeds; std::vector<float> dry;      // before: people when Whole began; cores: how many middles its towns have, those that share one counted once; dry: angles from places spread over the dry land to the nearest town then, sorted; marks, feeds: every step, the planet under them and what the land gives of what it gave
     Era era(double year) const { int e=0; while (e+1<kEras && since[std::size_t(e+1)]<=year) ++e; return Era(e); }
 };
@@ -413,6 +418,9 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
     found(0,h.from,double(std::clamp(folk.band,8,40))); h.since[0]=h.from;
     // GIVEN(people-numbers): what has to be known for each era, the share of town people, growth and reach by era, set by the Earth; to come out of births, food, learning and carrying.
     static constexpr double ask[kEras]{0,1,2.2,3.6,3.95,4.35,4.45,4.6,4.95,7.4}, urban[kEras]{1,.7,.25,.2,.35,.45,.5,.5,.5,.5}, grow[kEras]{.006,.010,.011,.016,.018,.014,.012,.012,.012,.012}, reach[kEras]{1.4e5,2e5,6e5,3e6,1e8,1e8,1e8,1e8,1e8,1e8};
+    // With a course told, what they know follows it: at the year a step is due they know what it asks. Past the last step that is told they learn by heads as before.
+    Told course; int sure=0; if (land.course && land.abode==Abode::Land) { course=land.course(h); auto& due=course.due; due[0]=0; while (sure+1<kEras && due[std::size_t(sure+1)]<kNever) ++sure; for (int i=sure-1;i>0;--i) due[std::size_t(i)]=std::min(due[std::size_t(i)],due[std::size_t(i+1)]-2*kStep); for (int i=1;i<=sure;++i) due[std::size_t(i)]=std::max(due[std::size_t(i)],due[std::size_t(i-1)]+2*kStep); h.chapters=course.chapters; }
+    const auto learnt=[&](double years) { int i=0; while (i+1<sure && course.due[std::size_t(i+1)]<=years) ++i; const double a=course.due[std::size_t(i)], b=course.due[std::size_t(i+1)]; return ask[i]+(ask[i+1]-ask[i])*std::clamp((years-a)/(b-a),0.,1.); };
     std::vector<signed char> walk(h.sites.size()*h.sites.size(),-1); const auto onFoot=[&](std::size_t a, std::size_t b) { auto& q=walk[a*h.sites.size()+b]; if (q<0) walk[b*h.sites.size()+a]=q=byLand(land,h.sites[a].dir,h.sites[b].dir); return q>0; };
     const double quick=16/std::clamp(folk.grownYears,4.,60.); double know=0, feeds=0; int e=0; for (const auto& q:h.sites) feeds=std::max(feeds,q.food);
     // Their planet under them: what they clear, burn and warm comes back as food and shores (Footprint.h).
@@ -420,11 +428,11 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
     for (double y=h.from;y<h.to;y+=kStep) {
         double people=0; int towns=0; for (const auto& l:h.lives) if (l.ended>y) { people+=l.people.back(); ++towns; }
         if (!towns) { h.ended=y; h.to=y; h.stalled=Stall::Gone; break; }
-        know+=kStep*6e-5*power(people/urban[e],.2); h.knowledge.push_back(float(know)); if (h.remakes==kNever && e>=int(Era::Ships) && know>=5.4) h.remakes=y; if (now==kNever && (know>=goal || y>=kLongest)) { now=y; h.to=now+kAhead; }
+        if (sure && y-h.from<=course.due[std::size_t(sure)]) know=learnt(y-h.from); else know+=kStep*6e-5*power(people/urban[e],.2); h.knowledge.push_back(float(know)); if (h.remakes==kNever && e>=int(Era::Ships) && know>=5.4) h.remakes=y; if (now==kNever && (know>=goal || y>=kLongest)) { now=y; h.to=now+kAhead; }
         if (e+1==kEras) h.stalled=Stall::None;
         else {
             // Each people finds some things sooner and others later; where weight is small the sky is near.
-            const auto due=[&](int to) { return ask[to]+(to>1 ? .16*(chance(s0,62+std::uint64_t(h.ways.craft),std::uint64_t(to))-.5) : 0)+(to>=int(Era::Leap) ? .35*std::min(land.rocket,2)-.25*ramp(.7,.3,land.gravityG)+.25*ramp(0,30,land.iceKm) : 0); };
+            const auto due=[&](int to) { if (to<=sure) return ask[to]; return ask[to]+(to>1 ? .16*(chance(s0,62+std::uint64_t(h.ways.craft),std::uint64_t(to))-.5) : 0)+(to>=int(Era::Leap) ? .35*std::min(land.rocket,2)-.25*ramp(.7,.3,land.gravityG)+.25*ramp(0,30,land.iceKm) : 0); };
             const auto open=[&](Era to) { if (to>land.last) return land.ends; switch (to) {
                 case Era::Rooted: return feeds<(h.ways.craft==Craft::Reef || h.ways.craft==Craft::Frozen ? .12 : .16) ? Stall::Barren : Stall::None;      // the sea and warm cracks feed where the ground does not
                 case Era::Leap: return land.rocket>=3 ? Stall::Heavy : Stall::None;
@@ -446,7 +454,7 @@ inline History history(const Land& ground, const kindred::Traits& folk, double t
             auto& own_=h.lives[i]; if (y<now && towns==1) p=std::max(p,14.);      // that they are here today is known
             if (p<7) { own_.ended=y+kStep*chance(k,t,4); held[std::size_t(own_.site)]=-1; rest[std::size_t(own_.site)]=y; } else own_.people.push_back(float(p)); }
     }
-    if (now==kNever) now=h.to; h.from-=now; h.to-=now; if (h.ended<kNever) h.ended-=now; if (h.remakes<kNever) h.remakes-=now; for (double& q:h.since) if (q<kNever) q-=now; for (auto& l:h.lives) { l.founded-=now; if (l.ended<kNever) l.ended-=now; }
+    if (now==kNever) now=h.to; h.from-=now; h.to-=now; if (h.ended<kNever) h.ended-=now; if (h.remakes<kNever) h.remakes-=now; for (double& q:h.since) if (q<kNever) q-=now; for (auto& q:h.chapters) q.year+=h.from; { auto end=h.chapters.begin(); while (end!=h.chapters.end() && end->year<std::min(h.to,h.ended) && h.since[std::size_t(end->asks)]<kNever) ++end; h.chapters.erase(end,h.chapters.end()); } for (auto& l:h.lives) { l.founded-=now; if (l.ended<kNever) l.ended-=now; }
     { double most=-1; for (const auto& l:h.lives) if (h.since[int(Era::Leap)]<kNever) { const double p=alive(l,h.since[int(Era::Leap)]), w=p>0 ? power(p,.25)*(1.4-std::fabs(l.founded>h.to ? 1 : h.sites[std::size_t(l.site)].dir.y)) : 0; if (w>most) { most=w; h.padTown=l.id; } } }      // near the equator the planet itself helps
     if (const double w=h.since[int(Era::Whole)]; w<kNever) { for (V d:dry) { double near=4; for (const auto& l:h.lives) if (l.founded<=w && l.ended>w) near=std::min(near,length(h.sites[std::size_t(l.site)].dir-d)); h.dry.push_back(float(near)); } std::sort(h.dry.begin(),h.dry.end());
         for (const auto& l:h.lives) if (l.founded<=w && l.ended>w) { const V c=h.sites[std::size_t(l.site)].dir; for (int i=0;i<40;++i) { double q=(i+.5)/40, x=1; for (int k=0;k<20;++k) x=dmath::log((1+x)/(1-q)); const double a=i*2.399963229728653; const V d=over(c,R,kCore*1000*x*dmath::sin(a),kCore*1000*x*dmath::cos(a)); bool own=land.high(d,kRough)>land.sea; const double to=length(d-c); for (const auto& o:h.lives) own=own && !(o.founded<=w && o.ended>w && length(h.sites[std::size_t(o.site)].dir-d)<to-1e-12); h.cores+=own/40.; } } }

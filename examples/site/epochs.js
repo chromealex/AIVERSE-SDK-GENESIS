@@ -7,7 +7,7 @@
 //   GenesisEpochs.year         of a planet with a people: the year of their history while the age is today's, null is now, the past is negative
 //   GenesisEpochs.setYear(y)   another year; the age goes back to today, and the ground, the climate and the stars stay as they are
 //   genesis:year               {world, year} after each change. genesis:nation {world}: its world.nation has come or changed (nationTold() of world/NationLand.h):
-//                              {from, to, ended, stalled, steps: [{year, name, ru, life: {ru}}]}; without it there is no scale of years. The neighbours such a people can come to have
+//                              {from, to, ended, stalled, steps: [{year, name, ru, life: {ru}}], chapters: [{year, say: [ru]}]}; without it there is no scale of years. The neighbours such a people can come to have
 //                              the same scale (works.js), and a body with no story of its own has that scale alone
 //
 // Numbers: world/era.js (the star, orbits, which bodies are there), atlas/<planet>/evolution/ by atlas/time.js (the planet itself).
@@ -173,7 +173,10 @@ function shades(paint, rgb) {
 
 // ---- the years of a people ----------------------------------------------------------------------------------
 // All they ever did is narrower than a hair on the scale of billions, so it has one of its own, under it. The settlements follow genesis:year.
-const stepped = s => s.ru ? T(s.ru) : s.name;      // every people has steps of its own; the words of all of them are kSteps of src/Nation.h
+const stepped = s => s.say ? s.say.map(v => T(v)).join(', ').replace(/^./u, c => c.toUpperCase()) : s.ru ? T(s.ru) : s.name;      // every people has steps of its own; the words of all of them are kSteps of src/Nation.h
+// A people whose history is reckoned from what it found has stages of its own, as many as came (src/Course.h). The others have the ten of kEraNames.
+const rows = n => n.chapters && n.chapters.length ? n.chapters : n.steps;
+const lived = (n, i) => { const l = rows(n), end = i + 1 < l.length ? l[i + 1].year : lastOf(n), p = (n.power || []).reduce((a, b) => b[0] < end ? b : a, null), first = p && p[0] <= end && l[i].year >= (n.power[0] || [1e9])[0] - 50; return first ? T('К концу этапа жителей {n}, на каждого {w} Вт.', { n: num(+p[1].toPrecision(2), 0), w: num(+(p[2] / Math.max(p[1], 1)).toPrecision(2), 0) }) : ''; };
 const STALLS = { time: () => T('Дальше они ещё не продвинулись: нужно больше времени.'), barren: () => T('Дальше не пройти: земля почти ничего не родит.'), heavy: () => T('Дальше не пройти: с этой планеты не взлетит ни один корабль.'), noMoon: () => T('Дальше не пройти: у планеты нет луны, на которой можно поселиться.'),
   hot: () => T('Дальше не пройти: городу на всю сушу некуда деть тепло.'), narrow: () => T('Дальше не пройти: суши слишком мало для города во всю планету.'),
   starved: () => T('Дальше не пройти: света хватает на пищу, но не на большее.'), bare: () => T('Дальше не пройти: нет ни металла, ни огня, корабль построить не из чего.'),
@@ -186,24 +189,24 @@ function setYear(y) {
   const n = nation(); if (!n) return; y = y == null ? null : Math.round(clamp(y, n.from, lastOf(n))) || null; if (t != null) set(null); else if (y != null) play(false); turnYear(y);
 }
 function years() {
-  const n = nation(); Y.hidden = !n || t != null; if (Y.hidden) return; const y = year || 0, a = n.from, b = lastOf(n), at = v => clamp((v - a) / (b - a), 0, 1) * 100, dead = n.ended != null && y >= n.ended, i = n.steps.reduce((k, s, j) => s.year <= y ? j : k, 0), step = n.steps[i], more = STALLS[n.stalled];
+  const n = nation(); Y.hidden = !n || t != null; if (Y.hidden) return; const y = year || 0, a = n.from, b = lastOf(n), at = v => clamp((v - a) / (b - a), 0, 1) * 100, dead = n.ended != null && y >= n.ended, all = rows(n), own = all !== n.steps, i = all.reduce((k, s, j) => s.year <= y ? j : k, 0), step = all[i], more = STALLS[n.stalled];
   const told = works() && works().line(world, y), word = dead ? T('Этот народ вымер') : told && told.title || stepped(step), full = v => v + (/[.!?…]$/.test(v) ? '' : '.');
-  const q = f => Y.querySelector(f), tail = !dead && !(told && told.title) && more && i === n.steps.length - 1 ? ' ' + more() : '';
-  q('small').textContent = when(y) + (dead ? '' : ' · ' + T('Этап {n} из {m}', { n: STAGES.indexOf(step.name) + 1, m: STAGES.length })); q('b').textContent = full(word); q('span').textContent = dead ? '' : (told && told.text || (step.life ? T(step.life.ru) : '')) + tail;
+  const q = f => Y.querySelector(f), tail = !dead && !(told && told.title) && more && !own && i === all.length - 1 ? ' ' + more() : '';
+  q('small').textContent = when(y) + (dead ? '' : ' · ' + T('Этап {n} из {m}', { n: own ? i + 1 : STAGES.indexOf(step.name) + 1, m: own ? all.length : STAGES.length })); q('b').textContent = full(word); q('span').textContent = dead ? '' : ([own ? lived(n, i) : '', told && told.text].filter(Boolean).join(' ') || (!own && step.life ? T(step.life.ru) : '')) + tail;
   q('details').hidden = !(told && told.more); q('summary').textContent = T('Как это посчитано'); q('details small').textContent = told && told.more || '';
   // The steps come ever closer to each other: on the scale the last ones lie side by side, so each has a button of its own as well.
-  const html = STAGES.map((name, k) => { const s = n.steps.find(s => s.name === name), what = s ? stepped(s) + '. ' + when(s.year) : T('Сюда они не дошли'); return `<button type="button" ${s ? `data-year="${s.year}"` : 'disabled'} ${s === step && !dead ? 'aria-current="step"' : ''} title="${esc(what)}" aria-label="${k + 1}. ${esc(what)}">${k + 1}</button>`; }).join('');
+  const html = (own ? all : STAGES).map((name, k) => { const s = own ? name : n.steps.find(s => s.name === name), what = s ? stepped(s) + '. ' + when(s.year) : T('Сюда они не дошли'); return `<button type="button" ${s ? `data-year="${s.year}"` : 'disabled'} ${s === step && !dead ? 'aria-current="step"' : ''} title="${esc(what)}" aria-label="${k + 1}. ${esc(what)}">${k + 1}</button>`; }).join('');
   if (years.html !== html) { const held = q('.stages').contains(document.activeElement) && document.activeElement.textContent; q('.stages').innerHTML = years.html = html; if (held) q('.stages').children[held - 1].focus(); }
-  for (const b of Y.querySelectorAll('[data-stage]')) { const d = +b.dataset.stage, to = n.steps[i + d]; b.disabled = !to; b.title = to ? stepped(to) : ''; b.setAttribute('aria-label', d < 0 ? T('Предыдущий этап') : T('Следующий этап')); b.dataset.year = to ? to.year : ''; }
+  for (const b of Y.querySelectorAll('[data-stage]')) { const d = +b.dataset.stage, to = all[i + d]; b.disabled = !to; b.title = to ? stepped(to) : ''; b.setAttribute('aria-label', d < 0 ? T('Предыдущий этап') : T('Следующий этап')); b.dataset.year = to ? to.year : ''; }
   yearIn.min = a; yearIn.max = b; yearIn.step = 1; yearIn.value = y; yearIn.setAttribute('aria-label', T('История народа')); yearIn.setAttribute('aria-valuetext', when(y) + '. ' + word);
   Y.querySelector('.knob').style.left = at(y) + '%'; Y.querySelector('.today').style.left = at(0) + '%'; Y.querySelector('.line').style.setProperty('--end', at(n.ended ?? b) + '%');
-  Y.querySelector('.dots').innerHTML = n.steps.map(s => `<i style="left:${at(s.year)}%" title="${esc(stepped(s) + '. ' + when(s.year))}"></i>`).join('');
+  Y.querySelector('.dots').innerHTML = all.map(s => `<i style="left:${at(s.year)}%" title="${esc(stepped(s) + '. ' + when(s.year))}"></i>`).join('');
 }
 Y.addEventListener('click', e => { const b = e.target.closest('button[data-year]'); if (b && b.dataset.year) setYear(+b.dataset.year); });
 // Today and the years the steps began in catch the knob.
-yearIn.addEventListener('input', () => { const n = nation(); if (!n) return; const v = +yearIn.value, near = (lastOf(n) - n.from) * .006, hit = [0, ...n.steps.map(s => s.year)].filter(q => Math.abs(q - v) < near).sort((p, q) => Math.abs(p - v) - Math.abs(q - v))[0]; setYear(hit ?? v); });
+yearIn.addEventListener('input', () => { const n = nation(); if (!n) return; const v = +yearIn.value, near = (lastOf(n) - n.from) * .006, hit = [0, ...rows(n).map(s => s.year)].filter(q => Math.abs(q - v) < near).sort((p, q) => Math.abs(p - v) - Math.abs(q - v))[0]; setYear(hit ?? v); });
 yearIn.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], n = nation(); if (!d || !n) return; e.preventDefault(); const y = year || 0;
-  if (e.shiftKey) { const l = [0, ...n.steps.map(s => s.year)].sort((p, q) => p - q), q = d < 0 ? l.filter(v => v < y).pop() : l.find(v => v > y); if (q != null) setYear(q); } else setYear(y + d * Math.max(10, Math.round((lastOf(n) - n.from) / 100))); });
+  if (e.shiftKey) { const l = [0, ...rows(n).map(s => s.year)].sort((p, q) => p - q), q = d < 0 ? l.filter(v => v < y).pop() : l.find(v => v > y); if (q != null) setYear(q); } else setYear(y + d * Math.max(10, Math.round((lastOf(n) - n.from) / 100))); });
 addEventListener('genesis:nation', e => { const h = e.detail && e.detail.world, at = window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.at; if (!h) return;
   if (world && world.set === 'mine' && !whose(world) && !Y.hidden) { turnYear(null); years(); if (!story) { el.hidden = true; world = null; } return; }      // its numbers were changed: that people is no more
   if (el.hidden || !world || world.id !== at) { const w = window.GENESIS_EXPLORE && window.GENESIS_EXPLORE.worlds.find(w => w.id === at); if (w && whose(w) && whose(w).id === h.id) come(w).catch(x => console.warn(x)); return; }

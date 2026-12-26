@@ -6,6 +6,7 @@
 #include "../../src/Devise.h"
 #include "../../src/Dig.h"
 #include "../../src/Nation.h"
+#include "Coursing.h"
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -17,8 +18,7 @@ namespace dig=aiverse::genesis::dig; namespace nation=aiverse::genesis::nation; 
 struct Tooling {
     choice::Home home; choice::Story story; std::unique_ptr<goods::Years> years; goods::Frame frame; devise::Life life;
     explicit Tooling(const nation::History& h) {
-        const auto& g=h.work.ground; home.ground=g; home.folk=choice::folkOf(h.folk,g.rainMm); home.land=std::clamp(h.landShare,.02,1.); home.sun.watts=std::max(g.flux,.01)*home.sun.watts; choice::ores(home,h.seed);      // the light is told; how far and how large the star is matters only to those who leave
-        home=aiverse::genesis::phenomena::with(home,h.seed); story=choice::live(home,-10000,3000); years=std::make_unique<goods::Years>(home,story,h.seed); frame=goods::frameOf(h.folk); life=devise::unfold(*years,frame);
+        home=homeOf(h); story=choice::live(home,-10000,3000); years=std::make_unique<goods::Years>(home,story,h.seed); frame=goods::frameOf(h.folk); life=devise::unfold(*years,frame);
     }
     Tooling(const Tooling&)=delete; Tooling& operator=(const Tooling&)=delete;
 };

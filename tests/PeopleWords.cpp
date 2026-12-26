@@ -2,6 +2,7 @@
 // reason is looked for in the tables of the page, with its numbers taken out the way examples/site/why.js takes them out.
 //   genesis_people_words examples/atlas/lang
 #include "../src/Bestiary.h"
+#include "../src/Course.h"
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -45,6 +46,9 @@ int main(int c, char** v) {
     { using namespace thought; Tree t; Kind k; k.limbs.assign(4,soma::Limb{}); for (auto& l:k.limbs) l.bears=true; for (auto at:{Realm::crowns,Realm::air,Realm::bed,Realm::ground}) for (int legs:{4,6}) { k.realm=at; k.limbs.resize(std::size_t(legs),k.limbs[0]); t.kinds={k}; Mind m; m.present=true; m.kind=0; m.line={0}; for (const auto& [a,b]:words(t,m)) { said.insert(bare(a)); said.insert(bare(b)); } Kind up=k; up.realm=Realm::crowns; t.kinds={up,k}; m.kind=1; m.line={0,1}; for (const auto& [a,b]:words(t,m)) { said.insert(bare(a)); said.insert(bare(b)); } k.limbs.resize(4); }
       for (auto n:{No::nobody,No::hands,No::food,No::brain,No::lonely,No::brief,No::air}) { Mind m; m.no=n; for (const auto& [a,b]:words(t,m)) { said.insert(bare(a)); said.insert(bare(b)); } } }
     for (const auto& s:lived) said.insert(s);
+    // The stages of a history (src/Course.h): every answer to every question.
+    { using course::Side; const auto say=[&](Side side, int lead) { for (const auto& q:course::said(side,lead)) said.insert(q.ru); }; say(Side::Food,-1); for (int way=0;way<fare::kWays;++way) for (int place=0;place<2;++place) say(Side::Food,(int(choice::Kind::Food)<<9)|way<<5|place);
+      for (int i=0;i<3;++i) say(Side::Work,i); for (int i=0;i<phenomena::kSources*phenomena::kForms;++i) say(Side::Work,16+i); for (int i=0;i<4;++i) say(Side::Home,i); for (int i=0;i<2;++i) { say(Side::Lore,i); say(Side::Mind,i); } }
     for (const char* w:{"{x} день","{x} дней","{x} месяц","{x} месяцев","{x} год","{x} лет","{x} раз","{x} г","{x} кг","{x} т","{x} км","в толще воды","на дне","в земле","в воздухе","на суше"}) said.insert(w);
     int lost=0, languages=0; for (const auto& f:std::filesystem::directory_iterator(v[1])) if (f.path().extension()==".js") {
         std::ifstream in(f.path()); std::stringstream text; text<<in.rdbuf(); const auto all=text.str(); ++languages; for (const auto& s:said) if (all.find("\n\""+s+"\":")==std::string::npos) { ++lost; std::printf("%s: no words for \"%s\"\n",f.path().filename().string().c_str(),s.c_str()); } }

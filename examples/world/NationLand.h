@@ -8,6 +8,7 @@
 #include "../../src/Ascent.h"
 #include "../../src/Megacity.h"
 #include "../../src/Rocketry.h"
+#include "Coursing.h"
 #include "Made.h"
 #include <cstdio>
 #include <memory>
@@ -30,7 +31,7 @@ inline nation::Land landNumbers(const made::B::Input& in, double radius, double 
 }
 /// `s` has to outlive what this returns. mats: plants.ground.cover of a planet whose plants.ground.habit is "mat", else 0.
 inline nation::Land nationLand(const planet::Surface& s, const made::B::Input& in, double ageGyr, double mats=0, int moons=0) {
-    auto l=landNumbers(in,s.radius(),ageGyr,mats,moons); l.sea=s.sea();
+    auto l=landNumbers(in,s.radius(),ageGyr,mats,moons); l.sea=s.sea(); l.course=coursed;
     l.high=[&s](nation::V d, double step) { return s.height(vec(d),step); }; l.water=[&s](nation::V d, double step) { return s.water(vec(d),step); };
     l.cover=[&s](nation::V v, double step) { const auto d=vec(v); double a, b; const int face=planet::faceOf(d,a,b), level=std::clamp(int(std::floor(std::log2(s.radius()*planet::kPi/2/(step*8)))),1,24); const double m=std::ldexp(1.,level); const auto at=[&](double q) { return std::int32_t(std::clamp((q+1)/2*m,0.,m-1)); };
         constexpr int n=8, W=n+3;      // fill() works in eights and leaves a smaller mesh empty
@@ -97,11 +98,15 @@ inline Peopled peopled(std::string_view text, int moons=0, bool limbs=false) {  
 inline Peopled peopled(const planet::Surface& drawn, std::string_view text, int moons=0, bool limbs=false) {
     Peopled o=peopled(text,moons,limbs); if (o.land.abode!=nation::Abode::Land) o.history={}; if (!o.history.any) return o; auto land=nationLand(drawn,[&] { made::B::Input in; made::read(planet::Json(text),in); return in; }(),o.land.ageGyr,o.land.mats,moons); o.land=std::move(land); o.ground.reset(); nation::seat(o.history,o.land); return o;
 }
+/// The stages of their own that Land::course told: [{"year":-8600,"say":["кормят поля"],"en":["they live by their fields"]}, ...].
+inline std::string chaptersTold(const nation::History& h) {
+    std::string o="["; for (const auto& c:h.chapters) { o+=(o.size()>1 ? ",{\"year\":" : "{\"year\":")+std::to_string(std::lround(c.year)); for (int en=0;en<2;++en) { o+=en ? ",\"en\":[" : ",\"say\":["; bool first=true; for (const auto& s:c.say) { o+=std::string(first ? "\"" : ",\"")+(en ? s.en : s.ru)+"\""; first=false; } o+=']'; } o+='}'; } return o+"]";
+}
 /// What the page asks, for the slider of time: {"from":-9165,"to":3000,"stalled":"none","ways":{"craft":"grown", ...},"steps":[{"year":-9165,"name":"wander",
 /// "ru":"...","en":"...","life":{"ru":"...","en":"..."},"people":2100,"watts":2.1e5,"towns":48,"largest":67,"work":{"gather":0.4, ...}}, ...]}, "ended" if they died out, "remakes": the year from which
 /// they can remake another world.
 /// The numbers of a step are those of its last years (of the last step: of the last year counted). The step "whole" also has "city": the shares, heat and
-/// density of nation::Whole. "mark" of every step: footprint::Mark, their planet under them; "body": what warmth, weight and air they bear; "power": [[year, people, watts], ...] every fifty years from the first gardens on. The words tell the step as this people went it. Empty: nobody.
+/// density of nation::Whole. "chapters": the stages of their own (chaptersTold), where the general model tells them; the steps are the measure by which towns are drawn. "mark" of every step: footprint::Mark, their planet under them; "body": what warmth, weight and air they bear; "power": [[year, people, watts], ...] every fifty years from the first gardens on. The words tell the step as this people went it. Empty: nobody.
 inline std::string nationTold(const nation::History& h) {
     if (!h.any) return {}; const auto num=[](double v) { char b[32]; std::snprintf(b,sizeof b,"%.0f",v); return std::string(b); }; const auto part=[](double v) { char b[32]; std::snprintf(b,sizeof b,"%.3f",v); return std::string(b); };
     const auto& w=h.ways; const auto at=[](const auto& names, auto v) { return std::string("\"")+names[std::size_t(v)]+"\""; }; const auto said=[](const nation::Said& s) { return std::string("\"ru\":\"")+s.ru+"\",\"en\":\""+s.en+"\""; };
@@ -117,7 +122,7 @@ inline std::string nationTold(const nation::History& h) {
     // Every fifty years from the first gardens on: [year, people, watts], for what they do to their planet and to others.
     const auto body=nation::remaking(h,h.to,0); const auto one=[&](const char* name, double v) { return std::string(",\"")+name+"\":"+part(v); };
     o+="],\"body\":{\"coldC\":"+part(body.coldC)+one("bestC",body.bestC)+one("hotC",body.hotC)+one("leastG",body.leastG)+one("mostG",body.mostG)+one("leastPa",body.leastPa)+one("bestPa",body.bestPa)+one("mostPa",body.mostPa)+one("leastO2Pa",body.leastO2Pa)+one("bestO2Pa",body.bestO2Pa)+one("mostO2Pa",body.mostO2Pa)+"},\"power\":["; first=true; for (double y=h.since[1];y<h.to;y+=50) { const auto n=nation::at(h,y); o+=std::string(first ? "" : ",")+"["+num(y)+","+num(n.population)+","+num(n.remaking.allW)+"]"; first=false; }
-    return o+"]}";
+    o+="]"; if (!h.chapters.empty()) o+=",\"chapters\":"+chaptersTold(h); return o+"}";
 }
 /// The discoveries of a people and why, Craftwork.h: {"facts":[["ru","en","ru of it","en of it"], ...],"all":[{"id":"mirror","branch":"heat","state":"main","year":-1950,
 /// "ru":"...","en":"...","why":["ru","en"],"needs":["flame"],"instead":""}, ...],"branches":[["heat","ru","en"], ...]}. No year: never, not needed or not yet.
