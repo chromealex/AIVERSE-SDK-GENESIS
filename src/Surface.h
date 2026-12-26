@@ -59,10 +59,12 @@ struct Planet {
     bool magma=false;
     // What it is made of (Lithos.h). radiusMilli: of the Earth's; 0: not told, then the iron of its star decides. Its light and pull are env's.
     I radiusMilli=0, starMetalsMilli=0;
+    bool starTold=false;            // starMetalsMilli was measured
+    std::uint64_t born=0;           // seed of a planet nobody has measured: its star and birthplace by lot, the same as for the walls of its houses; 0: no lot
 };
 inline lithos::Planet made(const Planet& p) {
-    lithos::Star s; s.metals=double(p.starMetalsMilli)/1000; lithos::Body b; const double r=double(p.radiusMilli)/1000; b.radiusEarth=p.surface=="rocky" ? r : 0; b.massEarth=r>0 ? double(p.env.gravity_mg)/1000*r*r : 1;
-    b.flux=double(p.env.light_permille)/1000; b.ageGyr=double(p.ageMyr)/1000; b.warmC=double(p.env.temperature_C); b.rainMm=double(p.env.rain_mm); b.seaShare=double(p.env.ocean_permille)/1000; b.airPa=double(p.env.pressure_Pa); b.oxygenPa=b.airPa*double(p.env.oxygen_permille)/1000; b.carbonPa=b.airPa*double(p.env.carbon_ppm)/1e6; b.liquidWater=p.liquidWater; return lithos::planet(s,b);
+    lithos::Star s=p.born && !p.starTold ? lithos::starOf(p.born) : lithos::Star{}; if (p.starTold) s.metals=double(p.starMetalsMilli)/1000; lithos::Body b; const double r=double(p.radiusMilli)/1000; b.radiusEarth=p.surface=="rocky" ? r : 0; b.massEarth=r>0 ? double(p.env.gravity_mg)/1000*r*r : 1;
+    b.flux=double(p.env.light_permille)/1000; b.ageGyr=double(p.ageMyr)/1000; b.warmC=double(p.env.temperature_C); b.rainMm=double(p.env.rain_mm); b.seaShare=double(p.env.ocean_permille)/1000; b.airPa=double(p.env.pressure_Pa); b.oxygenPa=b.airPa*double(p.env.oxygen_permille)/1000; b.carbonPa=b.airPa*double(p.env.carbon_ppm)/1e6; b.liquidWater=p.liquidWater; if (p.born) b=lithos::born(b,p.born); return lithos::planet(s,b);
 }
 
 struct Look {
@@ -141,7 +143,7 @@ inline void read(const Value& v,Planet& p) {
     };
     p.ageMyr=std::max<I>(milli("ageGyr",p.ageMyr),0);
     p.waterMilliOceans=std::max<I>(milli("waterOceans",p.waterMilliOceans),0);
-    p.radiusMilli=std::max<I>(milli("radiusEarth",p.radiusMilli),0); p.starMetalsMilli=std::clamp<I>(milli("starMetallicity",p.starMetalsMilli),-3000,1000);
+    p.radiusMilli=std::max<I>(milli("radiusEarth",p.radiusMilli),0); p.starTold=v.find("starMetallicity")!=nullptr; p.starMetalsMilli=std::clamp<I>(milli("starMetallicity",p.starMetalsMilli),-3000,1000);
     p.methanePpm=std::max<I>(milli("methanePpm",p.methanePpm*1000)/1000,0);
     if (const auto* m=v.find("magmaOcean")) p.magma=m->boolean(false);
 }
